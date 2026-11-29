@@ -392,11 +392,12 @@ struct IOSDeviceAppFileTests {
         #expect(!fixture.runner.commands.contains(where: forbidden))
     }
 
-    @Test("a profile without get-task-allow is an Ad Hoc build and follows the same conditions and installation path", arguments: [false, true])
-    func adHoc(_ ipa: Bool) async throws {
+    @Test("a profile whose get-task-allow is false or absent is an Ad Hoc build and follows the same conditions and installation path",
+          arguments: [false, true], [false, true])
+    func adHoc(_ ipa: Bool, absent: Bool) async throws {
         // Parser and plan fixture only: it is no evidence that a real Ad Hoc build installs on a device.
         let fixture = try DeviceFixture(ipa: ipa)
-        fixture.runner.getTaskAllow = false
+        fixture.runner.getTaskAllow = absent ? nil : false
         let proposed = await fixture.run(planOnly: true)
         let plan = try #require(proposed.operation.plan)
         #expect(plan.artifact.metadata.provisioning?.kind == "ad-hoc")
@@ -539,7 +540,7 @@ private final class DeviceRunner: ProcessRunner, @unchecked Sendable {
     private var installedBuild: String?
     var provisioned = [DeviceFixture.udid.lowercased()]
     var allDevices = false
-    var getTaskAllow = true
+    var getTaskAllow: Bool? = true
     var applicationIdentifier = "TEAM123456." + DeviceRunner.appID
     var legacyPrefix: String?
     var expiration = Date(timeIntervalSinceNow: 86_400 * 30)
@@ -594,9 +595,12 @@ private final class DeviceRunner: ProcessRunner, @unchecked Sendable {
             if command.executable == "/usr/bin/otool" { return ok("cmd LC_BUILD_VERSION\n platform 2\n minos 17.0\n") }
             if command.executable == "/usr/bin/security", args.prefix(3) == ["cms", "-D", "-i"] {
                 if profileUnreadable { return fail("security: failed to decode message") }
+                // A nil `getTaskAllow` leaves the entitlement out of the profile altogether.
+                var entitlements: [String: Any] = ["application-identifier": applicationIdentifier]
+                if let getTaskAllow { entitlements["get-task-allow"] = getTaskAllow }
                 var profile: [String: Any] = ["UUID": "PROFILE-UUID", "Name": "Fixture Development", "TeamIdentifier": ["TEAM123456"],
                     "ApplicationIdentifierPrefix": [legacyPrefix ?? "TEAM123456"],
-                    "Entitlements": ["application-identifier": applicationIdentifier, "get-task-allow": getTaskAllow],
+                    "Entitlements": entitlements,
                     "ExpirationDate": expiration, "DeveloperCertificates": [profileCertificate], "Platform": ["iOS"],
                     "ProvisionedDevices": provisioned]
                 if allDevices { profile["ProvisionsAllDevices"] = true }
