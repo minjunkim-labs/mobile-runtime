@@ -257,7 +257,7 @@ mobile app run /path/Device.ipa --device DEVICE-UDID --approve EXACT-PLAN-ID --n
 - 일반 파일·디렉터리·symlink가 아닌 entry, 암호화, stored·deflate 이외의 압축
 - `Payload` 바로 아래가 `.app` 디렉터리 하나가 아닌 구조(없음·복수·다른 파일)
 - ZIP64·분할 archive, local header와 central directory의 이름·방식·CRC·크기 불일치, 서로 겹치는 entry 데이터
-- 자원 한도: entry 100,000개, central directory 64 MiB, 풀린 크기 합계 8 GiB, 임시 volume 여유 공간
+- 자원 한도: entry 65,534개(end record의 16비트 한도, ZIP64는 거부), central directory 64 MiB, 풀린 크기 합계 8 GiB, 임시 volume 여유 공간
 
 추출은 작업 소유 임시 디렉터리(0700)에서 한다. `Payload/<이름>.app` 아래만 푼다. 그 밖의 entry는 검사만 하고 풀지 않는다.
 디렉터리는 한 단계씩 만들고 경로에 이미 파일·link가 있으면 중단한다. volume이 같게 보는 이름의 충돌도 이렇게 막는다.

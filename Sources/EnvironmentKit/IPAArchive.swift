@@ -7,7 +7,8 @@ import Foundation
 /// Every central-directory entry is validated before a byte is written. Files keep
 /// their bytes and permission bits; nothing is re-signed and no contained code runs.
 enum IPAArchive {
-    static let entryLimit = 100_000
+    /// The end record counts entries in 16 bits and 0xFFFF marks ZIP64, which is refused, so no accepted archive exceeds this.
+    static let entryLimit = 0xFFFE
     static let expandedLimit: UInt64 = 8 << 30
     static let directoryLimit = 64 << 20
     static let linkLimit: UInt64 = 1_024
