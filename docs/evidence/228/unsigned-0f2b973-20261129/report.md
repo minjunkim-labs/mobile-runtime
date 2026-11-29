@@ -13,9 +13,9 @@ alpha.17까지 재사용한 고정 입력은 디스크에 없어 이번에도 �
 | Todo `:app` debug | 첫 화면 "You have no tasks!", down이 앱 중지와 Emulator 중지와 claim 해제를 보고 | build가 앱을 설치하지 않음, 실행 완료, 종료가 앱 중지와 claim 해제를 보고하고 Emulator 보존, 첫 화면 기록 없음 |
 | NIA `:app` demoDebug | 알림 권한을 UI에서 거부한 뒤 관심 주제 첫 화면, down 항목 같음 | 같은 확인, 첫 화면 기록 없음 |
 
-**AC03 Todo.** 이름을 읽지 못하는 Emulator가 떠 있을 때 up이 launcher 종료로 실패했습니다. 이어서 down은 네 항목 모두 "no Android active run recorded"로 skipped였고(alpha.18은 기록을 보존), 다음 up과 down이 통과했으며, 그 뒤 NIA up이 같은 AVD에서 통과했습니다. 수집기가 먼저 켠 Emulator는 실패 직후에도 adb에 보였고 약 17초 뒤 정상 종료 절차로 끝나 down보다 먼저 사라졌는데, 수집 세션이 그 무렵 한 번 중단된 일과 Runstir의 실패 처리 중 어느 쪽 때문인지 가리지 못했습니다. Runstir가 소유하지 않은 Emulator를 멈춘 경우라면 AC03의 기존 자원 보존 문제이므로 열린 질문으로 남깁니다.
+**AC03 Todo.** 이름을 읽지 못하는 Emulator가 떠 있을 때 up이 launcher 종료로 실패했습니다. 이어서 down은 네 항목 모두 "no Android active run recorded"로 skipped였고(alpha.18은 기록을 보존), 다음 up과 down이 통과했으며, 그 뒤 NIA up이 같은 AVD에서 통과했습니다. 수집기가 먼저 켠 Emulator는 실패 직후에도 adb에 보였고 약 17초 뒤 정상 종료 절차로 끝나 down보다 먼저 사라졌는데, 그 무렵 수집 세션이 한 번 중단된 일이 있었지만 시각이 대응하는지는 확인하지 못했고, 그 중단과 Runstir의 실패 처리 중 어느 쪽 때문인지 가리지 못했습니다. Runstir가 소유하지 않은 Emulator를 멈춘 경우라면 AC03의 기존 자원 보존 문제이므로 열린 질문으로 남깁니다.
 
-**수집 사정.** Todo 첫 화면의 첫 캡처에는 System UI 응답 없음 창이 있어 수집기가 adb로 "Wait"를 눌러 넘겼고 두 캡처를 모두 보존했습니다. NIA의 첫 down 시도는 수집기가 모듈과 변형 인수를 넘겨 제품이 인수 오류로 거절했고 그 시도를 보존했습니다. 소유 AVD의 첫 Emulator는 CLI Todo 행에서 수집기가 -no-window로 먼저 켰으므로 제품 cold boot 증거가 아닙니다. 준비 단계에서 Gradle 8.11.1이 로컬 캐시에 없으면 GUI와 CLI 모두 직접 준비를 안내했고, 수집기가 wrapper와 help 단계를 사람 단계로 실행했습니다. GUI 행은 그 뒤 환경 다시 확인으로 선택을 열었습니다.
+**수집 사정.** Todo 첫 화면의 첫 캡처에는 System UI 응답 없음 창이 있어 수집기가 adb로 "Wait"를 눌러 넘긴 뒤에야 첫 화면이 나왔고, 두 캡처를 모두 보존했습니다. NIA의 첫 down 시도는 수집기가 모듈과 변형 인수를 넘겨 제품이 인수 오류로 거절했고 그 시도를 보존했습니다. 소유 AVD의 첫 Emulator는 CLI Todo 행에서 수집기가 -no-window로 먼저 켰으므로 제품 cold boot 증거가 아닙니다. 준비 단계에서 Gradle 8.11.1이 로컬 캐시에 없으면 GUI와 CLI 모두 직접 준비를 안내했고, 수집기가 wrapper와 help 단계를 사람 단계로 실행했습니다. GUI 행은 그 뒤 환경 다시 확인으로 선택을 열었습니다.
 
 ## 판정
 

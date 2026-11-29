@@ -37,15 +37,15 @@
   },
   "results": {
    "path": "results.json",
-   "sha256": "f080a875e1e170ecc5c091c0441f9d5e647d78e40fa03d7b9fee6c216a24ef5b"
+   "sha256": "a3f8054ea4ddf58a7d2cb95f0eb5b6cdb83f0beef038191eba5b95ed73e6997d"
   },
   "restrictedIndex": {
    "path": "restricted-index.json",
-   "sha256": "de9094709a16a1633029091d1c958016934516ee559ad35ccd329cf089b7feed"
+   "sha256": "73b43b40b128313d20487daf19d1c52f8598df4c840646d32549a96a0c549e7a"
   },
   "report": {
    "path": "report.md",
-   "sha256": "e85592c2987b5f99fcd1df60be02e0945c76e12c47f0f9a610f92cdaf9a76fbd"
+   "sha256": "96bdeb397da1d61d8be3432c1e54570142068a70772eb6693ca2a10d65ff681e"
   }
  },
  "sourceCI": {

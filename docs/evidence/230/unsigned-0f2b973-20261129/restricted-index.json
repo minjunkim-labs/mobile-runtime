@@ -9,8 +9,8 @@
   {
    "id": "bundle-composer",
    "path": "receipts/compose-bundle.py",
-   "bytes": 37097,
-   "sha256": "86b4b2983dea712392f82dd5b163871fcd26ca840ebf8995257dd933c006c698"
+   "bytes": 37744,
+   "sha256": "133542a8f33f5eba241c40eb3b7c266ed9b98dd29b474520b14e442862c8876c"
   },
   {
    "id": "candidate",
@@ -64,7 +64,7 @@
    "id": "origin-index-230",
    "path": "ORIGIN-INDEX-230.json",
    "bytes": 10962,
-   "sha256": "000c0a46a38a12a43c97dedd929cdee0b6453c43d6e7ba6ec1f63953fcbeabf3"
+   "sha256": "421ec6f3dc2630007e2fde2ee53551988ea15717f33b04bb4cacb71b51b2a0f2"
   },
   {
    "id": "package-build-log",
