@@ -392,6 +392,27 @@ struct IOSDeviceAppFileTests {
         #expect(!fixture.runner.commands.contains(where: forbidden))
     }
 
+    @Test("a profile whose get-task-allow is false or absent is an Ad Hoc build and follows the same conditions and installation path",
+          arguments: [false, true], [false, true])
+    func adHoc(_ ipa: Bool, absent: Bool) async throws {
+        // Parser and plan fixture only: it is no evidence that a real Ad Hoc build installs on a device.
+        let fixture = try DeviceFixture(ipa: ipa)
+        fixture.runner.getTaskAllow = absent ? nil : false
+        let proposed = await fixture.run(planOnly: true)
+        let plan = try #require(proposed.operation.plan)
+        #expect(plan.artifact.metadata.provisioning?.kind == "ad-hoc")
+        #expect(proposed.operation.prerequisites?.count == 9)
+        #expect(proposed.operation.prerequisites?.allSatisfy { $0.state == "satisfied" } == true)
+        #expect(AppFileHumanOutput.lines(proposed).output.contains { $0.hasPrefix("profile: ad-hoc") })
+        #expect(!fixture.runner.commands.contains(where: mutation))
+
+        let installed = await fixture.run(approval: plan.approval)
+        #expect(installed.exitCode == 0)
+        #expect(installed.operation.installed?.build == "2")
+        #expect(installed.operation.running == "running: pid 4242")
+        #expect(!fixture.runner.commands.contains(where: forbidden))
+    }
+
     @Test("an IPA replaced after approval needs a new approval and installs nothing")
     func ipaChanged() async throws {
         let fixture = try DeviceFixture(ipa: true)
@@ -422,6 +443,24 @@ struct IOSDeviceAppFileTests {
         #expect(!fixture.runner.commands.contains(where: mutation))
         let stage = FileManager.default.temporaryDirectory.appendingPathComponent("dev.runstir-app-file-" + result.operation.id)
         #expect(!FileManager.default.fileExists(atPath: stage.path))
+    }
+
+    @Test("cancelling right after the approved IPA is copied to its stage installs nothing and removes the stage")
+    func ipaCancelledWhileStaged() async throws {
+        let fixture = try DeviceFixture(ipa: true)
+        let plan = try #require(await fixture.run(planOnly: true).operation.plan)
+        let original = try Data(contentsOf: fixture.file)
+        let result = await AppFileExecution.run(input: AppFileInput(file: fixture.file, environment: [:], device: DeviceFixture.udid),
+            approvedPlanID: plan.approval, runner: fixture.runner, leases: fixture.leases) { event in
+                if event.stageId == "snapshot", event.state == "running" { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        #expect(result.exitCode == 130)
+        #expect(result.operation.state == "cancelled")
+        #expect(result.operation.installation == "not-requested")
+        #expect(!fixture.runner.commands.contains(where: mutation))
+        let stage = FileManager.default.temporaryDirectory.appendingPathComponent("dev.runstir-app-file-" + result.operation.id)
+        #expect(!FileManager.default.fileExists(atPath: stage.path))
+        #expect(try Data(contentsOf: fixture.file) == original)
     }
 
     @Test("an unsafe IPA stops before any device tool or installation")
@@ -501,6 +540,7 @@ private final class DeviceRunner: ProcessRunner, @unchecked Sendable {
     private var installedBuild: String?
     var provisioned = [DeviceFixture.udid.lowercased()]
     var allDevices = false
+    var getTaskAllow: Bool? = true
     var applicationIdentifier = "TEAM123456." + DeviceRunner.appID
     var legacyPrefix: String?
     var expiration = Date(timeIntervalSinceNow: 86_400 * 30)
@@ -555,9 +595,12 @@ private final class DeviceRunner: ProcessRunner, @unchecked Sendable {
             if command.executable == "/usr/bin/otool" { return ok("cmd LC_BUILD_VERSION\n platform 2\n minos 17.0\n") }
             if command.executable == "/usr/bin/security", args.prefix(3) == ["cms", "-D", "-i"] {
                 if profileUnreadable { return fail("security: failed to decode message") }
+                // A nil `getTaskAllow` leaves the entitlement out of the profile altogether.
+                var entitlements: [String: Any] = ["application-identifier": applicationIdentifier]
+                if let getTaskAllow { entitlements["get-task-allow"] = getTaskAllow }
                 var profile: [String: Any] = ["UUID": "PROFILE-UUID", "Name": "Fixture Development", "TeamIdentifier": ["TEAM123456"],
                     "ApplicationIdentifierPrefix": [legacyPrefix ?? "TEAM123456"],
-                    "Entitlements": ["application-identifier": applicationIdentifier, "get-task-allow": true],
+                    "Entitlements": entitlements,
                     "ExpirationDate": expiration, "DeveloperCertificates": [profileCertificate], "Platform": ["iOS"],
                     "ProvisionedDevices": provisioned]
                 if allDevices { profile["ProvisionsAllDevices"] = true }

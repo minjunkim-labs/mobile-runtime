@@ -62,6 +62,9 @@ struct IPAArchiveTests {
         "below-link", "below-file", "two-apps", "no-app", "payload-extra", "app-is-link", "special-file", "encrypted",
         "lying-size", "oversized", "overlap", "crc", "not-zip", "zip64", "name-mismatch", "unsupported-method",
         "control-character", "colon", "payload-case", "local-size", "too-deep", "byte-order-mark",
+        "stored-size-mismatch", "encrypted-strong", "encrypted-masked", "link-too-long", "name-too-long", "component-too-long",
+        "dot-component", "empty-component", "regular-with-slash", "link-with-slash", "empty-app", "app-is-file", "dot-app",
+        "directory-trailing-data", "directory-gap", "directory-too-large", "multi-part", "zip64-locator", "trailing-bytes",
     ])
     func rejected(_ defect: String) throws {
         let repo = try FixtureRepo()
@@ -103,6 +106,40 @@ struct IPAArchiveTests {
         case "local-size": entries[0].localSize = 1
         case "byte-order-mark": entries.append(.file("\u{FEFF}" + app + "bom", "x"))
         case "too-deep": entries.append(.file(app + Array(repeating: "d", count: 70).joined(separator: "/"), "x"))
+        case "stored-size-mismatch": entries[0].declaredCompressed = 3
+        case "encrypted-strong": entries[0].flags |= 0x40
+        case "encrypted-masked": entries[0].flags |= 0x2000
+        case "link-too-long": entries.append(.link(app + "long", String(repeating: "a", count: 1_025)))
+        case "name-too-long": entries.append(.file(app + (0..<5).map { _ in String(repeating: "a", count: 250) }.joined(separator: "/"), "x"))
+        case "component-too-long": entries.append(.file(app + String(repeating: "a", count: 256), "x"))
+        case "dot-component": entries.append(.file(app + "./x", "x"))
+        case "empty-component": entries.append(.file(app + "a//b", "x"))
+        case "regular-with-slash": entries.append(.file(app + "dir/", ""))
+        case "link-with-slash": entries.append(.link(app + "link/", "Info.plist"))
+        case "empty-app": entries = [.directory("Payload/"), .directory(app)]
+        case "app-is-file": entries = [.file("Payload/X.app", "x")]
+        case "dot-app": entries = [.file("Payload/.app/Info.plist", "plist")]
+        case "directory-trailing-data":
+            layout.raw = try TestZip.patchingEnd(entries) { data, end in
+                let size = data.u32(at: end + 12)
+                data.insert(contentsOf: [0, 0, 0, 0], at: end)
+                data.poke(size + 4, at: end + 4 + 12)
+            }
+        case "directory-gap":
+            layout.raw = try TestZip.patchingEnd(entries) { data, end in data.poke(data.u32(at: end + 16) + 1, at: end + 16) }
+        case "directory-too-large":
+            layout.raw = try TestZip.patchingEnd(entries) { data, end in data.poke(UInt32(70_000_000), at: end + 12) }
+        case "multi-part":
+            layout.raw = try TestZip.patchingEnd(entries) { data, end in data.poke(UInt16(1), at: end + 4) }
+        case "zip64-locator":
+            layout.raw = try TestZip.patchingEnd(entries) { data, end in
+                var locator = Data()
+                locator.le(UInt32(0x0706_4b50))
+                locator.append(Data(count: 16))
+                data.insert(contentsOf: locator, at: end)
+            }
+        case "trailing-bytes":
+            layout.raw = try TestZip.patchingEnd(entries) { data, _ in data.append(contentsOf: [0, 0, 0, 0]) }
         default: Issue.record("unknown defect \(defect)")
         }
         let ipa = try repo.ipa(entries, layout: layout)
@@ -120,11 +157,59 @@ struct IPAArchiveTests {
             "overlap": "overlap", "crc": "CRC", "not-zip": "not a complete zip", "zip64": "ZIP64",
             "name-mismatch": "local header", "unsupported-method": "unsupported compression",
             "payload-case": "ambiguous payload", "local-size": "local header", "too-deep": "absolute, escaping or malformed", "byte-order-mark": "not exact UTF-8",
+            "stored-size-mismatch": "stored entry sizes disagree", "encrypted-strong": "encrypted", "encrypted-masked": "encrypted",
+            "link-too-long": "too long", "name-too-long": "absolute, escaping or malformed",
+            "component-too-long": "absolute, escaping or malformed", "dot-component": "absolute, escaping or malformed",
+            "empty-component": "absolute, escaping or malformed", "regular-with-slash": "special", "link-with-slash": "special",
+            "empty-app": "not a directory with contents", "app-is-file": "not a directory with contents", "dot-app": "exactly one .app",
+            "directory-trailing-data": "trailing data", "directory-gap": "does not end at its end record",
+            "directory-too-large": "directory data", "multi-part": "ZIP64", "zip64-locator": "ZIP64", "trailing-bytes": "not a complete zip",
         ][defect]
         #expect(reason != nil && error?.message.contains(reason!) == true, "\(defect): \(error?.message ?? "no error")")
         #expect(!FileManager.default.fileExists(atPath: repo.url("escaped").path))
         #expect(!FileManager.default.fileExists(atPath: "/tmp/escaped"))
         #expect(try Data(contentsOf: ipa) == before)
+    }
+
+    @Test("setuid, setgid and sticky bits are dropped, and entries without a Unix mode get 0644 and 0755")
+    func normalizedModes() throws {
+        let repo = try FixtureRepo()
+        let app = "Payload/X.app/"
+        // A DOS-made entry carries no Unix mode, so the mode stored beside it must be ignored.
+        var plainFile = TestZip.Entry.file(app + "Plain", "plain", mode: 0o100_600)
+        plainFile.madeBy = 0x0014
+        var plainDirectory = TestZip.Entry.directory(app + "PlainDirectory/", mode: 0o700)
+        plainDirectory.madeBy = 0x0014
+        let ipa = try repo.ipa([
+            .directory("Payload/"), .directory(app), .file(app + "Info.plist", "plist"),
+            .file(app + "setuid", "x", mode: 0o104_755), .file(app + "setgid", "x", mode: 0o102_755),
+            .directory(app + "Sticky/", mode: 0o1755), .file(app + "Sticky/file", "x"), plainFile, plainDirectory,
+        ])
+        let extracted = try IPAArchive.extract(ipa, into: repo.url("out"))
+        func mode(_ name: String) throws -> Int? {
+            try FileManager.default.attributesOfItem(atPath: extracted.appendingPathComponent(name).path)[.posixPermissions] as? Int
+        }
+        #expect(try mode("setuid") == 0o755)
+        #expect(try mode("setgid") == 0o755)
+        #expect(try mode("Sticky") == 0o755)
+        #expect(try mode("Plain") == 0o644)
+        #expect(try mode("PlainDirectory") == 0o755)
+    }
+
+    @Test("a cancelled extraction throws before it writes anything")
+    func cancelled() async throws {
+        let repo = try FixtureRepo()
+        let ipa = try repo.ipa([.file("Payload/X.app/Info.plist", "plist")])
+        let output = repo.url("out")
+        let task = Task { () throws -> URL in
+            // Start only once the cancellation is visible, so the result does not depend on scheduling.
+            while !Task.isCancelled { await Task.yield() }
+            return try IPAArchive.extract(ipa, into: output)
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        // Reading through `repo` keeps the fixture directory alive until the extraction has refused.
+        #expect(!FileManager.default.fileExists(atPath: repo.url("out").path))
     }
 }
 
@@ -154,6 +239,13 @@ enum TestZip {
     struct Layout {
         var raw: Data?
         var entryCount: UInt16?
+    }
+
+    /// Builds the archive, then lets `change` edit it. The end record has no comment, so it starts 22 bytes before the end.
+    static func patchingEnd(_ entries: [Entry], _ change: (inout Data, Int) -> Void) throws -> Data {
+        var data = try archive(entries)
+        change(&data, data.count - 22)
+        return data
     }
 
     static func archive(_ entries: [Entry], layout: Layout = Layout()) throws -> Data {
@@ -197,4 +289,15 @@ extension FixtureRepo {
 
 private extension Data {
     mutating func le<T: FixedWidthInteger>(_ value: T) { Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) } }
+
+    func u32(at offset: Int) -> UInt32 {
+        var value: UInt32 = 0
+        for index in 0..<4 { value |= UInt32(self[startIndex + offset + index]) << UInt32(8 * index) }
+        return value
+    }
+
+    mutating func poke<T: FixedWidthInteger>(_ value: T, at offset: Int) {
+        let bytes = Swift.withUnsafeBytes(of: value.littleEndian) { Array($0) }
+        for (index, byte) in bytes.enumerated() { self[startIndex + offset + index] = byte }
+    }
 }
