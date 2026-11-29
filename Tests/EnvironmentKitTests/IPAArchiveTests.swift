@@ -208,7 +208,8 @@ struct IPAArchiveTests {
         }
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(!FileManager.default.fileExists(atPath: output.path))
+        // Reading through `repo` keeps the fixture directory alive until the extraction has refused.
+        #expect(!FileManager.default.fileExists(atPath: repo.url("out").path))
     }
 }
 
@@ -290,7 +291,9 @@ private extension Data {
     mutating func le<T: FixedWidthInteger>(_ value: T) { Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) } }
 
     func u32(at offset: Int) -> UInt32 {
-        (0..<4).reduce(UInt32(0)) { $0 | UInt32(self[startIndex + offset + $1]) << (8 * UInt32($1)) }
+        var value: UInt32 = 0
+        for index in 0..<4 { value |= UInt32(self[startIndex + offset + index]) << UInt32(8 * index) }
+        return value
     }
 
     mutating func poke<T: FixedWidthInteger>(_ value: T, at offset: Int) {

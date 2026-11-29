@@ -444,7 +444,7 @@ struct IOSDeviceAppFileTests {
         #expect(!FileManager.default.fileExists(atPath: stage.path))
     }
 
-    @Test("cancelling while the approved IPA is staged installs nothing and removes the stage")
+    @Test("cancelling right after the approved IPA is copied to its stage installs nothing and removes the stage")
     func ipaCancelledWhileStaged() async throws {
         let fixture = try DeviceFixture(ipa: true)
         let plan = try #require(await fixture.run(planOnly: true).operation.plan)
