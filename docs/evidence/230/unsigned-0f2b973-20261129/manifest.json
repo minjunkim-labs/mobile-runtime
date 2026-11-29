@@ -1,0 +1,66 @@
+{
+ "schemaVersion": 1,
+ "evidenceClass": "actual",
+ "candidate": {
+  "schemaVersion": 1,
+  "productVersion": "0.1.0-alpha.19",
+  "sourceSHA": "0f2b9732b9c0ba4354d2261947e0a2e12c0ae396",
+  "coreBuildIdentity": "e35c43702de3a5dbfc0912f540d9b2904c8ee54d61148dea0c1253e2321da7c8",
+  "ciRun": null,
+  "signing": "unsigned",
+  "notarization": "not-requested",
+  "distributionReady": false,
+  "artifacts": {
+   "cli": {
+    "file": "runstir-0.1.0-alpha.19-macos-arm64.tar.gz",
+    "sha256": "40566907b9b606b976a48be22ff6f9da722c96ef91dcca00cd8fc5cb214fa42a"
+   },
+   "gui": {
+    "file": "Runstir-0.1.0-alpha.19-macos-arm64.dmg",
+    "sha256": "9e35c2fa9b18ecbce0ca79a0189a5b3bbb2d15f4571b3ed5201bfe6415742b19"
+   },
+   "homebrew": {
+    "file": "runstir-candidate.rb",
+    "sha256": "c72e6d4ec9162c6cede69acbb31c1afc98c66a1a19fc88ff926aef6e93fb9bc3"
+   }
+  }
+ },
+ "candidateRef": "candidate",
+ "originIndexes": [
+  "origin-index-228",
+  "origin-index-230"
+ ],
+ "documents": {
+  "tuples": {
+   "path": "tuples.json",
+   "sha256": "650b84ebed078cc6cfaa49e514347519a8fb128d0963d519c134f90ef6101946"
+  },
+  "results": {
+   "path": "results.json",
+   "sha256": "a3f8054ea4ddf58a7d2cb95f0eb5b6cdb83f0beef038191eba5b95ed73e6997d"
+  },
+  "restrictedIndex": {
+   "path": "restricted-index.json",
+   "sha256": "73b43b40b128313d20487daf19d1c52f8598df4c840646d32549a96a0c549e7a"
+  },
+  "report": {
+   "path": "report.md",
+   "sha256": "96bdeb397da1d61d8be3432c1e54570142068a70772eb6693ca2a10d65ff681e"
+  }
+ },
+ "sourceCI": {
+  "evidence": "source-ci",
+  "runID": 46239159074
+ },
+ "priorResults": [
+  {
+   "path": "results-228.json",
+   "sha256": "7f96b2b97593ca82e87b01a9509eaad34890e08aeb2316b81a02465727d9c298"
+  }
+ ],
+ "publicReview": {
+  "reviewer": "claude-alpha19-gate",
+  "status": "reviewed",
+  "scope": "text-only"
+ }
+}

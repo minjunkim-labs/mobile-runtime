@@ -1,0 +1,802 @@
+{
+ "schemaVersion": 1,
+ "storage": {
+  "id": "runstir230-alpha19-evidence-20261129",
+  "custodian": "minjunkim-dev",
+  "access": "local-owner-managed"
+ },
+ "files": [
+  {
+   "id": "bundle-composer",
+   "path": "receipts/compose-bundle.py",
+   "bytes": 37744,
+   "sha256": "133542a8f33f5eba241c40eb3b7c266ed9b98dd29b474520b14e442862c8876c"
+  },
+  {
+   "id": "candidate",
+   "path": "candidate/CANDIDATE.json",
+   "bytes": 808,
+   "sha256": "ec1d73ae51775c50a887ab4e96f7e48053b2d6f48a69b20b3bbafda2eeeafc85"
+  },
+  {
+   "id": "cli",
+   "path": "candidate/runstir-0.1.0-alpha.19-macos-arm64.tar.gz",
+   "bytes": 4876290,
+   "sha256": "40566907b9b606b976a48be22ff6f9da722c96ef91dcca00cd8fc5cb214fa42a"
+  },
+  {
+   "id": "emulator-cli-log",
+   "path": "r228/emulator-cli.log",
+   "bytes": 9324,
+   "sha256": "49e6848fe0def59fad449d67331fd1dc314ac1d987cc297dcaa4083ae3449b8d"
+  },
+  {
+   "id": "gui",
+   "path": "candidate/Runstir-0.1.0-alpha.19-macos-arm64.dmg",
+   "bytes": 5106243,
+   "sha256": "9e35c2fa9b18ecbce0ca79a0189a5b3bbb2d15f4571b3ed5201bfe6415742b19"
+  },
+  {
+   "id": "gui-result-record",
+   "path": "r228/RESULT-gui-alpha19-20261129.md",
+   "bytes": 8129,
+   "sha256": "7b2ec6a437e6409b4e502cfc197342e0bf68611bc09c271d6caff72345f5958f"
+  },
+  {
+   "id": "homebrew",
+   "path": "candidate/runstir-candidate.rb",
+   "bytes": 740,
+   "sha256": "c72e6d4ec9162c6cede69acbb31c1afc98c66a1a19fc88ff926aef6e93fb9bc3"
+  },
+  {
+   "id": "input-set",
+   "path": "receipts/input-set.json",
+   "bytes": 870,
+   "sha256": "26b943f6178d56c31ef3dc16f4466f40e11e33d891974128ba54cd8cfd0dabe2"
+  },
+  {
+   "id": "origin-index-228",
+   "path": "ORIGIN-INDEX-228.json",
+   "bytes": 10436,
+   "sha256": "55142db1409762eaef95ba419604aa5c15e5eaa993ed7e85f3197e9f33dda44b"
+  },
+  {
+   "id": "origin-index-230",
+   "path": "ORIGIN-INDEX-230.json",
+   "bytes": 10962,
+   "sha256": "421ec6f3dc2630007e2fde2ee53551988ea15717f33b04bb4cacb71b51b2a0f2"
+  },
+  {
+   "id": "package-build-log",
+   "path": "receipts/package-build.log",
+   "bytes": 3276,
+   "sha256": "a03e096548a7cedf9637b5d7a706311c53dededd7a9ddc973d266b79905ff7cd"
+  },
+  {
+   "id": "package-check",
+   "path": "receipts/verify-candidate.log",
+   "bytes": 127,
+   "sha256": "76388870cb6b6f8da0f95388af6223d224fc042ec582abce5510c848550e7b48"
+  },
+  {
+   "id": "r228-out-cli-nia-doctor0.err",
+   "path": "r228/out-cli/nia-doctor0.err",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-cli-nia-doctor0.out",
+   "path": "r228/out-cli/nia-doctor0.out",
+   "bytes": 1308,
+   "sha256": "4cae6ac11505447c74faac5a08c8c9f3d87c812bdac9e059029233e7fa6a0e4a"
+  },
+  {
+   "id": "r228-out-cli-nia-doctor1.err",
+   "path": "r228/out-cli/nia-doctor1.err",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-cli-nia-doctor1.out",
+   "path": "r228/out-cli/nia-doctor1.out",
+   "bytes": 2515,
+   "sha256": "004b535ee52d19d0e5101b5252242228ad8a31536ef66b989023ce5322479445"
+  },
+  {
+   "id": "r228-out-cli-nia-doctor2.err",
+   "path": "r228/out-cli/nia-doctor2.err",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-cli-nia-doctor2.out",
+   "path": "r228/out-cli/nia-doctor2.out",
+   "bytes": 1088,
+   "sha256": "60137e255ed276ee5b0bbacb77a8435d6e669e45b537aea246c379319d9cccb5"
+  },
+  {
+   "id": "r228-out-cli-nia-down-attempt1-collector-error.err",
+   "path": "r228/out-cli/nia-down-attempt1-collector-error.err",
+   "bytes": 86,
+   "sha256": "4ea7aab67afce237cab48d1655fb34181b4f15d3a78de6cb0df8e58e99d5010d"
+  },
+  {
+   "id": "r228-out-cli-nia-down-attempt1-collector-error.out",
+   "path": "r228/out-cli/nia-down-attempt1-collector-error.out",
+   "bytes": 1814,
+   "sha256": "b8eb148fdbb3f49c8839e24deaf5c43393712c534fb450b325a21fd60b722dd3"
+  },
+  {
+   "id": "r228-out-cli-nia-down.err",
+   "path": "r228/out-cli/nia-down.err",
+   "bytes": 14,
+   "sha256": "e52aeb4f479163849e216a8f9e4d42a67db798e6dd1d7f07d896fb6e2457f058"
+  },
+  {
+   "id": "r228-out-cli-nia-down.out",
+   "path": "r228/out-cli/nia-down.out",
+   "bytes": 2142,
+   "sha256": "fea2148aa83ab526911168ab169598305001957f9505ac3aeaadab8ed25ad012"
+  },
+  {
+   "id": "r228-out-cli-nia-human1.out",
+   "path": "r228/out-cli/nia-human1.out",
+   "bytes": 1168,
+   "sha256": "ec86f6d86f2957edf82e38bf0f22a0b8c8956e1d838ad1b4df4723f56e670857"
+  },
+  {
+   "id": "r228-out-cli-nia-human2.out",
+   "path": "r228/out-cli/nia-human2.out",
+   "bytes": 17451,
+   "sha256": "d3eb0f631dbef73412b18aa3dd3c577da6892eb15b0db71de0bac92e8c772945"
+  },
+  {
+   "id": "r228-out-cli-nia-pid-before-down.txt",
+   "path": "r228/out-cli/nia-pid-before-down.txt",
+   "bytes": 5,
+   "sha256": "48177c2fc975e7c470bbc8ea36a8cb407d9428f3a66e4378ff275dedede9d3f8"
+  },
+  {
+   "id": "r228-out-cli-nia-setup-plan.out",
+   "path": "r228/out-cli/nia-setup-plan.out",
+   "bytes": 6465,
+   "sha256": "f574986ff7ba79629bdc950c4b0a167afeeab047207e611d0545984918a23f24"
+  },
+  {
+   "id": "r228-out-cli-nia-up-firstscreen-1.png",
+   "path": "r228/out-cli/nia-up-firstscreen-1.png",
+   "bytes": 182934,
+   "sha256": "5a369020172258e995cf4f76c4cd98b4ff97efe6dca095b7631df9cc6e4f90c5"
+  },
+  {
+   "id": "r228-out-cli-nia-up-firstscreen-2.png",
+   "path": "r228/out-cli/nia-up-firstscreen-2.png",
+   "bytes": 286838,
+   "sha256": "e048b9b5632ee56066c0b88fcbe4174fcbd51935c1bcc2a460e07269d4193508"
+  },
+  {
+   "id": "r228-out-cli-nia-up.err",
+   "path": "r228/out-cli/nia-up.err",
+   "bytes": 485,
+   "sha256": "25b60a3d84480e9a95952ebfce72e97f0565d18191e5417f078196b6c58e7ed9"
+  },
+  {
+   "id": "r228-out-cli-nia-up.out",
+   "path": "r228/out-cli/nia-up.out",
+   "bytes": 3589,
+   "sha256": "889bc4e0ab13a0e0ab81c86ba7cc57f0be153a71f88eaef8f9d988ae6136a82e"
+  },
+  {
+   "id": "r228-out-cli-todo-doctor0.err",
+   "path": "r228/out-cli/todo-doctor0.err",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-cli-todo-doctor0.out",
+   "path": "r228/out-cli/todo-doctor0.out",
+   "bytes": 1310,
+   "sha256": "d07c2901a63df67b66a1ae73a9d316e952676f050e10ae81a698d7b6dfdb3e93"
+  },
+  {
+   "id": "r228-out-cli-todo-doctor1.err",
+   "path": "r228/out-cli/todo-doctor1.err",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-cli-todo-doctor1.out",
+   "path": "r228/out-cli/todo-doctor1.out",
+   "bytes": 2306,
+   "sha256": "a96c99c07d668b61147efed68c7424b8da8154d42fee6cf83b5f23e98a04ff36"
+  },
+  {
+   "id": "r228-out-cli-todo-doctor2.err",
+   "path": "r228/out-cli/todo-doctor2.err",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-cli-todo-doctor2.out",
+   "path": "r228/out-cli/todo-doctor2.out",
+   "bytes": 1039,
+   "sha256": "58260db4990c809362c130a48f69b54ed50b007cba92e6ef9f2edb772ee01493"
+  },
+  {
+   "id": "r228-out-cli-todo-down1.err",
+   "path": "r228/out-cli/todo-down1.err",
+   "bytes": 14,
+   "sha256": "e52aeb4f479163849e216a8f9e4d42a67db798e6dd1d7f07d896fb6e2457f058"
+  },
+  {
+   "id": "r228-out-cli-todo-down1.out",
+   "path": "r228/out-cli/todo-down1.out",
+   "bytes": 1934,
+   "sha256": "a5b572abead7ce3e2099a95ed21985de00907542d83c50832348dc6d1dac0fc0"
+  },
+  {
+   "id": "r228-out-cli-todo-down2.err",
+   "path": "r228/out-cli/todo-down2.err",
+   "bytes": 14,
+   "sha256": "e52aeb4f479163849e216a8f9e4d42a67db798e6dd1d7f07d896fb6e2457f058"
+  },
+  {
+   "id": "r228-out-cli-todo-down2.out",
+   "path": "r228/out-cli/todo-down2.out",
+   "bytes": 2146,
+   "sha256": "8e2b8bc88e4873c607d99c7523de34917fc474a1ca510aa6a4d71dad4c153d0c"
+  },
+  {
+   "id": "r228-out-cli-todo-human1.out",
+   "path": "r228/out-cli/todo-human1.out",
+   "bytes": 1113,
+   "sha256": "1ddfe042acac326bdc1d01ffbdb0c4d22586a39e6e47559ebaa4f68e33fd9fea"
+  },
+  {
+   "id": "r228-out-cli-todo-human2.out",
+   "path": "r228/out-cli/todo-human2.out",
+   "bytes": 1861,
+   "sha256": "48fe14aa6770d176de891d5e0e12a4809e4285d71e734c08c257e86dc41b155d"
+  },
+  {
+   "id": "r228-out-cli-todo-pid-before-down.txt",
+   "path": "r228/out-cli/todo-pid-before-down.txt",
+   "bytes": 5,
+   "sha256": "d18b59f563df16dd0551c0005fcd999f2af8b831e27a886434239c629a348b1b"
+  },
+  {
+   "id": "r228-out-cli-todo-proc-after-up1.json",
+   "path": "r228/out-cli/todo-proc-after-up1.json",
+   "bytes": 139566,
+   "sha256": "8ef39a38c7b1ab34d5dde628b83b74544a1ef48f3a470c04afcd2283129e3f78"
+  },
+  {
+   "id": "r228-out-cli-todo-start.txt",
+   "path": "r228/out-cli/todo-start.txt",
+   "bytes": 21,
+   "sha256": "4238a42266b75ff5ca2b176f28df7b3e6e063152a6eb67ce5f9383d6f10eb4d4"
+  },
+  {
+   "id": "r228-out-cli-todo-up-attempt1.err",
+   "path": "r228/out-cli/todo-up-attempt1.err",
+   "bytes": 560,
+   "sha256": "4f5e9dfae77279a8c6b496193cda9c234b18e89cfc355911c69826c5ba653440"
+  },
+  {
+   "id": "r228-out-cli-todo-up-attempt1.out",
+   "path": "r228/out-cli/todo-up-attempt1.out",
+   "bytes": 4074,
+   "sha256": "3bfab8224c826cc15b3704c72d5eccca4733e382150f39fe99b9a9c24dda281b"
+  },
+  {
+   "id": "r228-out-cli-todo-up-attempt2.err",
+   "path": "r228/out-cli/todo-up-attempt2.err",
+   "bytes": 479,
+   "sha256": "6a796fc3de207487b065e011507b16f599d9bb59d36704aa6bb6aacb5f1fcf93"
+  },
+  {
+   "id": "r228-out-cli-todo-up-attempt2.out",
+   "path": "r228/out-cli/todo-up-attempt2.out",
+   "bytes": 3546,
+   "sha256": "1e2920ace2bf87043263e68899762a8df14b8204f85d0bedbac5bcd44b9b62d9"
+  },
+  {
+   "id": "r228-out-cli-todo-up-firstscreen-2.png",
+   "path": "r228/out-cli/todo-up-firstscreen-2.png",
+   "bytes": 70894,
+   "sha256": "92f3810f4a6b3cea3f0b499928255b0c92418aab403e61ee6576851bebf990e4"
+  },
+  {
+   "id": "r228-out-cli-todo-up-firstscreen-3.png",
+   "path": "r228/out-cli/todo-up-firstscreen-3.png",
+   "bytes": 54476,
+   "sha256": "05239696f884fbea41b6991f02599bddd554c7fd785e9fe9e55873f879e5a15e"
+  },
+  {
+   "id": "r228-out-cli-todo-up-firstscreen.png",
+   "path": "r228/out-cli/todo-up-firstscreen.png",
+   "bytes": 71934,
+   "sha256": "17579f40736c58de72e012004fd8b42b0bb3d3fc2f537733a7a658fd46579ff5"
+  },
+  {
+   "id": "r228-out-cli-version.txt",
+   "path": "r228/out-cli/version.txt",
+   "bytes": 15,
+   "sha256": "6b811ab2fcbbd683c89189183c09082d8721f28c551a0c9c3af5ca9dcb8d0be2"
+  },
+  {
+   "id": "r228-out-gui-emulator-todo-gui.log",
+   "path": "r228/out-gui/emulator-todo-gui.log",
+   "bytes": 10813,
+   "sha256": "406676b45f5dd8377b00a84ecdb8c4a8a9ce30b5a3ef1069c51f49e4d3c941ec"
+  },
+  {
+   "id": "r228-out-gui-nia-gui-gradle-help.out",
+   "path": "r228/out-gui/nia-gui-gradle-help.out",
+   "bytes": 17463,
+   "sha256": "407eabc349b10c7b6fe356fe0d1ce957ec8d81a20de79d0612fa64ac718d8588"
+  },
+  {
+   "id": "r228-out-gui-nia-gui-gradle-prep.out",
+   "path": "r228/out-gui/nia-gui-gradle-prep.out",
+   "bytes": 1183,
+   "sha256": "206acec94006f73d37d5d5a9ba2596d92dd422ccb2eed2a6003c5b11cda2dcb1"
+  },
+  {
+   "id": "r228-out-gui-nia-gui-gui-app.log",
+   "path": "r228/out-gui/nia-gui-gui-app.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r228-out-gui-todo-gui-gradle-help.out",
+   "path": "r228/out-gui/todo-gui-gradle-help.out",
+   "bytes": 1861,
+   "sha256": "af473580a60a38e4b5e80a0e9f58d37f4069453204de682bb5f1e51214214164"
+  },
+  {
+   "id": "r228-out-gui-todo-gui-gradle-prep.out",
+   "path": "r228/out-gui/todo-gui-gradle-prep.out",
+   "bytes": 1113,
+   "sha256": "1ddfe042acac326bdc1d01ffbdb0c4d22586a39e6e47559ebaa4f68e33fd9fea"
+  },
+  {
+   "id": "r228-out-gui-todo-gui-gui-app.log",
+   "path": "r228/out-gui/todo-gui-gui-app.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r230-analysis-clean-rerun.txt",
+   "path": "r230/analysis-clean-rerun.txt",
+   "bytes": 1915,
+   "sha256": "b2110a7f3224986d82abff603a64fa25336be1976a22b02eeb252bcf1d528e0a"
+  },
+  {
+   "id": "r230-analysis-overlap-batch.txt",
+   "path": "r230/analysis-overlap-batch.txt",
+   "bytes": 2362,
+   "sha256": "846f3db0a1debbd7a76a2afc790e965a7858aa42f16e7c9f11fe6ced45ace5f8"
+  },
+  {
+   "id": "r230-cli-aborted-b-3-events.log",
+   "path": "r230/cli-aborted-b-3/events.log",
+   "bytes": 344,
+   "sha256": "984d2eae56a9083f25774d10033102fe95976fa36ea36c51166fd2677704a8bb"
+  },
+  {
+   "id": "r230-cli-aborted-b-3-first.err",
+   "path": "r230/cli-aborted-b-3/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-aborted-b-3-first.out",
+   "path": "r230/cli-aborted-b-3/first.out",
+   "bytes": 4740,
+   "sha256": "d384530d717e0e6a7ff7d875b2c3fffd0014b2d9b4d0491f5ad2a0c6d8774bd7"
+  },
+  {
+   "id": "r230-cli-aborted-b-3-pre_cancel_tree.txt",
+   "path": "r230/cli-aborted-b-3/pre_cancel_tree.txt",
+   "bytes": 3048,
+   "sha256": "88aa4a0a4036313b1f30ec3241649357a56839d220c7078c70cfefc461e2d9d8"
+  },
+  {
+   "id": "r230-cli-aborted-b-3-samples.tsv",
+   "path": "r230/cli-aborted-b-3/samples.tsv",
+   "bytes": 228083,
+   "sha256": "de0a318129592c348e018b8a1f5382bee1f53580ae77fe249152b1c76b5ec545"
+  },
+  {
+   "id": "r230-cli-out-cancel-b1-events.log",
+   "path": "r230/cli-out-cancel-b1/events.log",
+   "bytes": 371,
+   "sha256": "ae18b1338b2fb6f15c61ebbd7b289f9bea187d68727b8c39d1dae71577642854"
+  },
+  {
+   "id": "r230-cli-out-cancel-b1-first.err",
+   "path": "r230/cli-out-cancel-b1/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-out-cancel-b1-first.out",
+   "path": "r230/cli-out-cancel-b1/first.out",
+   "bytes": 4740,
+   "sha256": "0d0816cd6967f8bc7895bb304558bac4c2f317202bf770285e6aefe5b757d196"
+  },
+  {
+   "id": "r230-cli-out-cancel-b1-pre_cancel_tree.txt",
+   "path": "r230/cli-out-cancel-b1/pre_cancel_tree.txt",
+   "bytes": 2917,
+   "sha256": "9d0f07bc74796f13fc8774d0fcc275b76f49f41af5cef429523d29d48cbf24d1"
+  },
+  {
+   "id": "r230-cli-out-cancel-b1-samples.tsv",
+   "path": "r230/cli-out-cancel-b1/samples.tsv",
+   "bytes": 452156,
+   "sha256": "effb9e7bf659d9584468d84e9a40f1e79c65d625c6879a7d74d104e53624091c"
+  },
+  {
+   "id": "r230-cli-out-cancel-b2-events.log",
+   "path": "r230/cli-out-cancel-b2/events.log",
+   "bytes": 368,
+   "sha256": "59b6dc7d5e5a586d528c1a3412eaafde7fcb029777621e49eda56fb269d4d8e7"
+  },
+  {
+   "id": "r230-cli-out-cancel-b2-first.err",
+   "path": "r230/cli-out-cancel-b2/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-out-cancel-b2-first.out",
+   "path": "r230/cli-out-cancel-b2/first.out",
+   "bytes": 4740,
+   "sha256": "f456f8818fa08473500e1e6f15f041708e464e64fe0caf21513620af08ba682f"
+  },
+  {
+   "id": "r230-cli-out-cancel-b2-pre_cancel_tree.txt",
+   "path": "r230/cli-out-cancel-b2/pre_cancel_tree.txt",
+   "bytes": 2510,
+   "sha256": "58090960bcf6df302d91ed2a809a7697e10dd64eeff6814274f239a93bfa4f10"
+  },
+  {
+   "id": "r230-cli-out-cancel-b2-samples.tsv",
+   "path": "r230/cli-out-cancel-b2/samples.tsv",
+   "bytes": 451827,
+   "sha256": "75256a97276c5dee59f392dc79ea171443c57c15bae196781dbeace6b9a79ad4"
+  },
+  {
+   "id": "r230-cli-out-cancel-b3-events.log",
+   "path": "r230/cli-out-cancel-b3/events.log",
+   "bytes": 371,
+   "sha256": "7cc7f027f0ad589361bfef7767f46d00e4a59345270f0aea8fe3559eaa92de4d"
+  },
+  {
+   "id": "r230-cli-out-cancel-b3-first.err",
+   "path": "r230/cli-out-cancel-b3/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-out-cancel-b3-first.out",
+   "path": "r230/cli-out-cancel-b3/first.out",
+   "bytes": 4740,
+   "sha256": "14e0bd80c8de6d739db5aee4d39b7e3097c224352a82b5eca4515a97d800ce45"
+  },
+  {
+   "id": "r230-cli-out-cancel-b3-pre_cancel_tree.txt",
+   "path": "r230/cli-out-cancel-b3/pre_cancel_tree.txt",
+   "bytes": 2448,
+   "sha256": "f4201a3e0bc7d24d4039bae531de20604b26122a3838a71b9a7a9e19a91d27db"
+  },
+  {
+   "id": "r230-cli-out-cancel-b3-samples.tsv",
+   "path": "r230/cli-out-cancel-b3/samples.tsv",
+   "bytes": 445734,
+   "sha256": "80cc4c1d702bc3bd81c269abe2be697864ab7f423810d61aa8d5f38c7212cb6f"
+  },
+  {
+   "id": "r230-cli-out-cancel-run1-events.log",
+   "path": "r230/cli-out-cancel-run1/events.log",
+   "bytes": 369,
+   "sha256": "ed1a15f427c1e55e110d46e1a86c1a535360538635c4bbb883284a334174c0b4"
+  },
+  {
+   "id": "r230-cli-out-cancel-run1-first.err",
+   "path": "r230/cli-out-cancel-run1/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-out-cancel-run1-first.out",
+   "path": "r230/cli-out-cancel-run1/first.out",
+   "bytes": 4741,
+   "sha256": "4663f3f5835b32c46fd29854954d348af0f38f71a0e7c3e8492ad247a763596e"
+  },
+  {
+   "id": "r230-cli-out-cancel-run1-pre_cancel_tree.txt",
+   "path": "r230/cli-out-cancel-run1/pre_cancel_tree.txt",
+   "bytes": 2432,
+   "sha256": "8483ec983182875df28d3a75b89d10913786524c1692dc3f697043476371198d"
+  },
+  {
+   "id": "r230-cli-out-cancel-run1-samples.tsv",
+   "path": "r230/cli-out-cancel-run1/samples.tsv",
+   "bytes": 200220,
+   "sha256": "3f3042697b62e8c6f49ca90990dbced32e604a3adf1af516e1282140367c6b2b"
+  },
+  {
+   "id": "r230-cli-out-cancel-run2-events.log",
+   "path": "r230/cli-out-cancel-run2/events.log",
+   "bytes": 372,
+   "sha256": "9301886b739f9d9ce3b22028a4a28abfb7a3bb9c74a349d41c86a9de68f15cf4"
+  },
+  {
+   "id": "r230-cli-out-cancel-run2-first.err",
+   "path": "r230/cli-out-cancel-run2/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-out-cancel-run2-first.out",
+   "path": "r230/cli-out-cancel-run2/first.out",
+   "bytes": 4740,
+   "sha256": "9e4dd76ddec10cc5b0378efd1be8a823431f626ff04dd9dce33dd7a9b9a558e4"
+  },
+  {
+   "id": "r230-cli-out-cancel-run2-pre_cancel_tree.txt",
+   "path": "r230/cli-out-cancel-run2/pre_cancel_tree.txt",
+   "bytes": 2481,
+   "sha256": "0b11090d3ccc2852889d3d00a3e648803249e02e455ec93ede0c1eeee4a65cbe"
+  },
+  {
+   "id": "r230-cli-out-cancel-run2-samples.tsv",
+   "path": "r230/cli-out-cancel-run2/samples.tsv",
+   "bytes": 178042,
+   "sha256": "5ffab7a2cb6019d8c8c74d5e3169a2490af27a50df9664a04601b1ec7198dd37"
+  },
+  {
+   "id": "r230-cli-out-cancel-run3-events.log",
+   "path": "r230/cli-out-cancel-run3/events.log",
+   "bytes": 372,
+   "sha256": "44e62a79b84585d127d476c91bf8a10462ec52ac8b674e647310412ac663341e"
+  },
+  {
+   "id": "r230-cli-out-cancel-run3-first.err",
+   "path": "r230/cli-out-cancel-run3/first.err",
+   "bytes": 253,
+   "sha256": "a57e0e17a0603e93356baf19ba783bbdb2d0eba839b587051f5fa9153675279b"
+  },
+  {
+   "id": "r230-cli-out-cancel-run3-first.out",
+   "path": "r230/cli-out-cancel-run3/first.out",
+   "bytes": 4741,
+   "sha256": "3b79d4ce2f6809d8f8c47410f5135e438245246f99819985599c34556ec41e3e"
+  },
+  {
+   "id": "r230-cli-out-cancel-run3-pre_cancel_tree.txt",
+   "path": "r230/cli-out-cancel-run3/pre_cancel_tree.txt",
+   "bytes": 2447,
+   "sha256": "881fb6bc46e5a8648cf8c9b7a558822e96bb0ffe108fe3f21efcb30ffec98e23"
+  },
+  {
+   "id": "r230-cli-out-cancel-run3-samples.tsv",
+   "path": "r230/cli-out-cancel-run3/samples.tsv",
+   "bytes": 210931,
+   "sha256": "0191429f930544df2637f8e41649349b1dc20ad421fdf82a525bf46a743c487e"
+  },
+  {
+   "id": "r230-cli-out-ctrl-b1-build.err",
+   "path": "r230/cli-out-ctrl-b1/build.err",
+   "bytes": 283,
+   "sha256": "8dfe696de23586b61b4d4de0d18240b292f4ee498f1a14f414180ee1f3b55df7"
+  },
+  {
+   "id": "r230-cli-out-ctrl-b1-build.out",
+   "path": "r230/cli-out-ctrl-b1/build.out",
+   "bytes": 4561,
+   "sha256": "b12404faadb51e0e1cacc3f01a7917d30c2bd9622d0379077415c37e775e4b57"
+  },
+  {
+   "id": "r230-cli-out-ctrl-b1-events.log",
+   "path": "r230/cli-out-ctrl-b1/events.log",
+   "bytes": 248,
+   "sha256": "9f4d850c1127f28ce51a7e9693d87478323b8ffd8c0dde699b12bf910d75c5ba"
+  },
+  {
+   "id": "r230-cli-out-ctrl-b1-samples.tsv",
+   "path": "r230/cli-out-ctrl-b1/samples.tsv",
+   "bytes": 1317521,
+   "sha256": "f88416e562d1fa92c9b81bda5d0ef11cf94970d9ede73da3b20b038d550dab00"
+  },
+  {
+   "id": "r230-cli-out-ctrl-run1-build.err",
+   "path": "r230/cli-out-ctrl-run1/build.err",
+   "bytes": 283,
+   "sha256": "d0f1524a5f9a72a93f11cdab8dfe118897dfd3c70d6e90a70a740fa0695604bf"
+  },
+  {
+   "id": "r230-cli-out-ctrl-run1-build.out",
+   "path": "r230/cli-out-ctrl-run1/build.out",
+   "bytes": 4562,
+   "sha256": "e75aa0614188f9deaa06b33a95484a4f3b0e0791202ef118aed43b3fd05b91f3"
+  },
+  {
+   "id": "r230-cli-out-ctrl-run1-events.log",
+   "path": "r230/cli-out-ctrl-run1/events.log",
+   "bytes": 251,
+   "sha256": "68eb8681701b3793baee91e9c6db13f8b746f05c8100dcf397d6a1df0c5ae3ac"
+  },
+  {
+   "id": "r230-cli-out-ctrl-run1-samples.tsv",
+   "path": "r230/cli-out-ctrl-run1/samples.tsv",
+   "bytes": 765872,
+   "sha256": "65f0f1aec0d57bb23d26e0639da43c7ba0951c235526a3b36df782f7c2fbe8bf"
+  },
+  {
+   "id": "r230-gui-out-analysis-cancel-run.txt",
+   "path": "r230/gui-out/analysis-cancel-run.txt",
+   "bytes": 2120,
+   "sha256": "b193f236aa67819ac18763e5e2b732a04eee730a92329fe6b3596d896aaf1ec3"
+  },
+  {
+   "id": "r230-gui-out-analysis-control-run.txt",
+   "path": "r230/gui-out/analysis-control-run.txt",
+   "bytes": 305,
+   "sha256": "c9d45e68cd84d6b1e3889a7cbebe4c1ee205ba10666328c1f6f60d8e5c45cdd5"
+  },
+  {
+   "id": "r230-gui-out-run-samples.tsv",
+   "path": "r230/gui-out/run-samples.tsv",
+   "bytes": 1881585,
+   "sha256": "37f6777b6cb93b64322aa7d7c95499a6824ecebfc1009620623f2dc41a5d8bfc"
+  },
+  {
+   "id": "r230-gui-out-sampler.log",
+   "path": "r230/gui-out/sampler.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "r230-gui-sample2.py",
+   "path": "r230/gui-sample2.py",
+   "bytes": 1633,
+   "sha256": "3215fd013ee6137f2b0a1da5fb7fad8df6512b92dc02f3e6f4baf1dab27d0209"
+  },
+  {
+   "id": "r230-gui-vo-appr-2-plan-button.png",
+   "path": "r230/gui-vo/appr-2-plan-button.png",
+   "bytes": 642671,
+   "sha256": "650101632962f079d56b3ef1d5d501e0b64f750a9bb423a91ce8814ce40bb0bb"
+  },
+  {
+   "id": "r230-gui-vo-appr-3-after-plan.png",
+   "path": "r230/gui-vo/appr-3-after-plan.png",
+   "bytes": 699458,
+   "sha256": "60ecd1949fe3d521734ac6f21c5ae573677b83f4d848723b03be6ed0e8e6726a"
+  },
+  {
+   "id": "r230-gui-vo-cap.sh",
+   "path": "r230/gui-vo/cap.sh",
+   "bytes": 418,
+   "sha256": "ebb00c7f117a950d7a805c60a23109f577afa6901166c95406f45208dfbd553b"
+  },
+  {
+   "id": "r230-gui-vo-fail-1-after-run-press.png",
+   "path": "r230/gui-vo/fail-1-after-run-press.png",
+   "bytes": 647584,
+   "sha256": "c45eebb61d02a86447f530e3153726780fdf1398ab89b8e519d96f19901d80e3"
+  },
+  {
+   "id": "r230-gui-vo-fail-2-vo-next1.png",
+   "path": "r230/gui-vo/fail-2-vo-next1.png",
+   "bytes": 637729,
+   "sha256": "b565dce1d08e687144c4550f6b57b0a27007ee17614eb93c78795a2f366dd830"
+  },
+  {
+   "id": "r230-gui-vo-fail-3-vo-next21.png",
+   "path": "r230/gui-vo/fail-3-vo-next21.png",
+   "bytes": 638331,
+   "sha256": "b642cd26d5afe5a2289fc1b25b1ec10ef834aaa0959546b7eb1d78980a079fc3"
+  },
+  {
+   "id": "r230-gui-vo-fail-4-vo-next22.png",
+   "path": "r230/gui-vo/fail-4-vo-next22.png",
+   "bytes": 638331,
+   "sha256": "b642cd26d5afe5a2289fc1b25b1ec10ef834aaa0959546b7eb1d78980a079fc3"
+  },
+  {
+   "id": "r230-gui-vo-fail-5-vo-next24.png",
+   "path": "r230/gui-vo/fail-5-vo-next24.png",
+   "bytes": 638331,
+   "sha256": "b642cd26d5afe5a2289fc1b25b1ec10ef834aaa0959546b7eb1d78980a079fc3"
+  },
+  {
+   "id": "r230-gui-vo-fail-6-vo-next25.png",
+   "path": "r230/gui-vo/fail-6-vo-next25.png",
+   "bytes": 638331,
+   "sha256": "b642cd26d5afe5a2289fc1b25b1ec10ef834aaa0959546b7eb1d78980a079fc3"
+  },
+  {
+   "id": "r230-gui-vo-fail-7-vo-prev.png",
+   "path": "r230/gui-vo/fail-7-vo-prev.png",
+   "bytes": 651043,
+   "sha256": "fdd545c9586d2edb1db8533e38e2ce23a76d40b671505e4a47414feb36dc480d"
+  },
+  {
+   "id": "r230-gui-vo-g6-focus-after-7tabs.png",
+   "path": "r230/gui-vo/g6-focus-after-7tabs.png",
+   "bytes": 637550,
+   "sha256": "4420697c77dac25723c4fc2529baa859950c23fd5035b9d2817e657ac7046416"
+  },
+  {
+   "id": "r230-gui-vo-manual-1-after-approve.png",
+   "path": "r230/gui-vo/manual-1-after-approve.png",
+   "bytes": 642671,
+   "sha256": "650101632962f079d56b3ef1d5d501e0b64f750a9bb423a91ce8814ce40bb0bb"
+  },
+  {
+   "id": "r230-gui-vo-quitdlg-1-open.png",
+   "path": "r230/gui-vo/quitdlg-1-open.png",
+   "bytes": 694374,
+   "sha256": "852a44171225509f17fc8dc3fb3eb5642995506a84efed1a894855ef341e7e4f"
+  },
+  {
+   "id": "r230-gui-vo-quitdlg-2-tab1.png",
+   "path": "r230/gui-vo/quitdlg-2-tab1.png",
+   "bytes": 642458,
+   "sha256": "47cfc53bb9bd3ec7713b8e702381ff922c0c561d6b73b21bbb7da0114b695f3a"
+  },
+  {
+   "id": "r230-gui-vo-quitdlg-3-tab2.png",
+   "path": "r230/gui-vo/quitdlg-3-tab2.png",
+   "bytes": 642654,
+   "sha256": "bb8f591fc8f1b8d74b5ffeb4380f16bea3b7047cd93b3f850e102147423c6ecf"
+  },
+  {
+   "id": "receipts-collector-analyze2.py",
+   "path": "receipts/collector-analyze2.py",
+   "bytes": 2921,
+   "sha256": "0f020c07207cca66f5afff0d45285569df2b80bc04982d95ac050cf82753d93b"
+  },
+  {
+   "id": "receipts-collector-cli_trial.py",
+   "path": "receipts/collector-cli_trial.py",
+   "bytes": 3890,
+   "sha256": "a5500ca0eb36b1fbf75fcab5cf9ed6a2296ea846d2ae94832f8f31852842ac4f"
+  },
+  {
+   "id": "receipts-collector-ctrl_trial.py",
+   "path": "receipts/collector-ctrl_trial.py",
+   "bytes": 1234,
+   "sha256": "73bdf3431aabedb295a87853c33a01159167c7b8bfb5ce53cb33b04f234ac7ca"
+  },
+  {
+   "id": "receipts-collector-sample.py",
+   "path": "receipts/collector-sample.py",
+   "bytes": 1606,
+   "sha256": "37034610a382239461eedfd20056d5b814f9da1664bf08d071cfe64f06d19cad"
+  },
+  {
+   "id": "receipts-run-environment.sh",
+   "path": "receipts/run-environment.sh",
+   "bytes": 610,
+   "sha256": "21c707366732e1cbc8812884778ad5a06ff1ec2b9c02b77f79b9c782207e4ae5"
+  },
+  {
+   "id": "receipts-run-gui.sh",
+   "path": "receipts/run-gui.sh",
+   "bytes": 696,
+   "sha256": "b2e38c93a8d3875f12a1fba0b09450598db8399d1cd9971c0556c908ee7a6355"
+  },
+  {
+   "id": "source-ci",
+   "path": "receipts/source-ci.json",
+   "bytes": 9876,
+   "sha256": "a595c799a46fe2cecf144da1d28d661febb681c168312a03dfe882de19eef36d"
+  }
+ ]
+}
