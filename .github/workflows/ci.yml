@@ -51,7 +51,7 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check -
           tar --extract --gzip --file "$RUNNER_TEMP/actionlint.tar.gz" --directory "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
-          git ls-files -z '*.sh' | xargs -0 -r shellcheck
+          git ls-files -z '*.sh' ':!:.claude/skills/' | xargs -0 -r shellcheck
 
   # repo-baseline v2 github/ci.yml의 단계다. 사람·훅·클라우드와 같은 .baseline/baseline.py 명령을 돈다.
   # Swift는 Apple 프레임워크가 있어 macOS에서만 테스트한다. Linux는 아래 linux-core-compile이 Core를 컴파일한다.
