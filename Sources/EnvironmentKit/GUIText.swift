@@ -1,4 +1,5 @@
 import Core
+import Foundation
 
 /// Presentation only. CLI/JSON values and tool diagnostics keep their original meaning.
 public enum GUIText {
@@ -14,6 +15,17 @@ public enum GUIText {
          "requested": "요청함", "absent": "없음", "present": "있음", "required": "필요",
          "not-required": "필요 없음", "unavailable": "사용할 수 없음",
          "started": "시작됨", "unobserved": "아직 확인하지 않음"][value] ?? value
+    }
+
+    /// What a sighted user reads next to a result headline, once the keyboard focus has moved on.
+    public static let manualPreparationGuidance = "아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요."
+
+    /// One spoken announcement: the headline, then the sentences shown under it. Empty parts are dropped.
+    public static func spoken(_ headline: String, _ details: [String?] = []) -> String {
+        ([headline] + details).compactMap { part in
+            guard let text = part?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text.hasSuffix(".") || text.hasSuffix("!") || text.hasSuffix("?") ? text : text + "."
+        }.joined(separator: " ")
     }
 
     public static func operation(_ kind: WorkflowKind) -> String {

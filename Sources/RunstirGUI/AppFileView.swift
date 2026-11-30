@@ -160,7 +160,8 @@ struct AppFileView: View {
             default: nextFocus = .recheck
             }
             stateFocused = true
-            announce("앱 파일 작업: \(GUIText.state(output.operation.state)), 설치 \(GUIText.state(output.operation.installation)), 실행 요청 \(GUIText.state(output.operation.launch))")
+            announceAfterFocus(GUIText.spoken("앱 파일 작업: \(GUIText.state(output.operation.state)), 설치 \(GUIText.state(output.operation.installation)), 실행 요청 \(GUIText.state(output.operation.launch))",
+                [output.operation.error, output.operation.nextAction]))
         }
     }
 }

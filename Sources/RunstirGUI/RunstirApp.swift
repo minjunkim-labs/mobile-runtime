@@ -197,6 +197,20 @@ func outcomeLabel(_ state: String) -> String {
     AccessibilityNotification.Announcement(text).post()
 }
 
+@MainActor private var pendingAnnouncement = 0
+
+/// A keyboard focus move speaks its own caption and cuts off an announcement made in the same moment,
+/// so a result that also moves focus is announced once that caption is done. A newer one replaces it.
+@MainActor func announceAfterFocus(_ text: String) {
+    pendingAnnouncement += 1
+    let generation = pendingAnnouncement
+    Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(700))
+        guard generation == pendingAnnouncement else { return }
+        announce(text)
+    }
+}
+
 struct InspectionView: View {
     private enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, plan, approve, preparedDependencies }
     private enum Region: Hashable { case inspection, preparation, workflow }
@@ -301,7 +315,7 @@ struct InspectionView: View {
                     Text("환경 준비: \(GUIText.state(preparation.operation.state))").help("종료 코드: \(preparation.exitCode)").font(.headline)
                         .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .preparation)
                     if preparation.operation.state == "waiting-manual" {
-                        Text("아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요.")
+                        Text(GUIText.manualPreparationGuidance)
                     }
                     if let plan = preparation.plan {
                         Text("승인 대상 plan-id: \(plan.id)").font(.caption)
@@ -483,15 +497,15 @@ struct InspectionView: View {
                 }
                 nextFocus = field(for: inspection.selection.requiredInput + (inspection.targets?.requiredInput ?? [])) ?? .recheck
                 resultFocus = .inspection
-                announce(inspectionSummary(inspection))
+                announceAfterFocus(inspectionSummary(inspection))
             } catch is CancellationError {
                 self.error = nil
                 nextFocus = .recheck
-                announce("환경 확인 취소됨. 변경하지 않았습니다.")
+                announceAfterFocus("환경 확인 취소됨. 변경하지 않았습니다.")
             } catch {
                 self.error = error.localizedDescription
                 nextFocus = .recheck
-                announce("환경 확인 실패: \(error.localizedDescription)")
+                announceAfterFocus("환경 확인 실패: \(error.localizedDescription)")
             }
         }
     }
@@ -520,12 +534,16 @@ struct InspectionView: View {
         let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
-            error = "실행할 기기를 선택하세요."
+            let message = "실행할 기기를 선택하세요."
+            error = message
             focus = .device
+            announceAfterFocus(message)
             return
         }
         if usesPort, !port.isEmpty, Int(port).map({ (1...65535).contains($0) }) != true {
-            error = "포트는 1부터 65535까지의 정수로 입력하세요."
+            let message = "포트는 1부터 65535까지의 정수로 입력하세요."
+            error = message
+            announce(message)
             return
         }
         error = nil
@@ -566,7 +584,8 @@ struct InspectionView: View {
             default: nextFocus = .recheck
             }
             resultFocus = .workflow
-            announce("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))")
+            announceAfterFocus(GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
+                [output.up?.failure?.message ?? output.down?.failure?.message, output.operation.nextAction]))
         }
     }
 
@@ -601,7 +620,9 @@ struct InspectionView: View {
             default: nextFocus = .recheck
             }
             resultFocus = .preparation
-            announce("환경 준비: \(GUIText.state(output.operation.state))")
+            announceAfterFocus(GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
+                [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
+                 output.operation.error, output.operation.nextAction]))
         }
     }
 }

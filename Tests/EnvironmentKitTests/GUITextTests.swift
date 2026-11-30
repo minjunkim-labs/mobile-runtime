@@ -12,4 +12,12 @@ struct GUITextTests {
         #expect(GUIText.appRunning("future-state: " + detail) == "future-state: " + detail)
         #expect(GUIText.appRunning("stopped") == "종료됨")
     }
+
+    @Test("a spoken result keeps the failure sentence and the manual-step guidance after the headline")
+    func spokenResult() {
+        #expect(GUIText.spoken("환경 준비: 직접 준비가 필요합니다", [GUIText.manualPreparationGuidance, nil, "  ", "Xcode를 설치하세요"])
+            == "환경 준비: 직접 준비가 필요합니다. 아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요. Xcode를 설치하세요.")
+        #expect(GUIText.spoken("실행: 실패", ["실행할 기기를 선택하세요."]) == "실행: 실패. 실행할 기기를 선택하세요.")
+        #expect(GUIText.spoken("환경 확인 취소됨") == "환경 확인 취소됨.")
+    }
 }
