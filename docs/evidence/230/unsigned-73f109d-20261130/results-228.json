@@ -1707,7 +1707,7 @@
    "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
    "evidenceClass": "actual",
    "expected": "통제한 실패 뒤 down과 다음 up이 active-run, claim, reservation을 남기지 않고 같은 AVD를 다른 프로젝트가 쓸 수 있다.",
-   "observed": "이름을 읽지 못하는 -no-window Emulator(HOME을 분리해 제품이 콘솔 인증을 읽지 못하게 함)를 켠 상태에서 Todo up을 한 번 실행했다. up은 약 30초 뒤 alpha.19와 같은 메시지로 실패했다(launcher가 AVD 준비 전에 종료, 이름을 읽지 못한 Emulator 안내). 제품이 띄운 launcher는 2초 보이다 사라졌고, 먼저 켠 Emulator는 실패 뒤 5.5분 동안 살아 있었다(자식 netsimd가 표본 310개 모두에 보이고 마지막에 adb 기기로 남음). 이 관측으로 #430의 \"약 17초 뒤 종료\"는 재현되지 않았다. 이 요구의 나머지(실패 직후 down, 다음 up과 다른 프로젝트의 같은 AVD 사용)는 이번 후보에서 실행하지 않았다. 표본 필터가 Emulator 본체 이름을 놓쳐 생존은 자식 행과 마지막 ps로 보정해 확인했다.",
+   "observed": "이름을 읽지 못하는 -no-window Emulator(HOME을 분리해 제품이 콘솔 인증을 읽지 못하게 함)를 켠 상태에서 Todo up을 한 번 실행했다. up은 약 30초 뒤 alpha.19와 같은 메시지로 실패했다(launcher가 AVD 준비 전에 종료, 이름을 읽지 못한 Emulator 안내). 제품이 띄운 launcher는 2초 보이다 사라졌고, 먼저 켠 Emulator는 실패 뒤 표본 끝까지 약 4.9분(296초) 살아 있었고 그 뒤 ps로도 확인했다(자식 netsimd가 표본 310개 모두에 보이고 마지막에 adb 기기로 남음). 이 관측으로 #430의 \"약 17초 뒤 종료\"는 재현되지 않았다. 이 요구의 나머지(실패 직후 down, 다음 up과 다른 프로젝트의 같은 AVD 사용)는 이번 후보에서 실행하지 않았다. 표본 필터가 Emulator 본체 이름을 놓쳐 생존은 자식 행과 마지막 ps로 보정해 확인했다.",
    "observedAt": "2026-11-30T14:02:21Z",
    "executor": "claude-alpha20-local",
    "result": "inconclusive",

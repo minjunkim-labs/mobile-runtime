@@ -9,8 +9,8 @@
   {
    "id": "bundle-composer",
    "path": "receipts/compose-bundle.py",
-   "bytes": 37902,
-   "sha256": "97fdea56c8424a112f5c96bd7b8189c8afc22a507be1fd36f9517ee54a5a074c"
+   "bytes": 38466,
+   "sha256": "251e8f1489152f20bdec60eaa258df212874149c61a7684d48381c53ac1f81f0"
   },
   {
    "id": "candidate",
@@ -51,20 +51,20 @@
   {
    "id": "observation-notes",
    "path": "notes/OBSERVATION-NOTES.txt",
-   "bytes": 28606,
-   "sha256": "d6e39bc08b4122f3290c88cde5f2205661919a5a450445177942fb51374f833a"
+   "bytes": 29148,
+   "sha256": "411b643dcc2884eae7a52638f206b0bf7123c272894dc1938ea5e5616916b3ec"
   },
   {
    "id": "origin-index-228",
    "path": "ORIGIN-INDEX-228.json",
    "bytes": 2945,
-   "sha256": "65365d3d2f985c069f0248d1f562dc8d6915a7f2d4f138d180731670508405cc"
+   "sha256": "6846e3f98afb3aa3d7cbe7794e2b9a5c0848a8c1724e48da4c6eeff1462c1e6f"
   },
   {
    "id": "origin-index-230",
    "path": "ORIGIN-INDEX-230.json",
    "bytes": 2887,
-   "sha256": "963f6360a444ad79aa41b0b6f3aacd9278d81055c5fe8800bfbcb95a03923ce0"
+   "sha256": "671cde832c79f792e9392d1687a8871f081929a903150d2c0fbcbb3b2cf9f000"
   },
   {
    "id": "owned-resources",
