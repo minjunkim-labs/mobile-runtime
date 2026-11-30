@@ -543,7 +543,7 @@ struct InspectionView: View {
         if usesPort, !port.isEmpty, Int(port).map({ (1...65535).contains($0) }) != true {
             let message = "포트는 1부터 65535까지의 정수로 입력하세요."
             error = message
-            announce(message)
+            announceAfterFocus(message)
             return
         }
         error = nil
@@ -585,7 +585,8 @@ struct InspectionView: View {
             }
             resultFocus = .workflow
             announceAfterFocus(GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
-                [output.up?.failure?.message ?? output.down?.failure?.message, output.operation.nextAction]))
+                [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \($0)" },
+                 output.operation.nextAction]))
         }
     }
 
