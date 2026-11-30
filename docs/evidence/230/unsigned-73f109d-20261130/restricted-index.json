@@ -1,0 +1,232 @@
+{
+ "schemaVersion": 1,
+ "storage": {
+  "id": "runstir230-alpha20-evidence-20261130",
+  "custodian": "minjunkim-dev",
+  "access": "local-owner-managed"
+ },
+ "files": [
+  {
+   "id": "bundle-composer",
+   "path": "receipts/compose-bundle.py",
+   "bytes": 37902,
+   "sha256": "97fdea56c8424a112f5c96bd7b8189c8afc22a507be1fd36f9517ee54a5a074c"
+  },
+  {
+   "id": "candidate",
+   "path": "candidate/CANDIDATE.json",
+   "bytes": 808,
+   "sha256": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3"
+  },
+  {
+   "id": "candidate-record",
+   "path": "notes/CANDIDATE-RECORD.md",
+   "bytes": 2313,
+   "sha256": "bb641d7d5a60cc40a51edad85d7983014482cf811ef81d628a8710bf31393206"
+  },
+  {
+   "id": "cli",
+   "path": "candidate/runstir-0.1.0-alpha.20-macos-arm64.tar.gz",
+   "bytes": 4877369,
+   "sha256": "053699f4ae9e55d7fbb1f192d8fc55bc665d4bcaaa5e71bf1415fa995f477688"
+  },
+  {
+   "id": "gui",
+   "path": "candidate/Runstir-0.1.0-alpha.20-macos-arm64.dmg",
+   "bytes": 5115418,
+   "sha256": "2d8f83f14bfee0f5df9efed6e03ff6e3e23c47394ea8511608bc61b1d501ac7b"
+  },
+  {
+   "id": "homebrew",
+   "path": "candidate/runstir-candidate.rb",
+   "bytes": 740,
+   "sha256": "1af79a7ee3c883d9cecf2108f346daad0be85b2715288f5561c24a5ef0a59e2d"
+  },
+  {
+   "id": "input-set",
+   "path": "receipts/input-set.json",
+   "bytes": 1014,
+   "sha256": "04d74c8b68da1006e8537ae47e1bc61623e7e5f04bd43229739a1a677d12d754"
+  },
+  {
+   "id": "observation-notes",
+   "path": "notes/OBSERVATION-NOTES.txt",
+   "bytes": 28606,
+   "sha256": "d6e39bc08b4122f3290c88cde5f2205661919a5a450445177942fb51374f833a"
+  },
+  {
+   "id": "origin-index-228",
+   "path": "ORIGIN-INDEX-228.json",
+   "bytes": 2945,
+   "sha256": "65365d3d2f985c069f0248d1f562dc8d6915a7f2d4f138d180731670508405cc"
+  },
+  {
+   "id": "origin-index-230",
+   "path": "ORIGIN-INDEX-230.json",
+   "bytes": 2887,
+   "sha256": "963f6360a444ad79aa41b0b6f3aacd9278d81055c5fe8800bfbcb95a03923ce0"
+  },
+  {
+   "id": "owned-resources",
+   "path": "notes/OWNED-RESOURCES.txt",
+   "bytes": 3148,
+   "sha256": "ca8a4df024d941067b05b7776969f2976319d63e980511f43d0ccca344d12f7e"
+  },
+  {
+   "id": "package-check",
+   "path": "receipts/verify-candidate-rerun.log",
+   "bytes": 619,
+   "sha256": "2d09d2d94af2a2f3fa36d53773c10744f8eb31bc12d29321e37ee833a3c71437"
+  },
+  {
+   "id": "r228-r13-analysis-430.txt",
+   "path": "r228/r13/analysis-430.txt",
+   "bytes": 702,
+   "sha256": "ca1e90a035ac0bcbaf4620f99dec37788a2a0442f6c4b0cb3795187b6aa88c90"
+  },
+  {
+   "id": "r228-r13-samples.tsv",
+   "path": "r228/r13/samples.tsv",
+   "bytes": 67362,
+   "sha256": "eb4d2f911aa3396676e709744334180954fb60b7fa3f5836a0a52e2a957e7d32"
+  },
+  {
+   "id": "r228-r13-up.err",
+   "path": "r228/r13/up.err",
+   "bytes": 478,
+   "sha256": "b0cb1f006456caee5ef022e922406507249c5adea47cc95a6ffe02180354e2f2"
+  },
+  {
+   "id": "r228-r13-up.out",
+   "path": "r228/r13/up.out",
+   "bytes": 4085,
+   "sha256": "742a35cd0ebe747a90ee1aa42bb22d2db290ee6e62f1fd0444120c220b9a5229"
+  },
+  {
+   "id": "r230-ac10-ac5-cancel-samples.tsv",
+   "path": "r230/ac10/ac5-cancel-samples.tsv",
+   "bytes": 331502,
+   "sha256": "25793667d113a62434e650947bab3c09ea19b3822e684161a628fdff5c11454a"
+  },
+  {
+   "id": "r230-ac10-ac5-control-samples.tsv",
+   "path": "r230/ac10/ac5-control-samples.tsv",
+   "bytes": 279226,
+   "sha256": "cb466b03bbec32d98d86c4d61799c98d0f79bae81e783be6fc20aeb4b01b7e61"
+  },
+  {
+   "id": "r230-ac10-analysis-ac5-cancel.txt",
+   "path": "r230/ac10/analysis-ac5-cancel.txt",
+   "bytes": 835,
+   "sha256": "aea4d48bc546ab95e86dc594600ed92bbab695b9d66857f96366533da8b6d825"
+  },
+  {
+   "id": "r230-ac10-analysis-ac5-control.txt",
+   "path": "r230/ac10/analysis-ac5-control.txt",
+   "bytes": 319,
+   "sha256": "4f88c0c04b8ee4c2daae16904d1036ea74959788ebab98eb390e694335287bdd"
+  },
+  {
+   "id": "r230-ac10-r6-samples.tsv",
+   "path": "r230/ac10/r6-samples.tsv",
+   "bytes": 336352,
+   "sha256": "9084eb32fc7ff2b4ac04eb69df45685121f356466c5d30dc519272b49f67a5b6"
+  },
+  {
+   "id": "r230-ac10-r7-attempt1-void-samples.tsv",
+   "path": "r230/ac10/r7-attempt1-void-samples.tsv",
+   "bytes": 248455,
+   "sha256": "badbfc145698dfcf5d7dc5aa540d85cf6e6fc30ae20e248e44eaf5d265660130"
+  },
+  {
+   "id": "r230-ac10-r7b-samples.tsv",
+   "path": "r230/ac10/r7b-samples.tsv",
+   "bytes": 114823,
+   "sha256": "02021bb0fe98ca9b85adb983ff6e9ad1dd0a3d77c76e74be3963d70b987c0479"
+  },
+  {
+   "id": "r230-gui-vo-android-a.png",
+   "path": "r230/gui-vo/android-a.png",
+   "bytes": 414118,
+   "sha256": "0604e3a6b023914d56996ca53176e3bb8989ecf9494c7e98fbf4f4a9c5f35afd"
+  },
+  {
+   "id": "r230-gui-vo-android-b-first-completes.png",
+   "path": "r230/gui-vo/android-b-first-completes.png",
+   "bytes": 1083646,
+   "sha256": "db15b34e7a6959bb5081cd5e371badfcdb544f925d0bc35cead043f728587ed8"
+  },
+  {
+   "id": "r230-gui-vo-android-b-manual-wait.png",
+   "path": "r230/gui-vo/android-b-manual-wait.png",
+   "bytes": 664839,
+   "sha256": "320d2b4378e940301472af34c7f805bce983ac239b67815d5bb27648f8f89fad"
+  },
+  {
+   "id": "r230-gui-vo-ios-a-attempt1.png",
+   "path": "r230/gui-vo/ios-a-attempt1.png",
+   "bytes": 445273,
+   "sha256": "c1730bd7ecc88523701d5346145a46ae546f26708c6f3ac3ba1e15dae52988a5"
+  },
+  {
+   "id": "r230-gui-vo-ios-a-repeat2.png",
+   "path": "r230/gui-vo/ios-a-repeat2.png",
+   "bytes": 414134,
+   "sha256": "9f30b29940cdb442ce4e87e538c577ea6a8652d21ddc51577a92be6413191573"
+  },
+  {
+   "id": "r230-gui-vo-ios-a-repeat3.png",
+   "path": "r230/gui-vo/ios-a-repeat3.png",
+   "bytes": 414134,
+   "sha256": "9f30b29940cdb442ce4e87e538c577ea6a8652d21ddc51577a92be6413191573"
+  },
+  {
+   "id": "r230-gui-vo-ios-b-attempt1.png",
+   "path": "r230/gui-vo/ios-b-attempt1.png",
+   "bytes": 954268,
+   "sha256": "afaaf3f649f259d4b005a32ce0e3749a4e118fe7939856a767af84972b5c8347"
+  },
+  {
+   "id": "r230-gui-vo-quit-dialog-open.png",
+   "path": "r230/gui-vo/quit-dialog-open.png",
+   "bytes": 899962,
+   "sha256": "0162d5032a33145a90b4e6ba5f86f3ecd15a1702ab9831f8b1532c651b09663a"
+  },
+  {
+   "id": "r230-gui-vo-quit-dialog-tab-order.png",
+   "path": "r230/gui-vo/quit-dialog-tab-order.png",
+   "bytes": 411200,
+   "sha256": "ae0d89cdcfb45afca50c8c804bb86860976b2344dc66e6103fa453a32ec31d71"
+  },
+  {
+   "id": "receipts-collector-r13-sampler.py",
+   "path": "receipts/collector-r13-sampler.py",
+   "bytes": 1002,
+   "sha256": "cb5a236de0583331cd003b1e84616aff63e956d7404ee95b1b77309ac505bad1"
+  },
+  {
+   "id": "receipts-collector-sample.py",
+   "path": "receipts/collector-sample.py",
+   "bytes": 1606,
+   "sha256": "37034610a382239461eedfd20056d5b814f9da1664bf08d071cfe64f06d19cad"
+  },
+  {
+   "id": "receipts-run-gui.sh",
+   "path": "receipts/run-gui.sh",
+   "bytes": 1031,
+   "sha256": "75cb1181d8462155cb8c509e315c7fece5c6740c2bacd98b6f2d3fd2d4d7ddfd"
+  },
+  {
+   "id": "requirements-table",
+   "path": "notes/REQUIREMENTS.md",
+   "bytes": 5287,
+   "sha256": "1b2a3a2a2fdf17d4a2ea20ee175bbe818e864bfb6cc7dff35b33edc5d3f9f19b"
+  },
+  {
+   "id": "source-ci",
+   "path": "receipts/source-ci.json",
+   "bytes": 9876,
+   "sha256": "089457bf41af3458988e82ce934401a82c4f1753b6f460700cbe9dd7d673ccec"
+  }
+ ]
+}

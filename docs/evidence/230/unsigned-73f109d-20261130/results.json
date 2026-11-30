@@ -1,0 +1,2330 @@
+{
+ "schemaVersion": 1,
+ "requirements": [
+  {
+   "id": "AC01-required-matrix",
+   "gate": "AC01",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC02-required-matrix",
+   "gate": "AC02",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC03-required-matrix",
+   "gate": "AC03",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC04-required-matrix",
+   "gate": "AC04",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC06-required-matrix",
+   "gate": "AC06",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC07-required-matrix",
+   "gate": "AC07",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC08-required-matrix",
+   "gate": "AC08",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC09-required-matrix",
+   "gate": "AC09",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC10-required-matrix",
+   "gate": "AC10",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC11-required-matrix",
+   "gate": "AC11",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC12-required-matrix",
+   "gate": "AC12",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC13-required-matrix",
+   "gate": "AC13",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC14-required-matrix",
+   "gate": "AC14",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC15-required-matrix",
+   "gate": "AC15",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC16-required-matrix",
+   "gate": "AC16",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC17-required-matrix",
+   "gate": "AC17",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC18-required-matrix",
+   "gate": "AC18",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC19-required-matrix",
+   "gate": "AC19",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC05-rn-ios-minimal-CLI",
+   "gate": "AC05",
+   "tupleID": "rn-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-rn-ios-minimal-GUI",
+   "gate": "AC05",
+   "tupleID": "rn-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-rn-ios-oss-CLI",
+   "gate": "AC05",
+   "tupleID": "rn-ios",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-rn-ios-oss-GUI",
+   "gate": "AC05",
+   "tupleID": "rn-ios",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-rn-android-minimal-CLI",
+   "gate": "AC05",
+   "tupleID": "rn-android",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-rn-android-minimal-GUI",
+   "gate": "AC05",
+   "tupleID": "rn-android",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-rn-android-oss-CLI",
+   "gate": "AC05",
+   "tupleID": "rn-android",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-rn-android-oss-GUI",
+   "gate": "AC05",
+   "tupleID": "rn-android",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-flutter-ios-minimal-CLI",
+   "gate": "AC05",
+   "tupleID": "flutter-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-flutter-ios-minimal-GUI",
+   "gate": "AC05",
+   "tupleID": "flutter-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-flutter-ios-oss-CLI",
+   "gate": "AC05",
+   "tupleID": "flutter-ios",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-flutter-ios-oss-GUI",
+   "gate": "AC05",
+   "tupleID": "flutter-ios",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-flutter-android-minimal-CLI",
+   "gate": "AC05",
+   "tupleID": "flutter-android",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-flutter-android-minimal-GUI",
+   "gate": "AC05",
+   "tupleID": "flutter-android",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-flutter-android-oss-CLI",
+   "gate": "AC05",
+   "tupleID": "flutter-android",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-flutter-android-oss-GUI",
+   "gate": "AC05",
+   "tupleID": "flutter-android",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-native-ios-minimal-CLI",
+   "gate": "AC05",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-native-ios-minimal-GUI",
+   "gate": "AC05",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-native-ios-oss-CLI",
+   "gate": "AC05",
+   "tupleID": "native-ios",
+   "sampleID": "netnewswire",
+   "sampleSHA": "aea7795bcc0698ced6f28eba53da886eb6217e64",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-native-ios-oss-GUI",
+   "gate": "AC05",
+   "tupleID": "native-ios",
+   "sampleID": "netnewswire",
+   "sampleSHA": "aea7795bcc0698ced6f28eba53da886eb6217e64",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-native-android-minimal-CLI",
+   "gate": "AC05",
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-native-android-minimal-GUI",
+   "gate": "AC05",
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC05-native-android-oss-CLI",
+   "gate": "AC05",
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC05-native-android-oss-GUI",
+   "gate": "AC05",
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC15-candidate-input-linkage",
+   "gate": "AC15",
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC12-AdHoc-deferred",
+   "gate": "AC12",
+   "tupleID": "package-and-inputs",
+   "sampleID": "physical-AdHoc",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC02-native-android-preparation-todo-actual",
+   "gate": "AC02",
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC02-native-android-preparation-nia-actual",
+   "gate": "AC02",
+   "tupleID": "native-android-preparation",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC03-native-android-preparation-todo-actual",
+   "gate": "AC03",
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC03-native-android-preparation-nia-actual",
+   "gate": "AC03",
+   "tupleID": "native-android-preparation",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC04-native-android-todo-native-android-actual",
+   "gate": "AC04",
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC04-native-android-nia-native-android-actual",
+   "gate": "AC04",
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC06-native-android-preparation-todo-actual",
+   "gate": "AC06",
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared"
+  },
+  {
+   "id": "AC10-full-quit-native-ios",
+   "gate": "AC10",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC10-cancel-ctrl-c-native-ios",
+   "gate": "AC10",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "CLI"
+  },
+  {
+   "id": "AC11-voiceover-native-ios",
+   "gate": "AC11",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC10-individual-cancel-native-ios",
+   "gate": "AC10",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC10-window-close-native-ios",
+   "gate": "AC10",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC10-failure-recheck-native-ios",
+   "gate": "AC10",
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI"
+  },
+  {
+   "id": "AC11-voiceover-native-android",
+   "gate": "AC11",
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI"
+  }
+ ],
+ "attempts": [
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC01-required-matrix-alpha20-01",
+   "requirementID": "AC01-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC02-required-matrix-alpha20-01",
+   "requirementID": "AC02-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC03-required-matrix-alpha20-01",
+   "requirementID": "AC03-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC04-required-matrix-alpha20-01",
+   "requirementID": "AC04-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC06-required-matrix-alpha20-01",
+   "requirementID": "AC06-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC07-required-matrix-alpha20-01",
+   "requirementID": "AC07-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC08-required-matrix-alpha20-01",
+   "requirementID": "AC08-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC09-required-matrix-alpha20-01",
+   "requirementID": "AC09-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC10-required-matrix-alpha20-01",
+   "requirementID": "AC10-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC11-required-matrix-alpha20-01",
+   "requirementID": "AC11-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC12-required-matrix-alpha20-01",
+   "requirementID": "AC12-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC13-required-matrix-alpha20-01",
+   "requirementID": "AC13-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC14-required-matrix-alpha20-01",
+   "requirementID": "AC14-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC15-required-matrix-alpha20-01",
+   "requirementID": "AC15-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC16-required-matrix-alpha20-01",
+   "requirementID": "AC16-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC17-required-matrix-alpha20-01",
+   "requirementID": "AC17-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC18-required-matrix-alpha20-01",
+   "requirementID": "AC18-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC19-required-matrix-alpha20-01",
+   "requirementID": "AC19-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "CLI",
+   "id": "AC05-rn-ios-minimal-CLI-alpha20-01",
+   "requirementID": "AC05-rn-ios-minimal-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "GUI",
+   "id": "AC05-rn-ios-minimal-GUI-alpha20-01",
+   "requirementID": "AC05-rn-ios-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-ios",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "CLI",
+   "id": "AC05-rn-ios-oss-CLI-alpha20-01",
+   "requirementID": "AC05-rn-ios-oss-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-ios",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "GUI",
+   "id": "AC05-rn-ios-oss-GUI-alpha20-01",
+   "requirementID": "AC05-rn-ios-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-android",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "CLI",
+   "id": "AC05-rn-android-minimal-CLI-alpha20-01",
+   "requirementID": "AC05-rn-android-minimal-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-android",
+   "sampleID": "minimal",
+   "sampleSHA": "b62e3a4d5e7cfc05d7d948a5a4e30f0cc6a82bb4",
+   "frontend": "GUI",
+   "id": "AC05-rn-android-minimal-GUI-alpha20-01",
+   "requirementID": "AC05-rn-android-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-android",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "CLI",
+   "id": "AC05-rn-android-oss-CLI-alpha20-01",
+   "requirementID": "AC05-rn-android-oss-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "rn-android",
+   "sampleID": "mattermost",
+   "sampleSHA": "c2fe3beda22befd2178dce431793c09111ed903e",
+   "frontend": "GUI",
+   "id": "AC05-rn-android-oss-GUI-alpha20-01",
+   "requirementID": "AC05-rn-android-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "CLI",
+   "id": "AC05-flutter-ios-minimal-CLI-alpha20-01",
+   "requirementID": "AC05-flutter-ios-minimal-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-ios",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "GUI",
+   "id": "AC05-flutter-ios-minimal-GUI-alpha20-01",
+   "requirementID": "AC05-flutter-ios-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-ios",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "CLI",
+   "id": "AC05-flutter-ios-oss-CLI-alpha20-01",
+   "requirementID": "AC05-flutter-ios-oss-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-ios",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "GUI",
+   "id": "AC05-flutter-ios-oss-GUI-alpha20-01",
+   "requirementID": "AC05-flutter-ios-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-android",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "CLI",
+   "id": "AC05-flutter-android-minimal-CLI-alpha20-01",
+   "requirementID": "AC05-flutter-android-minimal-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-android",
+   "sampleID": "minimal",
+   "sampleSHA": "66732bc18ed28d9eed71336b4a2b018e09ad20b9",
+   "frontend": "GUI",
+   "id": "AC05-flutter-android-minimal-GUI-alpha20-01",
+   "requirementID": "AC05-flutter-android-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-android",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "CLI",
+   "id": "AC05-flutter-android-oss-CLI-alpha20-01",
+   "requirementID": "AC05-flutter-android-oss-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "flutter-android",
+   "sampleID": "localsend",
+   "sampleSHA": "61145cf100522363e9658af97137097551c64832",
+   "frontend": "GUI",
+   "id": "AC05-flutter-android-oss-GUI-alpha20-01",
+   "requirementID": "AC05-flutter-android-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "CLI",
+   "id": "AC05-native-ios-minimal-CLI-alpha20-01",
+   "requirementID": "AC05-native-ios-minimal-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC05-native-ios-minimal-GUI-alpha20-01",
+   "requirementID": "AC05-native-ios-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "netnewswire",
+   "sampleSHA": "aea7795bcc0698ced6f28eba53da886eb6217e64",
+   "frontend": "CLI",
+   "id": "AC05-native-ios-oss-CLI-alpha20-01",
+   "requirementID": "AC05-native-ios-oss-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "netnewswire",
+   "sampleSHA": "aea7795bcc0698ced6f28eba53da886eb6217e64",
+   "frontend": "GUI",
+   "id": "AC05-native-ios-oss-GUI-alpha20-01",
+   "requirementID": "AC05-native-ios-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "CLI",
+   "id": "AC05-native-android-minimal-CLI-alpha20-01",
+   "requirementID": "AC05-native-android-minimal-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI",
+   "id": "AC05-native-android-minimal-GUI-alpha20-01",
+   "requirementID": "AC05-native-android-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "CLI",
+   "id": "AC05-native-android-oss-CLI-alpha20-01",
+   "requirementID": "AC05-native-android-oss-CLI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "GUI",
+   "id": "AC05-native-android-oss-GUI-alpha20-01",
+   "requirementID": "AC05-native-android-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC15-candidate-input-linkage-alpha20-01",
+   "requirementID": "AC15-candidate-input-linkage",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "physical-AdHoc",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC12-AdHoc-deferred-alpha20-01",
+   "requirementID": "AC12-AdHoc-deferred",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared",
+   "id": "AC02-native-android-preparation-todo-actual-alpha20-01",
+   "requirementID": "AC02-native-android-preparation-todo-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android-preparation",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "shared",
+   "id": "AC02-native-android-preparation-nia-actual-alpha20-01",
+   "requirementID": "AC02-native-android-preparation-nia-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared",
+   "id": "AC03-native-android-preparation-todo-actual-alpha20-01",
+   "requirementID": "AC03-native-android-preparation-todo-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android-preparation",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "shared",
+   "id": "AC03-native-android-preparation-nia-actual-alpha20-01",
+   "requirementID": "AC03-native-android-preparation-nia-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared",
+   "id": "AC04-native-android-todo-native-android-actual-alpha20-01",
+   "requirementID": "AC04-native-android-todo-native-android-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "shared",
+   "id": "AC04-native-android-nia-native-android-actual-alpha20-01",
+   "requirementID": "AC04-native-android-nia-native-android-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared",
+   "id": "AC06-native-android-preparation-todo-actual-alpha20-01",
+   "requirementID": "AC06-native-android-preparation-todo-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI",
+   "id": "AC05-native-android-minimal-GUI-alpha20-02",
+   "requirementID": "AC05-native-android-minimal-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "같은 tuple의 별도 fresh clone에서 환경 확인, 준비 승인, build가 앱을 설치하지 않음, 실행, 올바른 첫 화면, 종료와 기존 자원 보존을 확인한다.",
+   "observed": "후보 GUI(새 프로세스)에서 새 clone과 빈 Gradle home으로 열었다. 처음 환경 확인은 Gradle 8.11.1이 로컬 wrapper 캐시에 없어 기기·모듈·변형 칸이 비활성이었고, 준비 계획 확인과 승인 뒤 \"직접 준비가 필요합니다\"에서 멈췄다. 행의 Gradle home으로 gradlew --version과 help를 직접 실행한 뒤 환경 다시 확인을 누르자 모듈 :app, 변형 debug가 채워지고 기기 목록에 먼저 켠 AVD가 나타났다. :app:assembleDebug 빌드가 완료됐고 빌드 전후 앱 lastUpdateTime이 같고 PID가 없어 build는 앱을 설치하지 않았다. 실행 완료(PID 3897, 설치 시각 갱신). 종료는 android.app stopped, android.claim stopped를 보고했고 먼저 켠 Emulator는 보존했다. 종료 클릭 뒤 14초 동안 1초 간격 14번 조회에서 PID가 없었다. 먼저 켠 Emulator는 수집기가 -no-window로 켠 것이며 제품 cold boot 증거가 아니다. 이 행은 alpha.19 AVD와 clone 입력을 재사용했고 후보 해시가 다름을 기록한다.",
+   "observedAt": "2026-11-30T13:46:59Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record"
+   ],
+   "unverified": [
+    "화면 이미지는 보존하지 않았고 관측 노트만 있음",
+    "소유 Emulator cold boot(먼저 켠 Emulator 사용)",
+    "원본·기존 자원 보존 비교",
+    "AVD와 설치된 앱은 alpha.19 입력을 재사용"
+   ],
+   "supersedes": "AC05-native-android-minimal-GUI-alpha20-01"
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "nia",
+   "sampleSHA": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+   "frontend": "GUI",
+   "id": "AC05-native-android-oss-GUI-alpha20-02",
+   "requirementID": "AC05-native-android-oss-GUI",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "같은 tuple의 별도 fresh clone에서 환경 확인, 준비 승인, build가 앱을 설치하지 않음, 실행, 올바른 첫 화면, 종료와 기존 자원 보존을 확인한다.",
+   "observed": "후보 GUI(새 프로세스)에서 NIA 새 clone(a49ed253)과 빈 Gradle home으로 열었다. 처음 환경 확인은 Gradle 9.7.1 부재로 같은 비활성 상태였고 같은 준비·수동 단계 뒤 모듈 목록에서 :app, 변형 목록에서 demoDebug를 골랐다. :app:assembleDemoDebug 빌드가 완료됐고 빌드 전후 앱 lastUpdateTime이 같고 PID가 없어 build는 앱을 설치하지 않았다. 실행 완료(PID 4221). 종료는 android.app stopped, android.claim stopped를 보고했고 먼저 켠 Emulator는 보존했다. 종료 클릭 뒤 25초 동안 1초 간격 25번 조회에서 PID가 없었다(alpha.19에서 본 PID 재출현은 이 구간에서 보이지 않음). 먼저 켠 Emulator는 제품 cold boot 증거가 아니다.",
+   "observedAt": "2026-11-30T13:59:39Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record"
+   ],
+   "unverified": [
+    "화면 이미지는 보존하지 않았고 관측 노트만 있음",
+    "소유 Emulator cold boot(먼저 켠 Emulator 사용)",
+    "원본·기존 자원 보존 비교",
+    "AVD와 설치된 앱은 alpha.19 입력을 재사용"
+   ],
+   "supersedes": "AC05-native-android-oss-GUI-alpha20-01"
+  },
+  {
+   "tupleID": "native-android-preparation",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "shared",
+   "id": "AC03-native-android-preparation-todo-actual-alpha20-02",
+   "requirementID": "AC03-native-android-preparation-todo-actual",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "통제한 실패 뒤 down과 다음 up이 active-run, claim, reservation을 남기지 않고 같은 AVD를 다른 프로젝트가 쓸 수 있다.",
+   "observed": "이름을 읽지 못하는 -no-window Emulator(HOME을 분리해 제품이 콘솔 인증을 읽지 못하게 함)를 켠 상태에서 Todo up을 한 번 실행했다. up은 약 30초 뒤 alpha.19와 같은 메시지로 실패했다(launcher가 AVD 준비 전에 종료, 이름을 읽지 못한 Emulator 안내). 제품이 띄운 launcher는 2초 보이다 사라졌고, 먼저 켠 Emulator는 실패 뒤 5.5분 동안 살아 있었다(자식 netsimd가 표본 310개 모두에 보이고 마지막에 adb 기기로 남음). 이 관측으로 #430의 \"약 17초 뒤 종료\"는 재현되지 않았다. 이 요구의 나머지(실패 직후 down, 다음 up과 다른 프로젝트의 같은 AVD 사용)는 이번 후보에서 실행하지 않았다. 표본 필터가 Emulator 본체 이름을 놓쳐 생존은 자식 행과 마지막 ps로 보정해 확인했다.",
+   "observedAt": "2026-11-30T14:02:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "inconclusive",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r228-r13-analysis-430.txt",
+    "r228-r13-samples.tsv",
+    "r228-r13-up.err",
+    "r228-r13-up.out"
+   ],
+   "unverified": [
+    "실패 직후 down",
+    "다음 up과 다른 프로젝트의 같은 AVD 사용",
+    "reservation 기록 직접 확인",
+    "alpha.19 수집기와 같은 Emulator 기동 방식인지 확인 못 함"
+   ],
+   "supersedes": "AC03-native-android-preparation-todo-actual-alpha20-01"
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-full-quit-native-ios-alpha20-01",
+   "requirementID": "AC10-full-quit-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "CLI",
+   "id": "AC10-cancel-ctrl-c-native-ios-alpha20-01",
+   "requirementID": "AC10-cancel-ctrl-c-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC11-voiceover-native-ios-alpha20-01",
+   "requirementID": "AC11-voiceover-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-individual-cancel-native-ios-alpha20-01",
+   "requirementID": "AC10-individual-cancel-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-window-close-native-ios-alpha20-01",
+   "requirementID": "AC10-window-close-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-failure-recheck-native-ios-alpha20-01",
+   "requirementID": "AC10-failure-recheck-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI",
+   "id": "AC11-voiceover-native-android-alpha20-01",
+   "requirementID": "AC11-voiceover-native-android",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "고정한 새 후보와 입력에 해당 요구의 관측 증거를 연결한다.",
+   "observed": "새 alpha.20의 이 실제 게이트는 아직 검증하지 않았다. 이전 후보(alpha.19 이하)와 개발 검증 결과를 승계하지 않는다.",
+   "observedAt": "2026-11-30T05:36:21Z",
+   "executor": "claude-alpha20-local",
+   "result": "unverified",
+   "evidence": [
+    "candidate",
+    "package-check",
+    "source-ci"
+   ],
+   "unverified": [
+    "새 후보 실제 게이트 미검증"
+   ],
+   "supersedes": null
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-full-quit-native-ios-alpha20-02",
+   "requirementID": "AC10-full-quit-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "독립 build가 있는 네이티브 iOS에서 앱 전체 종료의 \"작업 계속\"은 작업을 유지하고 \"모두 취소 후 종료\"는 소유 도구를 남기지 않으며, 완료한 앱은 보존한다. 취소 없는 대조 build의 ibtoold와 비교한다. 소유자 결정 A(2026-11-29, 이슈 #382)에 따라 ibtoold는 소유 후손으로 세지 않는다.",
+   "observed": "Release, Food Truck All 두 창(새 복사본 ft7, ft8)과 완료한 앱 1개(Food-Truck PID 39023)로 실행했다. build 두 개가 actool 단계일 때 Cmd+Q가 \"2개 작업이 진행 중입니다\"를 열어 진행 중 build 두 개만 나열했고(완료한 앱은 나열 안 함) \"작업 계속\"이 두 작업을 유지했다. 다시 Cmd+Q 뒤 \"모두 취소 후 종료\"에서 취소 직전 마지막 표본에 xcodebuild 2, SWBBuildService 2, actool 2가 실제로 돌았고 다음 표본(+0.6초)부터 소유 xcodebuild, SWBBuildService, actool이 0이며 +205.8초까지 355개 표본에서 다시 나타나지 않았다. 완료한 앱은 종료 뒤에도 실행 중이었다. load1은 종료 +1초 10.2, +20초 13.8, +60초 9.1, +120초 8.6이다. ibtoold는 소유 후손으로 세지 않았다(소유자 결정 A): 취소 실행의 4개가 종료 뒤 117에서 131초, 취소 없는 대조 build(1회, 약 30초)의 3개가 마지막 build 도구 뒤 108에서 118초 더 살아 같은 모양이다(취소 실행이 약 10초 길지만 build가 두 개이고 부하가 달라 판별하지 못함). 호스트 load1은 시작 때 약 4에서 17 사이였고 다른 앱의 부하가 섞였다(alpha.19의 조용한 호스트 약 2보다 높음).",
+   "observedAt": "2026-11-30T13:21:45Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-ac10-ac5-cancel-samples.tsv",
+    "r230-ac10-ac5-control-samples.tsv",
+    "r230-ac10-analysis-ac5-cancel.txt",
+    "r230-ac10-analysis-ac5-control.txt",
+    "r230-ac10-r6-samples.tsv",
+    "r230-ac10-r7-attempt1-void-samples.tsv",
+    "r230-ac10-r7b-samples.tsv"
+   ],
+   "unverified": [
+    "취소 없는 대조 build는 1회, 취소 실행도 1회",
+    "호스트 부하가 alpha.19보다 높음",
+    "ibtoold 잔류가 취소 때문인지는 판별 못 함"
+   ],
+   "supersedes": "AC10-full-quit-native-ios-alpha20-01"
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-individual-cancel-native-ios-alpha20-02",
+   "requirementID": "AC10-individual-cancel-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "개별 작업 취소는 그 창의 작업만 취소하고 다른 창 작업과 완료한 앱은 유지하며 새 단계를 시작하지 않는다.",
+   "observed": "Release, Food Truck All 두 창(ft1, ft2)에서 build를 동시에 돌리고 완료한 앱 1개(PID 39023)가 있는 상태로 ft1 창의 \"작업 취소\"만 눌렀다. 취소 뒤 첫 표본(0.6초 안)에서 ft1의 xcodebuild, actool, swift-frontend가 모두 사라지고 창이 \"빌드: 취소됨\"을 보였으며 새 단계(실행, 설치)는 나타나지 않았다. ft2의 build는 취소 뒤에도 약 4.7초 더 돌아 \"빌드: 완료\"로 끝났다. 완료한 앱은 같은 시작 시각으로 유지됐다. ibtoold는 소유 후손으로 세지 않았다. 한계: ft2 build가 취소 약 5초 뒤 끝나 \"취소 뒤 계속 도는 시간\"이 짧다. 두 창은 같은 위치에 겹쳐 열려 Cmd+기호 전환으로 조작했다. 호스트 load1은 시작 때 약 4에서 17 사이였고 다른 앱의 부하가 섞였다(alpha.19의 조용한 호스트 약 2보다 높음).",
+   "observedAt": "2026-11-30T13:07:22Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-ac10-ac5-cancel-samples.tsv",
+    "r230-ac10-ac5-control-samples.tsv",
+    "r230-ac10-analysis-ac5-cancel.txt",
+    "r230-ac10-analysis-ac5-control.txt",
+    "r230-ac10-r6-samples.tsv",
+    "r230-ac10-r7-attempt1-void-samples.tsv",
+    "r230-ac10-r7b-samples.tsv"
+   ],
+   "unverified": [
+    "ft2 build가 취소 5초 뒤 끝남",
+    "취소 클릭 시각은 도구 호출 시각이라 약 1초 오차",
+    "1회 관측"
+   ],
+   "supersedes": "AC10-individual-cancel-native-ios-alpha20-01"
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-window-close-native-ios-alpha20-02",
+   "requirementID": "AC10-window-close-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "진행 중인 창을 닫으면 \"취소 후 닫기\"가 작업만 취소하고 창을 닫으며 완료한 앱은 중단하지 않는다.",
+   "observed": "첫 시도(ft5, ft6 두 창 build 뒤 ft6 창을 닫으려 함)에서 창 전환을 찾는 사이 두 build가 모두 끝나 창 닫기 시점을 놓쳤다. 이 시도의 결과는 쓰지 않고 표본만 보존한다.",
+   "observedAt": "2026-11-30T13:09:55Z",
+   "executor": "claude-alpha20-local",
+   "result": "inconclusive",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-ac10-ac5-cancel-samples.tsv",
+    "r230-ac10-ac5-control-samples.tsv",
+    "r230-ac10-analysis-ac5-cancel.txt",
+    "r230-ac10-analysis-ac5-control.txt",
+    "r230-ac10-r6-samples.tsv",
+    "r230-ac10-r7-attempt1-void-samples.tsv",
+    "r230-ac10-r7b-samples.tsv"
+   ],
+   "unverified": [
+    "창 닫기 시점을 놓침"
+   ],
+   "supersedes": "AC10-window-close-native-ios-alpha20-01"
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-window-close-native-ios-alpha20-03",
+   "requirementID": "AC10-window-close-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "진행 중인 창을 닫으면 \"취소 후 닫기\"가 작업만 취소하고 창을 닫으며 완료한 앱은 중단하지 않는다.",
+   "observed": "새 복사본 ft10 한 창(Release, Food Truck All)에서 build 시작 약 9초 뒤 창의 닫기 버튼을 눌렀다. 대화상자 문구: \"이 창에서 작업이 진행 중입니다. 현재 상태: build: running. 작업 계속은 창과 작업을 그대로 둡니다. 취소 후 닫기는 새 단계를 막고 실행 중인 도구가 반환된 뒤 창을 닫습니다. 완료한 설치, 실행한 모바일 앱과 기기는 창을 닫아도 종료하지 않습니다. 프로젝트 앱은 프로젝트 창의 종료(down)로만 종료합니다.\" \"취소 후 닫기\"를 누르자 마지막 소유 표본 뒤 0.6초에 xcodebuild, SWBBuildService, actool, swift-frontend가 모두 사라져 25초 이상 0이었고 창이 닫혔다. 완료한 앱(PID 39023)과 GUI 프로세스와 다른 창은 유지됐다. 호스트 load1은 시작 때 약 4에서 17 사이였고 다른 앱의 부하가 섞였다(alpha.19의 조용한 호스트 약 2보다 높음).",
+   "observedAt": "2026-11-30T13:12:13Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-ac10-ac5-cancel-samples.tsv",
+    "r230-ac10-ac5-control-samples.tsv",
+    "r230-ac10-analysis-ac5-cancel.txt",
+    "r230-ac10-analysis-ac5-control.txt",
+    "r230-ac10-r6-samples.tsv",
+    "r230-ac10-r7-attempt1-void-samples.tsv",
+    "r230-ac10-r7b-samples.tsv"
+   ],
+   "unverified": [
+    "진행 중 창 하나일 때만 관측",
+    "새 단계를 막는지는 build 단계 하나에서만 봄",
+    "1회 관측"
+   ],
+   "supersedes": "AC10-window-close-native-ios-alpha20-02"
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC10-failure-recheck-native-ios-alpha20-02",
+   "requirementID": "AC10-failure-recheck-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "실패 뒤 재확인과 재시도에서 상태와 포커스가 복구되고 선택값이 유지된다.",
+   "observed": "실제 build 실패로 확인했다(기기 미선택 같은 입력 검증 실패는 AC11에서 따로 관측). ft11(Order.swift에 의도적 컴파일 오류 1줄)에서 Debug build가 \"빌드: 실패\"와 컴파일 오류 문구(String을 Int에 대입)를 빨간 문구로 보였다. 환경 다시 확인을 누르자 기기, Scheme, 빌드 구성 선택이 유지되고 포커스 링이 기기 팝업으로 옮겨졌으며 실패 문구는 다음 작업 전까지 남았다. 오류 줄을 되돌린 뒤 기기와 Scheme을 다시 고르지 않고 build를 다시 눌러 \"빌드: 완료\"가 됐다. 사실 기록: 환경 다시 확인 뒤에도 환경 확인 줄에 \"실행 기기 선택이 필요합니다\"가 남았다(기기는 선택돼 있었고 이 줄의 의미는 확인하지 못함, 결함으로 단정하지 않음).",
+   "observedAt": "2026-11-30T13:20:00Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record"
+   ],
+   "unverified": [
+    "포커스는 화면의 포커스 링 기준이며 VoiceOver 낭독으로 확인하지 않음",
+    "프로세스 표본은 이 단계에서 수집하지 않음",
+    "1회 관측"
+   ],
+   "supersedes": "AC10-failure-recheck-native-ios-alpha20-01"
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC10-required-matrix-alpha20-02",
+   "requirementID": "AC10-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "개별 취소, 창 닫기, 앱 전체 종료, 실패 뒤 재확인에서 다른 작업 지속, 새 단계 없음, 기존·완료 자원 보존.",
+   "observed": "이 후보에서 네이티브 iOS(Food Truck) GUI로 개별 작업 취소, 창 닫기의 취소 후 닫기, 앱 전체 종료(작업 계속, 모두 취소 후 종료), 실패 뒤 재확인을 각각 관측했고 모두 기대대로 끝났다. 세부는 AC10-individual-cancel-native-ios, AC10-window-close-native-ios, AC10-full-quit-native-ios, AC10-failure-recheck-native-ios에 있다. 창 닫기는 첫 시도를 놓쳐 inconclusive 이력을 남기고 두 번째 시도로 판정했다. CLI Ctrl+C(AC10-cancel-ctrl-c-native-ios)는 이번 후보에서 실행하지 않아 unverified다.",
+   "observedAt": "2026-11-30T13:21:46Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-ac10-ac5-cancel-samples.tsv",
+    "r230-ac10-ac5-control-samples.tsv",
+    "r230-ac10-analysis-ac5-cancel.txt",
+    "r230-ac10-analysis-ac5-control.txt",
+    "r230-ac10-r6-samples.tsv",
+    "r230-ac10-r7-attempt1-void-samples.tsv",
+    "r230-ac10-r7b-samples.tsv"
+   ],
+   "unverified": [
+    "각 시나리오 1회 관측",
+    "Android·RN 프로젝트의 AC10 미관측",
+    "CLI Ctrl+C는 이 후보에서 미실행",
+    "호스트 부하가 alpha.19보다 높음"
+   ],
+   "supersedes": "AC10-required-matrix-alpha20-01"
+  },
+  {
+   "tupleID": "native-ios",
+   "sampleID": "food-truck",
+   "sampleSHA": "3954a769e99f3cc53297d94f2b960ceb2665b3d6",
+   "frontend": "GUI",
+   "id": "AC11-voiceover-native-ios-alpha20-02",
+   "requirementID": "AC11-voiceover-native-ios",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "키보드로 기본 흐름을 끝내고, 선택 승인 수동 대기 실패 안내가 VoiceOver로 이름 역할 상태 결과를 접근 가능하게 제공하며 필수 접근성 결함이 없다.",
+   "observed": "낭독 캡션 기준, 키보드만 사용했다. 결함 1 확인: 기기를 고르지 않고 실행을 누르면 빨간 \"실행할 기기를 선택하세요.\"가 뜨고 포커스가 기기 팝업으로 옮겨졌으며 캡션은 먼저 \"기기를 선택하세요, pop up button\"(포커스)을 보이고 약 2.5에서 4초 뒤 \"실행할 기기를 선택하세요.\"(오류 문장)를 보였다. 서로 다른 GUI 프로세스 두 개에서 3회 모두 같은 순서였다(alpha.19에서는 오류 문장이 낭독되지 않음). 결함 2 확인: 기기와 Scheme을 고르고 준비 계획 확인, 승인 뒤 \"직접 준비가 필요합니다\" 화면에서 캡션이 \"준비 계획 확인, button\"(포커스) 뒤에 \"환경 준비: 직접 준비가 필요합니다. 아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요. Preserve completed resources. Finish manual steps, inspect again, and…\"를 보였다(캡션 창이 안내 끝을 잘라 끝까지 읽혔는지는 확인 못 함). 1회 관측. #429 참고: 승인 화면은 64자 plan-id를 한 덩어리로 표시했고(음성이 글자 단위인지는 소리를 듣지 않아 모름), Cmd+Q 대화상자는 열린 직후 \"모두 취소 후 종료, button\"이 포커스 캡션이고 이어 \"1개 작업이 진행 중입니다. Runstir — … — started: running — Inspect preparation platforms 작업 계속은…\"을 읽었다. Tab은 \"작업 계속, 기본, button\" 다음 \"모두 취소 후 종료, button\" 순서였다. 작업 목록에 raw 문구가 그대로 들어간다. 이 관측들은 결함 판정이 아니다.",
+   "observedAt": "2026-11-30T12:51:15Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-gui-vo-android-a.png",
+    "r230-gui-vo-android-b-first-completes.png",
+    "r230-gui-vo-android-b-manual-wait.png",
+    "r230-gui-vo-ios-a-attempt1.png",
+    "r230-gui-vo-ios-a-repeat2.png",
+    "r230-gui-vo-ios-a-repeat3.png",
+    "r230-gui-vo-ios-b-attempt1.png",
+    "r230-gui-vo-quit-dialog-open.png",
+    "r230-gui-vo-quit-dialog-tab-order.png"
+   ],
+   "unverified": [
+    "소리는 듣지 않음(캡션 기준)",
+    "수동 대기 화면은 1회 관측",
+    "캡션 창이 긴 문구 끝을 잘라 끝까지 낭독됐는지 미확인",
+    "포커스가 VO 켜질 때 다른 앱으로 옮겨진 시도는 무효로 보존"
+   ],
+   "supersedes": "AC11-voiceover-native-ios-alpha20-01"
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI",
+   "id": "AC11-voiceover-native-android-alpha20-02",
+   "requirementID": "AC11-voiceover-native-android",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "키보드로 기본 흐름을 끝내고, 선택 승인 수동 대기 실패 안내가 VoiceOver로 이름 역할 상태 결과를 접근 가능하게 제공하며 필수 접근성 결함이 없다.",
+   "observed": "Android 창(Todo 복사본)에서 기기를 고르지 않고 실행을 누르자 같은 순서(포커스 캡션 뒤 약 2.5초에 \"실행할 기기를 선택하세요.\")로 낭독됐다. 수동 대기는 Gradle 캐시가 있는 입력으로는 승인 뒤 \"환경 준비: 완료\"로 끝나 \"직접 준비가 필요합니다\" 조건에 도달하지 못했다. 완료 상태 낭독만 관측했다. 이 시도는 inconclusive로 보존한다.",
+   "observedAt": "2026-11-30T12:56:43Z",
+   "executor": "claude-alpha20-local",
+   "result": "inconclusive",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-gui-vo-android-a.png",
+    "r230-gui-vo-android-b-first-completes.png",
+    "r230-gui-vo-android-b-manual-wait.png",
+    "r230-gui-vo-ios-a-attempt1.png",
+    "r230-gui-vo-ios-a-repeat2.png",
+    "r230-gui-vo-ios-a-repeat3.png",
+    "r230-gui-vo-ios-b-attempt1.png",
+    "r230-gui-vo-quit-dialog-open.png",
+    "r230-gui-vo-quit-dialog-tab-order.png"
+   ],
+   "unverified": [
+    "Android 수동 대기 상태 미도달",
+    "RN 프로젝트 입력 없음"
+   ],
+   "supersedes": "AC11-voiceover-native-android-alpha20-01"
+  },
+  {
+   "tupleID": "native-android",
+   "sampleID": "todo",
+   "sampleSHA": "ee66e1526b84c026615df032c705842b7d2a521f",
+   "frontend": "GUI",
+   "id": "AC11-voiceover-native-android-alpha20-03",
+   "requirementID": "AC11-voiceover-native-android",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "키보드로 기본 흐름을 끝내고, 선택 승인 수동 대기 실패 안내가 VoiceOver로 이름 역할 상태 결과를 접근 가능하게 제공하며 필수 접근성 결함이 없다.",
+   "observed": "빈 Gradle home으로 Android 창을 열어 Gradle 8.11.1 부재 상태를 만들었다. 준비 계획 확인과 승인 뒤 \"환경 준비: 직접 준비가 필요합니다. 아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요.\"가 포커스 캡션(\"준비 계획 확인, button\") 뒤에 낭독됐고 포커스는 \"준비 계획 확인\"이었다(캡션 창이 안내 끝을 잘라 끝까지 읽혔는지는 확인 못 함). 기기 미선택 실행 오류는 앞선 시도에서 낭독됨을 관측했다. 각 1회 관측이다.",
+   "observedAt": "2026-11-30T13:00:26Z",
+   "executor": "claude-alpha20-local",
+   "result": "pass",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-gui-vo-android-a.png",
+    "r230-gui-vo-android-b-first-completes.png",
+    "r230-gui-vo-android-b-manual-wait.png",
+    "r230-gui-vo-ios-a-attempt1.png",
+    "r230-gui-vo-ios-a-repeat2.png",
+    "r230-gui-vo-ios-a-repeat3.png",
+    "r230-gui-vo-ios-b-attempt1.png",
+    "r230-gui-vo-quit-dialog-open.png",
+    "r230-gui-vo-quit-dialog-tab-order.png"
+   ],
+   "unverified": [
+    "소리는 듣지 않음(캡션 기준)",
+    "1회 관측",
+    "RN 프로젝트 입력 없음"
+   ],
+   "supersedes": "AC11-voiceover-native-android-alpha20-02"
+  },
+  {
+   "tupleID": "package-and-inputs",
+   "sampleID": "candidate",
+   "sampleSHA": "73f109d0605476743a69da1249b37a5c835ebb1a",
+   "frontend": "shared",
+   "id": "AC11-required-matrix-alpha20-02",
+   "requirementID": "AC11-required-matrix",
+   "candidateID": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3",
+   "evidenceClass": "actual",
+   "expected": "키보드로 기본 흐름을 끝내고, 선택 승인 수동 대기 실패 안내가 VoiceOver로 이름 역할 상태 결과를 접근 가능하게 제공하며 필수 접근성 결함이 없다.",
+   "observed": "결함 1(실패 문장)과 결함 2(수동 대기 안내)는 iOS와 Android 창에서 낭독 캡션 기준으로 해소된 것을 관측했다. 그러나 React Native 프로젝트 창은 입력이 없어 확인하지 못했고, 소리는 듣지 않았으며, 캡션 창이 긴 안내 끝을 잘라 끝까지 낭독됐는지 확인하지 못했다. 세부는 AC11-voiceover-native-ios와 AC11-voiceover-native-android에 있다.",
+   "observedAt": "2026-11-30T13:00:26Z",
+   "executor": "claude-alpha20-local",
+   "result": "inconclusive",
+   "evidence": [
+    "candidate",
+    "cli",
+    "input-set",
+    "observation-notes",
+    "owned-resources",
+    "requirements-table",
+    "candidate-record",
+    "r230-gui-vo-android-a.png",
+    "r230-gui-vo-android-b-first-completes.png",
+    "r230-gui-vo-android-b-manual-wait.png",
+    "r230-gui-vo-ios-a-attempt1.png",
+    "r230-gui-vo-ios-a-repeat2.png",
+    "r230-gui-vo-ios-a-repeat3.png",
+    "r230-gui-vo-ios-b-attempt1.png",
+    "r230-gui-vo-quit-dialog-open.png",
+    "r230-gui-vo-quit-dialog-tab-order.png"
+   ],
+   "unverified": [
+    "React Native 프로젝트 창 미확인",
+    "소리 청취 없음",
+    "캡션이 긴 문구 끝을 잘라 끝까지 낭독됐는지 미확인"
+   ],
+   "supersedes": "AC11-required-matrix-alpha20-01"
+  }
+ ]
+}
