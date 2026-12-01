@@ -1,0 +1,124 @@
+{
+ "schemaVersion": 1,
+ "storage": {
+  "id": "runstir228-alpha20-evidence-20261130",
+  "custodian": "minjunkim-dev",
+  "access": "local-owner-managed"
+ },
+ "files": [
+  {
+   "id": "candidate",
+   "path": "candidate/CANDIDATE.json",
+   "bytes": 808,
+   "sha256": "a9af959286ee9a93bc85dff7ace833026c58bc1bc4bc681ba47a82526a29aba3"
+  },
+  {
+   "id": "candidate-record",
+   "path": "notes/CANDIDATE-RECORD.md",
+   "bytes": 2313,
+   "sha256": "bb641d7d5a60cc40a51edad85d7983014482cf811ef81d628a8710bf31393206"
+  },
+  {
+   "id": "cli",
+   "path": "candidate/runstir-0.1.0-alpha.20-macos-arm64.tar.gz",
+   "bytes": 4877369,
+   "sha256": "053699f4ae9e55d7fbb1f192d8fc55bc665d4bcaaa5e71bf1415fa995f477688"
+  },
+  {
+   "id": "gui",
+   "path": "candidate/Runstir-0.1.0-alpha.20-macos-arm64.dmg",
+   "bytes": 5115418,
+   "sha256": "2d8f83f14bfee0f5df9efed6e03ff6e3e23c47394ea8511608bc61b1d501ac7b"
+  },
+  {
+   "id": "homebrew",
+   "path": "candidate/runstir-candidate.rb",
+   "bytes": 740,
+   "sha256": "1af79a7ee3c883d9cecf2108f346daad0be85b2715288f5561c24a5ef0a59e2d"
+  },
+  {
+   "id": "input-set",
+   "path": "receipts/input-set.json",
+   "bytes": 1014,
+   "sha256": "04d74c8b68da1006e8537ae47e1bc61623e7e5f04bd43229739a1a677d12d754"
+  },
+  {
+   "id": "observation-notes",
+   "path": "notes/OBSERVATION-NOTES.txt",
+   "bytes": 29148,
+   "sha256": "411b643dcc2884eae7a52638f206b0bf7123c272894dc1938ea5e5616916b3ec"
+  },
+  {
+   "id": "origin-index-228",
+   "path": "ORIGIN-INDEX-228.json",
+   "bytes": 2945,
+   "sha256": "6846e3f98afb3aa3d7cbe7794e2b9a5c0848a8c1724e48da4c6eeff1462c1e6f"
+  },
+  {
+   "id": "owned-resources",
+   "path": "notes/OWNED-RESOURCES.txt",
+   "bytes": 3148,
+   "sha256": "ca8a4df024d941067b05b7776969f2976319d63e980511f43d0ccca344d12f7e"
+  },
+  {
+   "id": "package-check",
+   "path": "receipts/verify-candidate-rerun.log",
+   "bytes": 619,
+   "sha256": "2d09d2d94af2a2f3fa36d53773c10744f8eb31bc12d29321e37ee833a3c71437"
+  },
+  {
+   "id": "r228-r13-analysis-430.txt",
+   "path": "r228/r13/analysis-430.txt",
+   "bytes": 702,
+   "sha256": "ca1e90a035ac0bcbaf4620f99dec37788a2a0442f6c4b0cb3795187b6aa88c90"
+  },
+  {
+   "id": "r228-r13-samples.tsv",
+   "path": "r228/r13/samples.tsv",
+   "bytes": 67362,
+   "sha256": "eb4d2f911aa3396676e709744334180954fb60b7fa3f5836a0a52e2a957e7d32"
+  },
+  {
+   "id": "r228-r13-up.err",
+   "path": "r228/r13/up.err",
+   "bytes": 478,
+   "sha256": "b0cb1f006456caee5ef022e922406507249c5adea47cc95a6ffe02180354e2f2"
+  },
+  {
+   "id": "r228-r13-up.out",
+   "path": "r228/r13/up.out",
+   "bytes": 4085,
+   "sha256": "742a35cd0ebe747a90ee1aa42bb22d2db290ee6e62f1fd0444120c220b9a5229"
+  },
+  {
+   "id": "receipts-collector-r13-sampler.py",
+   "path": "receipts/collector-r13-sampler.py",
+   "bytes": 1002,
+   "sha256": "cb5a236de0583331cd003b1e84616aff63e956d7404ee95b1b77309ac505bad1"
+  },
+  {
+   "id": "receipts-collector-sample.py",
+   "path": "receipts/collector-sample.py",
+   "bytes": 1606,
+   "sha256": "37034610a382239461eedfd20056d5b814f9da1664bf08d071cfe64f06d19cad"
+  },
+  {
+   "id": "receipts-run-gui.sh",
+   "path": "receipts/run-gui.sh",
+   "bytes": 1031,
+   "sha256": "75cb1181d8462155cb8c509e315c7fece5c6740c2bacd98b6f2d3fd2d4d7ddfd"
+  },
+  {
+   "id": "requirements-table",
+   "path": "notes/REQUIREMENTS.md",
+   "bytes": 5287,
+   "sha256": "1b2a3a2a2fdf17d4a2ea20ee175bbe818e864bfb6cc7dff35b33edc5d3f9f19b"
+  },
+  {
+   "id": "source-ci",
+   "path": "receipts/source-ci.json",
+   "bytes": 9876,
+   "sha256": "089457bf41af3458988e82ce934401a82c4f1753b6f460700cbe9dd7d673ccec"
+  }
+ ]
+}
