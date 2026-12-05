@@ -28,7 +28,7 @@ CodeQL workflow는 경로와 active 상태만 본다. 분석 job이 빠져도 `N
 | 필수 체크 | 판정 job `ci` 하나(GitHub Actions App `15368`). 값은 repo-baseline `github/README.md` 「저장소 설정 파일」을 따른다 |
 | 머지 큐 | ruleset `merge-queue`: `main`, squash, `ALLGREEN`. `ci`는 `merge_group`에서도 돈다 |
 | force push·main 삭제 | Off |
-| Actions | GitHub 공식과 `jdx/mise-action@*`(`.github/repository-settings.json`의 `patterns_allowed`)만, 전체 SHA 필수, 기본 token read, PR 생성·승인 Off |
+| Actions | GitHub 공식과 `.github/repository-settings.json`의 `patterns_allowed`(`jdx/mise-action@*`, Claude 리뷰용 `anthropics/claude-code-action@*`·`oven-sh/setup-bun@*`)만, 전체 SHA 필수, 기본 token read, PR 생성·승인 Off |
 | fork | 모든 외부 기여자 승인. Secret과 쓰기 token 분리 |
 | 보안 | Dependency graph·Dependabot alerts/security updates·Secret scanning·Push protection On |
 | version update | GitHub Actions 주간. Swift 패키지의 기존 lock과 제품 CI 유지 |
