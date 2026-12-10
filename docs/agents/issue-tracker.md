@@ -15,7 +15,7 @@ Infer the repo from `git remote -v` — `gh` does this automatically when run in
 
 ## Pull requests as a triage surface
 
-**PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests.)_
+**PRs as a request surface: no.** 외부 PR은 기능 요청으로 다루지 않는다.
 
 ## When a skill says "publish to the issue tracker"
 
