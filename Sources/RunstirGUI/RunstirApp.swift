@@ -2,6 +2,7 @@
 import AppKit
 import Core
 import EnvironmentKit
+import RunstirDesign
 import SwiftUI
 
 @main
@@ -40,16 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(item)
         NSApplication.shared.mainMenu = menu
         let window = makeWindow(title: "Runstir")
-        window.contentView = NSHostingView(rootView: VStack(spacing: 16) {
-            Text("Runstir").font(.largeTitle)
-            Text("버전 \(runstirProductVersion)")
-            Link("공식 다운로드", destination: URL(string: "https://github.com/minjunkim-labs/mobile-runtime/releases")!)
-            Text("업데이트하려면 새 DMG의 Runstir.app으로 교체하세요. 별도 CLI는 유지됩니다.")
-                .font(.caption)
-            Text("프로젝트의 iOS·Android 환경을 확인하세요.")
-            Button("프로젝트 열기…") { self.openProject() }.keyboardShortcut("o")
-            Button("앱 파일 열기…") { self.openAppFile() }
-        }.padding(40).frame(maxWidth: .infinity, maxHeight: .infinity))
+        window.contentView = NSHostingView(rootView: ShellView(version: runstirProductVersion,
+            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }))
         welcome = window
         window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
@@ -73,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let session = GUIOperationSession()
             sessions[ObjectIdentifier(window)] = session
             window.delegate = self
-            window.contentView = NSHostingView(rootView: InspectionView(directory: URL(fileURLWithPath: identity.path), session: session))
+            window.contentView = NSHostingView(rootView: InspectionView(directory: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
             windows[identity] = window
             window.makeKeyAndOrderFront(nil)
         } catch {
@@ -102,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let session = GUIOperationSession()
             sessions[ObjectIdentifier(window)] = session
             window.delegate = self
-            window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session))
+            window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
             fileWindows[identity.path] = window
             window.makeKeyAndOrderFront(nil)
         } catch {
@@ -163,9 +156,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makeWindow(title: String) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 840, height: 640),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: RunstirMetrics.windowWidth, height: RunstirMetrics.windowHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = title
+        window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
+        window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
         window.center()
         return window
@@ -279,7 +274,7 @@ struct InspectionView: View {
                     choicePicker("빌드 구성", selection: $configuration, options: targets?.configurations ?? [], defaultValue: targets?.configuration, field: .configuration)
                 }
             }.disabled(busy)
-            if let action = targets?.nextAction { Text("선택 항목을 확인하지 못했습니다: \(action)").foregroundStyle(.secondary) }
+            if let action = targets?.nextAction { Text("선택 항목을 확인하지 못했습니다: \(action)").foregroundStyle(RunstirPalette.textSecondary.color) }
 
             if result?.selection.selected?.framework == .reactNative {
                 TextField("Metro 포트 (기본값: 8081)", text: $port).disabled(busy).focused($focus, equals: .port)
@@ -299,7 +294,7 @@ struct InspectionView: View {
                     .accessibilityIdentifier("project.prepared-dependencies")
                     .accessibilityHint("RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
                 Text("의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter는 환경 확인에도 적용합니다. 준비 상태를 직접 확인한 경우에 선택하세요. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(RunstirPalette.textSecondary.color)
             }
             HStack {
                 Button("준비 계획 확인") { prepare() }.disabled(busy).focused($focus, equals: .plan)
@@ -333,7 +328,7 @@ struct InspectionView: View {
                         }.frame(height: 150)
                         Text(plan.platforms.map { "\($0.platform.rawValue): \(GUIText.state($0.state))" }.joined(separator: " / "))
                     }
-                    if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(.red) }
+                    if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
                     if !preparation.operation.completed.isEmpty { Text("완료한 변경: \(preparation.operation.completed.joined(separator: ", "))") }
                     if !preparation.operation.remaining.isEmpty { Text("남은 작업: \(preparation.operation.remaining.joined(separator: ", "))") }
                     ForEach(preparation.operation.changedFiles, id: \.self) { Text("변경 파일: \($0)") }
@@ -358,8 +353,8 @@ struct InspectionView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)").font(.headline)
                         .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
-                    if let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(.red) }
-                    ForEach(workflow.down?.toolFailures ?? [], id: \.self) { Text($0).foregroundStyle(.red) }
+                    if let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }
+                    ForEach(workflow.down?.toolFailures ?? [], id: \.self) { Text($0).foregroundStyle(RunstirPalette.danger.color) }
                     ForEach(workflow.down?.items ?? [], id: \.id) { item in
                         Text("\(item.id): \(item.status.rawValue)\(item.detail.map { " — \($0)" } ?? "")")
                     }
@@ -384,14 +379,14 @@ struct InspectionView: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }.frame(maxHeight: 130)
             }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error { Text(error).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
             if let result {
                 Text(inspectionSummary(result)).font(.headline)
                     .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .inspection)
                 if let selected = result.selection.selected {
                     Text("검사 대상: \(selected.id) / \(result.selection.platform?.rawValue ?? "플랫폼 선택 필요")")
                 }
-                if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(.red) }
+                if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(RunstirPalette.danger.color) }
                 if !result.selection.requiredInput.isEmpty {
                     Text("선택 필요: \(result.selection.requiredInput.map(GUIText.field).joined(separator: ", "))")
                 }

@@ -1,6 +1,7 @@
 #if os(macOS)
 import Core
 import EnvironmentKit
+import RunstirDesign
 import SwiftUI
 
 struct AppFileView: View {
@@ -95,7 +96,7 @@ struct AppFileView: View {
                             Text("현재 설치 상태: \(GUIText.state(installed.state)) · 빌드 \(installed.build ?? "확인 불가")")
                             if let detail = installed.detail { Text(detail) }
                         }
-                        if let error = operation.error { Text("\(outcomeLabel(operation.state)): \(error)").foregroundStyle(.red) }
+                        if let error = operation.error { Text("\(outcomeLabel(operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
                         if let conflict = operation.conflict {
                             Text("충돌: \(conflict.key.rawValue)")
                             if let owner = conflict.owner { Text("소유 작업: \(owner.command) / \(owner.project)") }

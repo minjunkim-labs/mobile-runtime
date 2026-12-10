@@ -46,7 +46,10 @@ let package = Package(
             resources: [.copy("Resources/mobile-doctor.gradle")]
         ),
         .target(name: "EnvironmentKit", dependencies: ["Core", "SimulatorKit", "AndroidKit", .product(name: "Yams", package: "Yams")]),
-        .executableTarget(name: "RunstirGUI", dependencies: ["Core", "EnvironmentKit"]),
+        // Colors, metrics and the shell's sidebar model. Foundation-only apart from the SwiftUI helpers,
+        // so tokens and contrast are testable without launching the app.
+        .target(name: "RunstirDesign"),
+        .executableTarget(name: "RunstirGUI", dependencies: ["Core", "EnvironmentKit", "RunstirDesign"]),
         .executableTarget(
             name: "mobile",
             dependencies: [
@@ -68,6 +71,7 @@ let package = Package(
             dependencies: ["SimulatorKit", "Core", "TestSupport"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(name: "RunstirDesignTests", dependencies: ["RunstirDesign"]),
         .testTarget(name: "AndroidKitTests", dependencies: ["AndroidKit", "Core", "TestSupport"]),
     ]
 )
