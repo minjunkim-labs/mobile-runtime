@@ -36,8 +36,6 @@ struct SimctlDeviceList: Decodable {
         let isBooted: Bool
         /// Only this state may be booted; `Booting`, `Creating` and `Shutting Down` are left alone.
         let isShutdown: Bool
-        /// `com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro`; the model, whatever the device is named.
-        let deviceTypeIdentifier: String?
     }
 
     /// The runtime a `simctl create` line should name. simctl lists a runtime even
@@ -90,11 +88,22 @@ struct SimctlDeviceList: Decodable {
                     runtimeIdentifier: identifier,
                     isAvailable: $0.isAvailable,
                     isBooted: $0.state.caseInsensitiveCompare("Booted") == .orderedSame,
-                    isShutdown: $0.state.caseInsensitiveCompare("Shutdown") == .orderedSame,
-                    deviceTypeIdentifier: $0.deviceTypeIdentifier
+                    isShutdown: $0.state.caseInsensitiveCompare("Shutdown") == .orderedSame
                 )
             }
         }
+    }
+
+    /// The runtime of a device-list key, variants included: `…iOS-27-2-iPhone19-4` is version
+    /// `27.2` with variant `iPhone19-4`. `simulators` is stricter and drops such runtimes;
+    /// the device list must not, so it reads this instead.
+    static func listedRuntime(_ identifier: String) -> (version: String, variant: String?)? {
+        guard let marker = identifier.range(of: "SimRuntime.iOS-") else { return nil }
+        let parts = identifier[marker.upperBound...].split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        let numeric = parts.prefix { part in !part.isEmpty && part.allSatisfy { $0.isASCII && $0.isNumber } }
+        guard !numeric.isEmpty else { return nil }
+        let rest = parts.dropFirst(numeric.count)
+        return (numeric.joined(separator: "."), rest.isEmpty ? nil : rest.joined(separator: "-"))
     }
 
     /// `…SimRuntime.iOS-18-2` → `"18.2"`. The identifier is the discriminator rather

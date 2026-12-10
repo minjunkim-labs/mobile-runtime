@@ -17,6 +17,9 @@ struct SimulatorInventoryTests {
         {"name": "Starting", "udid": "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC", "state": "Booting", "isAvailable": true},
         {"name": "Orphan", "udid": "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD", "state": "Shutdown", "isAvailable": false}
       ],
+      "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4": [
+        {"name": "iPhone Duo", "udid": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", "state": "Shutdown", "isAvailable": true}
+      ],
       "com.apple.CoreSimulator.SimRuntime.watchOS-11-2": [
         {"name": "Watch", "udid": "EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE", "state": "Shutdown", "isAvailable": true}
       ]
@@ -42,7 +45,9 @@ struct SimulatorInventoryTests {
         let result = try await observe(["xcrun simctl list devices -j": .ok(devices), "xcrun simctl list devicetypes -j": .ok(types)])
         #expect(result.status == PlatformObservation(platform: .ios, status: .observed))
         let byName = Dictionary(uniqueKeysWithValues: result.devices.map { ($0.name, $0) })
-        #expect(Set(byName.keys) == ["My phone", "Shut", "Starting"])
+        #expect(Set(byName.keys) == ["My phone", "Shut", "Starting", "iPhone Duo"])
+        // A variant runtime such as iOS-27-2-iPhone19-4 is listed, not silently dropped.
+        #expect(byName["iPhone Duo"]?.os == "iOS 27.2 (iPhone19-4)")
         #expect(byName["My phone"]?.os == "iOS 18.2")
         #expect(byName["My phone"]?.model == "iPhone 16 Pro")
         #expect(byName["My phone"]?.state == .running)
@@ -52,6 +57,18 @@ struct SimulatorInventoryTests {
         #expect(byName["Shut"]?.state == .stopped)
         #expect(byName["Starting"]?.model == nil)
         #expect(byName["Starting"]?.state == .transitioning)
+    }
+
+    @Test("an iOS runtime identifier the reader cannot parse makes the list partial instead of shorter")
+    func unparsableRuntime() async throws {
+        let odd = """
+        {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-beta": [
+          {"name": "Hidden", "udid": "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA", "state": "Shutdown", "isAvailable": true}]}}
+        """
+        let result = try await observe(["xcrun simctl list devices -j": .ok(odd), "xcrun simctl list devicetypes -j": .ok(types)])
+        #expect(result.devices.isEmpty)
+        #expect(result.status.status == .partial)
+        #expect(result.status.reason?.contains("iOS-beta") == true)
     }
 
     @Test("a machine with Xcode and no Simulator is observed and empty, not unavailable")
