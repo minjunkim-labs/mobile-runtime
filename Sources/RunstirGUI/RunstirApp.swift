@@ -17,12 +17,14 @@ struct RunstirApp {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var windows: [FolderIdentity: NSWindow] = [:]
     private var fileWindows: [String: NSWindow] = [:]
     private var sessions: [ObjectIdentifier: GUIOperationSession] = [:]
     private var terminating = false
     private var welcome: NSWindow?
+
+    private let recentMenu = NSMenu(title: "최근 항목")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
@@ -31,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "프로젝트 열기…", action: #selector(openProject), keyEquivalent: "o").target = self
         appMenu.addItem(withTitle: "앱 파일 열기…", action: #selector(openAppFile), keyEquivalent: "O").target = self
+        let recent = NSMenuItem(title: "최근 항목", action: nil, keyEquivalent: "")
+        recentMenu.delegate = self
+        recent.submenu = recentMenu
+        appMenu.addItem(recent)
         // The key window receives performClose, so Cmd-W reaches the same close sheet as the title bar.
         appMenu.addItem(withTitle: "창 닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         appMenu.addItem(.separator())
@@ -38,21 +44,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let item = NSMenuItem()
         item.submenu = appMenu
         menu.addItem(item)
+        // Without an Edit menu Cmd-C, Cmd-V and Cmd-A do not reach text fields or selectable text.
+        let editMenu = NSMenu(title: "편집")
+        editMenu.addItem(withTitle: "실행 취소", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "다시 실행", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "잘라내기", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "복사", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "붙여넣기", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "모두 선택", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let edit = NSMenuItem()
+        edit.submenu = editMenu
+        menu.addItem(edit)
+        let windowMenu = NSMenu(title: "윈도우")
+        windowMenu.addItem(withTitle: "최소화", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "확대/축소", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let window = NSMenuItem()
+        window.submenu = windowMenu
+        menu.addItem(window)
+        NSApplication.shared.windowsMenu = windowMenu
         NSApplication.shared.mainMenu = menu
-        let window = makeWindow(title: "Runstir")
-        window.contentView = NSHostingView(rootView: VStack(spacing: 16) {
-            Text("Runstir").font(.largeTitle)
-            Text("버전 \(runstirProductVersion)")
-            Link("공식 다운로드", destination: URL(string: "https://github.com/minjunkim-labs/mobile-runtime/releases")!)
-            Text("업데이트하려면 새 DMG의 Runstir.app으로 교체하세요. 별도 CLI는 유지됩니다.")
-                .font(.caption)
-            Text("프로젝트의 iOS·Android 환경을 확인하세요.")
-            Button("프로젝트 열기…") { self.openProject() }.keyboardShortcut("o")
-            Button("앱 파일 열기…") { self.openAppFile() }
-        }.padding(40).frame(maxWidth: .infinity, maxHeight: .infinity))
-        welcome = window
-        window.makeKeyAndOrderFront(nil)
+        let welcomeWindow = makeWindow(title: "Runstir")
+        welcome = welcomeWindow
+        refreshWelcome()
+        welcomeWindow.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
+    private func refreshWelcome() {
+        welcome?.contentView = NSHostingView(rootView: WelcomeView(
+            projects: RecentItems.paths(.project), files: RecentItems.paths(.file),
+            openProject: { self.openProject() }, openAppFile: { self.openAppFile() },
+            openRecentProject: { self.open(directory: URL(fileURLWithPath: $0)) },
+            openRecentFile: { self.open(file: URL(fileURLWithPath: $0)) }))
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === recentMenu else { return }
+        menu.removeAllItems()
+        func add(_ paths: [String], _ action: Selector) {
+            for path in paths {
+                let item = menu.addItem(withTitle: URL(fileURLWithPath: path).lastPathComponent, action: action, keyEquivalent: "")
+                item.target = self
+                item.representedObject = path
+                item.toolTip = path
+            }
+        }
+        let projects = RecentItems.paths(.project), files = RecentItems.paths(.file)
+        add(projects, #selector(openRecentProject(_:)))
+        if !projects.isEmpty && !files.isEmpty { menu.addItem(.separator()) }
+        add(files, #selector(openRecentFile(_:)))
+        if projects.isEmpty && files.isEmpty {
+            menu.addItem(withTitle: "최근 항목 없음", action: nil, keyEquivalent: "").isEnabled = false
+        } else {
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "목록 지우기", action: #selector(clearRecent), keyEquivalent: "").target = self
+        }
+    }
+
+    @objc private func openRecentProject(_ sender: NSMenuItem) {
+        if let path = sender.representedObject as? String { open(directory: URL(fileURLWithPath: path)) }
+    }
+
+    @objc private func openRecentFile(_ sender: NSMenuItem) {
+        if let path = sender.representedObject as? String { open(file: URL(fileURLWithPath: path)) }
+    }
+
+    @objc private func clearRecent() {
+        RecentItems.clear()
+        refreshWelcome()
     }
 
     @objc func showAbout() {
@@ -66,6 +126,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let directory = panel.url else { return }
+        open(directory: directory)
+    }
+
+    private func open(directory: URL) {
+        guard !terminating else { return }
         do {
             let identity = try FolderIdentity(directory: directory)
             if let existing = windows[identity] { existing.makeKeyAndOrderFront(nil); return }
@@ -76,6 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.contentView = NSHostingView(rootView: InspectionView(directory: URL(fileURLWithPath: identity.path), session: session))
             windows[identity] = window
             window.makeKeyAndOrderFront(nil)
+            RecentItems.note(identity.path, kind: .project)
+            refreshWelcome()
         } catch {
             let alert = NSAlert(error: error)
             alert.runModal()
@@ -91,6 +158,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.allowsMultipleSelection = false
         panel.message = "Simulator .app, 실기기 Development·Ad Hoc .app·.ipa 또는 단일 APK를 선택하세요. 파일 선택으로 설치하지 않습니다."
         guard panel.runModal() == .OK, let file = panel.url else { return }
+        open(file: file)
+    }
+
+    private func open(file: URL) {
+        guard !terminating else { return }
         do {
             let identity = try AppFileIdentity(url: file)
             // Re-read each window's selected path: an atomic replacement must not
@@ -105,6 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session))
             fileWindows[identity.path] = window
             window.makeKeyAndOrderFront(nil)
+            RecentItems.note(identity.path, kind: .file)
+            refreshWelcome()
         } catch {
             NSAlert(error: error).runModal()
         }
@@ -116,15 +190,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // A requested cancellation cannot be withdrawn, so a second close only waits for it.
         if session.cancelling {
             session.cancel { sender.close() }
-            announce("취소가 끝나면 창을 닫습니다. \(session.statusText)")
+            announce("취소가 끝나면 창을 닫습니다. \(session.activity.isEmpty ? "작업" : session.activity)을 취소하는 중입니다.")
             return false
         }
         let alert = NSAlert()
         alert.messageText = "이 창에서 작업이 진행 중입니다."
         alert.informativeText = """
-            현재 상태: \(session.statusText)
+            현재 작업: \(session.activity.isEmpty ? "작업" : session.activity)
             작업 계속은 창과 작업을 그대로 둡니다. 취소 후 닫기는 새 단계를 막고 실행 중인 도구가 반환된 뒤 창을 닫습니다.
             완료한 설치, 실행한 모바일 앱과 기기는 창을 닫아도 종료하지 않습니다. 프로젝트 앱은 프로젝트 창의 종료(down)로만 종료합니다.
+            Return 키는 "작업 계속"을 선택합니다.
             """
         alert.addButton(withTitle: "작업 계속")
         alert.addButton(withTitle: "취소 후 닫기")
@@ -143,10 +218,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = "\(active.count)개 작업이 진행 중입니다."
         let lines = sender.windows.compactMap { window in
-            sessions[ObjectIdentifier(window)].flatMap { $0.task == nil ? nil : "\(window.title) — \($0.statusText)" }
+            sessions[ObjectIdentifier(window)].flatMap {
+                $0.task == nil ? nil : GUIText.activeTask(window: window.title, activity: $0.activity, cancelling: $0.cancelling)
+            }
         }
         alert.informativeText = lines.joined(separator: "\n")
-            + "\n작업 계속은 Runstir와 모든 작업을 유지합니다. 모두 취소 후 종료는 새 단계를 막고 모든 도구가 반환될 때까지 창을 유지한 뒤 종료합니다. 실행을 마친 모바일 앱과 기기는 종료하지 않습니다."
+            + "\n작업 계속은 Runstir와 모든 작업을 유지합니다. 모두 취소 후 종료는 새 단계를 막고 모든 도구가 반환될 때까지 창을 유지한 뒤 종료합니다. 실행을 마친 모바일 앱과 기기는 종료하지 않습니다.\nReturn 키는 \"작업 계속\"을 선택합니다."
         alert.addButton(withTitle: "작업 계속")
         alert.addButton(withTitle: "모두 취소 후 종료")
         guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
@@ -167,6 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = title
         window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 640, height: 480)
         window.center()
         return window
     }
@@ -245,8 +323,64 @@ struct InspectionView: View {
     private var busy: Bool { checking || running != nil || !session.acceptsNewOperations }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(directory.path).font(.headline).textSelection(.enabled)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(directory.path).font(.headline).textSelection(.enabled)
+                    if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                    targetSection
+                    inspectionSection
+                    preparationSection
+                    workflowSection
+                    if !events.isEmpty {
+                        DisclosureGroup("실행 상세") {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    ForEach(events, id: \.sequence) { event in
+                                        Text("\(event.stageId ?? event.kind): \(event.state)\(event.detail.map { " — \($0)" } ?? "")")
+                                    }
+                                }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                            }.frame(maxHeight: 130)
+                        }
+                    }
+                }.padding(20)
+            }
+            Divider()
+            actionBar.padding(12)
+        }.task { inspect() }
+            .onChange(of: platform) { _, _ in
+                device = ""; devices = []; targets = nil; workflow = nil
+                preparation = nil; repositoryTrusted = false
+                scheme = ""; configuration = ""; module = ""; variant = ""
+                port = ""
+                preparedDependencies = false
+                inspect()
+            }
+            .onChange(of: app) { _, _ in
+                platform = ""
+                device = ""; devices = []; targets = nil; workflow = nil
+                preparation = nil; repositoryTrusted = false
+                scheme = ""; configuration = ""; module = ""; variant = ""
+                entrypoint = ""; port = ""
+                preparedDependencies = false
+                inspect()
+            }
+            .onChange(of: scheme) { _, _ in configuration = ""; refreshTargets() }
+            .onChange(of: module) { _, _ in variant = ""; refreshTargets() }
+            .onChange(of: configuration) { _, _ in refreshTargets() }
+            .onChange(of: variant) { _, _ in refreshTargets() }
+            .onChange(of: preparedDependencies) { _, _ in
+                // Only Flutter inspection depends on this choice; RN keeps its selected device.
+                if result?.selection.selected?.framework == .flutter { refreshTargets() }
+            }
+            .onChange(of: busy) { _, busy in
+                if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }
+            }
+            .onDisappear { session.cancel() }
+    }
+
+    private var targetSection: some View {
+        StepSection(title: "1. 대상 선택") {
             HStack {
                 Picker("앱", selection: $app) {
                     Text("자동 선택").tag("")
@@ -260,17 +394,14 @@ struct InspectionView: View {
                         Text(candidate == .ios ? "iOS" : "Android").tag(candidate.rawValue)
                     }
                 }.disabled(busy || selectedCandidate == nil).focused($focus, equals: .platform)
-                Button(result == nil ? "환경 확인" : "환경 다시 확인") { inspect() }.keyboardShortcut("r").disabled(busy)
-                    .focused($focus, equals: .recheck)
-                    .accessibilityHint("선택한 앱과 플랫폼의 현재 상태를 다시 확인합니다. 변경하지 않습니다.")
             }
+            Picker("기기", selection: $device) {
+                Text("기기를 선택하세요").tag("")
+                ForEach(devices, id: \.id) { candidate in
+                    Text("\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")").tag(candidate.id)
+                }
+            }.disabled(busy || devices.isEmpty).focused($focus, equals: .device)
             HStack {
-                Picker("기기", selection: $device) {
-                    Text("기기를 선택하세요").tag("")
-                    ForEach(devices, id: \.id) { candidate in
-                        Text("\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")").tag(candidate.id)
-                    }
-                }.disabled(devices.isEmpty).focused($focus, equals: .device)
                 if platform == "android" || (platform.isEmpty && result?.selection.platform == .android) {
                     choicePicker("모듈", selection: $module, options: targets?.modules ?? [], defaultValue: targets?.module, field: .module)
                     choicePicker("빌드 변형", selection: $variant, options: targets?.variants ?? [], defaultValue: targets?.variant, field: .variant)
@@ -301,14 +432,53 @@ struct InspectionView: View {
                 Text("의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter는 환경 확인에도 적용합니다. 준비 상태를 직접 확인한 경우에 선택하세요. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private var inspectionSection: some View {
+        StepSection(title: "2. 환경 확인") {
+            Button(result == nil ? "환경 확인" : "환경 다시 확인") { inspect() }.keyboardShortcut("r").disabled(busy)
+                .focused($focus, equals: .recheck)
+                .accessibilityHint("선택한 앱과 플랫폼의 현재 상태를 다시 확인합니다. 변경하지 않습니다.")
+            if let result {
+                Text(inspectionSummary(result)).font(.headline)
+                    .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .inspection)
+                if let selected = result.selection.selected {
+                    Text("검사 대상: \(selected.id) / \(result.selection.platform?.rawValue ?? "플랫폼 선택 필요")")
+                }
+                if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(.red) }
+                if !result.selection.requiredInput.isEmpty {
+                    Text("선택 필요: \(result.selection.requiredInput.map(GUIText.field).joined(separator: ", "))")
+                }
+                if result.selection.candidates.isEmpty { Text("프로젝트를 찾지 못했습니다. 호스트 검사만 표시합니다.") }
+                let checks = result.report.checks
+                // Problems first, in severity order. Passing checks fold away but are never dropped.
+                ForEach([CheckStatus.error, .warning, .unknown], id: \.self) { status in
+                    ForEach(checks.filter { $0.status == status }, id: \.id) { CheckRow(check: $0) }
+                }
+                let passed = checks.filter { $0.status == .pass }
+                if !passed.isEmpty {
+                    DisclosureGroup("확인됨 \(passed.count)개") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(passed, id: \.id) { CheckRow(check: $0) }
+                        }.padding(.top, 4)
+                    }
+                }
+            }
+        }.textSelection(.enabled)
+    }
+
+    private var preparationSection: some View {
+        StepSection(title: "3. 환경 준비") {
             HStack {
                 Button("준비 계획 확인") { prepare() }.disabled(busy).focused($focus, equals: .plan)
                 Toggle("저장소 스크립트 실행 허용", isOn: $repositoryTrusted)
                     .help("이 저장소의 준비 스크립트 실행을 허용합니다. 변경 계획의 승인과 라이선스 동의·관리자 권한은 각각 필요합니다.")
                     .disabled(busy).focused($focus, equals: .trust)
                 Button("계획 승인하고 준비") { prepare(approvedPlanID: preparation?.plan?.id) }
+                    .buttonStyle(.borderedProminent)
                     .disabled(busy || preparation?.plan == nil).focused($focus, equals: .approve)
-                    .accessibilityHint(preparation?.plan.map { "plan-id \($0.id)만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다." } ?? "먼저 준비 계획을 확인하세요.")
+                    .accessibilityHint(preparation?.plan.map { "계획 식별자 \(GUIText.spokenPrefix($0.id))로 시작하는 계획만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다." } ?? "먼저 준비 계획을 확인하세요.")
             }
             if let preparation {
                 VStack(alignment: .leading, spacing: 4) {
@@ -318,7 +488,7 @@ struct InspectionView: View {
                         Text(GUIText.manualPreparationGuidance)
                     }
                     if let plan = preparation.plan {
-                        Text("승인 대상 plan-id: \(plan.id)").font(.caption)
+                        PlanIdentifierView(id: plan.id)
                         Text("\(plan.projectKind) 준비 대상: \(plan.platforms.map { $0.platform.rawValue }.joined(separator: ", "))")
                         ScrollView {
                             VStack(alignment: .leading, spacing: 4) {
@@ -338,23 +508,15 @@ struct InspectionView: View {
                     if !preparation.operation.remaining.isEmpty { Text("남은 작업: \(preparation.operation.remaining.joined(separator: ", "))") }
                     ForEach(preparation.operation.changedFiles, id: \.self) { Text("변경 파일: \($0)") }
                     if let next = preparation.operation.nextAction { Text("다음 단계: \(next)") }
-                    if let log = preparation.operation.log { Text("설치 로그: \(log)") }
+                    if let log = preparation.operation.log { PathLine(label: "설치 로그", path: log) }
                 }.textSelection(.enabled)
             }
-            HStack {
-                Button("빌드") { execute(.build) }.disabled(busy)
-                Button("실행") { execute(.up) }.disabled(busy)
-                Button("종료") { execute(.down) }.disabled(busy)
-                    .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
-                if running != nil {
-                    ProgressView().controlSize(.small).accessibilityHidden(true)
-                    // Before the growing status text, so the button does not move while it is aimed at.
-                    Button("작업 취소") { cancel() }.disabled(cancelling)
-                        .accessibilityHint("이 창의 작업에서 새 단계를 시작하지 않습니다. 완료한 변경과 다른 창의 작업은 유지합니다.")
-                    Text(session.statusText).accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
-                }
-            }
-            if let workflow {
+        }
+    }
+
+    @ViewBuilder private var workflowSection: some View {
+        if let workflow {
+            StepSection(title: "실행 결과") {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)").font(.headline)
                         .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
@@ -372,78 +534,28 @@ struct InspectionView: View {
                     ForEach(workflow.operation.remaining, id: \.self) { Text("남은 작업: \($0)") }
                     if let uri = workflow.operation.developmentServiceURI { Text("Flutter VM 서비스: \(uri)") }
                     if workflow.operation.preparedDependencies == true { Text("미리 준비한 의존성 사용: 재설치·lock 정렬·Flutter 플러그인 정합성 재검증을 생략했습니다") }
-                    if let log = workflow.up?.context.buildLog { Text("빌드 로그: \(log)") }
+                    if let log = workflow.up?.context.buildLog { PathLine(label: "빌드 로그", path: log) }
                 }.textSelection(.enabled)
             }
-            if !events.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(events, id: \.sequence) { event in
-                            Text("\(event.stageId ?? event.kind): \(event.state)\(event.detail.map { " — \($0)" } ?? "")")
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                }.frame(maxHeight: 130)
-            }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-            if let result {
-                Text(inspectionSummary(result)).font(.headline)
-                    .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .inspection)
-                if let selected = result.selection.selected {
-                    Text("검사 대상: \(selected.id) / \(result.selection.platform?.rawValue ?? "플랫폼 선택 필요")")
-                }
-                if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(.red) }
-                if !result.selection.requiredInput.isEmpty {
-                    Text("선택 필요: \(result.selection.requiredInput.map(GUIText.field).joined(separator: ", "))")
-                }
-                if result.selection.candidates.isEmpty { Text("프로젝트를 찾지 못했습니다. 호스트 검사만 표시합니다.") }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(result.report.checks, id: \.id) { check in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("[\(GUIText.state(check.status.rawValue))] \(check.title)").font(.headline)
-                                Text(check.id).font(.caption)
-                                if let observed = check.outcome.observed { Text(observed) }
-                                if let reason = check.outcome.reason { Text(reason) }
-                                if let remediation = check.outcome.remediation {
-                                    Text(remediation.summary)
-                                    if let command = remediation.command { Text(command).font(.system(.body, design: .monospaced)) }
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-                        }
-                    }.textSelection(.enabled)
-                }
+        }
+    }
+
+    /// Stays below the scrolling content so the next action is always in the same place.
+    private var actionBar: some View {
+        HStack {
+            Button("빌드") { execute(.build) }.disabled(busy)
+            Button("실행") { execute(.up) }.buttonStyle(.borderedProminent).disabled(busy)
+            Button("종료") { execute(.down) }.disabled(busy)
+                .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
+            if running != nil {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                // Before the growing status text, so the button does not move while it is aimed at.
+                Button("작업 취소") { cancel() }.disabled(cancelling)
+                    .accessibilityHint("이 창의 작업에서 새 단계를 시작하지 않습니다. 완료한 변경과 다른 창의 작업은 유지합니다.")
+                Text(session.statusText).accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
             }
             Spacer(minLength: 0)
-        }.padding(20).task { inspect() }
-            .onChange(of: platform) { _, _ in
-                device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; repositoryTrusted = false
-                scheme = ""; configuration = ""; module = ""; variant = ""
-                port = ""
-                preparedDependencies = false
-                inspect()
-            }
-            .onChange(of: app) { _, _ in
-                platform = ""
-                device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; repositoryTrusted = false
-                scheme = ""; configuration = ""; module = ""; variant = ""
-                entrypoint = ""; port = ""
-                preparedDependencies = false
-                inspect()
-            }
-            .onChange(of: scheme) { _, _ in configuration = ""; refreshTargets() }
-            .onChange(of: module) { _, _ in variant = ""; refreshTargets() }
-            .onChange(of: configuration) { _, _ in refreshTargets() }
-            .onChange(of: variant) { _, _ in refreshTargets() }
-            .onChange(of: preparedDependencies) { _, _ in
-                // Only Flutter inspection depends on this choice; RN keeps its selected device.
-                if result?.selection.selected?.framework == .flutter { refreshTargets() }
-            }
-            .onChange(of: busy) { _, busy in
-                if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }
-            }
-            .onDisappear { session.cancel() }
+        }
     }
 
     private var selectedCandidate: ProjectCandidate? {
@@ -476,6 +588,7 @@ struct InspectionView: View {
         let generation = UUID()
         executionID = generation
         session.progress = "환경 확인 중"
+        session.activity = "환경 확인"
         session.start {
             defer { checking = false }
             do {
@@ -550,6 +663,7 @@ struct InspectionView: View {
         workflow = nil
         events = []
         session.progress = "선택과 환경 확인"
+        session.activity = GUIText.operation(kind)
         let generation = UUID()
         executionID = generation
         let input = WorkflowInput(project: ProjectInspectionInput(directory: directory,
@@ -601,6 +715,7 @@ struct InspectionView: View {
         let generation = UUID()
         executionID = generation
         events = []; session.progress = "준비 조건 확인"
+        session.activity = "환경 준비"
         session.start {
             let output = await PreparationExecution.run(input: input, planOnly: approvedPlanID == nil,
                 approvedPlanID: approvedPlanID, trustRepository: trust, module: module, variant: variant) { event in

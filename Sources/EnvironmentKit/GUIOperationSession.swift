@@ -10,6 +10,8 @@ public final class GUIOperationSession {
     public private(set) var acceptsNewOperations = true
     /// The latest progress line. While cancelling it names the step whose tool has not returned.
     public var progress = ""
+    /// The user-facing name of the running task, such as "빌드". Dialogs show this instead of `progress`.
+    public var activity = ""
     @ObservationIgnored private var generation: UUID?
     @ObservationIgnored private var completions: [@MainActor () -> Void] = []
 

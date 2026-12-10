@@ -40,14 +40,18 @@ struct AppFileView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         if let artifact = operation.artifact {
-                            Text(artifact.metadata.name ?? "앱 이름 확인 불가").font(.headline)
-                            Text("\(artifact.metadata.platform.rawValue) · 앱 ID: \(artifact.metadata.appID)")
-                            Text("표시 버전: \(artifact.metadata.version ?? "확인 불가") · 빌드: \(artifact.metadata.build)")
-                            Text("아키텍처: \(artifact.metadata.architectures.joined(separator: ", ")) · 최소 OS: \(artifact.metadata.minimumOS)")
+                            Text(artifact.metadata.name ?? "앱 이름 확인 불가").font(.title3.bold())
+                            Text("\(artifact.metadata.platform.rawValue) · 표시 버전 \(artifact.metadata.version ?? "확인 불가") · 빌드 \(artifact.metadata.build)")
                             Text("출처: 사용자 선택 파일 · 제작자 신뢰와 안전성은 확인하지 않았습니다.")
-                            Text("\(artifact.contentIdentityAlgorithm): \(artifact.contentIdentity)").font(.caption)
                             Text(artifact.metadata.signatureCondition)
-                            if let signer = artifact.metadata.signingIdentity { Text("서명 인증서 SHA-256: \(signer)").font(.caption) }
+                            DisclosureGroup("파일 상세") {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("앱 ID: \(artifact.metadata.appID)")
+                                    Text("아키텍처: \(artifact.metadata.architectures.joined(separator: ", ")) · 최소 OS: \(artifact.metadata.minimumOS)")
+                                    Text("\(artifact.contentIdentityAlgorithm): \(artifact.contentIdentity)").font(.caption)
+                                    if let signer = artifact.metadata.signingIdentity { Text("서명 인증서 SHA-256: \(signer)").font(.caption) }
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+                            }
                         }
                         if let candidate = operation.devices.first(where: { $0.id == device }), let source = candidate.architectureSource {
                             Text("기기에서 지원하는 아키텍처: \(candidate.architectures.joined(separator: ", "))")
@@ -70,11 +74,12 @@ struct AppFileView: View {
                                 Toggle("이전 또는 비교 불가 빌드의 위험을 확인했습니다. 설치 성공과 데이터 보존은 보장하지 않습니다.", isOn: $downgradeAcknowledged)
                                     .disabled(session.task != nil).focused($focus, equals: .risk)
                             }
-                            Text("plan-id: \(plan.id)").font(.caption)
+                            PlanIdentifierView(id: plan.id)
                             Button(plan.device.boot == "required" ? "승인하고 부팅·설치·실행 요청" : "승인하고 설치·실행 요청") { execute(approval: plan.approval) }
+                                .buttonStyle(.borderedProminent)
                                 .disabled(busy || (plan.requiresRiskApproval && !downgradeAcknowledged))
                                 .focused($focus, equals: .approve)
-                                .accessibilityHint("plan-id \(plan.id)만 승인합니다. 기존 앱 데이터를 지우지 않습니다.")
+                                .accessibilityHint("계획 식별자 \(GUIText.spokenPrefix(plan.id))로 시작하는 계획만 승인합니다. 기존 앱 데이터를 지우지 않습니다.")
                             Text(plan.device.boot == "required"
                                 ? "실행 직전에 파일·기기를 다시 확인하고 이 기기만 부팅합니다. 부팅 뒤 기존 앱이 있으면 다시 승인받습니다."
                                 : "실행 직전에 파일·기기·기존 앱 상태를 다시 확인합니다.").font(.caption)
@@ -138,6 +143,7 @@ struct AppFileView: View {
         executionID = generation
         events = []
         session.progress = "파일과 기기 확인"
+        session.activity = "앱 파일 작업"
         session.start {
             let output = await AppFileExecution.run(input: input, inspectOnly: inspectOnly,
                 planOnly: planOnly, approvedPlanID: approval) { event in

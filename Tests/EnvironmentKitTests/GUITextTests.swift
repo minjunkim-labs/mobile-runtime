@@ -20,4 +20,16 @@ struct GUITextTests {
         #expect(GUIText.spoken("실행: 실패", ["실행할 기기를 선택하세요."]) == "실행: 실패. 실행할 기기를 선택하세요.")
         #expect(GUIText.spoken("환경 확인 취소됨") == "환경 확인 취소됨.")
     }
+
+    @Test("dialogs name the task and never repeat the tool's raw progress line")
+    func activeTaskLine() {
+        #expect(GUIText.activeTask(window: "Runstir — Food Truck", activity: "빌드", cancelling: false) == "Runstir — Food Truck — 빌드 진행 중")
+        #expect(GUIText.activeTask(window: "Runstir — Food Truck", activity: "", cancelling: true) == "Runstir — Food Truck — 작업 취소하는 중")
+    }
+
+    @Test("a plan-id is spoken as a short spaced prefix")
+    func planIdentifierPrefix() {
+        #expect(GUIText.spokenPrefix("5d2547b7c4a50ac8e000") == "5 d 2 5 4 7 b 7")
+        #expect(GUIText.spokenPrefix("ab") == "a b")
+    }
 }

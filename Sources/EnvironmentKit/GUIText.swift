@@ -28,6 +28,16 @@ public enum GUIText {
         }.joined(separator: " ")
     }
 
+    /// One line per active window in the quit and close dialogs: the task by name, never the tool's raw progress line.
+    public static func activeTask(window: String, activity: String, cancelling: Bool) -> String {
+        "\(window) — \(activity.isEmpty ? "작업" : activity) \(cancelling ? "취소하는 중" : "진행 중")"
+    }
+
+    /// The first characters of a plan-id, spaced so VoiceOver spells them instead of reading one 64-digit number.
+    public static func spokenPrefix(_ id: String, count: Int = 8) -> String {
+        id.prefix(count).map(String.init).joined(separator: " ")
+    }
+
     public static func operation(_ kind: WorkflowKind) -> String {
         switch kind { case .build: "빌드"; case .up: "실행"; case .down: "종료" }
     }
