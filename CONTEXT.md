@@ -33,7 +33,7 @@ RN 후보 id는 기존 값을 유지한다.
 RN·Flutter의 `ios/`와 `android/`는 독립 네이티브 후보로 중복 등록하지 않는다.
 Flutter 준비는 ADR-0040의 공통 승인 계획에 공식 정식 arm64 SDK·bundled Dart exact와 locked Dart 정렬을 연결한다.
 기존 적합 SDK를 재사용한다. 새 SDK는 승인한 exact 버전·경로에 나란히 설치한다.
-native 생성·migration은 수동 단계로 남긴다. 앱 build/run은 별도로 검증한다.
+native 생성·migration은 수동 단계로 남긴다. 예외는 Expo managed 앱의 공식 `expo prebuild`뿐이며, 변경 계획의 diff를 승인한 뒤에만 실행한다(GUI 계약 §3). 앱 build/run은 별도로 검증한다.
 native Android는 평가한 Gradle application module·runnable variant를 공통 Android doctor/build/up/down에 연결한다.
 native Android의 공유 CLI·GUI 실행 경계는 ADR-0037을 따른다. 실제 실행 검증 범위는 #211의 근거에 기록한다.
 native iOS의 공유 CLI·GUI 실행 경계는 ADR-0036과 `docs/native-ios.md`를 따른다.
@@ -43,6 +43,10 @@ native iOS의 공유 CLI·GUI 실행 경계는 ADR-0036과 `docs/native-ios.md`�
 
 **실행 기기 (Execution device)**:
 앱을 설치하고 실행할 Simulator·Emulator 또는 연결된 실기기다. 실행 기기는 특정 플랫폼에 속한다.
+
+**기기 홈 (Device home)**:
+GUI의 시작 화면이다(GUI 계약 §1, 구현 전). 이 머신의 가상 실행 기기를 OS·모델·플랫폼·기기 출처·실행 여부·쓰는 프로젝트와 함께 보여 주고, 프로젝트를 열지 않고 기기를 실행·종료한다. 프로젝트 창과 구분한다. 기기 삭제·생성은 이 용어에 없다.
+_Avoid_: 대시보드, 기기 관리자
 
 **기기 출처 (Device origin)**:
 가상 실행 기기를 누가 만들었는지에 대한 Runstir의 판단이다. **Runstir가 만듦**, **외부 기기**, **출처 불명** 중 하나다. 실기기에는 쓰지 않는다. 표시용이며 기기 선택이나 정리 동작을 바꾸지 않는다.
