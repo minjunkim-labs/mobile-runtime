@@ -31,7 +31,6 @@ CI 전체(`.github/workflows/ci.yml`)는 위에 더해 actionlint·shellcheck, `
 
 이 파일이 에이전트 공통 지침이다. `CLAUDE.md`는 이 파일을 불러오는 `@AGENTS.md` 한 줄이다. 도구별 지침은 그 밖에 두지 않는다. 이슈는 GitHub Issues(`minjunkim-labs/mobile-runtime`)를 `gh`로 다룬다.
 
-
 ## 병합
 
 - 상시 지시: 문서·쉬움 PR은 리뷰가 끝나면 `python3 -I .baseline/baseline.py enqueue <PR> <리뷰한 head>`로 머지 큐에 넣는다. 소유자가 끄려면 이 줄을 지운다.
