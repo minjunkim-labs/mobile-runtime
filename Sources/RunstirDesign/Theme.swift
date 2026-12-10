@@ -21,6 +21,7 @@ extension View {
     /// the accent shade that reads as text on the dark surfaces.
     public func runstirTheme() -> some View {
         self.foregroundStyle(RunstirPalette.text.color)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RunstirPalette.background.color)
             .tint(RunstirPalette.accentSoft.color)
             .preferredColorScheme(.dark)
