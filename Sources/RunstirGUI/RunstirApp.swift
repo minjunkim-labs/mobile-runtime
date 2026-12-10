@@ -274,7 +274,7 @@ struct InspectionView: View {
                     choicePicker("빌드 구성", selection: $configuration, options: targets?.configurations ?? [], defaultValue: targets?.configuration, field: .configuration)
                 }
             }.disabled(busy)
-            if let action = targets?.nextAction { Text("선택 항목을 확인하지 못했습니다: \(action)").foregroundStyle(.secondary) }
+            if let action = targets?.nextAction { Text("선택 항목을 확인하지 못했습니다: \(action)").foregroundStyle(RunstirPalette.textSecondary.color) }
 
             if result?.selection.selected?.framework == .reactNative {
                 TextField("Metro 포트 (기본값: 8081)", text: $port).disabled(busy).focused($focus, equals: .port)
@@ -294,7 +294,7 @@ struct InspectionView: View {
                     .accessibilityIdentifier("project.prepared-dependencies")
                     .accessibilityHint("RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
                 Text("의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter는 환경 확인에도 적용합니다. 준비 상태를 직접 확인한 경우에 선택하세요. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(RunstirPalette.textSecondary.color)
             }
             HStack {
                 Button("준비 계획 확인") { prepare() }.disabled(busy).focused($focus, equals: .plan)
@@ -328,7 +328,7 @@ struct InspectionView: View {
                         }.frame(height: 150)
                         Text(plan.platforms.map { "\($0.platform.rawValue): \(GUIText.state($0.state))" }.joined(separator: " / "))
                     }
-                    if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(.red) }
+                    if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
                     if !preparation.operation.completed.isEmpty { Text("완료한 변경: \(preparation.operation.completed.joined(separator: ", "))") }
                     if !preparation.operation.remaining.isEmpty { Text("남은 작업: \(preparation.operation.remaining.joined(separator: ", "))") }
                     ForEach(preparation.operation.changedFiles, id: \.self) { Text("변경 파일: \($0)") }
@@ -353,8 +353,8 @@ struct InspectionView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)").font(.headline)
                         .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
-                    if let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(.red) }
-                    ForEach(workflow.down?.toolFailures ?? [], id: \.self) { Text($0).foregroundStyle(.red) }
+                    if let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }
+                    ForEach(workflow.down?.toolFailures ?? [], id: \.self) { Text($0).foregroundStyle(RunstirPalette.danger.color) }
                     ForEach(workflow.down?.items ?? [], id: \.id) { item in
                         Text("\(item.id): \(item.status.rawValue)\(item.detail.map { " — \($0)" } ?? "")")
                     }
@@ -379,14 +379,14 @@ struct InspectionView: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }.frame(maxHeight: 130)
             }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error { Text(error).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
             if let result {
                 Text(inspectionSummary(result)).font(.headline)
                     .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .inspection)
                 if let selected = result.selection.selected {
                     Text("검사 대상: \(selected.id) / \(result.selection.platform?.rawValue ?? "플랫폼 선택 필요")")
                 }
-                if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(.red) }
+                if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(RunstirPalette.danger.color) }
                 if !result.selection.requiredInput.isEmpty {
                     Text("선택 필요: \(result.selection.requiredInput.map(GUIText.field).joined(separator: ", "))")
                 }

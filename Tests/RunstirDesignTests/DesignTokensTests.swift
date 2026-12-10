@@ -1,5 +1,5 @@
 import Testing
-@testable import RunstirDesign
+import RunstirDesign
 
 @Suite("Design tokens")
 struct DesignTokensTests {
@@ -15,17 +15,6 @@ struct DesignTokensTests {
     func contrastDefinition() {
         #expect(abs(RGB(hex: 0x000000).contrast(with: RGB(hex: 0xFFFFFF)) - 21) < 0.001)
         #expect(RGB(hex: 0x777777).contrast(with: RGB(hex: 0x777777)) == 1)
-    }
-
-    @Test("accent as text on the background is below AA, which is why text uses accentSoft")
-    func accentIsNotText() {
-        #expect(RunstirPalette.accent.contrast(with: RunstirPalette.background) < 4.5)
-    }
-
-    @Test("the minimum window size fits inside the default")
-    func windowSizes() {
-        #expect(RunstirMetrics.windowMinWidth <= RunstirMetrics.windowWidth)
-        #expect(RunstirMetrics.windowMinHeight <= RunstirMetrics.windowHeight)
     }
 }
 

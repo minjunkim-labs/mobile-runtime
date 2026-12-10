@@ -97,7 +97,8 @@ struct ShellView: View {
     private func choose(_ item: SidebarItem) {
         guard state.select(item) else { return }
         focus = item
-        announce("\(item.title) 화면")
+        // The focus move speaks first and would cut a plain announcement off.
+        announceAfterFocus("\(item.title) 화면")
     }
 }
 #endif
