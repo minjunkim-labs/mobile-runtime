@@ -366,6 +366,59 @@ extension ResourceLeases {
     }
 }
 
+/// Why a device is not free, as the leases record it.
+public enum DeviceHold: Sendable, Equatable {
+    /// A live operation holds the device lock now.
+    case operation(LeaseOwner)
+    /// A finished run left this app on the device. It is observed again only by the next up or down.
+    case claim(ResourceClaim)
+    /// An operation ended without recording its result; the device stays reserved for it.
+    case unconfirmed(LeaseOwner)
+    /// A hold exists but cannot be read or attributed. The device is not free.
+    case unreadable(String)
+}
+
+extension ResourceLeases {
+    /// Read-only: takes nothing, repairs nothing and removes no stale claim, so a listing
+    /// never changes what `up` and `down` later find. The shared-lock probe only fails
+    /// an exclusive attempt that lands in that instant, which `up` and `down` report as
+    /// a conflict they can be rerun after.
+    public func hold(on device: ResourceKey) -> DeviceHold? {
+        let lock = file(device, "lock")
+        let descriptor = open(lock.path, O_RDONLY | O_CLOEXEC)
+        if descriptor >= 0 {
+            defer { close(descriptor) }
+            if flock(descriptor, LOCK_SH | LOCK_NB) == 0 {
+                _ = flock(descriptor, LOCK_UN)
+            } else if errno == EWOULDBLOCK {
+                let owner = (try? Data(contentsOf: lock)).flatMap { try? JSONDecoder().decode(LeaseOwner.self, from: $0) }
+                return owner.map(DeviceHold.operation)
+                    ?? .unreadable("a running process holds it and its owner record is missing or unreadable")
+            } else {
+                return .unreadable("the device lock cannot be probed: \(String(cString: strerror(errno)))")
+            }
+        } else if errno != ENOENT {
+            return .unreadable("the device lock cannot be opened: \(String(cString: strerror(errno)))")
+        }
+        do {
+            guard try FileManager.default.attributesOfItem(atPath: directory.path)[.type] as? FileAttributeType == .typeDirectory else {
+                return .unreadable("the lease directory is redirected")
+            }
+            let claim = file(device, "claim")
+            guard FileManager.default.fileExists(atPath: claim.path) else { return nil }
+            guard try regularClaimFile(claim) else { return .unreadable("the device claim is redirected or oversized: \(claim.path)") }
+            guard let saved = try reservation(device: device) else { return nil }
+            return saved.claim.map(DeviceHold.claim) ?? .unconfirmed(saved.owner)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        } catch let conflict as ResourceConflict {
+            return .unreadable(conflict.reason)
+        } catch {
+            return .unreadable("the device claim cannot be read: \(error.localizedDescription)")
+        }
+    }
+}
+
 fileprivate struct DeviceReservation: Codable, Sendable {
     let owner: LeaseOwner
     let claim: ResourceClaim?

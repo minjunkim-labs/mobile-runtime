@@ -50,6 +50,7 @@ public struct AndroidEnvironment: Sendable {
                 abi: abi,
                 config: FileManager.default.fileExists(atPath: config.path) ? config : nil,
                 directory: directory.standardizedFileURL.resolvingSymlinksInPath(),
+                deviceProfile: values["hw.device.name"],
                 systemImagePresent: !image.isEmpty
                     && FileManager.default.fileExists(atPath: imageDirectory.path),
                 systemImageDirectory: image.isEmpty ? nil : imageDirectory
@@ -200,6 +201,8 @@ struct AndroidAVD: Sendable, Equatable {
     let abi: String?
     let config: URL?
     var directory: URL? = nil
+    /// `hw.device.name`, the device profile the AVD was created from, such as `pixel_7`.
+    var deviceProfile: String? = nil
     let systemImagePresent: Bool
     let systemImageDirectory: URL?
 }

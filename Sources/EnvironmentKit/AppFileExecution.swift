@@ -88,7 +88,7 @@ public enum AppFileHumanOutput {
         escape("\(event.stageId ?? event.kind): \(event.state)\(event.detail.map { " — \($0)" } ?? "")")
     }
 
-    fileprivate static func escape(_ value: String) -> String {
+    static func escape(_ value: String) -> String {
         value.unicodeScalars.map { scalar in
             (CharacterSet.controlCharacters.contains(scalar) || scalar.value == 0x2028 || scalar.value == 0x2029)
                 ? String(format: "\\u{%04X}", scalar.value) : String(scalar)

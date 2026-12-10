@@ -36,6 +36,12 @@ change.
    first confirms that the stored serial still names the claimed AVD. A different
    AVD or a lost connection is unknown, not proof that the claimed app stopped.
 
+7. `mobile devices` and the GUI device list only read: `ResourceLeases.hold(on:)` probes
+   the lock with a shared nonblocking `flock` and reads the claim file. It takes
+   nothing, observes no app and removes no stale claim. A live lock, a left-behind
+   app claim and an unconfirmed reservation all show the device as in use by the
+   recorded project; an unreadable hold shows `unknown`, never free.
+
 The Metro port after a finished run stays under `MetroVerdict`, which already
 observes the occupant's project root.
 

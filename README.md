@@ -48,6 +48,7 @@ swift test
 .build/debug/mobile build --platform android
 .build/debug/mobile up --platform android --json # build, install, and launch on an existing AVD
 .build/debug/mobile down --platform android --json
+.build/debug/mobile devices --json # read-only list of this machine's Simulators and AVDs
 ```
 
 React Native·Flutter에서 의존성을 직접 준비했다면 `mobile build/up --prepared-dependencies` 또는
@@ -62,6 +63,16 @@ RN의 node_modules·미완료 표식, Flutter의 workspace 준비 파일·생성
 로그는 민감정보로 보고, 공유하거나 이슈에 붙이기 전에 확인한다.
 
 Exit codes: `0` no errors, `1` domain failure, `2` tool failure, `64` usage error.
+
+### `devices --json`
+
+`mobile devices` lists the machine's iOS Simulators and Android AVDs with OS, model, run
+state, device origin and the project using each (`usage`). It reads tools and Runstir's own
+records only; it boots, creates and removes nothing. A device gone from the machine is gone
+from the list. `state` is `devices`, `empty` (every platform was read, none has a device) or
+`unavailable` (nothing found and a platform could not be read; `platforms[].reason` says why).
+Exit `0` for `devices` and `empty`, `1` for `unavailable`. The GUI reads the same judgement
+through `EnvironmentKit.DeviceListing`, not this text.
 
 ### `build --json` and `up --json`
 
