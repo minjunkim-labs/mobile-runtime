@@ -2,6 +2,7 @@
 import AppKit
 import Core
 import EnvironmentKit
+import RunstirDesign
 import SwiftUI
 
 @main
@@ -40,16 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(item)
         NSApplication.shared.mainMenu = menu
         let window = makeWindow(title: "Runstir")
-        window.contentView = NSHostingView(rootView: VStack(spacing: 16) {
-            Text("Runstir").font(.largeTitle)
-            Text("버전 \(runstirProductVersion)")
-            Link("공식 다운로드", destination: URL(string: "https://github.com/minjunkim-labs/mobile-runtime/releases")!)
-            Text("업데이트하려면 새 DMG의 Runstir.app으로 교체하세요. 별도 CLI는 유지됩니다.")
-                .font(.caption)
-            Text("프로젝트의 iOS·Android 환경을 확인하세요.")
-            Button("프로젝트 열기…") { self.openProject() }.keyboardShortcut("o")
-            Button("앱 파일 열기…") { self.openAppFile() }
-        }.padding(40).frame(maxWidth: .infinity, maxHeight: .infinity))
+        window.contentView = NSHostingView(rootView: ShellView(version: runstirProductVersion,
+            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }))
         welcome = window
         window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
@@ -73,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let session = GUIOperationSession()
             sessions[ObjectIdentifier(window)] = session
             window.delegate = self
-            window.contentView = NSHostingView(rootView: InspectionView(directory: URL(fileURLWithPath: identity.path), session: session))
+            window.contentView = NSHostingView(rootView: InspectionView(directory: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
             windows[identity] = window
             window.makeKeyAndOrderFront(nil)
         } catch {
@@ -102,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let session = GUIOperationSession()
             sessions[ObjectIdentifier(window)] = session
             window.delegate = self
-            window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session))
+            window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
             fileWindows[identity.path] = window
             window.makeKeyAndOrderFront(nil)
         } catch {
@@ -163,9 +156,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makeWindow(title: String) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 840, height: 640),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: RunstirMetrics.windowWidth, height: RunstirMetrics.windowHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = title
+        window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
+        window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
         window.center()
         return window
