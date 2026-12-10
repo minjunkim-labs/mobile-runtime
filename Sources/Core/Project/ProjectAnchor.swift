@@ -86,6 +86,9 @@ public struct ProjectAnchor: Sendable, Equatable {
     public let directory: URL
     public let framework: ProjectFramework
     public let iosContainer: String?
+    /// A React Native app that also declares `expo`. It runs through the React Native
+    /// path unchanged; this only says which kind it is.
+    public let isExpo: Bool
     public var iosDirectory: URL {
         framework == .nativeIOS ? directory : directory.appendingPathComponent("ios")
     }
@@ -129,6 +132,18 @@ public struct ProjectAnchor: Sendable, Equatable {
     /// this instead of measuring an unrelated executable.
     public let podInstallUsesBundler: Bool
 
+    /// An Expo app with neither `ios/` nor `android/`: nothing native to build until
+    /// `expo prebuild` generates it.
+    public var isManagedExpo: Bool { isExpo && !hasIOSDirectory && !hasAndroidDirectory }
+
+    /// What a human runs to generate the native folders. doctor prints it and never
+    /// runs it. Without `node_modules` it installs first, so `npx` runs the project's
+    /// own `expo` and not whatever the registry serves that day.
+    public var prebuildCommand: String {
+        let install = hasNodeModules ? "" : "(\(installCommand)) && "
+        return "cd \(shellArgument(directory.path)) && \(install)npx expo prebuild"
+    }
+
     /// What a human would run to install the project's dependencies. doctor prints
     /// it and never runs it.
     ///
@@ -138,7 +153,7 @@ public struct ProjectAnchor: Sendable, Equatable {
     public var installCommand: String {
         let install = installProcess.description
         guard let root = workspaceRoot?.directory, root != directory else { return install }
-        return "cd \(root.path) && \(install)"
+        return "cd \(shellArgument(root.path)) && \(install)"
     }
 
     /// The manager this project is run with — the one its lockfile named, else the one
@@ -439,6 +454,8 @@ public struct ProjectAnchor: Sendable, Equatable {
         return ProjectAnchor(
             directory: URL(fileURLWithPath: directory),
             framework: framework, iosContainer: container,
+            isExpo: framework == .reactNative
+                && (manifest["dependencies"] as? [String: Any])?["expo"] != nil,
             declaredReactNativeVersion: declared ?? "",
             reactNativeVersion: framework == .reactNative ? ReactNativeVersion.resolve(
                 anchorDirectory: directory,

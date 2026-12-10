@@ -544,6 +544,19 @@ struct WorkflowExecutionTests {
         #expect(conflict.owner?.operationId == result.operation.id)
     }
 
+    @Test("up and build on a managed Expo app stop with the prebuild instructions before any target lookup", arguments: [WorkflowKind.build, .up])
+    func managedExpoStopsWithPrebuild(_ kind: WorkflowKind) async throws {
+        let repo = try iosProject(expoManaged: true)
+        let runner = try iosRunner(repo)
+        let result = await WorkflowExecution.run(kind, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:], platform: .ios)), runner: runner, leases: temporaryLeases())
+
+        #expect(result.exitCode == 1)
+        #expect(result.up?.failure?.remediation?.command == "cd \(repo.root.path) && npx expo prebuild")
+        #expect(result.up?.failure?.message.contains("project.detected") == true)
+        #expect(!FileManager.default.fileExists(atPath: repo.url("ios").path))
+    }
+
     // Released with this test's suite instance, so no lease directory outlives the test.
     private let scratch = try! FixtureRepo()
 
@@ -551,12 +564,13 @@ struct WorkflowExecutionTests {
         ResourceLeases(directory: scratch.url("leases-\(UUID().uuidString)"))
     }
 
-    private func iosProject(workspaceOnly: Bool = false) throws -> FixtureRepo {
+    private func iosProject(workspaceOnly: Bool = false, expoManaged: Bool = false) throws -> FixtureRepo {
         let repo = try FixtureRepo()
-        try repo.write("package.json", #"{"dependencies":{"react-native":"0.81.0"}}"#)
+        try repo.write("package.json", expoManaged
+            ? #"{"dependencies":{"expo":"~54.0.0","react-native":"0.81.0"}}"# : #"{"dependencies":{"react-native":"0.81.0"}}"#)
         try repo.write("yarn.lock", "")
         try repo.directory("node_modules")
-        try repo.directory(workspaceOnly ? "ios/MyApp.xcworkspace" : "ios/MyApp.xcodeproj")
+        if !expoManaged { try repo.directory(workspaceOnly ? "ios/MyApp.xcworkspace" : "ios/MyApp.xcodeproj") }
         let node = try repo.write(".mobile/tool-fixtures/node", "fixture node")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: node.path)
         return repo

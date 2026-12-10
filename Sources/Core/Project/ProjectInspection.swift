@@ -40,9 +40,12 @@ public struct ProjectCandidate: Codable, Sendable, Equatable {
     public let framework: ProjectFramework
     /// An app-root-relative Xcode container, chosen before invoking platform tools.
     public let iosContainer: String?
+    /// A React Native app that also declares `expo`; `framework` stays `react-native`.
+    public let isExpo: Bool
 
     public func resolvingWorkspace(_ identity: FolderIdentity) -> Self {
-        Self(id: id, app: app, workspace: identity, platforms: platforms, framework: framework, iosContainer: iosContainer)
+        Self(id: id, app: app, workspace: identity, platforms: platforms, framework: framework,
+             iosContainer: iosContainer, isExpo: isExpo)
     }
 }
 
@@ -149,7 +152,7 @@ public struct ProjectInspectionInput: Sendable {
                 workspace: try anchor.workspaceRoot.map { try FolderIdentity(directory: $0.directory) }
                     ?? (!patterns.isEmpty && path.hasPrefix(root.path + "/") ? identity : nil),
                 platforms: (anchor.hasIOSDirectory ? [.ios] : []) + (anchor.hasAndroidDirectory ? [.android] : []),
-                framework: anchor.framework, iosContainer: anchor.iosContainer
+                framework: anchor.framework, iosContainer: anchor.iosContainer, isExpo: anchor.isExpo
             ))
         }
         candidates.sort { $0.id < $1.id }

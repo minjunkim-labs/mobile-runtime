@@ -28,6 +28,8 @@ _Avoid_: mobile-runtime (제품명), mobile (working name)
 native iOS 후보는 앱 루트와 선택한 `.xcodeproj` 또는 `.xcworkspace`를 별도로 유지한다.
 복수 컨테이너는 보고된 `--app` 후보 id로 선택한다.
 RN 후보 id는 기존 값을 유지한다.
+
+**Expo**는 별도 `ProjectFramework` 값이 아니다. `expo`를 `dependencies`에 선언한 React Native 앱이며 `framework`는 `react-native`로 남고 `ProjectAnchor.isExpo`·`ProjectCandidate.isExpo`가 구분한다. `ios/`·`android/`가 있으면 React Native와 같은 경로로 실행한다. 둘 다 없는 managed 앱(`isManagedExpo`)은 `project.detected`가 `unknown`이 아니라 prebuild 필요 경고를 내고, iOS `up`·`build`는 그 경고에서 멈춘다. Android 검사는 managed 앱에서만 같은 이유로 오류를 낸다(`ios/`가 있는 앱은 기존 React Native 문구). prebuild를 계획·승인·실행하는 일은 이 판정의 몫이 아니다. 표본은 [Expo 검증 표본](docs/expo-validation-samples.md)이다.
 RN·Flutter의 `ios/`와 `android/`는 독립 네이티브 후보로 중복 등록하지 않는다.
 Flutter 준비는 ADR-0040의 공통 승인 계획에 공식 정식 arm64 SDK·bundled Dart exact와 locked Dart 정렬을 연결한다.
 기존 적합 SDK를 재사용한다. 새 SDK는 승인한 exact 버전·경로에 나란히 설치한다.

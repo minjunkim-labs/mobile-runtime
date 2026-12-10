@@ -77,7 +77,7 @@ public func iOSStages(
 /// written into it.
 public enum IOSWorkflowValidation {
     static func promotesToError(_ result: CheckResult) -> Bool {
-        ConfigValuesCheck.isUndecidedScheme(result)
+        ConfigValuesCheck.isUndecidedScheme(result) || ProjectDetectedCheck.isPrebuildNeeded(result)
     }
 
     public static let checkIDs: Set<String> = [

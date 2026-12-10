@@ -72,6 +72,17 @@ private struct AndroidProjectCheck: Check {
                 source: CheckSource(tier: 1, origin: "pubspec.yaml + android/ Gradle application"))
         }
         guard anchor.hasAndroidDirectory else {
+            if anchor.isManagedExpo {
+                return .error(
+                    observed: "the Expo app has no android/ directory",
+                    required: ProjectDetectedCheck.prebuildRequirement,
+                    source: CheckSource(tier: 1, origin: "package.json + android/"),
+                    remediation: Remediation(
+                        summary: "Run Expo prebuild yourself; it adds `ios/` and `android/` to the project. Runstir does not run it here. Without node_modules the command installs dependencies first.",
+                        command: anchor.prebuildCommand
+                    )
+                )
+            }
             return .error(
                 observed: "the React Native anchor has no android/ directory",
                 required: "a checked-in React Native Android project",

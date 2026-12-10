@@ -171,6 +171,110 @@ struct ProjectDetectedCheckTests {
     }
 }
 
+@Suite("project.detected for Expo")
+struct ExpoProjectDetectedTests {
+    private static let manifest = #"{"dependencies": {"expo": "~54.0.0", "react-native": "0.81.4"}}"#
+
+    @Test("a managed Expo app is told to prebuild, not left unknown")
+    func managedNeedsPrebuild() async throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", Self.manifest)
+        try repo.write("node_modules/react-native/package.json", #"{"version": "0.81.4"}"#)
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "project.detected" })
+
+        #expect(check.status == .warning)
+        #expect(check.title == "Expo project detected")
+        #expect(check.outcome.required == ProjectDetectedCheck.prebuildRequirement)
+        #expect(check.outcome.remediation?.command == "cd \(repo.root.path) && npx expo prebuild")
+        #expect(ProjectDetectedCheck.isPrebuildNeeded(check))
+        #expect(report.exitCode == 0)
+        // Looking never writes: no native folder appears.
+        #expect(!FileManager.default.fileExists(atPath: repo.url("ios").path))
+        #expect(!FileManager.default.fileExists(atPath: repo.url("android").path))
+    }
+
+    @Test("an Expo app with native folders passes like React Native, whether or not it uses expo-router")
+    func prebuiltPasses() async throws {
+        for router in ["", #", "expo-router": "~6.0.0""#] {
+            let repo = try FixtureRepo()
+            try repo.write(
+                "package.json",
+                #"{"dependencies": {"expo": "~54.0.0", "react-native": "0.81.4"\#(router)}}"#
+            )
+            try repo.write("node_modules/react-native/package.json", #"{"version": "0.81.4"}"#)
+            try repo.directory("ios")
+            try repo.directory("android")
+
+            let (report, _) = await runProjectChecks(repo)
+            let check = try #require(report.checks.first { $0.id == "project.detected" })
+
+            #expect(check.status == .pass)
+            #expect(check.title == "Expo project detected")
+            #expect(check.outcome.observed?.hasPrefix("Expo (React Native 0.81.4)") == true)
+            #expect(!ProjectDetectedCheck.isPrebuildNeeded(check))
+        }
+    }
+
+    @Test("a managed app without node_modules installs first, so npx runs the project's own expo")
+    func managedWithoutDependenciesInstallsFirst() async throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", Self.manifest)
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "project.detected" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.remediation?.command == "cd \(repo.root.path) && (npm install) && npx expo prebuild")
+    }
+
+    @Test("in a workspace the install runs in a subshell, so npx still runs in the app folder")
+    func managedInWorkspaceInstallsAtRoot() async throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", "{}")
+        try repo.write("package-lock.json", "{}")
+        try repo.write("packages/app/package.json", Self.manifest)
+
+        let (report, _) = await runProjectChecks(repo, at: "packages/app")
+        let check = try #require(report.checks.first { $0.id == "project.detected" })
+        let app = repo.url("packages/app").path
+
+        #expect(
+            check.outcome.remediation?.command
+                == "cd \(app) && (cd \(repo.root.path) && npm ci) && npx expo prebuild"
+        )
+    }
+
+    @Test("with only one native folder it is not managed: no prebuild warning, and nothing stops up")
+    func oneNativeFolderIsNotManaged() async throws {
+        for folder in ["ios", "android"] {
+            let repo = try FixtureRepo()
+            try repo.write("package.json", Self.manifest)
+            try repo.write("node_modules/react-native/package.json", #"{"version": "0.81.4"}"#)
+            try repo.directory(folder)
+
+            let anchor = try #require(ProjectAnchor.detect(from: repo.root))
+            let (report, _) = await runProjectChecks(repo)
+            let check = try #require(report.checks.first { $0.id == "project.detected" })
+
+            #expect(!anchor.isManagedExpo)
+            #expect(!ProjectDetectedCheck.isPrebuildNeeded(check))
+        }
+    }
+
+    @Test("a React Native app without expo is unchanged")
+    func reactNativeStaysReactNative() throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", #"{"dependencies": {"react-native": "0.81.4"}}"#)
+
+        let anchor = try #require(ProjectAnchor.detect(from: repo.root))
+
+        #expect(!anchor.isExpo)
+        #expect(!anchor.isManagedExpo)
+    }
+}
+
 @Suite("node.version")
 struct NodeVersionCheckTests {
     @Test("passes when the installed Node satisfies both the pin and engines")

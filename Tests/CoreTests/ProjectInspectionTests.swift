@@ -50,4 +50,23 @@ struct ProjectInspectionTests {
         #expect(ready.platform == .android)
         #expect(!FileManager.default.fileExists(atPath: repo.url("mobile.yml").path))
     }
+
+    @Test("an Expo app is a React Native candidate that says it is Expo")
+    func expoCandidate() throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", #"{"dependencies":{"expo":"~54.0.0","react-native":"0.81.4"}}"#)
+        let managed = try ProjectInspectionInput(directory: repo.root, environment: [:]).selection()
+        #expect(managed.candidates.map(\.isExpo) == [true])
+        #expect(managed.candidates.first?.framework == .reactNative)
+        #expect(managed.candidates.first?.platforms == [])
+        try repo.directory("ios")
+        try repo.directory("android")
+        let prebuilt = try ProjectInspectionInput(directory: repo.root, environment: [:]).selection()
+        #expect(prebuilt.candidates.first?.platforms == [.ios, .android])
+
+        let plain = try FixtureRepo()
+        try plain.write("package.json", #"{"dependencies":{"react-native":"0.81.4"}}"#)
+        let selection = try ProjectInspectionInput(directory: plain.root, environment: [:]).selection()
+        #expect(selection.candidates.map(\.isExpo) == [false])
+    }
 }
