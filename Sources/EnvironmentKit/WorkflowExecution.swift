@@ -150,7 +150,11 @@ public enum WorkflowExecution {
                 try Task.checkCancellation()
                 let ids = (platform == .ios ? IOSWorkflowValidation.checkIDs : AndroidWorkflowValidation.checkIDs)
                     .union(report.checks.filter { $0.id.hasPrefix("tools.") || $0.id.hasPrefix("flutter.") || $0.id == "dependencies.flutter" || $0.id.hasPrefix("ios.flutter.") }.map(\.id))
-                let blocking = report.checks.filter { ids.contains($0.id) && $0.status == .error }
+                // A managed Expo app has nothing for the target selection below to find, so its
+                // prebuild warning stops here, with its own instructions.
+                let blocking = report.checks.filter {
+                    ids.contains($0.id) && ($0.status == .error || ($0.status == .warning && ProjectDetectedCheck.isPrebuildNeeded($0)))
+                }
                 if report.hasToolFailure {
                     var context = UpContext()
                     context.validation = report
@@ -162,7 +166,8 @@ public enum WorkflowExecution {
                     context.validation = report
                     up = UpReport(stages: [], context: context, failure: .domain(DomainError(
                         summary: "Environment is not ready: \(blocking.map(\.id).joined(separator: ", "))",
-                        remediation: Remediation(summary: "Run mobile doctor for this project and follow its setup instructions. See docs/environment-setup.md."))))
+                        remediation: blocking.first { $0.outcome.required == ProjectDetectedCheck.prebuildRequirement }?.outcome.remediation
+                            ?? Remediation(summary: "Run mobile doctor for this project and follow its setup instructions. See docs/environment-setup.md."))))
                     throw WorkflowStopped()
                 }
 

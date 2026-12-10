@@ -78,7 +78,7 @@ private struct AndroidProjectCheck: Check {
                     required: ProjectDetectedCheck.prebuildRequirement,
                     source: CheckSource(tier: 1, origin: "package.json + android/"),
                     remediation: Remediation(
-                        summary: "Run Expo prebuild yourself; it adds `ios/` and `android/` to the project. Runstir does not run it here.",
+                        summary: "Run Expo prebuild yourself; it adds `ios/` and `android/` to the project. Runstir does not run it here. Without node_modules the command installs dependencies first.",
                         command: anchor.prebuildCommand
                     )
                 )

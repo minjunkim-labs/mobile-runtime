@@ -229,6 +229,23 @@ struct ExpoProjectDetectedTests {
         #expect(check.outcome.remediation?.command == "cd \(repo.root.path) && (npm install) && npx expo prebuild")
     }
 
+    @Test("in a workspace the install runs in a subshell, so npx still runs in the app folder")
+    func managedInWorkspaceInstallsAtRoot() async throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", "{}")
+        try repo.write("package-lock.json", "{}")
+        try repo.write("packages/app/package.json", Self.manifest)
+
+        let (report, _) = await runProjectChecks(repo, at: "packages/app")
+        let check = try #require(report.checks.first { $0.id == "project.detected" })
+        let app = repo.url("packages/app").path
+
+        #expect(
+            check.outcome.remediation?.command
+                == "cd \(app) && (cd \(repo.root.path) && npm ci) && npx expo prebuild"
+        )
+    }
+
     @Test("with only one native folder it is not managed: no prebuild warning, and nothing stops up")
     func oneNativeFolderIsNotManaged() async throws {
         for folder in ["ios", "android"] {

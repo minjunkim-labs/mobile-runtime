@@ -153,7 +153,7 @@ public struct ProjectAnchor: Sendable, Equatable {
     public var installCommand: String {
         let install = installProcess.description
         guard let root = workspaceRoot?.directory, root != directory else { return install }
-        return "cd \(root.path) && \(install)"
+        return "cd \(shellArgument(root.path)) && \(install)"
     }
 
     /// The manager this project is run with — the one its lockfile named, else the one
