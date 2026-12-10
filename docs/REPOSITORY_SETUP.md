@@ -6,15 +6,8 @@ GitHub 품질 운영은 1인 개발 기준이다. 로컬 절차는 [리뷰 문�
 ## 기준선과 서버 검증
 
 [repository-settings.json](../.github/repository-settings.json)은 기대값이다. GitHub가 자동 적용하는 파일이 아니다.
-감사와 적용은 소유자가 자기 기기에서 [repo-baseline](https://github.com/minjunkim-labs/repo-baseline)의 `tools/apply_github_settings.py`로 한다. 에이전트는 실행하지 않는다.
-
-```sh
-python3 <repo-baseline>/tools/apply_github_settings.py <이 저장소 경로>          # 계획만(GET)
-python3 <repo-baseline>/tools/apply_github_settings.py <이 저장소 경로> --apply  # 계획을 승인한 뒤
-```
-
-계획 모드는 다른 값을 `DIFF`·`PLAN`으로 보여 주고, 차이나 `MANUAL`이 없으면 0, 있으면 1로 끝난다. `--apply`는 쓴 뒤 다시 감사해 `PASS`·`LIMITED`(0) 또는 `DRIFT after apply`(1)를 낸다. `MANUAL`이 남아도 1이다. 조회·쓰기 실패는 `FAILED`(2)다. 도구가 쓰지 않는 항목(공개 여부, ruleset, CodeQL workflow, 기준선이 관리하지 않는 보호 설정)은 `MANUAL`로 보고한다.
-CodeQL workflow는 경로와 active 상태만 본다. 분석 job이 빠져도 `No writes needed`가 나올 수 있으니 스캔 범위의 증거로 쓰지 않는다.
+감사와 적용은 소유자가 자기 기기에서 `python3 -I .baseline/baseline.py github plan`·`apply`로 한다. 에이전트는 `apply`를 돌리지 않는다. 출력과 종료 코드는 repo-baseline [`github/README.md`](https://github.com/minjunkim-labs/repo-baseline/blob/main/github/README.md) 「plan과 apply」를 따른다.
+CodeQL workflow는 경로와 active 상태만 본다. 분석 job이 빠져도 차이가 없다고 나올 수 있으니 스캔 범위의 증거로 쓰지 않는다.
 기본 Actions token에 관리 권한을 추가하지 않는다.
 
 ## 공통 정책
@@ -61,20 +54,12 @@ Copilot MCP tools·PR 승인과 추가 자동 AI 리뷰를 켜지 않는다. Cha
 공개·production 배포 job이 없으므로 사용하지 않는 release Environment를 만들지 않는다.
 설정 적용·PR 검증·main 반영·Draft 실행·공개 배포를 각각 보고한다. 새 쓰기 권한은 사람이 최종 head를 승인한다.
 
-## 공통 기준 갱신과 설정 관측 기록
+## 설정 관측 기록
 
-2026-11-08에 repo-baseline main `513ac5d`의 코어 + GitHub 프로필로 옮겼다([repo-baseline#71](https://github.com/minjunkim-labs/repo-baseline/issues/71)). 해시 복사 manifest(`.github/repo-baseline.json`)와 복사한 검사기, `Review status`·`PR policy` workflow, `.github/workflow-policy.json`, vendored `matt-code-review`를 지웠다. 리뷰 기준은 루트 `REVIEW.md`, 에이전트 권한은 `.claude/settings.json`이다. 그 전 적용 원본은 `9a3920b`였다.
+repo-baseline v2 코어(`.baseline/`)를 쓴다. 옮겨 온 이력은 git 이력과 [repo-baseline#71](https://github.com/minjunkim-labs/repo-baseline/issues/71)·[#194](https://github.com/minjunkim-labs/repo-baseline/issues/194)에 있다.
 
-2026-11-15에 repo-baseline main `47a21a3`으로 판을 올렸다(`docs/start.md` 「판 올리기」, `CHANGELOG.md`의 `513ac5d` 뒤 항목). `AGENTS.md`·`REVIEW.md`는 바뀐 줄만 합쳤다. PR 양식의 `Door:`·`신뢰 경계:` 줄은 `되돌리기:`·`민감한 파일:`이 됐다. 이 저장소에는 PR 본문 검사기가 없으므로 검사기는 복사하지 않았다.
-
-2026-11-16에 저장소를 `minjunkim-dev`에서 조직 `minjunkim-labs`로 옮기고 repo-baseline `8551f36`의 머지 큐를 받았다. 머지 큐 ruleset은 조직이 소유한 공개 저장소에서만 쓸 수 있다. `repository-settings.json`에 `merge-queue` ruleset을, `ci.yml`에 `merge_group`을 더했다. 옮긴 뒤 꺼진 secret scanning·push protection은 이 PR이 병합된 뒤 소유자가 `apply_github_settings.py --apply`로 다시 켠다.
-
-2026-11-16에 repo-baseline `e9d5baa`의 계약으로 옮겼다. `repository-settings.json`에는 저장소마다 다른 값(저장소 이름·ID, 필수 체크 `ci`, `patterns_allowed`, CodeQL advanced setup)만 남기고 공통값은 repo-baseline 템플릿에서 받는다. `ci.yml`에 판정 job `ci`를 더했다. 옛 판정 job `CI`는 release 근거(`scripts/verify-release-evidence.py`)가 그 이름을 찾으므로 세부 job으로 남긴다. 소유자가 apply하기 전까지 서버의 필수 체크는 `CI`이고 `strict`는 true다.
-
-2026-11-26에 repo-baseline v2.1.0 코어로 옮겼다([repo-baseline#194](https://github.com/minjunkim-labs/repo-baseline/issues/194)). `migrate --apply`가 `.baseline/`(고정한 `baseline.py`, `baseline.json`, `commands.json`), `.claude/hooks/`, `.claude/skills/`, `CLAUDE.md`, `.mise.toml`, 관리 블록을 썼다. 옛 manifest `.github/repo-baseline.json`과 Matt 스킬 플러그인 설정을 지웠다(v2 코어가 스킬을 저장소에 넣는다). `ci.yml`은 v2 `github/ci.yml`의 단계(mise, `baseline.py run setup`·`check`·`budget`·`run check`·`run test`)를 macOS job에 쓰고, 판정 job `ci`와 `CI`는 그대로 둔다. 저장소 설정은 `python3 -I .baseline/baseline.py github plan`·`apply`로 소유자가 맞춘다. Actions 허용 목록의 `jdx/mise-action@*`도 그때 들어간다.
-
-기존 기준선의 설명용 `exceptions` 배열은 `observations`로 옮겼다가, 2026-11-16 저장소 파일을 저장소마다 다른 값만 두도록 줄이면서 이 문서로 옮겼다. release Environment는 「자체 리뷰와 배포 경계」, Swift CodeQL toolchain guard는 「CodeQL」, Cursor 조회는 아래 절에 있다. 관측 기록은 감사 항목을 제외하지 않는다. 실제 미지원·비해당을 감사에서 빼려면 repo-baseline `templates/github/README.md`의 `exceptions` 형식과 사유·근거가 필요하다.
-
-## 과거 Bugbot 확인 기록
-
-이전 설정 점검의 Cursor 조회는 브라우저 `Page.enable` timeout으로 실패했다. 당시 설정과 결제를 변경하지 않았고 대시보드 값은 미확인이었다. 이 과거 실패는 현재 연결 상태나 새 실행 요구를 뜻하지 않는다.
+- 리뷰 기준은 루트 `REVIEW.md`, 에이전트 권한은 `.claude/settings.json`이다.
+- 머지 큐 ruleset은 조직이 소유한 공개 저장소에서만 쓸 수 있다.
+- `repository-settings.json`에는 저장소마다 다른 값(저장소 이름·ID, 필수 체크 `ci`, `patterns_allowed`, CodeQL advanced setup)만 두고, 공통값은 repo-baseline에서 받는다.
+- 옛 판정 job `CI`는 release 근거(`scripts/verify-release-evidence.py`)가 그 이름을 찾으므로 세부 job으로 남긴다.
+- 관측 기록은 감사 항목을 빼지 않는다. 실제 미지원·비해당을 감사에서 빼려면 repo-baseline `github/README.md`의 `exceptions` 형식과 사유·근거가 필요하다. release Environment는 「자체 리뷰와 배포 경계」, Swift CodeQL toolchain guard는 「CodeQL」 절에 있다.

@@ -3,7 +3,7 @@
 프로필: 1인
 
 재현 가능한 모바일 개발 런타임(`mobile` CLI와 macOS GUI). North Star: `git clone → mobile up`.
-현재 상태: iOS React Native MVP 구현. 비공개 iOS internal-alpha는 [issue #83](https://github.com/minjunkim-labs/mobile-runtime/issues/83)이 정하고, 닫힌 [decision map #79](https://github.com/minjunkim-labs/mobile-runtime/issues/79)를 잇는다. [MVP 맵 #1](https://github.com/minjunkim-labs/mobile-runtime/issues/1)은 닫힌 과거 기록이다. 현재 결정은 `CONTEXT.md`와 `docs/adr/`에 있다.
+현재 상태는 [README](README.md)의 Status와 `CONTEXT.md`·`docs/adr/`가 기준이다.
 
 ## 명령
 
@@ -30,8 +30,6 @@ CI 전체(`.github/workflows/ci.yml`)는 위에 더해 actionlint·shellcheck, `
 | `REVIEW.md` | 리뷰 기준. 리뷰할 때만 읽는다. 상세 규칙은 `docs/coding-standards.md` |
 
 이 파일이 에이전트 공통 지침이다. `CLAUDE.md`는 이 파일을 불러오는 `@AGENTS.md` 한 줄이다. 도구별 지침은 그 밖에 두지 않는다. 이슈는 GitHub Issues(`minjunkim-labs/mobile-runtime`)를 `gh`로 다룬다.
-
-- 비밀값 규칙의 예외: `.env.example`은 읽고 커밋해도 된다.
 
 ## 병합
 
