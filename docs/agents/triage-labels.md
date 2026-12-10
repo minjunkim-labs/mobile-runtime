@@ -12,8 +12,6 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-Edit the right-hand column to match whatever vocabulary you actually use.
-
 ## Relationship to the `wayfinder:*` labels
 
 This repo also carries `wayfinder:map`, `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, and `wayfinder:task`. Those are a **different axis** — they describe what kind of wayfinding work an issue represents, not its triage state. The two vocabularies coexist; an issue may carry one of each.

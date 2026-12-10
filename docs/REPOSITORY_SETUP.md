@@ -74,7 +74,3 @@ Copilot MCP tools·PR 승인과 추가 자동 AI 리뷰를 켜지 않는다. Cha
 2026-11-26에 repo-baseline v2.1.0 코어로 옮겼다([repo-baseline#194](https://github.com/minjunkim-labs/repo-baseline/issues/194)). `migrate --apply`가 `.baseline/`(고정한 `baseline.py`, `baseline.json`, `commands.json`), `.claude/hooks/`, `.claude/skills/`, `CLAUDE.md`, `.mise.toml`, 관리 블록을 썼다. 옛 manifest `.github/repo-baseline.json`과 Matt 스킬 플러그인 설정을 지웠다(v2 코어가 스킬을 저장소에 넣는다). `ci.yml`은 v2 `github/ci.yml`의 단계(mise, `baseline.py run setup`·`check`·`budget`·`run check`·`run test`)를 macOS job에 쓰고, 판정 job `ci`와 `CI`는 그대로 둔다. 저장소 설정은 `python3 -I .baseline/baseline.py github plan`·`apply`로 소유자가 맞춘다. Actions 허용 목록의 `jdx/mise-action@*`도 그때 들어간다.
 
 기존 기준선의 설명용 `exceptions` 배열은 `observations`로 옮겼다가, 2026-11-16 저장소 파일을 저장소마다 다른 값만 두도록 줄이면서 이 문서로 옮겼다. release Environment는 「자체 리뷰와 배포 경계」, Swift CodeQL toolchain guard는 「CodeQL」, Cursor 조회는 아래 절에 있다. 관측 기록은 감사 항목을 제외하지 않는다. 실제 미지원·비해당을 감사에서 빼려면 repo-baseline `templates/github/README.md`의 `exceptions` 형식과 사유·근거가 필요하다.
-
-## 과거 Bugbot 확인 기록
-
-이전 설정 점검의 Cursor 조회는 브라우저 `Page.enable` timeout으로 실패했다. 당시 설정과 결제를 변경하지 않았고 대시보드 값은 미확인이었다. 이 과거 실패는 현재 연결 상태나 새 실행 요구를 뜻하지 않는다.

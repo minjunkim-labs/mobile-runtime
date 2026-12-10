@@ -21,7 +21,6 @@
 
 판단이 필요한 작성 규칙만 적는다. 금지 API, import 모양, 파일 위치처럼 기계로 가릴 수 있는 규칙은 린트·검사로 만든다. 리뷰어는 이 기준을 diff가 건드린 줄에만 적용하고, 확실하면 직접 고친다. 어긴 곳은 P2다.
 
-- 아직 없음. 생기면 `YYYY-MM-DD 규칙` 형식으로 한 줄씩 더한다. 사용자가 승인한 것만 넣는다.
 
 ## 변경 영역별로 더 읽을 것
 
@@ -42,9 +41,7 @@
 
 되돌리기 어려움이거나 아래를 건드리면 별도 컨텍스트의 보안 리뷰를 더한다. 확실한 문제는 최종 head에서 고치고 다시 검증한다. 보안 리뷰 통과를 실제 실행 안전성의 증거로 쓰지 않는다.
 
-- `.github/workflows/**`, `.github/repository-settings.json`, `.github/dependabot.yml`
-- 의존성: `Package.swift`, `Package.resolved`
-- 에이전트 설정 폴더: `.claude/`·`.agents/`·`.codex/`·`.cursor/` 같은 폴더와 그 안의 모든 파일(하위 폴더에 있는 것 포함), `.mcp.json`
+- `.github/repository-settings.json`
 - 배포: `Formula/`, `packaging/`, `scripts/package-release.sh`, `scripts/validate-release-input.py`, `scripts/verify-release*.sh`·`.py`
 - 승인·trust·lease·정리: `Sources/Core/Lease/`, `Sources/Core/Down/`, `Sources/*/*Teardown.swift`, 외부 명령 실행·파일 삭제·경로 검증을 바꾸는 코드
 
