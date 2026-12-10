@@ -553,7 +553,7 @@ struct WorkflowExecutionTests {
 
         #expect(result.exitCode == 1)
         #expect(result.up?.failure?.remediation?.command == "cd \(repo.root.path) && npx expo prebuild")
-        #expect(!runner.log.all.contains { $0.arguments.contains("-list") })
+        #expect(result.up?.failure?.message.contains("project.detected") == true)
         #expect(!FileManager.default.fileExists(atPath: repo.url("ios").path))
     }
 
