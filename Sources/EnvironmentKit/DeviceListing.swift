@@ -41,7 +41,7 @@ public enum DeviceListHumanOutput {
                     + (device.usage.command.map { " (\($0))" } ?? "")
             case .unknown: usage = "usage unknown"
             }
-            output.append("\(device.platform.rawValue): \(device.name) — \(device.os)\(model), \(device.state.rawValue), \(device.origin.displayName), \(usage) [\(device.id)]")
+            output.append("\(device.platform.rawValue): \(device.name) — \(device.os)\(model), \(device.state.rawValue), \(device.origin.displayName), \(usage) [\(device.id)]\(device.directory.map { ", " + $0 } ?? "")")
             if let detail = device.usage.detail, device.usage.status != .free { output.append("  \(detail)") }
         }
         switch list.state {

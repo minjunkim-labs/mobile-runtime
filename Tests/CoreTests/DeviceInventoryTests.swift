@@ -51,6 +51,8 @@ struct DeviceInventoryTests {
         #expect(list.devices.first { $0.id == pixel.id }?.origin == .runstir)
         #expect(list.devices.first { $0.id == reused.id }?.origin == .unknown)
         #expect(!list.devices.contains { $0.id == gone })
+        #expect(list.devices.first { $0.id == pixel.id }?.directory == avd.path)
+        #expect(list.devices.first { $0.id == created.id }?.directory == nil)
     }
 
     @Test("an unreadable origin record marks origins unknown and is reported, never rewritten")

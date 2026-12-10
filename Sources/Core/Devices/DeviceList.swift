@@ -106,6 +106,8 @@ public struct DeviceListEntry: Codable, Sendable, Equatable {
     public let state: DeviceRunState
     public let origin: DeviceOrigin
     public let usage: DeviceUsage
+    /// Android only: the AVD folder this entry stands for (ADR-0045 §7). Other folders are never merged in.
+    public let directory: String?
 }
 
 /// The machine's virtual devices, judged once for the CLI and the GUI.
@@ -145,7 +147,8 @@ public struct DeviceInventory: Sendable {
                 // The origin record keys an AVD by name, not by `avd:<name>`.
                 origin: origins.origin(platform: device.platform,
                     id: device.platform == .android ? device.name : device.id, directory: device.directory),
-                usage: leases.hold(on: .device(device.platform, device.id)).map(DeviceUsage.init(hold:)) ?? .free)
+                usage: leases.hold(on: .device(device.platform, device.id)).map(DeviceUsage.init(hold:)) ?? .free,
+                directory: device.directory?.path)
         }.sorted { ($0.platform.rawValue, $0.name, $0.os, $0.id) < ($1.platform.rawValue, $1.name, $1.os, $1.id) }
         let state: DeviceList.State = !entries.isEmpty ? .devices
             : platforms.allSatisfy { $0.status == .observed } ? .empty : .unavailable

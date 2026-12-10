@@ -385,7 +385,7 @@ extension ResourceLeases {
     /// a conflict they can be rerun after.
     public func hold(on device: ResourceKey) -> DeviceHold? {
         let lock = file(device, "lock")
-        let descriptor = open(lock.path, O_RDONLY | O_CLOEXEC)
+        let descriptor = open(lock.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         if descriptor >= 0 {
             defer { close(descriptor) }
             if flock(descriptor, LOCK_SH | LOCK_NB) == 0 {
