@@ -137,8 +137,12 @@ public struct ProjectAnchor: Sendable, Equatable {
     public var isManagedExpo: Bool { isExpo && !hasIOSDirectory && !hasAndroidDirectory }
 
     /// What a human runs to generate the native folders. doctor prints it and never
-    /// runs it.
-    public var prebuildCommand: String { "cd \(shellArgument(directory.path)) && npx expo prebuild" }
+    /// runs it. Without `node_modules` it installs first, so `npx` runs the project's
+    /// own `expo` and not whatever the registry serves that day.
+    public var prebuildCommand: String {
+        let install = hasNodeModules ? "" : "(\(installCommand)) && "
+        return "cd \(shellArgument(directory.path)) && \(install)npx expo prebuild"
+    }
 
     /// What a human would run to install the project's dependencies. doctor prints
     /// it and never runs it.

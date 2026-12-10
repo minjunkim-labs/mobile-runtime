@@ -72,7 +72,7 @@ private struct AndroidProjectCheck: Check {
                 source: CheckSource(tier: 1, origin: "pubspec.yaml + android/ Gradle application"))
         }
         guard anchor.hasAndroidDirectory else {
-            if anchor.isExpo {
+            if anchor.isManagedExpo {
                 return .error(
                     observed: "the Expo app has no android/ directory",
                     required: ProjectDetectedCheck.prebuildRequirement,

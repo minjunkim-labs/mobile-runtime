@@ -24,6 +24,11 @@ public struct ProjectDetectedCheck: Check {
 
     private let anchor: ProjectAnchor
     private var kind: String { anchor.isExpo ? "Expo" : anchor.framework.displayName }
+    /// The React Native version is what the evidence chain resolves; an Expo app says so
+    /// instead of presenting it as an Expo SDK version.
+    private func named(_ version: String) -> String {
+        anchor.isExpo ? "Expo (React Native \(version))" : "\(anchor.framework.displayName) \(version)"
+    }
 
     public init(anchor: ProjectAnchor) {
         self.anchor = anchor
@@ -48,12 +53,13 @@ public struct ProjectDetectedCheck: Check {
         // and a known fix, so it says so. Nothing is generated here.
         if anchor.isManagedExpo {
             return .warning(
-                observed: "Expo (React Native \(version)), no ios/ or android/\(dependencies)",
+                observed: "\(named(version)), no ios/ or android/\(dependencies)",
                 required: Self.prebuildRequirement,
                 source: Self.source,
                 remediation: Remediation(
                     summary: "This is a managed Expo app: prebuild is needed before it can run natively. "
-                        + "doctor never runs it, and it adds `ios/` and `android/` to the project.",
+                        + "doctor never runs it, and it adds `ios/` and `android/` to the project."
+                        + (anchor.hasNodeModules ? "" : " Dependencies are installed first, so `npx` runs the project's own expo."),
                     command: anchor.prebuildCommand
                 )
             )
@@ -65,14 +71,14 @@ public struct ProjectDetectedCheck: Check {
             return .unknown(
                 reason: "no `ios/` directory — a managed project generates it on demand, "
                     + "so the native checks have nothing to read\(uninstalled)",
-                observed: "\(kind) \(version), no ios/\(dependencies)",
+                observed: "\(named(version)), no ios/\(dependencies)",
                 required: Self.required,
                 source: Self.source
             )
         }
         guard anchor.hasNodeModules else {
             return .warning(
-                observed: "\(kind) \(version), node_modules missing",
+                observed: "\(named(version)), node_modules missing",
                 // The one branch with a target to name: a warning says what to move
                 // towards, and here that is the install this Check can see has not
                 // happened. Saying it on a `pass` would be the claim #22 removed.
@@ -86,7 +92,7 @@ public struct ProjectDetectedCheck: Check {
             )
         }
         return .pass(
-            observed: "\(kind) \(version) at \(anchor.directory.lastPathComponent)/",
+            observed: "\(named(version)) at \(anchor.directory.lastPathComponent)/",
             required: Self.required,
             source: Self.source
         )
