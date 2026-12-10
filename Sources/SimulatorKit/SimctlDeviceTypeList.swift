@@ -1,9 +1,9 @@
 import Core
 import Foundation
 
-/// Shape of `xcrun simctl list devicetypes -j`. Read on one path only: when the
-/// machine has no simulator at all and the error has to name a real device type for
-/// the `simctl create` line it hands over.
+/// Shape of `xcrun simctl list devicetypes -j`. Read when the machine has no
+/// simulator at all and the error has to name a real device type for the
+/// `simctl create` line it hands over, and for the model names in the device list.
 struct SimctlDeviceTypeList: Decodable {
     struct DeviceType: Decodable {
         let name: String
