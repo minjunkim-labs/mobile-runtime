@@ -358,3 +358,27 @@ struct IOSUpStagesTests {
         #expect(runner.log.all.map(\.description).contains(launchCommand) == false)
     }
 }
+
+@Suite("iOS up gate for managed Expo")
+struct ManagedExpoGateTests {
+    @Test("up stops on a managed Expo app and names prebuild; an app with ios/ is not stopped")
+    func prebuildStopsUp() async throws {
+        let managed = try FixtureRepo()
+        try managed.write("package.json", #"{"dependencies": {"expo": "~54.0.0", "react-native": "0.81.4"}}"#)
+        let prebuilt = try FixtureRepo()
+        try prebuilt.write("package.json", #"{"dependencies": {"expo": "~54.0.0", "react-native": "0.81.4"}}"#)
+        try prebuilt.directory("ios")
+        try prebuilt.directory("node_modules")
+
+        var outcomes: [Bool] = []
+        for repo in [managed, prebuilt] {
+            let anchor = try #require(ProjectAnchor.detect(from: repo.root))
+            let result = CheckResult(
+                id: "project.detected", category: "Project", title: "",
+                outcome: try await ProjectDetectedCheck(anchor: anchor).run())
+            outcomes.append(IOSWorkflowValidation.promotesToError(result))
+        }
+
+        #expect(outcomes == [true, false])
+    }
+}
