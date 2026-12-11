@@ -21,7 +21,7 @@
 - 결과(접근성 트리 `ax-tree-result.txt`): 작업 상태 완료, 기기 부팅 시작됨, 설치 상태 설치됨, 실행 요청 요청 전달됨, 앱 실행 상태 `실행 중: dev.runstir.simulator-smoke pid <n>`, 완료 단계 inspect, boot, install, launch.
 - 기기 화면: `sim-launched.png`(앱이 첫 화면에 "Runstir simulator smoke"를 그림). 이 화면 확인은 사람이 본 스크린샷이며 Runstir가 판정한 값이 아니다.
 - 같은 파일·같은 기기의 CLI 결과(`cli-result.txt`): `mobile app run <file> --platform ios --device <UDID> --plan --json` exit 0, 이어서 `--approve <plan-id> --non-interactive --json` exit 0, state `succeeded`, installation `installed`, launch `accepted`, running `running: ...`. GUI 설치 뒤에 돌렸으므로 CLI 계획은 `replacement: true`(데이터 보존 교체)였다. GUI와 CLI의 최종 필드가 같다.
-- APK: `없음: Android Emulator/AVD가 이 Mac에 없는 것으로 보고 만들지 않았다(기기 생성 금지). .apk 설치는 실행하지 않았다.` (AVD 목록은 확인하지 않았다.)
+- APK: `없음: .apk 설치는 실행하지 않았다.` 구현 때는 AVD 목록을 확인하지 않고 AVD가 없다고 보았다. 리뷰 때 확인하니 이 Mac에는 이미 있는 AVD가 있었다. 그 AVD로 설치를 시도하지 않았다.
 - IPA: `없음: 서명된 Development/Ad Hoc ipa와 연결된 iOS 실기기가 없다.`
 
 ## 기준 2. 기존 계약의 동작 불변
