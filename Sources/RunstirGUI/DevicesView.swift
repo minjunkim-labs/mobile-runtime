@@ -50,7 +50,10 @@ struct DevicesView: View {
                 Text("기기").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button { model.load() } label: { Label("새로고침", systemImage: "arrow.clockwise") }
-                    .focused($focus, equals: .refresh)
+                    .keyboardShortcut("r", modifiers: .command)
+                    // Without this the button is skipped by Tab unless Full Keyboard Access is on.
+                    .focusable().focused($focus, equals: .refresh)
+                    .onMoveCommand { if $0 == .down, let first = orderedIDs.first { focus = .row(first) } }
                     .accessibilityHint("기기 목록을 다시 읽습니다. 기기는 바꾸지 않습니다.")
             }
             switch model.phase {
@@ -76,7 +79,8 @@ struct DevicesView: View {
         ForEach(GUIText.platformNotices(list), id: \.self) { notice in
             Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(RunstirPalette.warning.color)
         }
-        ScrollView {
+        ScrollViewReader { proxy in
+          ScrollView {
             VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                 ForEach([ProjectPlatform.ios, .android], id: \.self) { platform in
                     let rows = list.devices.filter { $0.platform == platform }
@@ -86,7 +90,14 @@ struct DevicesView: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
+          }.onChange(of: focus) { _, new in if case .row(let id) = new { withAnimation { proxy.scrollTo(id) } } }
         }
+    }
+
+    /// Rows in the order shown: the iOS section, then Android.
+    private var orderedIDs: [String] {
+        guard case .loaded(let list) = model.phase else { return [] }
+        return [ProjectPlatform.ios, .android].flatMap { platform in list.devices.filter { $0.platform == platform }.map(\.id) }
     }
 
     private func row(_ device: DeviceListEntry) -> some View {
@@ -106,14 +117,16 @@ struct DevicesView: View {
         }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
             .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
             .accessibilityElement(children: .ignore).accessibilityLabel(text.spoken)
-            .focusable().focused($focus, equals: .row(text.id))
-            .onMoveCommand { direction in move(from: text.id, direction, in: model.phase) }
+            .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius)
+                .stroke(RunstirPalette.accentSoft.color, lineWidth: focus == .row(text.id) ? 2 : 0))
+            .id(text.id)
+            .focusable().focused($focus, equals: .row(text.id)).focusEffectDisabled()
+            .onMoveCommand { direction in move(from: text.id, direction) }
     }
 
-    /// Arrow keys walk the rows in the order shown (iOS section, then Android).
-    private func move(from id: String, _ direction: MoveCommandDirection, in phase: DevicesModel.Phase) {
-        guard case .loaded(let list) = phase else { return }
-        let ids = [ProjectPlatform.ios, .android].flatMap { platform in list.devices.filter { $0.platform == platform }.map(\.id) }
+    /// Arrow keys walk the rows in the order shown; Up from the first row returns to 새로고침.
+    private func move(from id: String, _ direction: MoveCommandDirection) {
+        let ids = orderedIDs
         guard let index = ids.firstIndex(of: id) else { return }
         switch direction {
         case .down: if index + 1 < ids.count { focus = .row(ids[index + 1]) }

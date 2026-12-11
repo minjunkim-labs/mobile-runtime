@@ -20,7 +20,7 @@ struct ShellView: View {
                 content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 footer
             }
-        }.runstirTheme()
+        }.runstirTheme().onAppear { focus = state.selection }
     }
 
     private var sidebar: some View {
