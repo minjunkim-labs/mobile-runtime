@@ -44,4 +44,19 @@ public enum GUIText {
          "--configuration": "빌드 구성", "--module": "모듈", "--variant": "빌드 변형",
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
+
+    /// The one line a project window shows about its environment.
+    public static func readiness(_ value: ProjectReadiness?) -> String {
+        switch value {
+        case nil: "환경을 확인하는 중입니다."
+        case .ready(let warnings)?: warnings == 0 ? "환경이 요구 사항과 맞습니다."
+            : "환경이 요구 사항과 맞습니다. 주의 \(warnings)개는 아래에서 확인하세요."
+        case .needsChange(let steps)?: "환경이 요구 사항과 다릅니다. 변경 계획 \(steps)개를 확인하고 승인하세요."
+        case .manual(let steps)?: "직접 준비할 항목이 \(steps)개 있습니다. 마친 뒤 다시 확인하세요."
+        case .needsSelection(let fields)?: fields.isEmpty ? "이 폴더에서 실행할 앱을 찾지 못했습니다."
+            : "\(fields.map(field).joined(separator: ", ")) 선택이 필요합니다."
+        case .needsAttention(let errors, let unknown)?: "환경 확인에서 오류 \(errors)개, 확인 불가 \(unknown)개가 있습니다."
+        case .failed(let reason)?: "환경 준비를 마치지 못했습니다: \(reason)"
+        }
+    }
 }

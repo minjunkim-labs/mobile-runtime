@@ -1,0 +1,13 @@
+AXUnknown | desc=[확인됨] Working and cache directories are accessible, host.workspace-
+AXUnknown | desc=[확인됨] Working and cache volumes have free storage, host.storage, le
+AXUnknown | desc=[확인됨] Xcode installed with a valid developer directory, xcode.insta
+AXUnknown | desc=[확인됨] Xcode initial setup is complete, xcode.ready, Xcode initial s
+AXUnknown | desc=[확인됨] Xcode version satisfies the selected project's requirement, x
+AXUnknown | desc=[확인됨] CoreSimulator daemon responds to simctl, simulator.daemon, Co
+AXUnknown | desc=[확인됨] An iOS runtime this project can run on is installed and avail
+AXUnknown | desc=[확인됨] mobile.yml parses and declares only keys mobile understands, 
+AXUnknown | desc=[확인됨] mobile.yml names a simulator and a scheme that exist, config.
+AXUnknown | desc=[확인됨] native iOS project detected, project.detected, native iOS at 
+AXUnknown | desc=[확인됨] Project commands use the repository's toolchain, project.exec
+AXUnknown | desc=[확인됨] The shared native iOS app scheme is ready for Simulator, proj
+AXUnknown | desc=[확인됨] Virtual-device origins, host.device-origins, The virtual-devi

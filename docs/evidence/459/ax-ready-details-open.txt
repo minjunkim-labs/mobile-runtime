@@ -1,0 +1,29 @@
+AXWindow/AXStandardWindow | title=Runstir — FoodTruck
+  AXGroup/AXHostingView
+    AXScrollArea
+      AXHeading | desc=FoodTruck
+      AXStaticText | value=<scratch>/proj/FoodTruck
+      AXHeading | desc=환경이 요구 사항과 맞습니다. | id=project.readiness
+      AXButton | desc=다시 확인 | help=선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.
+      AXButton | desc=실행 | help=선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 세부 선택을 엽니다. | id=project.run
+      AXButton | desc=종료 | help=이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.
+      AXDisclosureTriangle | desc=세부 선택 | value=1 | id=project.details
+      AXStaticText | value=앱
+      AXPopUpButton | desc=앱 | value=자동 선택
+      AXStaticText | value=플랫폼
+      AXPopUpButton | desc=플랫폼 | value=자동 선택
+      AXStaticText | value=기기
+      AXPopUpButton | desc=기기 | value=기기를 선택하세요
+      AXStaticText | value=Scheme
+      AXPopUpButton | desc=Scheme | value=기본값: Food Truck | help=프로젝트에서 확인한 항목 중에서 선택하세요.
+      AXStaticText | value=빌드 구성
+      AXPopUpButton | desc=빌드 구성 | value=기본값: Debug | help=프로젝트에서 확인한 항목 중에서 선택하세요.
+      AXCheckBox | desc=저장소 스크립트 실행 허용 | value=0 | help=이 저장소의 준비 스크립트 실행을 허용합니다. 변경 계획의 승인과 라이선스 동의·관리자 권한은 각각 필요합니다.
+      AXButton | desc=빌드만 하기 | help=앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.
+      AXDisclosureTriangle | desc=환경 확인 상세 | value=0 | id=project.checks
+  AXTabGroup | title=tab bar | desc=Tab bar, 2 tabs.
+    AXRadioButton/AXTabButton | title=Runstir — FoodTruckNoConfig | value=0 | help=Runstir — FoodTruckNoConfig
+      AXButton | title=Close tab | desc=Close | id=_closeButton
+    AXRadioButton/AXTabButton | title=Runstir — FoodTruck | value=1 | help=Runstir — FoodTruck
+      AXButton | title=Close tab | desc=Close | id=_closeButton
+  AXStaticText | value=Runstir — FoodTruck
