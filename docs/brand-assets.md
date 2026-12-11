@@ -43,7 +43,7 @@ OFL 1.1은 앱에 담아 재배포하는 것을 허락한다. 대신 저작권 �
 
 ### 시스템 글꼴을 고른 까닭
 
-- 크기: GitHub API가 알려 준 파일 크기는 Noto Sans KR 부분 집합 OTF가 굵기마다 약 4.3~5.0 MB, 한국어 가변 글꼴이 약 8.7 MB다. Inter 4.1 배포 zip은 약 33.7 MB, JetBrains Mono 2.304 zip은 약 5.6 MB다. 지금 앱 DMG에 비해 크다.
+- 크기: GitHub API가 알려 준 파일 크기는 Noto Sans KR 부분 집합 OTF가 굵기마다 약 4.3~5.0 MB, 한국어 가변 글꼴이 약 8.7 MB다. Inter 4.1 배포 zip은 약 33.7 MB, JetBrains Mono 2.304 zip은 약 5.6 MB다. 이 PR로 만든 후보 DMG 전체가 약 5.3 MB이므로, 한국어 글꼴 한 굵기만 담아도 DMG가 크게 늘어난다(압축 뒤 크기는 재지 않았다).
 - 라이선스 의무: 담으면 세 라이선스 전문과 저작권 표시를 앱과 `THIRD_PARTY_NOTICES.md`에 넣어야 한다. 그 검증도 패키징 검증에 더해야 한다.
 - 등록과 검증 비용: 앱 시작 때 글꼴 등록(`ATSApplicationFontsPath` 또는 `CTFontManagerRegisterFontsForURL`)이 필요하다. 패키지에 글꼴이 빠지면 조용히 시스템 글꼴로 돌아가므로 따로 검사해야 한다.
 - 한국어: 시스템 글꼴은 한글을 Apple SD Gothic Neo로 그린다. macOS 사용자가 다른 앱에서 보는 한글과 같다. 굵기·크기 조정(Dynamic Type, 접근성 굵은 글씨)도 시스템이 맞춘다.
