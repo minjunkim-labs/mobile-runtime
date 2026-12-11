@@ -1,0 +1,10 @@
+tab1: AXButton | 종료 |  | 
+tab2: AXDisclosureTriangle | 세부 선택 | 0 | project.details
+tab3: AXDisclosureTriangle | 환경 확인 상세 | 0 | project.checks
+tab4: AXRadioButton | Runstir — FoodTruckNoConfig | 0 | 
+tab5: AXRadioButton | Runstir — FoodTruck | 1 | 
+tab6: AXButton | Close |  | _closeButton
+tab7: AXButton | 다시 확인 |  | 
+tab8: AXButton | 실행 |  | project.run
+tab9: AXButton | 종료 |  | 
+tab10: AXDisclosureTriangle | 세부 선택 | 0 | project.details

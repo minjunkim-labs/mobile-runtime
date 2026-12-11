@@ -1,0 +1,14 @@
+tab1: AXButton | 빌드만 하기 |  | 
+tab2: AXDisclosureTriangle | 환경 확인 상세 | 0 | project.checks
+tab3: AXDisclosureTriangle | 진행 기록 | 0 | 
+tab4: AXButton | 다시 확인 |  | 
+tab5: AXButton | 종료 |  | 
+tab6: AXDisclosureTriangle | 검사 근거 | 0 | 
+tab7: AXButton | 계획 승인하고 준비 |  | 
+tab8: AXDisclosureTriangle | 세부 선택 | 1 | project.details
+tab9: AXPopUpButton |  | 자동 선택 | 
+tab10: AXPopUpButton |  | 자동 선택 | 
+tab11: AXTextField | Metro 포트 |  | 
+tab12: AXCheckBox | 미리 준비한 의존성 사용 | 0 | project.prepared-dependencies
+tab13: AXCheckBox | 저장소 스크립트 실행 허용 | 0 | 
+tab14: AXButton | 빌드만 하기 |  | 
