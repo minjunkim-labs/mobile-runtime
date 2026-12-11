@@ -8,6 +8,7 @@ struct ShellView: View {
     let openProject: () -> Void
     let openAppFile: () -> Void
     @State private var state = ShellState()
+    @State private var devices = DevicesModel()
     /// Keeps keyboard focus on the chosen row; the screen change itself is announced.
     @FocusState private var focus: SidebarItem?
 
@@ -60,13 +61,18 @@ struct ShellView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if state.selection == .devices {
+            DevicesView(model: devices)
+        } else {
+            otherContent
+        }
+    }
+
+    private var otherContent: some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             switch state.selection {
             case .devices:
-                Text("기기").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                Text("git clone 다음엔, 실행.").font(RunstirFont.heading).foregroundStyle(RunstirPalette.accentSoft.color)
-                Text("이 머신의 가상 기기 목록은 다음 단계에서 이 화면에 나옵니다. 지금은 프로젝트나 앱 파일을 열어 실행하세요.")
-                    .foregroundStyle(RunstirPalette.textSecondary.color)
+                EmptyView() // Drawn by `content`.
             case .projects:
                 Text("프로젝트").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
                 Text("프로젝트의 iOS·Android 환경을 확인하세요. 폴더를 고르는 것만으로 바뀌는 것은 없습니다.")
