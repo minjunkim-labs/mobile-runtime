@@ -1,0 +1,1 @@
+This is a managed Expo app: prebuild is needed before it can run natively. doctor never runs it, and it adds `ios/` and `android/` to the project.

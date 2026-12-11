@@ -1,0 +1,16 @@
+== Devices ==
+-- iOS 27.2 --
+    iPhone 18 Pro (<UDID>) (Shutdown) 
+    Smallnext111-ios272 (<UDID>) (Shutdown) 
+    iPhone 18 Pro Max (<UDID>) (Shutdown) 
+    iPhone Air (<UDID>) (Shutdown) 
+    iPhone 17 (<UDID>) (Shutdown) 
+    iPad mini (A20 Pro) (<UDID>) (Shutdown) 
+    iPad Pro 13-inch (M5) (<UDID>) (Shutdown) 
+    iPad Pro 11-inch (M5) (<UDID>) (Shutdown) 
+    iPad Air 13-inch (M4) (<UDID>) (Shutdown) 
+    iPad Air 11-inch (M4) (<UDID>) (Shutdown) 
+    iPad (A16) (<UDID>) (Shutdown) 
+    iPhone 17e (<UDID>) (Shutdown) 
+-- iOS 27.2 --
+    iPhone Duo (<UDID>) (Shutdown) 

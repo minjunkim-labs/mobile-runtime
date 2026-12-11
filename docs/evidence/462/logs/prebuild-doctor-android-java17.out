@@ -1,0 +1,13 @@
+[✓] Project tools — existing JDK properties 17.0.20.1; runtime 17.0.20.1+1; vendor Eclipse Adoptium; architecture aarch64; executable SHA256 af8b122943345320b179c75c3404d56a981017739746b75f9caf583632f0bea0
+[✓] Workspace — 4 working/cache locations accessible (no write probe)
+[✓] Android project — React Native 0.88.2, RNGP 0.88.2, android/ present
+[✓] Project environment — selected prepared tool paths; global PATH and selections unchanged
+[✓] Node — Node 26.15.0
+[✓] Gradle — Gradle 9.4.1, local gradle-9.4.1-bin
+[✓] JDK — client JDK 17.0.20.1; daemon JDK 17.0.20.1 (Eclipse Adoptium)
+[✓] Android target — :app debug — :app:assembleDebug, :app:installDebug
+[✓] Android compatibility — Gradle 9.4.1, AGP 9.2.1, daemon JDK 17.0.20.1, compileSdk 37.0
+[✓] Android SDK — android-37.0, Build Tools 37.0.0, adb, Emulator, native tools, CMake 3.22.1
+[!] Android Emulator — multiple compatible installed AVDs: Galaxy_Z_Flip_API_37_1_Play16k, Galaxy_Z_Fold8_API_37_1_Play16k, Pixel_10_API_37_1_Play16k, SmallnextCI → android.avd in mobile.yml
+    → Set android.avd to one compatible AVD in mobile.yml.
+[✓] Host — The virtual-device origin record is readable or has not been created.

@@ -1,0 +1,21 @@
+[✗] Project tools — No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually. → exact declared/compatible version
+    → No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually.
+[✓] Workspace — 4 working/cache locations accessible (no write probe)
+[✓] Android project — React Native 0.88.2, RNGP 0.88.2, android/ present
+[✓] Project environment — selected prepared tool paths; global PATH and selections unchanged
+[✓] Node — Node 26.15.0
+[✓] Gradle — Gradle 9.4.1, local gradle-9.4.1-bin
+[✗] JDK — The operation couldn’t be completed. Unable to locate a Java Runtime. | Please visit http://www.java.com for information on installing Java. → a usable JDK in the activated project environment
+    → Activate a locally installed JDK compatible with this project; mobile will not install one.
+      https://developer.android.com/build/jdks
+[✗] Android target — The operation couldn’t be completed. Unable to locate a Java Runtime. | Please visit http://www.java.com for information on installing Java. → a Gradle build that can be evaluated offline without running build tasks
+    → Fix the Gradle configuration, then repeat the same side-effect-free model query.
+      cd <validation>/prebuild/android && ./gradlew --offline --no-daemon help
+[?] Android compatibility
+    ? depends on `android.jdk`, which did not pass
+[?] Android SDK
+    ? the selected Gradle target is unavailable
+[?] Android Emulator
+    ? depends on `android.target`, which did not pass
+    ? depends on `android.sdk`, which did not pass
+[✓] Host — The virtual-device origin record is readable or has not been created.

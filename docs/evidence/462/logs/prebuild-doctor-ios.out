@@ -1,0 +1,10 @@
+[✓] Project tools — existing executable satisfies 26.15.0; executable SHA256 01664f317e265db40aafb46abcc7c3800fda6f315a07349219d9041da0722e8b
+[✓] Workspace — 3 working/cache locations accessible (no write probe)
+[?] Xcode
+    ? the compatibility matrix has no row for react-native 0.88.2 from node_modules/react-native (it covers 0.73–0.87)
+[✓] iOS Simulator — iOS 27.2 installed and available
+[✓] mobile.yml — no scheme declared — HelloWorld is the only one
+[✓] Project — Expo (React Native 0.88.2) at prebuild/
+[✓] Project environment — selected prepared tool paths; global PATH and selections unchanged
+[✓] Node — Node 26.15.0
+[✓] Host — The virtual-device origin record is readable or has not been created.

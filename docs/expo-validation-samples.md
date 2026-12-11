@@ -1,6 +1,6 @@
 # Expo 검증 표본
 
-[#462](https://github.com/minjunkim-labs/mobile-runtime/issues/462)의 표본 확정 기록이다. 버전은 npm 레지스트리에서 2026-12-10에 읽은 값이다. 현재 표본(SDK 58)의 실제 Runstir 실행 기록은 아직 없다. 아래 "실행 기록" 칸이 채워지기 전에는 Expo 지원을 주장하지 않는다.
+[#462](https://github.com/minjunkim-labs/mobile-runtime/issues/462)의 표본 확정 기록이다. 버전은 npm 레지스트리에서 2026-12-10에 읽은 값이다. 현재 표본(SDK 58)의 Runstir 실행 기록은 아래 "실행 기록" 표와 [evidence](evidence/462/evidence.md)에 있다.
 
 ## 표본 세 종류
 
@@ -12,7 +12,7 @@
 
 실제 앱 표본으로 Mattermost `c2fe3beda22befd2178dce431793c09111ed903e`(`expo 55.0.23`, `react-native 0.83.9`, ExpoRouter `55.0.14`, `ios/`·`android/`가 저장소에 있음)가 있다. 이 앱은 prebuild된 expo-router 앱에 해당한다. 템플릿 표본과 달리 Expo SDK 55이므로 Xcode 27 SDK에서 첫 화면이 뜨는지는 [attempt-22](rn-baseline-212-attempt-22.md)의 직접 실행 기록으로만 안다.
 
-**왜 SDK 58인가.** Xcode 27 SDK로 만든 앱은 UIScene 수명주기가 없으면 첫 화면 전에 `UIScene life cycle is required for apps built with this SDK`로 죽는다. 이 저장소의 Mac 검증(PR #468 댓글, Xcode `27.2`)에서 SDK 55 prebuild 표본이 그렇게 죽었다. Expo 유지보수자는 [expo/expo#46664](https://github.com/expo/expo/issues/46664)에서 다음과 같이 답했다: SDK 57은 `57.0.23` 이상에서 Xcode 27 빌드를 지원하지만 `expo-build-properties` `57.0.20` 이상의 `"ios": { "enableSceneSupport": true }`를 직접 켜야 하고, SDK 58 이상은 UIKit scene 수명주기를 기본으로 포함한다. 같은 이슈의 SDK 56 재현은 같은 실패다. SDK 55에 대한 유지보수자의 공식 답은 찾지 못했다. 그래서 설정을 따로 고치지 않아도 되는 SDK 58을 쓴다. **이 SDK 58 표본이 실제로 첫 화면까지 뜨는지는 아직 Mac에서 확인하지 않았다.** 이 근거는 이슈 댓글 하나이고 공식 릴리스 노트가 아니다.
+**왜 SDK 58인가.** Xcode 27 SDK로 만든 앱은 UIScene 수명주기가 없으면 첫 화면 전에 `UIScene life cycle is required for apps built with this SDK`로 죽는다. 이 저장소의 Mac 검증(PR #468 댓글, Xcode `27.2`)에서 SDK 55 prebuild 표본이 그렇게 죽었다. Expo 유지보수자는 [expo/expo#46664](https://github.com/expo/expo/issues/46664)에서 다음과 같이 답했다: SDK 57은 `57.0.23` 이상에서 Xcode 27 빌드를 지원하지만 `expo-build-properties` `57.0.20` 이상의 `"ios": { "enableSceneSupport": true }`를 직접 켜야 하고, SDK 58 이상은 UIKit scene 수명주기를 기본으로 포함한다. 같은 이슈의 SDK 56 재현은 같은 실패다. SDK 55에 대한 유지보수자의 공식 답은 찾지 못했다. 그래서 설정을 따로 고치지 않아도 되는 SDK 58을 쓴다. 이 선택의 근거는 이슈 댓글 하나이고 공식 릴리스 노트가 아니다. **SDK 58 prebuild 표본은 Xcode 27.2에서 첫 화면까지 떴다(실행 기록 참고).**
 
 SDK 58이 안 뜨면 SDK 57(`expo-template-blank@sdk-57` `57.0.36`, `react-native 0.86.3`)에 위 `enableSceneSupport`를 켜서 쓴다. 템플릿을 고치게 되므로 그 변경을 기록에 함께 남긴다. SDK 57의 `react-native 0.86`은 [호환 매트릭스](../Sources/Core/Resources/matrix.json)에 행이 있다.
 
@@ -37,10 +37,12 @@ SDK 58이 안 뜨면 SDK 57(`expo-template-blank@sdk-57` `57.0.36`, `react-nativ
 
 ## 실행 기록
 
-| 표본 | 기대 | Runstir 실행 기록 |
+| 표본 | 기대 | Runstir 실행 기록 (`mobile` `9d4d80c`, 2026-12-11, Xcode 27.2, iPhone 18 Pro iOS 27.2) |
 | --- | --- | --- |
-| managed | `mobile doctor`가 `project.detected` 경고와 prebuild 명령을 낸다. iOS `up`은 그 경고에서 멈춘다. 폴더가 생기지 않는다. | 없음(SDK 58 표본). Mac 필요 |
-| prebuild된 앱 | React Native와 같은 경로로 doctor·up이 진행되고, 제목이 `Expo project detected`다. | 없음(SDK 58 표본). Mac 필요 |
-| expo-router | 위 둘 중 해당하는 경로를 따른다. | 없음(SDK 58 표본). Mac 필요 |
+| managed | `mobile doctor`가 `project.detected` 경고와 prebuild 명령을 낸다. iOS `up`은 그 경고에서 멈춘다. 폴더가 생기지 않는다. | doctor iOS exit 0, `[!] Project — Expo (React Native 0.88.2), no ios/ or android/` + `npx expo prebuild` 안내 ([log](evidence/462/logs/managed-doctor-ios.out)). iOS `up` exit 1, `Environment is not ready: project.detected` ([log](evidence/462/logs/managed-up-ios.out)). 폴더 생성 없음(`ls` 출력은 커밋하지 않음). Android doctor exit 1(android/·Gradle wrapper 없음). 기대와 같다. |
+| prebuild된 앱 | React Native와 같은 경로로 doctor·up이 진행되고, 제목이 `Expo project detected`다. | doctor iOS exit 0, `Project — Expo (React Native 0.88.2)` ([log](evidence/462/logs/prebuild-doctor-ios.out)). iOS `up` exit 0, 237s, build·install·launch pass, 최종 status `unknown`(Metro 번들 중) ([log](evidence/462/logs/prebuild-up-ios.out)). 5초 뒤 첫 화면이 떴고 `UIScene` 오류 없음 ([화면](evidence/462/screenshots/prebuild-ios-first-screen.png)). Android: JDK 없이는 doctor exit 1(`Unable to locate a Java Runtime`), `JAVA_HOME`을 mise temurin-17로 지정하면 doctor exit 0, `up` exit 0·`pass`, 권한 대화상자가 앞을 가려 본문은 못 봄 ([화면](evidence/462/screenshots/prebuild-android-permission-dialog.png)). 제목 문구는 `Expo project detected`가 아니라 doctor 줄 `Project — Expo (…)`로 보였다. |
+| expo-router | 위 둘 중 해당하는 경로를 따른다. | managed 경로를 따랐다. doctor iOS exit 0, 같은 prebuild 경고 ([log](evidence/462/logs/router-doctor-ios.out)). iOS `up` exit 1, `project.detected`로 멈춤 ([log](evidence/462/logs/router-up-ios.out)). 폴더 생성 없음(`ls` 출력은 커밋하지 않음). prebuild한 router 표본은 만들지 않았다. |
+
+고정 기록(`package-lock.json` sha256, 설치 버전)과 실행 환경, 못 확인한 것은 [evidence.md](evidence/462/evidence.md)에 있다.
 
 Core 판정은 합성 fixture 테스트(`Tests/CoreTests/ProjectChecksTests.swift`의 `ExpoProjectDetectedTests`)가 본다. fixture는 실행 기록이 아니다.
