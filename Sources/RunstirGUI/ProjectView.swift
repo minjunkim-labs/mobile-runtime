@@ -171,16 +171,13 @@ struct ProjectView: View {
             Text("환경 준비 계획").font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($resultFocus, equals: .plan)
             if let plan = preparation.plan {
-                if plan.steps.contains(where: { $0.kind != "align" && $0.kind != "install" }) { Text(GUIText.manualPreparationGuidance) }
+                let install = EnvironmentInstallPlan(plan)
                 Text("승인 대상 plan-id: \(plan.id)").font(RunstirFont.caption)
                 Text("\(plan.projectKind) 준비 대상: \(plan.platforms.map { $0.platform.rawValue }.joined(separator: ", "))")
-                ForEach(plan.steps, id: \.id) { step in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(step.id) [\(step.kind)] → \(step.target)")
-                        if let required = step.required { Text("요구: \(required)") }
-                        if let command = step.command { Text("명령: \(command)").font(RunstirFont.mono) }
-                        if let advice = step.remediation { Text(advice.summary).foregroundStyle(RunstirPalette.textSecondary.color) }
-                    }.accessibilityElement(children: .combine)
+                EnvironmentInstallPlanView(plan: install)
+                if !install.humanSteps.isEmpty {
+                    Button("직접 할 단계를 마친 뒤 다시 확인") { inspect(withPlan: true) }.disabled(busy)
+                        .accessibilityIdentifier("project.plan.recheck").accessibilityHint("직접 할 단계를 마친 뒤 누르세요. 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
                 }
                 DisclosureGroup("검사 근거") {
                     VStack(alignment: .leading, spacing: 4) {
@@ -188,13 +185,12 @@ struct ProjectView: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text(plan.platforms.map { "\($0.platform.rawValue): \(GUIText.state($0.state))" }.joined(separator: " / "))
-                if plan.steps.contains(where: { $0.kind == "align" }) {
-                    Text("의존성 정렬은 저장소 스크립트를 실행합니다. 세부 선택에서 저장소 스크립트 실행 허용을 따로 켜세요.")
-                        .foregroundStyle(RunstirPalette.textSecondary.color)
+                if install.isApprovable {
+                    Text(GUIText.approvalScope(install))
+                    Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }.buttonStyle(RunstirPrimaryButtonStyle())
+                        .disabled(busy).focused($focus, equals: .approve)
+                        .accessibilityHint(GUIText.approvalScope(install) + " 저장소 스크립트 실행 허용은 별도입니다.")
                 }
-                Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }.buttonStyle(RunstirPrimaryButtonStyle())
-                    .disabled(busy).focused($focus, equals: .approve)
-                    .accessibilityHint("plan-id \(plan.id)만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.")
             }
         }.textSelection(.enabled)
     }
@@ -548,7 +544,7 @@ struct ProjectView: View {
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.
             if output.operation.state == "needs-approval", output.plan != nil { preparation = output; applied = nil } else { applied = output }
             switch output.operation.state {
-            case "needs-approval": nextFocus = output.plan == nil ? .recheck : .approve
+            case "needs-approval": nextFocus = output.plan.map { EnvironmentInstallPlan($0).isApprovable } == true ? .approve : .recheck
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "waiting-manual": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "succeeded": refreshAfterIdle = true; nextFocus = .run
