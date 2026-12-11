@@ -21,7 +21,7 @@ CLI는 같은 `PreparationExecution` 계획을 `mobile setup --plan`으로 내�
 | `종료` | `종료: 완료`, `app: stopped — … on <UDID>`, 앱 프로세스 사라짐(`launchctl list`에서 0줄) |
 | 실행 중 `작업 취소` | `실행: 취소됨`, 종료 코드 130, `취소됨: operation cancelled`(08) |
 
-대상 B `prebuilt`(Expo prebuild 복사본, Pods 없음): 한 줄 `환경이 요구 사항과 다릅니다. 변경 계획 2개…`(수정 전 빌드에서는 13개로 셌고, 이후 변경 단계만 세도록 고쳤다), `실행` 비활성, 변경 계획 영역과 `계획 승인하고 준비`가 나타남(09). 승인 버튼을 눌렀다. 결과: `환경 준비: 직접 준비가 필요합니다`, `다음 단계: Inspect repository scripts. Explicitly trust this repository separately from plan approval.` — 승인과 저장소 신뢰가 분리돼 있어 신뢰 없이는 아무것도 바뀌지 않았고, 세부 선택이 열리며 초점이 `저장소 스크립트 실행 허용` 체크박스로 감. 눌러 본 뒤 `ios/Pods`는 만들어지지 않았다.
+대상 B `prebuilt`(Expo prebuild 복사본, Pods 없음): 한 줄 `환경이 요구 사항과 다릅니다. 변경 계획 13개…`(09, 수정 전 빌드). 그 뒤 변경 단계(align·install)만 세도록 고쳤지만, 고친 빌드의 이 문장은 GUI에서 다시 보지 않았다(`ProjectReadinessTests`만 돌렸다). 09·11은 plan-id 문구와 제목을 고치기 전 빌드의 화면이다. `실행` 비활성, 변경 계획 영역과 `계획 승인하고 준비`가 나타남(09). 승인 버튼을 눌렀다. 결과: `환경 준비: 직접 준비가 필요합니다`, `다음 단계: Inspect repository scripts. Explicitly trust this repository separately from plan approval.` — 승인과 저장소 신뢰가 분리돼 있어 신뢰 없이는 아무것도 바뀌지 않았고, 세부 선택이 열리며 초점이 `저장소 스크립트 실행 허용` 체크박스로 감. 눌러 본 뒤 `ios/Pods`는 만들어지지 않았다.
 `없음: 승인한 계획의 실제 실행(npm ci, pod install --deployment)`: 저장소 신뢰를 켜면 저장소의 의존성 스크립트(제3자 install script)가 돈다. 이 Mac의 npm·CocoaPods 전역 캐시를 건드릴 수 있어 scratch 밖 변경이 없다고 보장하지 못해 신뢰를 켜지 않았다.
 
 대상 C `FoodTruckNoConfig`(mobile.yml 없음, Scheme 4개): `직접 준비할 항목이 3개 있습니다. 마친 뒤 다시 확인하세요.`(11). 직접 준비 항목만 있어 `실행`은 비활성이 아니다(Scheme 선택을 Core의 `up`이 묻는다).
