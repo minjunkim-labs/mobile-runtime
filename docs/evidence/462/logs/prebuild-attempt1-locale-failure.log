@@ -1,0 +1,46 @@
+› Android package name: com.anonymous.expotemplateblank
+› Apple bundle identifier: com.anonymous.expotemplateblank
+- Creating native directories (./ios and ./android)
+✔ Created native directories
+- Updating package.json
+✔ Updated package.json
+- Running prebuild
+» android: userInterfaceStyle: Install expo-system-ui in your project to enable this feature.
+- Running prebuild
+✔ Finished prebuild
+- Installing CocoaPods...
+⚠️  Something went wrong running `pod install` in the `ios` directory.
+Command `pod install` failed.
+└─ Cause: pod install --repo-update --ansi exited with non-zero code: 1
+[33mWARNING: CocoaPods requires your terminal to be using UTF-8 encoding.
+    Consider adding the following to ~/.profile:
+
+    export LANG=en_US.UTF-8
+    [0m
+~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/4.0.0/unicode_normalize/normalize.rb:153:in 'UnicodeNormalize.normalize': Unicode Normalization not appropriate for ASCII-8BIT (Encoding::CompatibilityError)
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:167:in 'String#unicode_normalize'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:167:in 'Pod::Config#installation_root'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:227:in 'Pod::Config#podfile_path'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/user_interface/error_report.rb:105:in 'Pod::UserInterface::ErrorReport.markdown_podfile'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/user_interface/error_report.rb:30:in 'Pod::UserInterface::ErrorReport.report'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/command.rb:66:in 'Pod::Command.report_error'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/claide-1.1.0/lib/claide/command.rb:396:in 'CLAide::Command.handle_exception'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/claide-1.1.0/lib/claide/command.rb:337:in 'CLAide::Command.run'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/command.rb:52:in 'Pod::Command.run'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/bin/pod:55:in '<top (required)>'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/4.0.0/rubygems.rb:305:in 'Kernel#load'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/4.0.0/rubygems.rb:305:in 'Gem.activate_and_load_bin_path'
+	from ~/.local/share/mise/installs/ruby/latest/bin/pod:36:in '<main>'
+~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/4.0.0/unicode_normalize/normalize.rb:153:in 'UnicodeNormalize.normalize': Unicode Normalization not appropriate for ASCII-8BIT (Encoding::CompatibilityError)
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:167:in 'String#unicode_normalize'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:167:in 'Pod::Config#installation_root'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:227:in 'Pod::Config#podfile_path'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/config.rb:206:in 'Pod::Config#podfile'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/command.rb:160:in 'Pod::Command#verify_podfile_exists!'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/command/install.rb:46:in 'Pod::Command::Install#run'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/claide-1.1.0/lib/claide/command.rb:334:in 'CLAide::Command.run'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/lib/cocoapods/command.rb:52:in 'Pod::Command.run'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/gems/4.0.0/gems/cocoapods-1.17.0/bin/pod:55:in '<top (required)>'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/4.0.0/rubygems.rb:305:in 'Kernel#load'
+	from ~/.local/share/mise/installs/ruby/4.0.10/lib/ruby/4.0.0/rubygems.rb:305:in 'Gem.activate_and_load_bin_path'
+	from ~/.local/share/mise/installs/ruby/latest/bin/pod:36:in '<main>'

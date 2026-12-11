@@ -1,0 +1,95 @@
+{
+  "command" : "up",
+  "error" : {
+    "message" : "Environment is not ready: project.detected",
+    "remediation" : {
+      "command" : "cd <validation>/managed && npx expo prebuild",
+      "summary" : "This is a managed Expo app: prebuild is needed before it can run natively. doctor never runs it, and it adds `ios/` and `android/` to the project."
+    }
+  },
+  "operation" : {
+    "completed" : [
+
+    ],
+    "configurations" : [
+
+    ],
+    "devices" : [
+
+    ],
+    "id" : "<UDID>",
+    "kind" : "up",
+    "modules" : [
+
+    ],
+    "nextAction" : "This is a managed Expo app: prebuild is needed before it can run natively. doctor never runs it, and it adds `ios/` and `android/` to the project.",
+    "remaining" : [
+
+    ],
+    "requiredInput" : [
+
+    ],
+    "schemes" : [
+
+    ],
+    "selection" : {
+      "candidates" : [
+        {
+          "app" : {
+            "file" : 65493406,
+            "path" : "<validation>/managed",
+            "volume" : 16777252
+          },
+          "framework" : "react-native",
+          "id" : ".",
+          "isExpo" : true,
+          "platforms" : [
+
+          ],
+          "workspace" : {
+            "file" : 65493406,
+            "path" : "<validation>/managed",
+            "volume" : 16777252
+          }
+        }
+      ],
+      "directory" : {
+        "file" : 65493406,
+        "path" : "<validation>/managed",
+        "volume" : 16777252
+      },
+      "platform" : "ios",
+      "requiredInput" : [
+
+      ],
+      "selected" : {
+        "app" : {
+          "file" : 65493406,
+          "path" : "<validation>/managed",
+          "volume" : 16777252
+        },
+        "framework" : "react-native",
+        "id" : ".",
+        "isExpo" : true,
+        "platforms" : [
+
+        ],
+        "workspace" : {
+          "file" : 65493406,
+          "path" : "<validation>/managed",
+          "volume" : 16777252
+        }
+      }
+    },
+    "state" : "failed",
+    "variants" : [
+
+    ]
+  },
+  "schemaVersion" : 1,
+  "stages" : [
+
+  ],
+  "status" : "error",
+  "toolVersion" : "0.1.0"
+}

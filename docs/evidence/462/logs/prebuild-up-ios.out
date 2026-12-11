@@ -1,0 +1,229 @@
+{
+  "command" : "up",
+  "operation" : {
+    "completed" : [
+      "validate",
+      "dependencies",
+      "device",
+      "metro",
+      "build",
+      "install",
+      "launch"
+    ],
+    "configuration" : "Debug",
+    "configurations" : [
+      "Debug",
+      "Release"
+    ],
+    "device" : "<UDID>",
+    "devices" : [
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPhone 17",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPad mini (A20 Pro)",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPad Pro 13-inch (M5)",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPhone 18 Pro",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPhone 17e",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPad (A16)",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPad Pro 11-inch (M5)",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPhone 18 Pro Max",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPad Air 11-inch (M4)",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPhone Air",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "Smallnext111-ios272",
+        "origin" : "external"
+      },
+      {
+        "detail" : "iOS 27.2",
+        "id" : "<UDID>",
+        "name" : "iPad Air 13-inch (M4)",
+        "origin" : "external"
+      }
+    ],
+    "id" : "<UDID>",
+    "kind" : "up",
+    "modules" : [
+
+    ],
+    "port" : 8081,
+    "remaining" : [
+
+    ],
+    "requiredInput" : [
+
+    ],
+    "scheme" : "HelloWorld",
+    "schemes" : [
+      "HelloWorld"
+    ],
+    "selection" : {
+      "candidates" : [
+        {
+          "app" : {
+            "file" : 65576907,
+            "path" : "<validation>/prebuild",
+            "volume" : 16777252
+          },
+          "framework" : "react-native",
+          "id" : ".",
+          "isExpo" : true,
+          "platforms" : [
+            "ios",
+            "android"
+          ],
+          "workspace" : {
+            "file" : 65576907,
+            "path" : "<validation>/prebuild",
+            "volume" : 16777252
+          }
+        }
+      ],
+      "directory" : {
+        "file" : 65576907,
+        "path" : "<validation>/prebuild",
+        "volume" : 16777252
+      },
+      "platform" : "ios",
+      "requiredInput" : [
+
+      ],
+      "selected" : {
+        "app" : {
+          "file" : 65576907,
+          "path" : "<validation>/prebuild",
+          "volume" : 16777252
+        },
+        "framework" : "react-native",
+        "id" : ".",
+        "isExpo" : true,
+        "platforms" : [
+          "ios",
+          "android"
+        ],
+        "workspace" : {
+          "file" : 65576907,
+          "path" : "<validation>/prebuild",
+          "volume" : 16777252
+        }
+      }
+    },
+    "state" : "succeeded",
+    "variants" : [
+
+    ]
+  },
+  "result" : {
+    "appPid" : 67539,
+    "buildLog" : "<tmp>/mobile/prebuild-a26a4ec8/folder-16777252-65576907/build.log",
+    "bundleId" : "com.anonymous.expotemplateblank",
+    "device" : {
+      "name" : "iPhone 18 Pro",
+      "runtime" : "27.2",
+      "udid" : "<UDID>"
+    },
+    "metro" : {
+      "listenerPid" : 49697,
+      "logPath" : "<tmp>/mobile/prebuild-a26a4ec8/folder-16777252-65576907/metro.log",
+      "pid" : 49563,
+      "port" : 8081,
+      "state" : "spawned"
+    }
+  },
+  "schemaVersion" : 1,
+  "stages" : [
+    {
+      "detail" : "1 of 11 checks need attention",
+      "durationMs" : 789,
+      "id" : "validate",
+      "status" : "pass"
+    },
+    {
+      "detail" : "installed node_modules",
+      "durationMs" : 2922,
+      "id" : "dependencies",
+      "status" : "pass"
+    },
+    {
+      "detail" : "iPhone 18 Pro on iOS 27.2",
+      "durationMs" : 3475,
+      "id" : "device",
+      "status" : "pass"
+    },
+    {
+      "detail" : "started on 8081 — pid 49697, log at <tmp>/mobile/prebuild-a26a4ec8/folder-16777252-65576907/metro.log",
+      "durationMs" : 7328,
+      "id" : "metro",
+      "status" : "pass"
+    },
+    {
+      "detail" : "HelloWorld",
+      "durationMs" : 81151,
+      "id" : "build",
+      "status" : "pass"
+    },
+    {
+      "detail" : "com.anonymous.expotemplateblank",
+      "durationMs" : 15219,
+      "id" : "install",
+      "status" : "pass"
+    },
+    {
+      "detail" : "com.anonymous.expotemplateblank — pid 67539 — Metro still bundling; log at <tmp>/mobile/prebuild-a26a4ec8/folder-16777252-65576907/metro.log",
+      "durationMs" : 122808,
+      "id" : "launch",
+      "status" : "pass"
+    }
+  ],
+  "status" : "unknown",
+  "toolVersion" : "0.1.0"
+}

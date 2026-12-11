@@ -1,0 +1,17 @@
+validate: running
+validate: pass
+dependencies: running
+dependencies: pass — installed node_modules
+android.build: running
+android.build running… — :app:assembleDebug
+android.build: pass — :app debug
+android.device: running
+android.device: pass — started Pixel_10_API_37_1_Play16k — emulator-5554
+android.install: running
+android.install: pass — com.anonymous.expotemplateblank
+metro: running
+metro: pass — started on 8081 — pid 89349
+android.reverse: running
+android.reverse: pass — tcp:8081
+android.launch: running
+android.launch: pass — com.anonymous.expotemplateblank — pid 8771

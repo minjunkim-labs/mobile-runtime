@@ -1,0 +1,99 @@
+{
+  "command" : "down",
+  "items" : [
+    {
+      "detail" : "pid 49697",
+      "id" : "metro",
+      "status" : "stopped"
+    },
+    {
+      "detail" : "no install record — nothing to stop",
+      "id" : "app",
+      "status" : "skipped"
+    }
+  ],
+  "operation" : {
+    "completed" : [
+      "metro"
+    ],
+    "configurations" : [
+
+    ],
+    "devices" : [
+
+    ],
+    "id" : "<UDID>",
+    "kind" : "down",
+    "modules" : [
+
+    ],
+    "port" : 8081,
+    "remaining" : [
+
+    ],
+    "requiredInput" : [
+
+    ],
+    "schemes" : [
+
+    ],
+    "selection" : {
+      "candidates" : [
+        {
+          "app" : {
+            "file" : 65576907,
+            "path" : "<validation>/prebuild",
+            "volume" : 16777240
+          },
+          "framework" : "react-native",
+          "id" : ".",
+          "isExpo" : true,
+          "platforms" : [
+            "ios",
+            "android"
+          ],
+          "workspace" : {
+            "file" : 65576907,
+            "path" : "<validation>/prebuild",
+            "volume" : 16777240
+          }
+        }
+      ],
+      "directory" : {
+        "file" : 65576907,
+        "path" : "<validation>/prebuild",
+        "volume" : 16777240
+      },
+      "platform" : "ios",
+      "requiredInput" : [
+
+      ],
+      "selected" : {
+        "app" : {
+          "file" : 65576907,
+          "path" : "<validation>/prebuild",
+          "volume" : 16777240
+        },
+        "framework" : "react-native",
+        "id" : ".",
+        "isExpo" : true,
+        "platforms" : [
+          "ios",
+          "android"
+        ],
+        "workspace" : {
+          "file" : 65576907,
+          "path" : "<validation>/prebuild",
+          "volume" : 16777240
+        }
+      }
+    },
+    "state" : "succeeded",
+    "variants" : [
+
+    ]
+  },
+  "schemaVersion" : 1,
+  "status" : "pass",
+  "toolVersion" : "0.1.0"
+}

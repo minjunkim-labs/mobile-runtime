@@ -1,0 +1,211 @@
+{
+  "command" : "up",
+  "operation" : {
+    "completed" : [
+      "validate",
+      "dependencies",
+      "android.build",
+      "android.device",
+      "android.install",
+      "metro",
+      "android.reverse",
+      "android.launch"
+    ],
+    "configurations" : [
+
+    ],
+    "device" : "avd:Pixel_10_API_37_1_Play16k",
+    "devices" : [
+      {
+        "avdDirectory" : "<ssd>/Developer/cache/android/avd/Galaxy_Z_Flip_API_37_1_Play16k.avd",
+        "detail" : "API 37 / arm64-v8a",
+        "id" : "avd:Galaxy_Z_Flip_API_37_1_Play16k",
+        "name" : "Galaxy_Z_Flip_API_37_1_Play16k",
+        "origin" : "external"
+      },
+      {
+        "avdDirectory" : "<ssd>/Developer/cache/android/avd/Galaxy_Z_Fold8_API_37_1_Play16k.avd",
+        "detail" : "API 37 / arm64-v8a",
+        "id" : "avd:Galaxy_Z_Fold8_API_37_1_Play16k",
+        "name" : "Galaxy_Z_Fold8_API_37_1_Play16k",
+        "origin" : "external"
+      },
+      {
+        "avdDirectory" : "<ssd>/Developer/cache/android/avd/Pixel_10_API_37_1_Play16k.avd",
+        "detail" : "API 37 / arm64-v8a",
+        "id" : "avd:Pixel_10_API_37_1_Play16k",
+        "name" : "Pixel_10_API_37_1_Play16k",
+        "origin" : "external"
+      },
+      {
+        "avdDirectory" : "<ssd>/Developer/cache/android/avd/SmallnextCI.avd",
+        "detail" : "API 35 / arm64-v8a",
+        "id" : "avd:SmallnextCI",
+        "name" : "SmallnextCI",
+        "origin" : "external"
+      }
+    ],
+    "id" : "<UDID>",
+    "kind" : "up",
+    "module" : ":app",
+    "modules" : [
+      ":app"
+    ],
+    "port" : 8081,
+    "remaining" : [
+
+    ],
+    "requiredInput" : [
+
+    ],
+    "schemes" : [
+
+    ],
+    "selection" : {
+      "candidates" : [
+        {
+          "app" : {
+            "file" : 65576907,
+            "path" : "<validation>/prebuild",
+            "volume" : 16777240
+          },
+          "framework" : "react-native",
+          "id" : ".",
+          "isExpo" : true,
+          "platforms" : [
+            "ios",
+            "android"
+          ],
+          "workspace" : {
+            "file" : 65576907,
+            "path" : "<validation>/prebuild",
+            "volume" : 16777240
+          }
+        }
+      ],
+      "directory" : {
+        "file" : 65576907,
+        "path" : "<validation>/prebuild",
+        "volume" : 16777240
+      },
+      "platform" : "android",
+      "requiredInput" : [
+
+      ],
+      "selected" : {
+        "app" : {
+          "file" : 65576907,
+          "path" : "<validation>/prebuild",
+          "volume" : 16777240
+        },
+        "framework" : "react-native",
+        "id" : ".",
+        "isExpo" : true,
+        "platforms" : [
+          "ios",
+          "android"
+        ],
+        "workspace" : {
+          "file" : 65576907,
+          "path" : "<validation>/prebuild",
+          "volume" : 16777240
+        }
+      }
+    },
+    "state" : "succeeded",
+    "variant" : "debug",
+    "variants" : [
+      "debug",
+      "debugOptimized"
+    ]
+  },
+  "platform" : "android",
+  "result" : {
+    "android" : {
+      "abis" : [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "appPid" : 8771,
+      "applicationId" : "com.anonymous.expotemplateblank",
+      "assembleTask" : ":app:assembleDebug",
+      "device" : {
+        "abi" : "arm64-v8a",
+        "api" : 37,
+        "avd" : "Pixel_10_API_37_1_Play16k",
+        "serial" : "emulator-5554",
+        "state" : "started"
+      },
+      "launcherActivity" : "com.anonymous.expotemplateblank.MainActivity",
+      "minSdk" : "24",
+      "module" : ":app",
+      "reverse" : {
+        "state" : "created"
+      },
+      "targetSdk" : "36",
+      "variant" : "debug"
+    },
+    "buildLog" : "<tmp>/mobile/prebuild-a26a4ec8/folder-16777240-65576907/android-build.log",
+    "metro" : {
+      "listenerPid" : 89349,
+      "logPath" : "<tmp>/mobile/prebuild-a26a4ec8/folder-16777240-65576907/metro.log",
+      "pid" : 89227,
+      "port" : 8081,
+      "state" : "spawned"
+    }
+  },
+  "schemaVersion" : 1,
+  "stages" : [
+    {
+      "durationMs" : 5780,
+      "id" : "validate",
+      "status" : "pass"
+    },
+    {
+      "detail" : "installed node_modules",
+      "durationMs" : 3086,
+      "id" : "dependencies",
+      "status" : "pass"
+    },
+    {
+      "detail" : ":app debug",
+      "durationMs" : 74756,
+      "id" : "android.build",
+      "status" : "pass"
+    },
+    {
+      "detail" : "started Pixel_10_API_37_1_Play16k — emulator-5554",
+      "durationMs" : 5791,
+      "id" : "android.device",
+      "status" : "pass"
+    },
+    {
+      "detail" : "com.anonymous.expotemplateblank",
+      "durationMs" : 1235,
+      "id" : "android.install",
+      "status" : "pass"
+    },
+    {
+      "detail" : "started on 8081 — pid 89349",
+      "durationMs" : 2252,
+      "id" : "metro",
+      "status" : "pass"
+    },
+    {
+      "detail" : "tcp:8081",
+      "durationMs" : 51,
+      "id" : "android.reverse",
+      "status" : "pass"
+    },
+    {
+      "detail" : "com.anonymous.expotemplateblank — pid 8771",
+      "durationMs" : 752,
+      "id" : "android.launch",
+      "status" : "pass"
+    }
+  ],
+  "status" : "pass",
+  "toolVersion" : "0.1.0"
+}

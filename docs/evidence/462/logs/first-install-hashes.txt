@@ -1,0 +1,12 @@
+managed exit 0
+f38c47ca1e15e0d50577d7736ada1856758b33c54d1091654cd0c100a2ae7448  package-lock.json
+expo 58.1.2
+react-native 0.88.2
+router exit 0
+332a7ade508d3d598a8d1c04a6a5f3ac394ccb0a8c0a7ddb95c73f10e2a4bc5f  package-lock.json
+expo 58.1.2
+@expo/cli 58.1.24
+react-native 0.88.2
+expo-router 58.0.35
+managed cli 58.1.24
+router cli 58.1.24
