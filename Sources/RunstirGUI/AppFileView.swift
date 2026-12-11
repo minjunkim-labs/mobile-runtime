@@ -20,6 +20,8 @@ struct AppFileView: View {
     @AccessibilityFocusState private var stateFocused: Bool
     /// The panel to scroll into view once a result arrives, so a focused control is never off screen.
     @State private var reveal: Step?
+    /// The panel the latest result belongs to: a file check is shown in 1, a plan or run in 3.
+    @State private var resultStep: Step = .file
     private var busy: Bool { session.task != nil || !session.acceptsNewOperations }
 
     private var operation: AppFileOperation? { result?.operation }
@@ -88,6 +90,7 @@ struct AppFileView: View {
             } else if operation == nil {
                 Text("파일과 기기 후보를 확인하는 중입니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             }
+            if let operation, resultStep == .file { resultBlock(operation, full: false) }
             Button("파일 다시 확인") { execute(inspectOnly: true) }.keyboardShortcut("r")
                 .focused($focus, equals: .recheck).disabled(busy)
                 .accessibilityHint("파일과 기기 후보를 다시 확인합니다. 설치하지 않습니다.")
@@ -129,9 +132,9 @@ struct AppFileView: View {
 
     private var installStep: some View {
         step(3, "설치·실행", status: nil) {
-            if let operation {
+            if let operation, resultStep == .install {
                 if let plan = operation.plan, plan.device.id == device { planBlock(plan) }
-                resultBlock(operation)
+                resultBlock(operation, full: true)
             } else {
                 Text("기기를 고르고 변경 계획을 확인하면 이곳에서 승인합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             }
@@ -162,11 +165,16 @@ struct AppFileView: View {
         Divider().overlay(RunstirPalette.border.color)
     }
 
-    @ViewBuilder private func resultBlock(_ operation: AppFileOperation) -> some View {
+    @ViewBuilder private func resultBlock(_ operation: AppFileOperation, full: Bool) -> some View {
         let tone = Self.tone(operation.state)
-        Label("작업 상태: \(GUIText.state(operation.state))", systemImage: tone.symbol)
+        Label((full ? "작업 상태: " : "파일 확인 결과: ") + GUIText.state(operation.state), systemImage: tone.symbol)
             .font(RunstirFont.heading).foregroundStyle(tone.color.color)
             .accessibilityAddTraits(.isHeader).accessibilityFocused($stateFocused)
+        if full { installFacts(operation) }
+        outcomeLines(operation)
+    }
+
+    @ViewBuilder private func installFacts(_ operation: AppFileOperation) -> some View {
         if let boot = operation.deviceBoot {
             Text("기기 부팅: \(GUIText.state(boot.state)) · \(boot.device)\(boot.handle.map { " · \($0)" } ?? "")")
             Text("Runstir가 부팅한 기기는 끄지 않고 그대로 둡니다. 필요 없으면 직접 종료하세요. \(boot.detail)")
@@ -181,8 +189,12 @@ struct AppFileView: View {
             Text("현재 설치 상태: \(GUIText.state(installed.state)) · 빌드 \(installed.build ?? "확인 불가")")
             if let detail = installed.detail { Text(detail) }
         }
+    }
+
+    @ViewBuilder private func outcomeLines(_ operation: AppFileOperation) -> some View {
         if let error = operation.error {
-            Label("\(outcomeLabel(operation.state)): \(error)", systemImage: Self.tone("failed").symbol).foregroundStyle(RunstirPalette.danger.color)
+            let tone = Self.outcomeTone(operation.state)
+            Label("\(outcomeLabel(operation.state)): \(error)", systemImage: tone.symbol).foregroundStyle(tone.color.color)
         }
         if let conflict = operation.conflict {
             Text("충돌: \(conflict.key.rawValue)")
@@ -211,6 +223,15 @@ struct AppFileView: View {
             .padding(RunstirMetrics.padding)
             .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius).stroke(RunstirPalette.border.color))
+    }
+
+    /// Icon and color for a non-success outcome; the label beside it says which kind it is.
+    private static func outcomeTone(_ state: String) -> (symbol: String, color: RGB) {
+        switch GUIText.outcome(state) {
+        case .cancelled: ("minus.circle.fill", RunstirPalette.textSecondary)
+        case .needsInput: ("exclamationmark.triangle.fill", RunstirPalette.warning)
+        case .failed: ("xmark.octagon.fill", RunstirPalette.danger)
+        }
     }
 
     /// Icon and color for an operation state. The label beside it carries the same meaning in words.
@@ -255,8 +276,11 @@ struct AppFileView: View {
             case "succeeded", "partially-completed": break
             default: nextFocus = .recheck
             }
-            reveal = inspectOnly ? .file : .install
-            stateFocused = true
+            resultStep = inspectOnly ? .file : .install
+            // Scroll to the panel that holds the focus target; the spoken result is the same either way.
+            let focusPanel: Step = nextFocus.map { [.recheck, .device].contains($0) ? .file : .install } ?? resultStep
+            reveal = focusPanel
+            stateFocused = focusPanel == resultStep
             announceAfterFocus(GUIText.spoken("앱 파일 작업: \(GUIText.state(output.operation.state)), 설치 \(GUIText.state(output.operation.installation)), 실행 요청 \(GUIText.state(output.operation.launch))",
                 [output.operation.error, output.operation.nextAction]))
         }
