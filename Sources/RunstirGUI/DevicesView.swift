@@ -35,7 +35,11 @@ final class DevicesModel {
         }
     }
 
-    func cancel() { task?.cancel(); generation += 1; task = nil }
+    /// A load cut off before its first result goes back to idle, so the next appearance reads again.
+    func cancel() {
+        task?.cancel(); generation += 1; task = nil
+        if phase == .loading { phase = .idle }
+    }
 }
 
 /// Read-only: no control here changes a device.
