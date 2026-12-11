@@ -11,7 +11,7 @@ Refs #457. 이 Mac(macOS, 실제 Simulator 13대 + Android AVD 4개)에서 확�
 ## 2. CLI와 GUI 비교
 - 입력: 같은 Mac, 같은 사용자 상태. `.build/debug/mobile devices --json`(종료 코드 0, state `devices`, 17대)와 GUI 접근성 트리를 몇 초 간격으로 읽음.
 - 결과: 17 대 17, 항목별(이름·OS·모델·상태·출처·사용·AVD 폴더) 모두 일치. `cli-gui-compare.txt` 참고(UDID `<UDID>`, 경로 `<path>`로 가림).
-- 두 번째 읽기(새로고침 뒤)도 17대, CLI 두 번의 결과가 같았습니다. 읽는 사이에 기기 상태는 바뀌지 않았습니다(iPhone 18 Pro 실행 중·사용 중, iPhone 17 사용 중: 다른 작업이 쓰는 기기이며 건드리지 않음).
+- 몇 초 뒤 한 번 더 읽어도 17대였고 CLI 두 번의 결과가 같았습니다. 읽는 사이에 기기 상태는 바뀌지 않았습니다(iPhone 18 Pro 실행 중·사용 중, iPhone 17 사용 중: 다른 작업이 쓰는 기기이며 건드리지 않음).
 - 비교 스크립트는 GUIText 규칙을 그대로 옮긴 것이라, 문구 규칙 자체는 `GUITextTests`가 따로 검증합니다.
 
 ## 3. 키보드 포커스·접근성 이름
