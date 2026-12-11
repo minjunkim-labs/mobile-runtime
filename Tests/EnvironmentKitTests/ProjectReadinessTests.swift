@@ -43,21 +43,32 @@ struct ProjectReadinessTests {
         #expect(ProjectReadiness.judge(empty, report: doctor) == .needsAttention(errors: 1, unknown: 1))
     }
 
-    @Test("a step the tool performs needs an approved change; only manual steps are for the user")
+    @Test("only host-tool installs need approval; locked-dependency alignment is a routine run step")
     func changeOrManual() throws {
         let change = try result(state: "needs-approval", steps: [step("a", "install"), step("b", "provider"), step("c", "align")])
-        #expect(ProjectReadiness.judge(change) == .needsChange(steps: 2))
-        let align = try result(state: "waiting-manual", steps: [step("a", "align")], input: ["--trust-repository"])
-        #expect(ProjectReadiness.judge(align) == .needsChange(steps: 1))
-        let manual = try result(state: "needs-approval", steps: [step("b", "provider")])
+        #expect(ProjectReadiness.judge(change) == .needsChange(steps: 1))
+        // A prepared RN project always plans align steps; they stay ready before and after approval.
+        let align = try result(state: "needs-approval", steps: [step("dependencies.node", "align"), step("dependencies.pods", "align")])
+        #expect(ProjectReadiness.judge(align, report: report(.pass())) == .ready(warnings: 0))
+        let trust = try result(state: "waiting-manual", steps: [step("a", "align")], input: ["--trust-repository"])
+        #expect(ProjectReadiness.judge(trust, report: report(.pass())) == .ready(warnings: 0))
+        let manual = try result(state: "needs-approval", steps: [step("b", "provider"), step("c", "align")])
         #expect(ProjectReadiness.judge(manual) == .manual(steps: 1))
+    }
+
+    @Test("without a check report an empty plan is unknown, not ready")
+    func noReport() throws {
+        #expect(ProjectReadiness.judge(try result(state: "needs-approval")) == .unchecked)
+        #expect(ProjectReadiness.judge(report: report(.pass())) == .unchecked)
+        #expect(ProjectReadiness.judge(report: report(.pass()), requiredInput: ["--app"]) == .needsSelection(["--app"]))
+        #expect(ProjectReadiness.judge(report: report(.error(remediation: Remediation(summary: "x")))) == .needsAttention(errors: 1, unknown: 0))
     }
 
     @Test("missing input, failure and success keep their own meaning")
     func other() throws {
         #expect(ProjectReadiness.judge(try result(state: "needs-selection", input: ["--app"], planned: false)) == .needsSelection(["--app"]))
         #expect(ProjectReadiness.judge(try result(state: "failed", planned: false, error: "boom")) == .failed("boom"))
-        #expect(ProjectReadiness.judge(try result(state: "cancelled", steps: [step("a", "install")])) == .failed("cancelled"))
+        #expect(ProjectReadiness.judge(try result(state: "cancelled", steps: [step("a", "install")])) == .failed("취소됨"))
         let empty = try result(state: "needs-approval")
         #expect(ProjectReadiness.judge(empty, requiredInput: ["--platform"], report: report(.pass())) == .needsSelection(["--platform"]))
         let change = try result(state: "needs-approval", steps: [step("a", "install")])
@@ -68,7 +79,7 @@ struct ProjectReadinessTests {
     @Test("every state has its own plain Korean sentence")
     func text() {
         let all: [ProjectReadiness?] = [nil, .ready(warnings: 0), .needsChange(steps: 2), .manual(steps: 1),
-            .needsSelection(["--scheme"]), .needsAttention(errors: 1, unknown: 0), .failed("x")]
+            .needsSelection(["--scheme"]), .needsAttention(errors: 1, unknown: 0), .unchecked, .failed("x")]
         #expect(Set(all.map(GUIText.readiness)).count == all.count)
         #expect(GUIText.readiness(.needsSelection(["--scheme"])) == "Scheme 선택이 필요합니다.")
     }

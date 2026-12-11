@@ -60,3 +60,10 @@ CLI는 같은 `PreparationExecution` 계획을 `mobile setup --plan`으로 내�
 ## 게이트
 
 `python3 -I .baseline/baseline.py run check|test|build` 결과는 PR 본문에 적었다.
+
+## 리뷰 뒤 수정 (P1·P2)
+
+- P1: `mobile up`의 `DependenciesStage`가 `node_modules`·Pods를 잠금 파일대로 스스로 맞춘다(`Sources/Core/Up/DependenciesStage.swift`). 그래서 `align` 단계는 환경 불일치가 아니라 실행 때 하는 일상 단계다. `ProjectReadiness.judge`는 호스트 도구 `install` 단계만 `needsChange`로 세고, align만 남은 계획은 `ready`로 본다(화면에는 `GUIText.alignmentNote`를 따로 보인다). 직접 준비할 단계(align·install 아닌 것)가 있으면 `manual`이다. 테스트: 준비된 RN 모양(align 2개)·신뢰 대기(align 1개)는 `ready`, install 섞인 계획은 `needsChange(steps: 1)`.
+- 보안 P2: 폴더를 열 때와 선택을 바꿀 때는 읽기 전용 환경 확인만 돌고 계획 확인(planOnly)은 돌지 않는다. `다시 확인`과 승인 뒤 재확인에서만 계획을 만든다. 계획 전에는 `환경 확인은 마쳤습니다. 변경이 필요한지는 다시 확인을 눌러 계획을 확인하세요.`로 보인다(`ProjectReadiness.unchecked`).
+- 쉬운 P2: 보고서가 없으면 빈 계획도 `ready`가 아니다(`unchecked`). `failed`는 `GUIText.state`의 사람이 읽는 말을 쓴다. 계획 검사 이벤트를 진행 상태에 넣지 않아 종료 시트에 `started: running`이 나오지 않는다. 준비 결과 제목에 `accessibilityFocused(.preparation)`를 다시 달았다.
+- 수정 뒤 GUI 재확인: 없음(화면 잠금). 단위 테스트(`ProjectReadinessTests`)와 게이트(check/test/build 종료 코드 0, 경고 0)로만 확인했다.

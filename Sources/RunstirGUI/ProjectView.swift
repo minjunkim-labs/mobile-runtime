@@ -47,7 +47,9 @@ struct ProjectView: View {
     /// An approval that did not succeed describes the state better than the plan it started from.
     private var readiness: ProjectReadiness? {
         let source = applied.flatMap { $0.operation.state == "succeeded" ? nil : $0 } ?? preparation
-        return source.map { ProjectReadiness.judge($0, requiredInput: requiredInput, report: result?.report) }
+        if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report) }
+        // Opening a folder only checks the environment; the plan waits for 다시 확인.
+        return result.map { ProjectReadiness.judge(report: $0.report, requiredInput: requiredInput) }
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -60,6 +62,9 @@ struct ProjectView: View {
                 Text(directory.path).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color).textSelection(.enabled)
                 readinessRow
                 runRow
+                if case .ready? = readiness, preparation?.plan?.steps.contains(where: { $0.kind == "align" }) == true {
+                    Text(GUIText.alignmentNote).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
+                }
                 if showPlan, let preparation { planSection(preparation) }
                 if let applied { preparationResult(applied) }
                 workflowResult
@@ -69,14 +74,14 @@ struct ProjectView: View {
                 progressLog
             }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-        }.task { inspect() }
+        }.task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
-                inspect()
+                inspect(withPlan: false)
             }
             .onChange(of: app) { _, _ in
                 platform = ""
@@ -85,7 +90,7 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
-                inspect()
+                inspect(withPlan: false)
             }
             .onChange(of: scheme) { _, _ in configuration = ""; refreshTargets() }
             .onChange(of: module) { _, _ in variant = ""; refreshTargets() }
@@ -97,7 +102,7 @@ struct ProjectView: View {
             }
             .onChange(of: busy) { _, busy in
                 guard !busy else { return }
-                if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true); return }
+                if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
                 if let next = nextFocus { nextFocus = nil; moveFocus(to: next) }
             }
             .onDisappear { session.cancel() }
@@ -112,7 +117,7 @@ struct ProjectView: View {
                 .accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .readiness)
                 .accessibilityIdentifier("project.readiness").textSelection(.enabled)
             Spacer(minLength: 0)
-            Button("다시 확인") { inspect() }.keyboardShortcut("r").disabled(busy).focused($focus, equals: .recheck)
+            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").disabled(busy).focused($focus, equals: .recheck)
                 .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
         }
     }
@@ -121,6 +126,7 @@ struct ProjectView: View {
         switch readiness {
         case .ready?: "checkmark.circle.fill"
         case .needsChange?, .manual?, .needsSelection?: "exclamationmark.triangle.fill"
+        case .unchecked?: "questionmark.circle"
         case .needsAttention?, .failed?: "xmark.octagon.fill"
         case nil: "ellipsis.circle"
         }
@@ -130,6 +136,7 @@ struct ProjectView: View {
         switch readiness {
         case .ready?: RunstirPalette.success
         case .needsChange?, .manual?, .needsSelection?: RunstirPalette.warning
+        case .unchecked?: RunstirPalette.textSecondary
         case .needsAttention?, .failed?: RunstirPalette.danger
         case nil: RunstirPalette.textSecondary
         }
@@ -208,7 +215,7 @@ struct ProjectView: View {
     private func preparationResult(_ preparation: PreparationResult) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("환경 준비: \(GUIText.state(preparation.operation.state))").help("종료 코드: \(preparation.exitCode)")
-                .font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
+                .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .preparation)
             if preparation.operation.state == "waiting-manual" { Text(GUIText.manualPreparationGuidance) }
             if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
             if !preparation.operation.completed.isEmpty { Text("완료한 변경: \(preparation.operation.completed.joined(separator: ", "))") }
@@ -364,7 +371,7 @@ struct ProjectView: View {
 
     private func refreshTargets() {
         device = ""; devices = []; targets = nil; workflow = nil
-        inspect()
+        inspect(withPlan: false)
     }
 
     /// A control inside the collapsed 세부 선택 exists only once it is open.
@@ -378,7 +385,8 @@ struct ProjectView: View {
         }
     }
 
-    @MainActor private func inspect(keepApplied: Bool = false) {
+    /// Only `withPlan` runs the planning tools, which may read repository build files. Opening does not.
+    @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
         guard !busy else { return }
         checking = true
         error = nil
@@ -413,14 +421,18 @@ struct ProjectView: View {
                     if !module.isEmpty && !targets.modules.contains(module) { module = "" }
                     if !variant.isEmpty && !targets.variants.contains(variant) { variant = "" }
                 }
-                session.progress = "필요한 변경 계획 확인 중"
-                // Plan only: the same read-only plan that `mobile setup --plan` returns.
-                let plan = await PreparationExecution.run(input: input, planOnly: true, module: planModule, variant: planVariant) { event in
-                    Task { @MainActor in if executionID == generation { session.record(event) } }
+                let state: ProjectReadiness
+                if withPlan {
+                    session.progress = "필요한 변경 계획 확인 중"
+                    // Plan only: the same read-only plan that `mobile setup --plan` returns.
+                    let plan = await PreparationExecution.run(input: input, planOnly: true, module: planModule, variant: planVariant)
+                    try Task.checkCancellation()
+                    preparation = plan
+                    state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report)
+                } else {
+                    preparation = nil
+                    state = ProjectReadiness.judge(report: inspection.report, requiredInput: requiredInput)
                 }
-                try Task.checkCancellation()
-                preparation = plan
-                let state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report)
                 switch state {
                 case .ready: nextFocus = .run
                 case .needsChange: nextFocus = .approve

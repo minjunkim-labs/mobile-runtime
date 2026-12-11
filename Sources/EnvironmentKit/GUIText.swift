@@ -45,6 +45,9 @@ public enum GUIText {
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
 
+    /// Shown under a ready line when the plan only realigns the project's own locked dependencies.
+    public static let alignmentNote = "실행할 때 저장소의 의존성(node_modules·Pods 등)을 잠금 파일대로 맞춥니다."
+
     /// The one line a project window shows about its environment.
     public static func readiness(_ value: ProjectReadiness?) -> String {
         switch value {
@@ -56,6 +59,7 @@ public enum GUIText {
         case .needsSelection(let fields)?: fields.isEmpty ? "이 폴더에서 실행할 앱을 찾지 못했습니다."
             : "\(fields.map(field).joined(separator: ", ")) 선택이 필요합니다."
         case .needsAttention(let errors, let unknown)?: "환경 확인에서 오류 \(errors)개, 확인 불가 \(unknown)개가 있습니다."
+        case .unchecked?: "환경 확인은 마쳤습니다. 변경이 필요한지는 다시 확인을 눌러 계획을 확인하세요."
         case .failed(let reason)?: "환경 준비를 마치지 못했습니다: \(reason)"
         }
     }
