@@ -9,8 +9,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public let id: String
         public let package: String
         public let version: String
-        /// The one place the install writes; existing versions beside it are kept.
-        public let destination: String
+        /// Every place the install writes (an AVD also writes its pointer file); existing versions beside it are kept.
+        public let destinations: [String]
         public let note: String?
     }
 
@@ -30,6 +30,9 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public let id: String
         public let kind: HumanKind
         public let summary: String?
+        /// Where the person acts (e.g. the folder that needs write access) and what it must reach.
+        public let target: String?
+        public let required: String?
         public let command: String?
     }
 
@@ -47,13 +50,14 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
         installs = plan.steps.filter { $0.kind == "install" }.map { step in
             Install(id: step.id, package: step.installation?.package ?? step.id, version: step.installation?.revision ?? step.required ?? "",
-                    destination: step.installation?.destination.path ?? step.target, note: step.remediation?.summary)
+                    destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
         }
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
         let manual = plan.steps.filter { !["install", "align"].contains($0.kind) }.map { step in
-            HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed, command: step.command)
+            HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
+                      target: step.target, required: step.required, command: step.command)
         }
-        let trust = alignments.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, command: nil)]
+        let trust = alignments.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
         humanSteps = trust + manual
     }
 

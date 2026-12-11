@@ -15,7 +15,7 @@ struct EnvironmentInstallPlanView: View {
                     ForEach(plan.installs, id: \.id) { install in
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(install.package) \(install.version)").font(RunstirFont.heading)
-                            Text("설치 위치: \(install.destination)").font(RunstirFont.mono)
+                            Text("설치 위치: \(install.destinations.joined(separator: ", "))").font(RunstirFont.mono)
                             if let note = install.note { Text(note).foregroundStyle(RunstirPalette.textSecondary.color) }
                         }.accessibilityElement(children: .combine)
                     }
@@ -33,16 +33,18 @@ struct EnvironmentInstallPlanView: View {
             }
             if !plan.humanSteps.isEmpty {
                 group("직접 할 단계 \(plan.humanSteps.count)개 · 승인에 포함되지 않습니다", symbol: "person.fill.checkmark") {
+                    Text(GUIText.manualPreparationGuidance)
                     ForEach(plan.humanSteps, id: \.id) { step in
                         let text = GUIText.humanStep(step.kind)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(text.title) · \(step.id)").font(RunstirFont.heading)
                             Text(text.guidance)
+                            if let target = step.target { Text("대상: \(target)").font(RunstirFont.mono) }
+                            if let required = step.required { Text("요구: \(required)") }
                             if let summary = step.summary { Text(summary).foregroundStyle(RunstirPalette.textSecondary.color) }
                             if let command = step.command { Text("명령: \(command)").font(RunstirFont.mono) }
                         }.accessibilityElement(children: .combine)
                     }
-                    Text(GUIText.manualPreparationGuidance)
                 }
             }
         }

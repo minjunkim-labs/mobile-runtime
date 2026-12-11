@@ -22,9 +22,11 @@ struct EnvironmentInstallPlanTests {
         let plan = EnvironmentInstallPlan(PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: steps, files: [:], installed: [:]))
         #expect(plan.approvalScope == ["tools.node", "dependencies.node"])
-        #expect(plan.installs.map(\.destination) == ["/store/node/22.23.2"])
+        #expect(plan.installs.map(\.destinations) == [["/store/node/22.23.2"]])
         #expect(plan.installs.map(\.version) == ["22.23.2"])
         #expect(plan.humanSteps.map(\.kind) == [.repositoryTrust, .license, .adminRights, .executionTrust, .manual, .manual])
+        // The person sees where to act, e.g. the folder that needs write access.
+        #expect(plan.humanSteps.first { $0.kind == .adminRights }?.target == "/target/host.workspace-access")
         #expect(Set(plan.humanSteps.map(\.id)).isDisjoint(with: plan.approvalScope))
         // Every kind the person must handle has its own guidance.
         #expect(Set(EnvironmentInstallPlan.HumanKind.allCases.map { GUIText.humanStep($0).title }).count == EnvironmentInstallPlan.HumanKind.allCases.count)
