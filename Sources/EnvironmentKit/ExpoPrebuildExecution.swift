@@ -291,7 +291,7 @@ public enum ExpoPrebuildExecution {
     static func diff(before: [String: String], root: URL, plan: ExpoPrebuildPlan) throws -> ExpoPrebuildChanges {
         let after = try PreparationExecution.sourceFiles(root)
         // The enumerator may report the physical form (`/private/var/...`), which `resolvingSymlinksInPath` strips.
-        let physical = realpath(root.path, nil).map { defer { free($0) }; return String(cString: $0) }
+        let physical = realpath(root.path, nil).map { pointer in defer { free(pointer) }; return String(cString: pointer) }
         let prefixes = [root.path, physical].compactMap { $0.map { $0 + "/" } }
         let relative = { (path: String) in prefixes.first(where: path.hasPrefix).map { String(path.dropFirst($0.count)) } ?? path }
         var changes = ExpoPrebuildChanges(filesBefore: before.count, filesAfter: after.count)
