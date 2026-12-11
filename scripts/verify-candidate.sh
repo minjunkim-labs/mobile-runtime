@@ -81,6 +81,13 @@ for label, product in [('CLI', cli), ('GUI', app / 'Contents/Resources')]:
             raise SystemExit(f'Missing {label} resource: {bundle}/{name}')
 if not (app / 'Contents/MacOS/Runstir').is_file():
     raise SystemExit('Missing GUI executable')
+# The Dock and app switcher show the icon Info.plist names; a missing file falls back to a generic icon silently.
+icon = plist.get('CFBundleIconFile')
+if not isinstance(icon, str) or not icon or '/' in icon or icon.startswith('.'):
+    raise SystemExit('Missing GUI icon: Info.plist needs CFBundleIconFile naming a file in Contents/Resources')
+icon = app / 'Contents/Resources' / (icon if icon.endswith('.icns') else icon + '.icns')
+if icon.is_symlink() or not icon.is_file() or icon.read_bytes()[:4] != b'icns':
+    raise SystemExit(f'Missing GUI icon: Contents/Resources/{icon.name}')
 print('Candidate identities, checksums and mounted GUI bundle passed; interactive GUI and Gatekeeper remain separate gates.')
 PY
 if [[ $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["signing"])' "$output/CANDIDATE.json") == developer-id ]]; then

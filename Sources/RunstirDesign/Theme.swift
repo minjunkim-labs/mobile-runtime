@@ -7,7 +7,9 @@ extension RGB {
     }
 }
 
-/// Type styles by role. System fonts for now; the bundled families are a separate step.
+/// Type styles by role. Decided in #455 (docs/brand-assets.md): system fonts stand in for the spec's families —
+/// SF Pro for Inter, the system Korean fallback (Apple SD Gothic Neo) for Noto Sans KR, SF Mono for JetBrains Mono.
+/// Nothing is bundled, so the app ships no font files or font licenses.
 public enum RunstirFont {
     public static let title = Font.system(size: 22, weight: .semibold)
     public static let heading = Font.system(size: 15, weight: .semibold)

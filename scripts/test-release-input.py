@@ -265,12 +265,14 @@ class ReleaseInputTests(unittest.TestCase):
                          app / "Contents/Resources/mobile_AndroidKit.bundle"]:
                 path.mkdir(parents=True, exist_ok=True)
             (app / "Contents/MacOS/Runstir").write_text("fixture, never executed")
+            (app / "Contents/Resources/Runstir.icns").write_bytes(b"icns fixture")
             for resource in ["mobile_Core.bundle/matrix.json",
                              "mobile_AndroidKit.bundle/mobile-doctor.gradle"]:
                 (app / "Contents/Resources" / resource).write_text("fixture")
             (app / "Contents/Resources/BUILD.json").write_text(json.dumps(build))
             (app / "Contents/Info.plist").write_bytes(plistlib.dumps(
-                {"RunstirProductVersion": version, "CFBundleShortVersionString": "1.0.0"}))
+                {"RunstirProductVersion": version, "CFBundleShortVersionString": "1.0.0",
+                 "CFBundleIconFile": "Runstir"}))
             (tools / "hdiutil").write_text(
                 '#!/bin/sh\nif test "$1" = detach; then exit 0; fi\n'
                 'while test "$#" -gt 0; do\n'
@@ -325,6 +327,7 @@ class ReleaseInputTests(unittest.TestCase):
                                      ("CLI", "mobile_Core.bundle/matrix.json"),
                                      ("CLI", "mobile_AndroidKit.bundle/mobile-doctor.gradle"),
                                      ("GUI", "Contents/MacOS/Runstir"),
+                                     ("GUI", "Contents/Resources/Runstir.icns"),
                                      ("GUI", "Contents/Resources/mobile_Core.bundle/matrix.json"),
                                      ("GUI", "Contents/Resources/mobile_AndroidKit.bundle/mobile-doctor.gradle")]:
                 with self.subTest(product=product, missing=missing):
@@ -351,6 +354,24 @@ class ReleaseInputTests(unittest.TestCase):
                         (output / "CANDIDATE.json").write_text(json.dumps(candidate))
                         if product == "GUI":
                             path.write_bytes(original)
+            plist = (app / "Contents/Info.plist").read_bytes()
+            for icon in [None, "", "../Runstir", "Other"]:
+                with self.subTest(icon_file=icon):
+                    changed = plistlib.loads(plist)
+                    if icon is None:
+                        del changed["CFBundleIconFile"]
+                    else:
+                        changed["CFBundleIconFile"] = icon
+                    (app / "Contents/Info.plist").write_bytes(plistlib.dumps(changed))
+                    try:
+                        result = subprocess.run(
+                            ["bash", str(scripts / "verify-candidate.sh"), str(output)], env=env,
+                            capture_output=True, text=True, timeout=15,
+                        )
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("Missing GUI icon", result.stderr)
+                    finally:
+                        (app / "Contents/Info.plist").write_bytes(plist)
             smoke_result = subprocess.run(
                 ["bash", str(scripts / "verify-release.sh"), str(archive)], env=env,
                 capture_output=True, text=True, timeout=15,

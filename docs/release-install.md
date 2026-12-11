@@ -123,7 +123,7 @@ macOS의 시스템 설정에서 제공하는 보안 승인 절차를 따른다.
 
 1. 같은 source SHA의 필수 CI를 확인한다. `Draft Release` 또는 로컬 `scripts/package-release.sh <alpha-version> <새-output-directory>`로 후보를 만든다.
 2. 이 저장소는 public이다. `Draft Release` run의 `draft-release` Actions artifact는 7일간 보관하지만 제한 후보 배포 위치로 취급하지 않는다. 제한 후보 배포 위치와 검증자 접근 권한은 별도로 확정한다.
-3. 후보 디렉터리에서 두 `.sha256` 파일을 확인한다. `scripts/verify-candidate.sh <candidate-directory>`로 archive·DMG의 source/version/Core identity와 resource bundle을 확인한다.
+3. 후보 디렉터리에서 두 `.sha256` 파일을 확인한다. `scripts/verify-candidate.sh <candidate-directory>`로 archive·DMG의 source/version/Core identity, resource bundle과 앱 아이콘([브랜드 자산](brand-assets.md))을 확인한다.
 4. 후보 Homebrew formula는 `runstir-candidate.rb`다. 제한 위치의 archive는 brew 밖에서 내려받고 `.sha256`을 확인한다. brew는 받은 URL을 로그에 출력하므로 인증값이 있는 URL을 brew에 넘기지 않는다. 내려받은 archive의 절대 `file://` URL을 `HOMEBREW_RUNSTIR_CANDIDATE_URL`에 지정한다. Homebrew는 tap 밖의 formula 파일을 설치하지 않는다. `brew tap-new --no-git <user>/runstir-candidate`로 만든 로컬 tap의 `Formula/`에 formula를 복사한 뒤 `brew install <user>/runstir-candidate/runstir-candidate`를 실행한다. 같은 셸에서 이 변수를 유지한 채 검증하고, 끝나면 `brew uninstall`과 `brew untap`으로 후보와 로컬 tap을 지운다. 후보는 keg-only다. `brew --prefix runstir-candidate` 아래의 `bin/mobile`로 검증한다. 기존 CLI를 link하거나 교체하지 않는다. 이 설치 검사는 AC16의 제한 위치 다운로드·설치 검증을 대체하지 않는다.
 5. `Runstir.app`을 검증용 Applications 경로로 복사한다. GUI에 제품 버전과 공식 다운로드 링크가 표시된다. 새 DMG의 앱으로 수동 교체한다. GUI bundle에는 `mobile`이 없고 별도 CLI 경로를 변경하지 않는다.
 
