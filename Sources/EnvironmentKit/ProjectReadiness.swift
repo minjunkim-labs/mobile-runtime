@@ -4,7 +4,8 @@ import Core
 /// preparation plan and the environment check. The GUI shows it; the CLI reads the same plan.
 public enum ProjectReadiness: Equatable, Sendable {
     /// Nothing is left to change. `warnings` are checks the user should still see; they are not hidden.
-    /// Dependency `align` steps do not count: `up` realigns the project's own locked dependencies each run.
+    /// Dependency `align` steps do not count here: `up` installs `node_modules` only when missing, incomplete or a
+    /// workspace, and Pods only when `Manifest.lock` differs. They stay approvable through `approvalSteps`.
     case ready(warnings: Int)
     /// The plan has host-tool `install` steps Runstir performs after the user approves its exact plan-id.
     case needsChange(steps: Int)
@@ -16,6 +17,24 @@ public enum ProjectReadiness: Equatable, Sendable {
     /// The environment check ran, but no plan was made yet (or no check result exists), so readiness is unknown.
     case unchecked
     case failed(String)
+
+    /// `실행`: a host-tool install or an environment error must be settled first. Everything else lets Core
+    /// report what is missing, e.g. the Scheme that setup cannot choose for a multi-scheme native iOS project.
+    public var allowsRun: Bool {
+        switch self { case .needsChange, .needsAttention: false; default: true }
+    }
+
+    /// Steps the user can approve (or, for manual steps, read) in the current plan: any kind counts.
+    /// Zero when there is no plan yet or the plan is no longer awaiting approval.
+    public static func approvalSteps(_ preparation: PreparationResult?) -> Int {
+        guard let preparation, ["needs-approval", "waiting-manual"].contains(preparation.operation.state) else { return 0 }
+        return preparation.plan?.steps.count ?? 0
+    }
+
+    /// Dependency alignment steps in the plan: approved setup runs them, `up` does not always.
+    public static func alignSteps(_ preparation: PreparationResult?) -> Int {
+        preparation?.plan?.steps.filter { $0.kind == "align" }.count ?? 0
+    }
 
     /// Result of the read-only environment check alone, before any plan was made.
     public static func judge(report: DoctorReport, requiredInput: [String] = []) -> Self {
@@ -31,6 +50,9 @@ public enum ProjectReadiness: Equatable, Sendable {
         switch operation.state {
         case "succeeded": return .ready(warnings: 0)
         case "needs-selection": return .needsSelection(operation.requiredInput)
+        case "waiting-manual" where !operation.requiredInput.isEmpty:
+            // Core waits for an input such as repository trust; that is not a prepared environment.
+            return .needsSelection(operation.requiredInput)
         case "needs-approval", "waiting-manual": break
         default: return .failed(operation.error ?? GUIText.state(operation.state))
         }

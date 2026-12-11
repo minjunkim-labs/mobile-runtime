@@ -43,17 +43,43 @@ struct ProjectReadinessTests {
         #expect(ProjectReadiness.judge(empty, report: doctor) == .needsAttention(errors: 1, unknown: 1))
     }
 
-    @Test("only host-tool installs need approval; locked-dependency alignment is a routine run step")
-    func changeOrManual() throws {
-        let change = try result(state: "needs-approval", steps: [step("a", "install"), step("b", "provider"), step("c", "align")])
-        #expect(ProjectReadiness.judge(change) == .needsChange(steps: 1))
-        // A prepared RN project always plans align steps; they stay ready before and after approval.
+    @Test("a prepared RN project with only align steps can run and its plan stays approvable")
+    func alignOnly() throws {
         let align = try result(state: "needs-approval", steps: [step("dependencies.node", "align"), step("dependencies.pods", "align")])
-        #expect(ProjectReadiness.judge(align, report: report(.pass())) == .ready(warnings: 0))
-        let trust = try result(state: "waiting-manual", steps: [step("a", "align")], input: ["--trust-repository"])
-        #expect(ProjectReadiness.judge(trust, report: report(.pass())) == .ready(warnings: 0))
+        let state = ProjectReadiness.judge(align, report: report(.pass()))
+        #expect(state == .ready(warnings: 0))
+        #expect(state.allowsRun)
+        #expect(ProjectReadiness.approvalSteps(align) == 2)
+        #expect(ProjectReadiness.alignSteps(align) == 2)
+    }
+
+    @Test("a host-tool install blocks run and is approvable")
+    func install() throws {
+        let change = try result(state: "needs-approval", steps: [step("a", "install"), step("b", "provider"), step("c", "align")])
+        let state = ProjectReadiness.judge(change)
+        #expect(state == .needsChange(steps: 1))
+        #expect(!state.allowsRun)
+        #expect(ProjectReadiness.approvalSteps(change) == 3)
+    }
+
+    @Test("align steps with a check error show the error and keep the approval path")
+    func alignWithError() throws {
+        let align = try result(state: "needs-approval", steps: [step("dependencies.flutter", "align")])
+        let state = ProjectReadiness.judge(align, report: report(.error(remediation: Remediation(summary: "x"))))
+        #expect(state == .needsAttention(errors: 1, unknown: 0))
+        #expect(!state.allowsRun)
+        #expect(ProjectReadiness.approvalSteps(align) == 1)
+    }
+
+    @Test("manual steps are listed and approvable; a wait for repository trust is not ready")
+    func manualAndTrust() throws {
         let manual = try result(state: "needs-approval", steps: [step("b", "provider"), step("c", "align")])
         #expect(ProjectReadiness.judge(manual) == .manual(steps: 1))
+        #expect(ProjectReadiness.approvalSteps(manual) == 2)
+        let trust = try result(state: "waiting-manual", steps: [step("a", "align")], input: ["--trust-repository"])
+        #expect(ProjectReadiness.judge(trust, report: report(.pass())) == .needsSelection(["--trust-repository"]))
+        #expect(ProjectReadiness.approvalSteps(try result(state: "succeeded", steps: [step("a", "align")])) == 0)
+        #expect(ProjectReadiness.approvalSteps(nil) == 0)
     }
 
     @Test("without a check report an empty plan is unknown, not ready")

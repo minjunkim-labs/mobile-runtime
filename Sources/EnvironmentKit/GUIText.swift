@@ -45,8 +45,11 @@ public enum GUIText {
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
 
-    /// Shown under a ready line when the plan only realigns the project's own locked dependencies.
-    public static let alignmentNote = "실행할 때 저장소의 의존성(node_modules·Pods 등)을 잠금 파일대로 맞춥니다."
+    /// Shown when the plan still has dependency alignment steps. `up` installs only what is missing
+    /// (RN `node_modules`, Pods whose Manifest.lock differs) and does not align Flutter dependencies.
+    public static func alignmentNote(steps: Int) -> String {
+        "의존성 정렬 \(steps)단계를 승인하면 저장소의 잠금 파일대로 맞춥니다. 승인하지 않아도 실행할 수 있지만, 실행은 없거나 달라진 의존성만 설치하고 Flutter는 설치하지 않습니다."
+    }
 
     /// The one line a project window shows about its environment.
     public static func readiness(_ value: ProjectReadiness?) -> String {

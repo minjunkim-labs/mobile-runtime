@@ -5,10 +5,10 @@ import RunstirDesign
 import SwiftUI
 
 /// A project window: one 실행 button and one line about the environment. The change plan appears only when
-/// a change is needed. Opening the folder only inspects and plans; nothing is built, installed or run.
+/// a plan exists. Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
     private enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, approve, preparedDependencies, run, down, build }
-    private enum Region: Hashable { case readiness, preparation, workflow }
+    private enum Region: Hashable { case readiness, plan, preparation, workflow }
     let directory: URL
     let session: GUIOperationSession
     @State private var app = ""
@@ -48,7 +48,7 @@ struct ProjectView: View {
     private var readiness: ProjectReadiness? {
         let source = applied.flatMap { $0.operation.state == "succeeded" ? nil : $0 } ?? preparation
         if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report) }
-        // Opening a folder only checks the environment; the plan waits for 다시 확인.
+        // Opening a folder runs the environment check; the plan waits for 다시 확인.
         return result.map { ProjectReadiness.judge(report: $0.report, requiredInput: requiredInput) }
     }
 
@@ -62,10 +62,10 @@ struct ProjectView: View {
                 Text(directory.path).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color).textSelection(.enabled)
                 readinessRow
                 runRow
-                if case .ready? = readiness, preparation?.plan?.steps.contains(where: { $0.kind == "align" }) == true {
-                    Text(GUIText.alignmentNote).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
+                if case .ready? = readiness, ProjectReadiness.alignSteps(preparation) > 0 {
+                    Text(GUIText.alignmentNote(steps: ProjectReadiness.alignSteps(preparation))).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                 }
-                if showPlan, let preparation { planSection(preparation) }
+                if ProjectReadiness.approvalSteps(preparation) > 0, let preparation { planSection(preparation) }
                 if let applied { preparationResult(applied) }
                 workflowResult
                 if let error { Text(error).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
@@ -142,12 +142,7 @@ struct ProjectView: View {
         }
     }
 
-    /// A planned change is approved first. Any other state lets Core report what is still missing,
-    /// for example the Scheme that setup cannot choose for a multi-scheme native iOS project.
-    private var canRun: Bool {
-        if case .needsChange? = readiness { return false }
-        return true
-    }
+    private var canRun: Bool { readiness?.allowsRun ?? true }
 
     private var runRow: some View {
         HStack(spacing: RunstirMetrics.spacing) {
@@ -171,19 +166,13 @@ struct ProjectView: View {
 
     // MARK: Change plan (only when something must change)
 
-    private var showPlan: Bool {
-        switch readiness { case .needsChange?, .manual?: true; default: false }
-    }
-
     private func planSection(_ preparation: PreparationResult) -> some View {
-        var manualOnly = false
-        if case .manual? = readiness { manualOnly = true }
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(manualOnly ? "직접 준비할 항목" : "변경 계획").font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($resultFocus, equals: .preparation)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("환경 준비 계획").font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($resultFocus, equals: .plan)
             if let plan = preparation.plan {
-                if manualOnly || preparation.operation.state == "waiting-manual" { Text(GUIText.manualPreparationGuidance) }
-                Text("\(manualOnly ? "" : "승인 대상 ")plan-id: \(plan.id)").font(RunstirFont.caption)
+                if plan.steps.contains(where: { $0.kind != "align" && $0.kind != "install" }) { Text(GUIText.manualPreparationGuidance) }
+                Text("승인 대상 plan-id: \(plan.id)").font(RunstirFont.caption)
                 Text("\(plan.projectKind) 준비 대상: \(plan.platforms.map { $0.platform.rawValue }.joined(separator: ", "))")
                 ForEach(plan.steps, id: \.id) { step in
                     VStack(alignment: .leading, spacing: 2) {
@@ -203,11 +192,9 @@ struct ProjectView: View {
                     Text("의존성 정렬은 저장소 스크립트를 실행합니다. 세부 선택에서 저장소 스크립트 실행 허용을 따로 켜세요.")
                         .foregroundStyle(RunstirPalette.textSecondary.color)
                 }
-                if case .needsChange? = readiness {
-                    Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }.buttonStyle(RunstirPrimaryButtonStyle())
-                        .disabled(busy).focused($focus, equals: .approve)
-                        .accessibilityHint("plan-id \(plan.id)만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.")
-                }
+                Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }.buttonStyle(RunstirPrimaryButtonStyle())
+                    .disabled(busy).focused($focus, equals: .approve)
+                    .accessibilityHint("plan-id \(plan.id)만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.")
             }
         }.textSelection(.enabled)
     }
@@ -385,7 +372,8 @@ struct ProjectView: View {
         }
     }
 
-    /// Only `withPlan` runs the planning tools, which may read repository build files. Opening does not.
+    /// Only `withPlan` runs the planning tools. The environment check itself already runs repository build tools
+    /// for Android (doctor's offline Gradle model), as the earlier project window did on open.
     @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
         guard !busy else { return }
         checking = true

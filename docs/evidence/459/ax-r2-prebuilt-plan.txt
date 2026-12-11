@@ -1,0 +1,70 @@
+AXWindow/AXStandardWindow | title=Runstir — prebuilt
+  AXGroup/AXHostingView
+    AXScrollArea
+      AXHeading | desc=prebuilt
+      AXStaticText | value=/tmp/claude-501/s/741935134937/scratchpad/proj/prebuilt
+      AXHeading | desc=직접 준비할 항목이 11개 있습니다. 마친 뒤 다시 확인하세요. | id=project.readiness
+      AXButton | desc=다시 확인 | help=선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다. | FOCUSED
+      AXButton | desc=실행 | help=선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 세부 선택을 엽니다. | id=project.run
+      AXButton | desc=종료 | help=이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.
+      AXHeading | desc=환경 준비 계획
+      AXStaticText | value=아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요.
+      AXStaticText | value=승인 대상 plan-id: 82418fec487addad934943764e742ddeaff868fba36f3f83850e31d23c141f0e
+      AXStaticText | value=react-native 준비 대상: ios, android
+      AXUnknown | desc=android.android.avd [provider] → host, depends on `android.target`, which did not pass
+      AXUnknown | desc=android.android.emulator.acceleration [provider] → host, depends on `android.sdk`, which did not pass
+      AXUnknown | desc=android.android.gradle.compatibility [provider] → host, depends on `android.jdk`, which did not pass
+      AXUnknown | desc=android.android.gradle.wrapper [provider] → android/gradle/wrapper/gradle-wrapper.properties, 요구: the declared distribution available locally for an offline model query, Materialize the declared wrapper distribution explicitly, then re-run mobile doctor. mobile will not download it.
+      AXUnknown | desc=android.android.jdk [provider] → host, depends on `android.gradle.wrapper`, which did not pass
+      AXUnknown | desc=android.android.sdk [provider] → ANDROID_HOME, the selected Gradle target is unavailable
+      AXUnknown | desc=android.android.target [provider] → host, depends on `android.gradle.wrapper`, which did not pass
+      AXUnknown | desc=android.emulator.preparation [provider] → Android Emulator, 요구: Exact compatible image and AVD identity, Exact SDK root, AVD home, selected Gradle target and minSdk are required before Emulator preparation.
+      AXUnknown | desc=android.sdk.requirements [provider] → Android SDK, 요구: exact evaluated requirements and official compatible archive metadata, An exact locally evaluated Gradle model and wrapper are required; setup does not guess SDK requirements.
+      AXUnknown | desc=android.tools.java [provider] → Gradle wrapper + AGP/JDK compatibility; fixed candidate (actual validation pending), 요구: exact declared/compatible version, No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually.
+      AXUnknown | desc=dependencies.node [align] → /tmp/claude-501/s/741935134937/scratchpad/proj/prebuilt/node_modules, 요구: existing lockfile and usable Node/package manager, 명령: npm ci, Use the declared locked package manager. Prepare missing tools separately; do not generate a lockfile in setup.
+      AXUnknown | desc=dependencies.pods [align] → /tmp/claude-501/s/741935134937/scratchpad/proj/prebuilt/ios/Pods, 요구: existing Podfile.lock; declared installation, 명령: pod install --deployment, Use the declared locked Pod installation. Source or lockfile migration requires manual handling.
+      AXUnknown | desc=tools.java [provider] → java, 요구: exact declared/compatible version, No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually.
+      AXDisclosureTriangle | desc=검사 근거 | value=0
+      AXStaticText | value=ios: 직접 준비가 필요합니다 / android: 직접 준비가 필요합니다
+      AXStaticText | value=의존성 정렬은 저장소 스크립트를 실행합니다. 세부 선택에서 저장소 스크립트 실행 허용을 따로 켜세요.
+      AXButton | desc=계획 승인하고 준비 | help=plan-id 82418fec487addad934943764e742ddeaff868fba36f3f83850e31d23c141f0e만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.
+      AXDisclosureTriangle | desc=세부 선택 | value=1 | id=project.details
+      AXStaticText | value=앱
+      AXPopUpButton | desc=앱 | value=자동 선택
+      AXStaticText | value=플랫폼
+      AXPopUpButton | desc=플랫폼 | value=자동 선택
+      AXStaticText | value=기기 | disabled
+      AXPopUpButton | desc=기기 | value=기기를 선택하세요 | disabled
+      AXStaticText | value=Scheme | disabled
+      AXPopUpButton | desc=Scheme | value=환경 확인이 필요합니다 | help=프로젝트에서 확인한 항목 중에서 선택하세요. | disabled
+      AXStaticText | value=빌드 구성 | disabled
+      AXPopUpButton | desc=빌드 구성 | value=환경 확인이 필요합니다 | help=프로젝트에서 확인한 항목 중에서 선택하세요. | disabled
+      AXTextField | desc=Metro 포트 | help=1부터 65535까지 입력하세요. 비워 두면 8081을 사용합니다.
+      AXCheckBox | desc=미리 준비한 의존성 사용 | value=0 | help=RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다. | id=project.prepared-dependencies
+      AXStaticText | value=의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter는 환경 확인에도 적용합니다. 준비 상태를 직접 확인한 경우에 선택하세요. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.
+      AXCheckBox | desc=저장소 스크립트 실행 허용 | value=0 | help=이 저장소의 준비 스크립트 실행을 허용합니다. 변경 계획의 승인과 라이선스 동의·관리자 권한은 각각 필요합니다.
+      AXButton | desc=빌드만 하기 | help=앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.
+      AXDisclosureTriangle | desc=환경 확인 상세 | value=0 | id=project.checks
+      AXScrollBar | value=0
+        AXValueIndicator | value=0
+        AXButton/AXIncrementArrow
+        AXButton/AXDecrementArrow
+        AXButton/AXIncrementPage
+        AXButton/AXDecrementPage
+  AXStaticText | value=Runstir — prebuilt
+AXWindow/AXStandardWindow | title=Runstir
+  AXGroup/AXHostingView
+    AXHeading | desc=Runstir
+    AXButton | desc=기기 | FOCUSED
+    AXButton | desc=프로젝트
+    AXButton | desc=앱 파일
+    AXUnknown | desc=앱 센터, 1.0 이후 제공, 지금은 사용할 수 없음
+    AXUnknown | desc=테스트 도구, 1.0 이후 제공, 지금은 사용할 수 없음
+    AXUnknown | desc=로그, 1.0 이후 제공, 지금은 사용할 수 없음
+    AXHeading | desc=기기
+    AXStaticText | value=git clone 다음엔, 실행.
+    AXStaticText | value=이 머신의 가상 기기 목록은 다음 단계에서 이 화면에 나옵니다. 지금은 프로젝트나 앱 파일을 열어 실행하세요.
+    AXStaticText | value=버전 0.1.0
+    AXLink | desc=공식 다운로드
+    AXStaticText | value=업데이트하려면 새 DMG의 Runstir.app으로 교체하세요. 별도 CLI는 유지됩니다.
+  AXStaticText | value=Runstir

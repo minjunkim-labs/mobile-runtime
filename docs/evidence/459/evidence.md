@@ -6,7 +6,7 @@ GUI는 `.build/out/Products/Debug/Runstir`를 직접 실행하고 System Events(
 
 ## 판단 함수 (CLI와 GUI가 공유)
 
-`Sources/EnvironmentKit/ProjectReadiness.swift`의 `ProjectReadiness.judge(_:requiredInput:report:)`가 `PreparationResult`(계획)와 환경 확인 보고서에서 한 가지 판정을 낸다: `ready` / `needsChange` / `manual` / `needsSelection` / `needsAttention` / `failed`. 터미널 글을 읽지 않는다. 문장은 `GUIText.readiness`. 테스트: `Tests/EnvironmentKitTests/ProjectReadinessTests.swift`(5개).
+`Sources/EnvironmentKit/ProjectReadiness.swift`의 `ProjectReadiness.judge(_:requiredInput:report:)`가 `PreparationResult`(계획)와 환경 확인 보고서에서 한 가지 판정을 낸다: `ready` / `needsChange` / `manual` / `needsSelection` / `needsAttention` / `unchecked` / `failed`. `allowsRun`·`approvalSteps`·`alignSteps`가 `실행` 가능 여부와 승인 경로를 따로 정한다. 터미널 글을 읽지 않는다. 문장은 `GUIText.readiness`. 테스트: `Tests/EnvironmentKitTests/ProjectReadinessTests.swift`.
 CLI는 같은 `PreparationExecution` 계획을 `mobile setup --plan`으로 내므로 이 PR에서 CLI 글은 바꾸지 않았다.
 
 ## 완료 기준 1: 실행 기록과 계획 승인 기록
@@ -15,16 +15,17 @@ CLI는 같은 `PreparationExecution` 계획을 `mobile setup --plan`으로 내�
 
 | 단계 | 본 것 |
 |---|---|
-| 폴더 열기 | 한 줄 `환경이 요구 사항과 맞습니다.` + 큰 `실행` 버튼, 초점은 `실행`(01-ready.png). 열기만으로 빌드·설치·부팅은 일어나지 않았다(열었을 때 Simulator는 모두 Shutdown) |
+| 폴더 열기 | 첫 수정 전 빌드: 한 줄 `환경이 요구 사항과 맞습니다.` + 큰 `실행` 버튼(01-ready.png). 최종 빌드는 열 때 계획을 만들지 않아 `환경 확인은 마쳤습니다. 변경이 필요한지는 다시 확인을 눌러 계획을 확인하세요.`(`unchecked`)로 보이고, `다시 확인` 뒤 `환경이 요구 사항과 맞습니다.`(15). 열기만으로 빌드·설치·부팅은 일어나지 않았다(Simulator는 모두 Shutdown). 열 때도 환경 확인(`EnvironmentInspection.run`)은 돈다. Android는 doctor의 Gradle 모델 조회로 저장소의 `./gradlew --offline`을 저장소 신뢰 없이 돌린다. 이전 화면도 같았다 |
 | `실행` 누름(기기 미선택) | `실행할 기기를 선택하세요.` + 세부 선택이 열리고 초점이 `기기` 목록으로 감 |
 | 기기 `iPhone 17` 고르고 `실행` | 상태 `build: running`(02), 끝나자 `실행: 완료`, 종료 코드 0(05). `simctl listapps`에 `Food Truck`, 앱 화면 06-simulator-app.png |
 | `종료` | `종료: 완료`, `app: stopped — … on <UDID>`, 앱 프로세스 사라짐(`launchctl list`에서 0줄) |
 | 실행 중 `작업 취소` | `실행: 취소됨`, 종료 코드 130, `취소됨: operation cancelled`(08) |
 
-대상 B `prebuilt`(Expo prebuild 복사본, Pods 없음): 한 줄 `환경이 요구 사항과 다릅니다. 변경 계획 13개…`(09, 수정 전 빌드). 그 뒤 변경 단계(align·install)만 세도록 고쳤지만, 고친 빌드의 이 문장은 GUI에서 다시 보지 않았다(`ProjectReadinessTests`만 돌렸다). 마지막 소스 수정(plan-id 문구·제목·접근성 이름·단계 개수) 뒤에는 GUI를 다시 돌리지 않았다. 이 폴더의 화면과 AX 덤프는 모두 그 전 빌드이고, 09·11에는 그 차이가 보인다. `실행` 비활성, 변경 계획 영역과 `계획 승인하고 준비`가 나타남(09). 승인 버튼을 눌렀다. 결과: `환경 준비: 직접 준비가 필요합니다`, `다음 단계: Inspect repository scripts. Explicitly trust this repository separately from plan approval.` — 승인과 저장소 신뢰가 분리돼 있어 신뢰 없이는 아무것도 바뀌지 않았고, 세부 선택이 열리며 초점이 `저장소 스크립트 실행 허용` 체크박스로 감. 눌러 본 뒤 `ios/Pods`는 만들어지지 않았다.
+대상 B `prebuilt`(Expo prebuild 복사본, Pods 없음). 아래 첫 단락(09·승인 기록)은 수정 전 빌드다: `변경 계획 13개` 한 줄, `실행` 비활성, 승인 버튼을 눌러 `환경 준비: 직접 준비가 필요합니다`/저장소 신뢰 필요로 멈췄고 `ios/Pods`는 만들어지지 않았다.
+최종 빌드(14, ax-r2-prebuilt-plan.txt): 열면 계획 없이 환경 확인만 하고, `다시 확인` 뒤 `직접 준비할 항목이 11개 있습니다…`, `실행`은 켜져 있고(AX에 disabled 없음), `환경 준비 계획`과 `계획 승인하고 준비` 버튼이 보인다. plan-id `82418fec…`는 `mobile setup --plan --json`과 같다. 이 빌드에서는 승인 버튼을 다시 누르지 않았다.
 `없음: 승인한 계획의 실제 실행(npm ci, pod install --deployment)`: 저장소 신뢰를 켜면 저장소의 의존성 스크립트(제3자 install script)가 돈다. 이 Mac의 npm·CocoaPods 전역 캐시를 건드릴 수 있어 scratch 밖 변경이 없다고 보장하지 못해 신뢰를 켜지 않았다.
 
-대상 C `FoodTruckNoConfig`(mobile.yml 없음, Scheme 4개): `직접 준비할 항목이 3개 있습니다. 마친 뒤 다시 확인하세요.`(11). 직접 준비 항목만 있어 `실행`은 비활성이 아니다(Scheme 선택을 Core의 `up`이 묻는다).
+대상 C `FoodTruckNoConfig`(mobile.yml 없음, Scheme 4개): `직접 준비할 항목이 3개 있습니다. 마친 뒤 다시 확인하세요.`(11). 직접 준비 항목만 있어 `실행`은 비활성이 아니다(수정 전 빌드 기록)(Scheme 선택을 Core의 `up`이 묻는다).
 
 ## 완료 기준 2: 작업별 취소·창 닫기·앱 종료
 
@@ -61,9 +62,11 @@ CLI는 같은 `PreparationExecution` 계획을 `mobile setup --plan`으로 내�
 
 `python3 -I .baseline/baseline.py run check|test|build` 결과는 PR 본문에 적었다.
 
-## 리뷰 뒤 수정 (P1·P2)
+## 리뷰 뒤 수정
 
-- P1: `mobile up`의 `DependenciesStage`가 `node_modules`·Pods를 잠금 파일대로 스스로 맞춘다(`Sources/Core/Up/DependenciesStage.swift`). 그래서 `align` 단계는 환경 불일치가 아니라 실행 때 하는 일상 단계다. `ProjectReadiness.judge`는 호스트 도구 `install` 단계만 `needsChange`로 세고, align만 남은 계획은 `ready`로 본다(화면에는 `GUIText.alignmentNote`를 따로 보인다). 직접 준비할 단계(align·install 아닌 것)가 있으면 `manual`이다. 테스트: 준비된 RN 모양(align 2개)·신뢰 대기(align 1개)는 `ready`, install 섞인 계획은 `needsChange(steps: 1)`.
-- 보안 P2: 폴더를 열 때와 선택을 바꿀 때는 읽기 전용 환경 확인만 돌고 계획 확인(planOnly)은 돌지 않는다. `다시 확인`과 승인 뒤 재확인에서만 계획을 만든다. 계획 전에는 `환경 확인은 마쳤습니다. 변경이 필요한지는 다시 확인을 눌러 계획을 확인하세요.`로 보인다(`ProjectReadiness.unchecked`).
-- 쉬운 P2: 보고서가 없으면 빈 계획도 `ready`가 아니다(`unchecked`). `failed`는 `GUIText.state`의 사람이 읽는 말을 쓴다. 계획 검사 이벤트를 진행 상태에 넣지 않아 종료 시트에 `started: running`이 나오지 않는다. 준비 결과 제목에 `accessibilityFocused(.preparation)`를 다시 달았다.
-- 수정 뒤 GUI 재확인: 없음(화면 잠금). 단위 테스트(`ProjectReadinessTests`)와 게이트(check/test/build 종료 코드 0, 경고 0)로만 확인했다.
+1차(b72377b)의 "`up`이 정렬을 한다"는 근거는 틀렸다. 코드로 다시 확인한 사실: Node는 `node_modules`가 없거나 미완료이거나 작업공간일 때만 설치하고(`DependenciesStage.swift`), Pods는 `Manifest.lock`이 다를 때만 설치하며, Flutter는 `preparedDependencies`가 아니면 의존성 단계가 없다.
+- 설계: `실행` 가능 여부와 계획 승인 경로를 나눴다. `ProjectReadiness.allowsRun`은 install 단계나 환경 확인 오류·알 수 없음이 있을 때만 꺼진다(그 밖에는 Core가 부족한 선택을 묻는다). `approvalSteps`는 align·install·직접 준비 어느 단계든 계획에 있으면 `환경 준비 계획` 영역과 `계획 승인하고 준비` 버튼을 보인다(저장소 신뢰는 별도). 오류가 있어도 계획에 단계가 있으면 승인 경로가 보인다. 신뢰 대기(`waiting-manual` + `--trust-repository`)는 `ready`가 아니라 선택 필요다. align이 남은 `ready`에는 `GUIText.alignmentNote(steps:)`가 사실대로 알린다.
+- 테스트: 기존 `changeOrManual` 케이스(align을 `needsChange`로, 뒤에는 `ready`로 단언)는 새 규칙에 맞게 `alignOnly`·`install`·`alignWithError`·`manualAndTrust`로 나눠 다시 썼다. 신뢰 대기를 `ready`로 단언하던 줄은 틀려서 `needsSelection`으로 고쳤다. 단언: RN 준비됨(align만)→`allowsRun`+`approvalSteps`>0, install→실행 불가+승인 경로, align+오류→오류+승인 경로, 신뢰 대기→ready 아님, 보고서 nil→`unchecked`.
+- 계획 제목과 준비 결과 제목의 접근성 초점 값을 `.plan`/`.preparation`으로 나눴다.
+- GUI 재확인(Mac 잠금 후 최종 빌드): `prebuilt`은 위와 같다. `FoodTruck`은 열면 `unchecked`, `다시 확인` 뒤 ready(15). 기기를 고르고 `실행`→`작업 취소`는 `실행: 취소됨`(130). 창 닫기 시트(16)에서 `작업 계속`, 앱 종료 시트(17)에서 `모두 취소 후 종료`로 앱이 종료됨. 쓴 Simulator `iPhone 17`은 다시 Shutdown으로 돌렸다.
+- `없음`: install 단계가 필요한 프로젝트와 align+오류 상태의 GUI 화면. 이 Mac에서 그런 프로젝트를 안전하게 만들 수 없어 단위 테스트로만 확인했다.
