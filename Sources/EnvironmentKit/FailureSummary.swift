@@ -169,12 +169,10 @@ public struct FailureSummary: Equatable, Sendable {
         }
     }
 
-    /// Where it stopped, in words. A stage that was not recorded is said so instead of guessed.
+    /// Where it stopped, in words. A stage that was not recorded is said so instead of guessed: a run can also stop
+    /// after every stage passed, e.g. when recording the app claim or the installed origin fails.
     public var stageText: String {
-        guard let stage else {
-            return operation == "환경 준비" ? "어느 단계인지 기록되지 않았습니다. 승인한 계획의 조건을 확인하다 멈췄습니다."
-                : "단계에 들어가기 전에 멈췄습니다. 선택과 실행 조건을 확인하는 중이었습니다."
-        }
+        guard let stage else { return "어느 단계에서 멈췄는지 기록되지 않았습니다. 원인을 확인하세요." }
         return "\(GUIText.stage(stage)) (\(stage))"
     }
 
@@ -189,8 +187,8 @@ public struct FailureSummary: Equatable, Sendable {
         var details: [String?] = []
         switch kind {
         case .failed:
-            // A next step that is only "the log is at <path>" is not read out; the path stays on screen.
-            let next = nextAction.flatMap { text in logs.contains { text.contains($0.path) } ? nil : text }
+            // A log path is not read out; the rest of the next step is. The path stays on screen.
+            let next = nextAction.map { text in logs.reduce(text) { $0.replacingOccurrences(of: $1.path, with: "화면의 로그 위치") } }
             details = [stage.map { "실패한 단계: \(GUIText.stage($0))" }, reason, next,
                        logs.isEmpty ? nil : "로그 위치는 화면에 있습니다"]
         case .manual:

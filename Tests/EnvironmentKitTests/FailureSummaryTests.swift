@@ -80,9 +80,21 @@ struct FailureSummaryTests {
         context.metro = MetroProcess(state: .spawned, pid: 1, logPath: "/tmp/mobile/App/metro.log")
         context.buildLog = "/tmp/mobile/App/build.log"
         let up = UpReport(stages: [stage("metro", .failed)], context: context, failure: .tool("metro: not listening"))
-        let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
+        let next = "Run the project start command and inspect the log at /tmp/mobile/App/metro.log."
+        let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up, next: next)))
         #expect(summary.stage == "metro")
         #expect(summary.logs.map(\.label) == ["빌드 로그", "Metro 로그"])
+        // The next step is still read out; only the path in it is not.
+        #expect(summary.spoken.contains("Run the project start command"))
+        #expect(!summary.spoken.contains("/tmp"))
+    }
+
+    @Test("a failure after every stage passed records no stage and does not claim it stopped before the stages")
+    func failureAfterStages() throws {
+        let up = UpReport(stages: [stage("build", .pass), stage("launch", .pass)], failure: .tool("Could not record the app claim"))
+        let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
+        #expect(summary.stage == nil)
+        #expect(!summary.stageText.contains("들어가기 전"))
     }
 
     @Test("cancellation is neither a failure nor a success")
