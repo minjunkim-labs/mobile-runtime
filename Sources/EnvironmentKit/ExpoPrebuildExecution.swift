@@ -126,7 +126,8 @@ public enum ExpoPrebuildExecution {
                 result.operation.nextAction = "Prebuild runs the repository's Expo config and plugins. Inspect them, then trust this repository separately from plan approval."
                 return finish(result, events)
             }
-            let folder = try FolderIdentity(directory: anchor.directory)
+            // The same workspace lease as setup and up, so a monorepo install and prebuild never overlap.
+            let folder = try FolderIdentity(directory: anchor.workspaceRoot?.directory ?? anchor.directory)
             let lease = try leases.acquire([.folder(folder)],
                 owner: LeaseOwner(operationId: result.operation.id, command: "prebuild", project: folder.path))
             defer { lease.release() }
@@ -137,6 +138,15 @@ public enum ExpoPrebuildExecution {
                 result.operation.state = fresh.plan == nil ? fresh.state : "needs-approval"
                 result.operation.error = "Conditions changed immediately before execution. Nothing was run."
                 result.operation.nextAction = fresh.plan == nil ? fresh.nextAction : "Review and approve the new plan-id."
+                return finish(result, events)
+            }
+            // Doctor's gate: a committed toolchain that cannot be verified never falls back to the host PATH.
+            let environment = await ProjectExecutionEnvironment.resolve(anchor: anchor, hostRunner: host)
+            let activation = try await environment.run()
+            guard activation.status == .pass else {
+                result.operation.state = "waiting-manual"
+                result.operation.error = "The project toolchain is not usable: \(activation.observed ?? "unknown"). Nothing was run."
+                result.operation.nextAction = activation.remediation?.summary
                 return finish(result, events)
             }
             root = anchor.directory
@@ -150,7 +160,6 @@ public enum ExpoPrebuildExecution {
             let excerpt = LineExcerpt(limit: 10) { $0.localizedCaseInsensitiveContains("error") }
             result.operation.state = "running"
             events.send("stage", stage: "prebuild", state: "running", detail: command.description)
-            let environment = await ProjectExecutionEnvironment.resolve(anchor: anchor, hostRunner: host)
             let output = try await environment.runner.run(command, onLine: { excerpt.append($0) })
             try Task.checkCancellation()
             let changes = try diff(before: before ?? [:], root: anchor.directory, plan: current)

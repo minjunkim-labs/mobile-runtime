@@ -144,6 +144,24 @@ struct ExpoPrebuildExecutionTests {
         #expect(FileManager.default.fileExists(atPath: repo.url("ios/Podfile").path))
     }
 
+    @Test("a committed mise config whose Git tracking cannot be read stops before expo runs, as doctor does")
+    func unverifiedToolchain() async throws {
+        let repo = try managedExpo()
+        try repo.write(".mise.toml", "[tools]\nnode = \"26\"\n")
+        let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+        let id = try #require(await ExpoPrebuildExecution.run(input: input, planOnly: true, runner: PrebuildRunner(), leases: leases()).plan?.id)
+        // `git ls-files` exits 128: the tracking state is unknown, so the host PATH must not be used.
+        let runner = PrebuildRunner(status: .exited(128)) { directory in try write(directory, "ios/Podfile", "pods") }
+        let tree = try fileTree(repo.root)
+
+        let result = await ExpoPrebuildExecution.run(input: input, approvedPlanID: id, trustRepository: true, runner: runner, leases: leases(), logs: try logs(repo))
+
+        #expect(result.operation.state == "waiting-manual")
+        #expect(result.exitCode == 1)
+        #expect(!runner.commands.contains { $0.arguments.contains("prebuild") })
+        #expect(try fileTree(repo.root) == tree)
+    }
+
     @Test("an app with a native folder, or without its own expo installed, gets no runnable plan")
     func noPlan() async throws {
         let native = try managedExpo()
