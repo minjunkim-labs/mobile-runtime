@@ -1,0 +1,210 @@
+import Core
+@testable import EnvironmentKit
+import Foundation
+import Testing
+
+@Suite("one failure judgement for the project window and the CLI result")
+struct FailureSummaryTests {
+    private func workflow(_ kind: WorkflowKind = .up, state: String, up: UpReport? = nil, down: TeardownReport? = nil,
+                          next: String? = nil, remaining: [String] = []) -> WorkflowResult {
+        var operation = WorkflowOperation(id: "op", kind: kind, state: state)
+        operation.nextAction = next
+        operation.remaining = remaining
+        return WorkflowResult(operation: operation, up: up, down: down, devicesLoaded: false)
+    }
+
+    private func stage(_ id: String, _ status: StageStatus) -> StageResult {
+        StageResult(id: id, status: status, duration: .zero)
+    }
+
+    private func report(_ outcomes: CheckOutcome...) -> DoctorReport {
+        DoctorReport(checks: outcomes.enumerated().map {
+            CheckResult(id: "check.\($0.offset)", category: "t", title: "t", outcome: $0.element)
+        })
+    }
+
+    @Test("a failed build names its stage, the tool's own sentence, the next step and the build log")
+    func failedBuild() throws {
+        var context = UpContext()
+        context.buildLog = "/tmp/mobile/App/build.log"
+        let failure = DomainError(summary: "the build failed", observed: "error: no such module 'React'",
+                                  remediation: Remediation(summary: "The whole build log is at /tmp/mobile/App/build.log.", command: "xcodebuild build"))
+        let up = UpReport(stages: [stage("dependencies", .pass), stage("device", .pass), stage("build", .failed)],
+                          context: context, failure: .domain(failure))
+        let result = workflow(state: "failed", up: up, next: failure.remediation.summary)
+        let summary = try #require(FailureSummary(workflow: result))
+        #expect(summary.kind == .failed)
+        #expect(summary.stage == "build")
+        #expect(summary.stageText == "빌드 (build)")
+        #expect(summary.reason == "the build failed — error: no such module 'React'")
+        #expect(summary.nextAction == "The whole build log is at /tmp/mobile/App/build.log.")
+        #expect(summary.nextCommand == "xcodebuild build")
+        #expect(summary.logs == [.init(label: "빌드 로그", path: "/tmp/mobile/App/build.log")])
+        #expect(summary.headline == "실행: 실패")
+        #expect(summary.spoken.hasPrefix("실행: 실패. 실패한 단계: 빌드."))
+        // The path is on screen, not read out.
+        #expect(!summary.spoken.contains("/tmp"))
+        #expect(summary.spoken.contains("로그 위치는 화면에 있습니다"))
+    }
+
+    @Test("a block before the first stage is the environment check, listing what is not a pass")
+    func blockedByValidation() throws {
+        var context = UpContext()
+        // Listed in a different order than they are shown: the worst result comes first.
+        context.validation = report(.unknown(reason: "could not run"), .pass(), .warning(observed: "slow disk", remediation: Remediation(summary: "Free space")),
+                                    .error(observed: "Node 18", required: "22", remediation: Remediation(summary: "Install Node 22", command: "mise use node@22")))
+        let up = UpReport(stages: [], context: context, failure: .domain(DomainError(
+            summary: "Environment is not ready: tools.node", remediation: Remediation(summary: "Run mobile doctor"))))
+        let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
+        #expect(summary.stage == "validate")
+        #expect(summary.findings.map(\.status) == ["error", "warning", "unknown"])
+        #expect(summary.findings.first?.command == "mise use node@22")
+        #expect(summary.findings.last?.detail == "could not run")
+        #expect(summary.logs.isEmpty)
+    }
+
+    @Test("a tool failure with no stage, log or remediation invents none of them")
+    func toolFailure() throws {
+        let up = UpReport(stages: [], failure: .tool("--port requires React Native"))
+        let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
+        #expect(summary.stage == nil)
+        #expect(summary.logs.isEmpty)
+        #expect(summary.nextAction == nil)
+        #expect(summary.reason == "--port requires React Native")
+        #expect(!summary.stageText.isEmpty)
+    }
+
+    @Test("a Metro log counts as a log, beside the build log")
+    func metroLog() throws {
+        var context = UpContext()
+        context.metro = MetroProcess(state: .spawned, pid: 1, logPath: "/tmp/mobile/App/metro.log")
+        context.buildLog = "/tmp/mobile/App/build.log"
+        let up = UpReport(stages: [stage("metro", .failed)], context: context, failure: .tool("metro: not listening"))
+        let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
+        #expect(summary.stage == "metro")
+        #expect(summary.logs.map(\.label) == ["빌드 로그", "Metro 로그"])
+    }
+
+    @Test("cancellation is neither a failure nor a success")
+    func cancelled() throws {
+        let up = UpReport(stages: [stage("build", .failed)], failure: .cancelled)
+        let summary = try #require(FailureSummary(workflow: workflow(state: "cancelled", up: up, next: "Inspect completed stages")))
+        #expect(summary.kind == .cancelled)
+        #expect(summary.reason == nil)
+        #expect(summary.stage == nil)
+        #expect(summary.headline == "실행: 취소됨")
+        #expect(summary.spoken.contains("실패가 아니라 취소입니다"))
+    }
+
+    @Test("a missing choice and a success without warnings are not failures")
+    func notAFailure() {
+        #expect(FailureSummary(workflow: workflow(state: "needs-selection", up: UpReport(stages: [], failure: .tool("Select --scheme")))) == nil)
+        var context = UpContext()
+        context.validation = report(.pass(observed: "ok"))
+        #expect(FailureSummary(workflow: workflow(state: "succeeded", up: UpReport(stages: [stage("build", .pass)], context: context))) == nil)
+    }
+
+    @Test("an up that exits 0 with a warning or unknown check is not shown as plain success")
+    func successWithCaution() throws {
+        var context = UpContext()
+        context.validation = report(.pass(), .warning(observed: "Xcode is old", remediation: Remediation(summary: "Update Xcode")), .unknown(reason: "no simulator list"))
+        let up = UpReport(stages: [stage("build", .pass)], context: context)
+        #expect(up.exitCode == 0)
+        let summary = try #require(FailureSummary(workflow: workflow(state: "succeeded", up: up)))
+        #expect(summary.kind == .caution)
+        #expect(summary.stage == nil)
+        #expect(summary.headline == "실행: 끝났지만 확인할 것이 있습니다")
+        #expect(summary.findingCounts == (warnings: 1, unknown: 1, errors: 0))
+        #expect(summary.spoken.contains("성공으로 확인되지 않았습니다"))
+    }
+
+    @Test("a down that exits 0 with an unknown item is not shown as plain success")
+    func downWithUnknown() throws {
+        let down = TeardownReport(items: [.stopped("metro", "stopped"), .unknown("android.claim", "could not observe")])
+        #expect(down.exitCode == 0)
+        let summary = try #require(FailureSummary(workflow: workflow(.down, state: "succeeded", down: down)))
+        #expect(summary.kind == .caution)
+        #expect(summary.findings.map(\.id) == ["android.claim"])
+        #expect(summary.findings.first?.status == "unknown")
+    }
+
+    @Test("a down that could not stop something names that item")
+    func downFailure() throws {
+        let down = TeardownReport(items: [.stopped("app", "stopped"), .failed("metro", DomainError(summary: "port 8081 is held", remediation: Remediation(summary: "Stop it")))])
+        let summary = try #require(FailureSummary(workflow: workflow(.down, state: "failed", down: down)))
+        #expect(summary.kind == .failed)
+        #expect(summary.stage == "metro")
+        #expect(summary.reason == "port 8081 is held")
+        #expect(summary.operation == "종료")
+    }
+
+    // MARK: Preparation
+
+    private func preparation(_ state: String, error: String? = nil, failedStep: String? = nil, manual: [PreparationStep] = [],
+                             input: [String] = [], log: String? = nil, completed: [String] = []) -> PreparationResult {
+        var operation = PreparationOperation(id: "op")
+        operation.state = state
+        operation.error = error
+        operation.failedStep = failedStep
+        operation.manual = manual
+        operation.requiredInput = input
+        operation.log = log
+        operation.completed = completed
+        operation.nextAction = "Next"
+        return PreparationResult(plan: nil, selection: nil, operation: operation, exitCode: 1)
+    }
+
+    private func step(_ id: String, kind: String, remediation: Remediation? = nil) -> PreparationStep {
+        PreparationStep(id: id, platform: nil, kind: kind, target: "/tmp/\(id)", observed: "missing", required: nil,
+                        source: CheckSource(tier: 1, origin: "test"), command: nil, remediation: remediation)
+    }
+
+    @Test("a failed preparation names the step, its log and what was already done")
+    func failedPreparation() throws {
+        let result = preparation("failed", error: "Locked command failed", failedStep: "dependencies.pods", log: "/tmp/setup.log", completed: ["dependencies.node"])
+        let summary = try #require(FailureSummary(preparation: result))
+        #expect(summary.kind == .failed)
+        #expect(summary.stage == "dependencies.pods")
+        #expect(summary.logs == [.init(label: "설치 로그", path: "/tmp/setup.log")])
+        #expect(summary.completed == ["dependencies.node"])
+        #expect(summary.manualSteps.isEmpty)
+    }
+
+    @Test("waiting for the user lists their steps and is not a failure")
+    func manualPreparation() throws {
+        let result = preparation("waiting-manual", manual: [step("android.licenses", kind: "license", remediation: Remediation(summary: "Accept the licenses", command: "sdkmanager --licenses"))],
+                                 input: ["--trust-repository"])
+        let summary = try #require(FailureSummary(preparation: result))
+        #expect(summary.kind == .manual)
+        #expect(summary.headline == "환경 준비: 직접 준비가 필요합니다")
+        #expect(summary.manualSteps == [.init(id: "android.licenses", target: "/tmp/android.licenses", summary: "Accept the licenses", command: "sdkmanager --licenses")])
+        #expect(summary.requiredInput == ["--trust-repository"])
+        #expect(summary.reason == nil)
+        #expect(summary.spoken.contains("직접 할 일 1개: android.licenses"))
+        #expect(summary.spoken.contains("저장소 스크립트 실행 허용 선택이 필요합니다"))
+        #expect(summary.spoken.contains("마친 뒤 다시 확인을 누르세요"))
+        #expect(!summary.spoken.contains("실패"))
+    }
+
+    @Test("a partly done preparation with only manual steps left is manual; with an error it is a failure")
+    func partialPreparation() throws {
+        let manual = [step("provider.android", kind: "provider")]
+        #expect(try #require(FailureSummary(preparation: preparation("partial", manual: manual, completed: ["dependencies.node"]))).kind == .manual)
+        #expect(try #require(FailureSummary(preparation: preparation("partial", error: "origin not recorded", manual: manual))).kind == .failed)
+    }
+
+    @Test("approval and choice waits, and success, are not failures")
+    func notAPreparationFailure() {
+        for state in ["needs-approval", "needs-selection", "succeeded"] {
+            #expect(FailureSummary(preparation: preparation(state)) == nil)
+        }
+        #expect(FailureSummary(preparation: preparation("cancelled"))?.kind == .cancelled)
+    }
+
+    @Test("stage ids the tool already names are kept when there is no Korean word for them")
+    func stageNames() {
+        #expect(GUIText.stage("build") == "빌드")
+        #expect(GUIText.stage("android.build") == "빌드")
+        #expect(GUIText.stage("dependencies.pods") == "dependencies.pods")
+    }
+}

@@ -66,6 +66,9 @@ public struct PreparationOperation: Encodable, Sendable {
     public var nextAction: String?
     public var error: String?
     public var log: String?
+    /// The approved step whose command or installation failed. nil when the run stopped between steps,
+    /// e.g. on a changed plan, or when nothing failed.
+    public var failedStep: String?
     public var conflict: ResourceConflict?
     /// Completed or uncertain OS resources survive failures and cancellation.
     public var resources: [IOSPreparationResource] = []
@@ -260,9 +263,11 @@ public enum PreparationExecution {
                         result.operation.androidResources = (result.operation.androidResources ?? []) + failure.result.androidResources
                     }
                     events.emit("stage", stage: step.id, state: failure.underlying is CancellationError ? "cancelled" : "failed")
+                    if !(failure.underlying is CancellationError) { result.operation.failedStep = step.id }
                     throw failure.underlying
                 } catch {
                     events.emit("stage", stage: step.id, state: error is CancellationError ? "cancelled" : "failed")
+                    if !(error is CancellationError) { result.operation.failedStep = step.id }
                     throw error
                 }
                 result.operation.completed.append(step.id)
@@ -310,6 +315,7 @@ public enum PreparationExecution {
                     result.operation.completed += guarded.completed
                     result.operation.changedFiles = guarded.changedFiles
                     result.operation.log = guarded.log
+                    if !(error is CancellationError) { result.operation.failedStep = guarded.running }
                     throw error
                 }
                 result.operation.changedFiles = guarded.changedFiles
@@ -923,7 +929,10 @@ private final class PreparationRunner: ProcessRunner, @unchecked Sendable {
     private var finished: [String] = []
     private var changed: [String] = []
     private var logPath: String?
+    private var current: String?
     var completed: [String] { lock.withLock { finished } }
+    /// The approved command that started and did not succeed.
+    var running: String? { lock.withLock { current } }
     var changedFiles: [String] { lock.withLock { changed } }
     var log: String? { lock.withLock { logPath } }
     init(base: any ProcessRunner, plan: PreparationPlan, reactNativeVersion: ReactNativeVersion?, xcode: RequirementLookup?,
@@ -944,7 +953,10 @@ private final class PreparationRunner: ProcessRunner, @unchecked Sendable {
         try await verifyConditions(completed)
         try checkFiles()
         if case .streamed(let path) = command.output { lock.withLock { logPath = path.path } }
-        if let action { events.emit("stage", stage: action.id, state: "running", detail: command.description) }
+        if let action {
+            lock.withLock { current = action.id }
+            events.emit("stage", stage: action.id, state: "running", detail: command.description)
+        }
         do {
             var effective = frozen
             if let gems = actions.first(where: { $0.id == "dependencies.gems" }) {
@@ -952,7 +964,7 @@ private final class PreparationRunner: ProcessRunner, @unchecked Sendable {
             }
             let result = try await base.run(effective, onLine: onLine)
             if let action, result.terminationStatus.isSuccess {
-                lock.withLock { if !finished.contains(action.id) { finished.append(action.id) } }
+                lock.withLock { if !finished.contains(action.id) { finished.append(action.id) }; current = nil }
                 events.emit("stage", stage: action.id, state: "succeeded")
             }
             try checkFiles()

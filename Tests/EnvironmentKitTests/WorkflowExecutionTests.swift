@@ -513,6 +513,23 @@ struct WorkflowExecutionTests {
         #expect(conflict.owner?.operationId == result.operation.id)
     }
 
+    @Test("a failed build's result alone names the stage, the tool's sentence and the log, for CLI and GUI alike")
+    func failedBuildSummary() async throws {
+        let repo = try iosProject()
+        var runner = try iosUpRunner(repo)
+        let build = runner.responses.keys.first { $0.hasPrefix("xcodebuild ") && $0.hasSuffix(" build") && $0.contains("id=A") }!
+        runner.responses[build] = .failed(65, "error: no such module 'React'")
+        let result = await WorkflowExecution.run(.up, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:], platform: .ios), device: "A"), runner: runner, leases: temporaryLeases())
+        let summary = try #require(FailureSummary(workflow: result))
+        #expect(summary.kind == .failed)
+        #expect(summary.stage == "build")
+        #expect(summary.reason?.hasPrefix("the build failed") == true)
+        #expect(summary.logs.first?.label == "빌드 로그")
+        #expect(summary.logs.first?.path.hasSuffix("/build.log") == true)
+        #expect(summary.nextAction?.contains(summary.logs.first?.path ?? "?") == true)
+    }
+
     @Test("a final claim write failure preserves stages, app evidence and cancellation", arguments: [0, 1, 130])
     func claimWriteFailure(launchExit: Int) async throws {
         let repo = try iosProject()

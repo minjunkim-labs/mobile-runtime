@@ -180,7 +180,7 @@ public struct UpWriter: Sendable {
         for failure: UpFailure, in report: UpReport, command: String
     ) -> CheckResult {
         // The stage names itself first: where it stopped is the first thing to know.
-        let stage = report.stages.last { $0.status == .failed }?.id ?? command
+        let stage = report.failedStageID ?? command
         return CheckResult(
             id: stage,
             category: stage,
