@@ -28,6 +28,38 @@ public enum GUIText {
         }.joined(separator: " ")
     }
 
+    /// How ready an app-file target is, in words (a status is never conveyed by color alone).
+    public static func deviceReadiness(_ device: AppFileDevice) -> String {
+        device.ready ? "준비됨" : device.boot == "required" ? "꺼짐 · 승인 후 Runstir가 부팅" : "수동 준비 필요"
+    }
+
+    /// One picker row for an app-file device candidate.
+    public static func deviceChoice(_ device: AppFileDevice) -> String {
+        "\(device.name) / OS \(device.os) / \(deviceReadiness(device))"
+            + (device.origin.map { " / " + $0.displayName } ?? "") + (device.avdDirectory.map { " / " + $0 } ?? "")
+    }
+
+    /// What kind of non-success an operation state is: cancellation and missing input are not failures.
+    public enum Outcome: Equatable, Sendable { case cancelled, needsInput, failed }
+
+    public static func outcome(_ state: String) -> Outcome {
+        switch state {
+        case "cancelled": .cancelled
+        case "needs-selection", "needs-approval", "waiting-manual": .needsInput
+        default: .failed
+        }
+    }
+
+    public static func outcomeLabel(_ state: String) -> String {
+        switch state {
+        case "cancelled": "취소됨"
+        case "needs-selection": "선택 필요"
+        case "needs-approval": "승인 필요"
+        case "waiting-manual": "직접 준비 필요"
+        default: "실패"
+        }
+    }
+
     public static func operation(_ kind: WorkflowKind) -> String {
         switch kind { case .build: "빌드"; case .up: "실행"; case .down: "종료" }
     }

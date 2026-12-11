@@ -177,15 +177,7 @@ extension GUIOperationSession {
 }
 
 /// Cancellation and missing input are not labeled as failures.
-func outcomeLabel(_ state: String) -> String {
-    switch state {
-    case "cancelled": "취소됨"
-    case "needs-selection": "선택 필요"
-    case "needs-approval": "승인 필요"
-    case "waiting-manual": "직접 준비 필요"
-    default: "실패"
-    }
-}
+func outcomeLabel(_ state: String) -> String { GUIText.outcomeLabel(state) }
 
 /// VoiceOver hears results and state changes without moving the keyboard focus.
 @MainActor func announce(_ text: String) {

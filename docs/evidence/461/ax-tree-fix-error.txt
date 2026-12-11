@@ -1,0 +1,31 @@
+AXWindow Title=Runstir — Broken.app
+  AXGroup 
+    AXHeading Description=Broken.app
+    AXStaticText Value=<scratch>/bad/Broken.app
+    AXStaticText Value=파일을 확인하고 실행할 기기를 선택하세요. 변경 계획을 승인하면 설치 후 실행을 요청합니다.
+    AXStaticText Value=소스 빌드와 환경 준비를 자동으로 시작하지 않습니다.
+    AXScrollArea 
+      AXHeading Description=1. 파일 확인
+      AXStaticText Value=확인하지 못함
+      AXHeading Description=파일 확인 결과: 실패
+      AXStaticText Value=실패: Error Domain=NSCocoaErrorDomain Code=260 "The file “Info.plist” couldn’t be opened because there is no suc
+      AXStaticText Value=다음 단계: Inspect the current file and selected device before retrying. Completed installation and existing data 
+      AXButton [FOCUSED] Description=파일 다시 확인 | Help=파일과 기기 후보를 다시 확인합니다. 설치하지 않습니다.
+      AXHeading Description=2. 실행 기기 선택
+      AXStaticText Value=선택 필요
+      AXPopUpButton Description=실행 기기 | Value=기기를 선택하세요
+      AXButton Description=변경 계획 확인
+      AXHeading Description=3. 설치·실행
+      AXStaticText Value=기기를 고르고 변경 계획을 확인하면 이곳에서 승인합니다.
+      AXDisclosureTriangle Description=실행 상세 | Value=false
+  AXTabGroup Title=tab bar | Description=Tab bar, 2 tabs.
+    AXRadioButton Title=Runstir — RunstirSmoke.app | Value=false | Help=Runstir — RunstirSmoke.app
+      AXButton Title=Close tab | Description=Close | Identifier=_closeButton
+    AXRadioButton Title=Runstir — Broken.app | Value=true | Help=Runstir — Broken.app
+      AXButton Title=Close tab | Description=Close | Identifier=_closeButton
+  AXButton 
+  AXButton Help=this button also has an action to zoom the window
+    AXGroup 
+      AXGroup 
+  AXButton 
+  AXStaticText Value=Runstir — Broken.app

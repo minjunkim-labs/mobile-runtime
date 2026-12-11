@@ -1,0 +1,2 @@
+cli-plan {"state": "planned", "installation": "not-requested", "launch": "not-requested", "running": "not-observed", "completed": ["inspect"], "error": null, "plan.replacement": true, "plan.installed.state": "installed"}
+cli-run {"state": "succeeded", "installation": "installed", "launch": "accepted", "running": "running: dev.runstir.simulator-smoke pid 37262 on <UDID>", "completed": ["inspect", "install", "launch"], "error": null, "plan.replacement": true, "plan.installed.state": "installed"}
