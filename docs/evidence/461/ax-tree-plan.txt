@@ -1,0 +1,51 @@
+AXWindow Title=Runstir — RunstirSmoke.app
+  AXGroup 
+    AXHeading Description=RunstirSmoke.app
+    AXStaticText Value=<scratch>/app/RunstirSmoke.app
+    AXStaticText Value=파일을 확인하고 실행할 기기를 선택하세요. 변경 계획을 승인하면 설치 후 실행을 요청합니다.
+    AXStaticText Value=소스 빌드와 환경 준비를 자동으로 시작하지 않습니다.
+    AXScrollArea 
+      AXHeading Description=1. 파일 확인
+      AXStaticText Value=확인됨
+      AXStaticText Value=RunstirSmoke
+      AXStaticText Value=ios · 앱 ID: dev.runstir.simulator-smoke
+      AXStaticText Value=표시 버전: 1.0 · 빌드: 1
+      AXStaticText Value=아키텍처: arm64 · 최소 OS: 17.0
+      AXStaticText Value=출처: 사용자 선택 파일 · 제작자 신뢰와 안전성은 확인하지 않았습니다.
+      AXStaticText Value=sha256-tree-v1: <sha256>
+      AXStaticText Value=Simulator input; final platform acceptance is checked by simctl install. No signing or re-signing is performed
+      AXButton Description=파일 다시 확인 | Help=파일과 기기 후보를 다시 확인합니다. 설치하지 않습니다.
+      AXHeading Description=2. 실행 기기 선택
+      AXStaticText Value=선택됨
+      AXPopUpButton Description=실행 기기 | Value=iPhone 17 / OS 27.2 / 꺼짐 · 승인 후 Runstir가 부팅 / 외부 기기
+      AXButton Description=변경 계획 확인
+      AXStaticText Value=기기에서 지원하는 아키텍처: arm64
+      AXStaticText Value=런타임: com.apple.CoreSimulator.SimRuntime.iOS-27-2 · 빌드: 24B8117 · 사용 가능
+      AXStaticText Value=근거: simctl list runtimes -j supportedArchitectures; runtime capabilities, not measured device CPU. 실제 기기 CPU: 
+      AXHeading Description=3. 설치·실행
+      AXStaticText Value=승인 대상: iPhone 17 / <UDID>
+      AXStaticText Value=기존 앱: unobserved · 표시 버전 확인 불가 · 빌드 확인 불가
+      AXStaticText Value=선택한 앱을 설치하고 실행을 요청합니다.
+      AXStaticText Value=File identity does not prove the producer is trusted or the app is safe.
+      AXStaticText Value=Installation, launch request, running state and first-screen evidence are separate observations.
+      AXStaticText Value=BOOT: Runstir boots iPhone 17 (<UDID>) after approval and leaves it running. The
+      AXStaticText Value=plan-id: <sha256>
+      AXButton [FOCUSED] Description=승인하고 부팅·설치·실행 요청 | Help=plan-id eee4bc610e6563a9c6a597a972e80e98387e7f4f603705bb3793a0e
+      AXStaticText Value=실행 직전에 파일·기기를 다시 확인하고 이 기기만 부팅합니다. 부팅 뒤 기존 앱이 있으면 다�
+      AXHeading Description=작업 상태: 계획 확인됨
+      AXStaticText Value=설치 상태: 요청하지 않음
+      AXStaticText Value=실행 요청: 요청하지 않음
+      AXStaticText Value=앱 실행 상태: 확인하지 못함
+      AXStaticText Value=앱 화면은 기기에서 직접 확인하세요.
+      AXStaticText Value=개발 서버는 자동으로 시작하거나 연결하지 않습니다. 필요한 경우 별도로 준비하세요.
+      AXStaticText Value=현재 설치 상태: 아직 확인하지 않음 · 빌드 확인 불가
+      AXStaticText Value=The device is shut down. Runstir observes the installed app after booting it.
+      AXStaticText Value=다음 단계: Review the file, target, replacement and warnings. Approve exactly: eee4bc610e6563a9c6a597a972e80e98387
+      AXStaticText Value=완료 단계: inspect
+      AXDisclosureTriangle Description=실행 상세 | Value=false
+  AXButton 
+  AXButton Help=this button also has an action to zoom the window
+    AXGroup 
+      AXGroup 
+  AXButton 
+  AXStaticText Value=Runstir — RunstirSmoke.app

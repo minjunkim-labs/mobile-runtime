@@ -28,6 +28,17 @@ public enum GUIText {
         }.joined(separator: " ")
     }
 
+    /// How ready an app-file target is, in words (a status is never conveyed by color alone).
+    public static func deviceReadiness(_ device: AppFileDevice) -> String {
+        device.ready ? "준비됨" : device.boot == "required" ? "꺼짐 · 승인 후 Runstir가 부팅" : "수동 준비 필요"
+    }
+
+    /// One picker row for an app-file device candidate.
+    public static func deviceChoice(_ device: AppFileDevice) -> String {
+        "\(device.name) / OS \(device.os) / \(deviceReadiness(device))"
+            + (device.origin.map { " / " + $0.displayName } ?? "") + (device.avdDirectory.map { " / " + $0 } ?? "")
+    }
+
     public static func operation(_ kind: WorkflowKind) -> String {
         switch kind { case .build: "빌드"; case .up: "실행"; case .down: "종료" }
     }
