@@ -1,0 +1,19 @@
+start: AXButton | desc=계획 승인하고 준비 | FOCUSED
+tab1: AXDisclosureTriangle | desc=세부 선택 | value=1 | id=project.details
+tab2: AXPopUpButton | desc=앱 | value=자동 선택 | FOCUSED
+tab3: AXPopUpButton | desc=플랫폼 | value=자동 선택 | FOCUSED
+tab4: AXTextField | desc=Metro 포트 | FOCUSED
+tab5: AXCheckBox | desc=미리 준비한 의존성 사용 | value=0 | id=project.prepared-dependencies | FOCUSED
+tab6: AXCheckBox | desc=저장소 스크립트 실행 허용 | value=0 | FOCUSED
+tab7: AXButton | desc=빌드만 하기 | FOCUSED
+tab8: AXDisclosureTriangle | desc=환경 확인 상세 | value=0 | id=project.checks
+tab9: AXButton | desc=다시 확인 | FOCUSED
+tab10: AXButton | desc=종료 | FOCUSED
+tab11: AXButton | desc=직접 할 단계를 마친 뒤 다시 확인 | id=project.plan.recheck | FOCUSED
+tab12: AXDisclosureTriangle | desc=검사 근거 | value=0
+tab13: AXButton | desc=계획 승인하고 준비 | FOCUSED
+tab14: AXDisclosureTriangle | desc=세부 선택 | value=1 | id=project.details
+tab15: AXPopUpButton | desc=앱 | value=자동 선택 | FOCUSED
+tab16: AXPopUpButton | desc=플랫폼 | value=자동 선택 | FOCUSED
+tab17: AXTextField | desc=Metro 포트 | FOCUSED
+tab18: AXCheckBox | desc=미리 준비한 의존성 사용 | value=0 | id=project.prepared-dependencies | FOCUSED
