@@ -93,7 +93,7 @@ Simulator·Emulator 직접 파일 경로의 명령·승인·파일 식별·결�
 
 이 티켓의 정책 질문은 모두 해결했다. 다음 첫 출시 결정은 [결정: CLI·GUI 공동 1.0.0의 출시 게이트와 명세 인계](https://github.com/minjunkim-labs/mobile-runtime/issues/193)다. 이 문서는 그 HITL 결정을 대신하지 않는다. 전체 확장 지도에는 2차 편의와 선택적 팀용 범위의 결정이 남아 있다.
 
-CLI 명령·입력·Core API·JSON/progress·잠금·파일 식별·DB·fixture·검증 표본의 구체값은 후속 명세에서 정한다. 제품 구현·SDK 설치·기기 실행·공개 배포는 별도 작업이다. CONTEXT.md에는 승인한 용어만 기록한다. 문서 병합을 제품 구현이나 실제 검증의 증거로 사용하지 않는다.
+CLI 명령·입력·Core API·JSON/progress·잠금·파일 식별·DB·fixture·검증 표본의 구체값은 후속 명세에서 정한다. 제품 구현·SDK 설치·기기 실행·공개 배포는 별도 작업이다. GLOSSARY.md에는 승인한 용어만 기록한다. 문서 병합을 제품 구현이나 실제 검증의 증거로 사용하지 않는다.
 
 ## 공식 사실 근거
 

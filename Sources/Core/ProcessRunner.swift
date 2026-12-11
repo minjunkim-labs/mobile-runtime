@@ -535,7 +535,7 @@ public struct SystemProcessRunner: ProcessRunner {
     /// a chunk lands whole, and `onLine` is never re-entered.
     ///
     /// Not `LogSink`: "sink" is the domain's word for the destination a command names
-    /// (CONTEXT.md), and spending it on the thing that does the writing would leave the
+    /// (GLOSSARY.md), and spending it on the thing that does the writing would leave the
     /// concept without one.
     private final class LogWriter: @unchecked Sendable {
         private let lock = NSLock()

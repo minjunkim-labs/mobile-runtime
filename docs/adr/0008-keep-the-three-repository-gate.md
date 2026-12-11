@@ -8,7 +8,7 @@
 
 ## 배경
 
-#14는 정상 호스트의 fresh clone에서 `mattermost-mobile` / `rainbow` / `joplin` 세 repo 모두가 `mobile up`으로 실제 앱 UI까지 도달해야 Go라는 기준을 계획 시점에 잠갔다. `CONTEXT.md`의 **Go/No-Go 게이트**도 기준을 판정 시점이 아니라 계획 시점에 잠근다고 정의한다.
+#14는 정상 호스트의 fresh clone에서 `mattermost-mobile` / `rainbow` / `joplin` 세 repo 모두가 `mobile up`으로 실제 앱 UI까지 도달해야 Go라는 기준을 계획 시점에 잠갔다. `GLOSSARY.md`의 **Go/No-Go 게이트**도 기준을 판정 시점이 아니라 계획 시점에 잠근다고 정의한다.
 
 최신 `main`(`b4ddfba`)에서 dogfooding 근거를 다시 대조한 결과는 **2/3**이다.
 

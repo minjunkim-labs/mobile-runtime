@@ -6,7 +6,7 @@ import Foundation
 /// This is not the "no automatic provisioning" rule being bent. That rule is about
 /// **host tools** — Xcode, iOS runtimes — which belong to the machine and to whoever
 /// administers it. These two belong to the repo: gitignored, reinstallable, and
-/// already described by a lockfile the project committed. CONTEXT.md draws the same
+/// already described by a lockfile the project committed. GLOSSARY.md draws the same
 /// line, and it has to stay drawn in both places or the next reader reads this stage
 /// as a violation.
 public struct DependenciesStage: Stage {

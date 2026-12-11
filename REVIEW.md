@@ -1,7 +1,7 @@
 # 리뷰 기준
 
 리뷰 에이전트가 읽는 파일이다. 구현 에이전트에게 상시 주입하지 않는다.
-상세 규칙은 [코딩 규칙](docs/coding-standards.md)에 있다. 도메인 용어는 `CONTEXT.md`, 결정은 관련 `docs/adr/`를 따른다.
+상세 규칙은 [코딩 규칙](docs/coding-standards.md)에 있다. 도메인 용어는 `GLOSSARY.md`, 결정은 관련 `docs/adr/`를 따른다.
 
 ## 이 저장소의 실패 기준
 
@@ -25,7 +25,7 @@
 
 | 변경 영역 | 읽을 문서 |
 | --- | --- |
-| Swift·CLI·GUI·실행 | `CONTEXT.md`, 관련 `docs/adr/`의 public contract·trust·approval·lease 결정 |
+| Swift·CLI·GUI·실행 | `GLOSSARY.md`, 관련 `docs/adr/`의 public contract·trust·approval·lease 결정 |
 | 검사·패키징·source-only | 해당 스크립트의 계약 문서·ADR·티켓의 실제 측정 조건 |
 | GitHub·CI·Draft | `docs/REPOSITORY_SETUP.md`, `docs/release-install.md`, 관련 workflow와 입력 계약 |
 | 문서·권리 | 바꾼 기준 문서·관련 ADR, `LICENSE`와 출처 기록 |
