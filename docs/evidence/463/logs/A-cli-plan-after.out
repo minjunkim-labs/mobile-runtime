@@ -1,0 +1,4 @@
+started: running — Inspect Expo prebuild
+finished: not-required — This app is not a managed Expo app without ios/ and android/. Nothing to prebuild.
+prebuild: not-required
+This app is not a managed Expo app without ios/ and android/. Nothing to prebuild.

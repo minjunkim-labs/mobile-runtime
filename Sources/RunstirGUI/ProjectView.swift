@@ -64,7 +64,7 @@ struct ProjectView: View {
                 Text(directory.path).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color).textSelection(.enabled)
                 readinessRow
                 runRow
-                if prebuild != nil || result?.report.checks.contains(where: ProjectDetectedCheck.isPrebuildNeeded) == true {
+                if prebuild != nil || ExpoPrebuildExecution.isOffered(result?.selection) {
                     ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy,
                                         trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                 }

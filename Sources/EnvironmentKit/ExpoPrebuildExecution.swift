@@ -197,6 +197,13 @@ public enum ExpoPrebuildExecution {
         return finish(result, events)
     }
 
+    /// Whether a window offers prebuild for this selection: the selected app is a managed Expo app.
+    /// Read from the folder alone; a managed app has no platform to choose, so no doctor report says so.
+    public static func isOffered(_ selection: ProjectSelection?) -> Bool {
+        guard let selected = selection?.selected, selected.isExpo else { return false }
+        return ProjectAnchor.detect(candidate: selected)?.isManagedExpo == true
+    }
+
     private static func finish(_ result: ExpoPrebuildResult, _ events: WorkflowEvents) -> ExpoPrebuildResult {
         events.send(result.operation.state == "cancelled" ? "cancelled" : "finished",
                     state: result.operation.state, detail: result.operation.nextAction)

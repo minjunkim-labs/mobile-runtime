@@ -143,6 +143,17 @@ struct ExpoPrebuildExecutionTests {
         #expect(uninstalled.operation.nextAction?.contains("npm install") == true)
     }
 
+    @Test("a window offers prebuild only for a managed Expo app, which has no platform to choose")
+    func offered() throws {
+        let managed = try managedExpo()
+        let native = try managedExpo()
+        try native.directory("ios")
+        let selection = { (repo: FixtureRepo) in try ProjectInspectionInput(directory: repo.root, environment: [:]).selection() }
+        #expect(ExpoPrebuildExecution.isOffered(try selection(managed)))
+        #expect(!ExpoPrebuildExecution.isOffered(try selection(native)))
+        #expect(!ExpoPrebuildExecution.isOffered(nil))
+    }
+
     enum Approval: Sendable { case none, planOnly, wrongID, noTrust }
 
     // Released with this test's suite instance, so no lease directory outlives the test.
