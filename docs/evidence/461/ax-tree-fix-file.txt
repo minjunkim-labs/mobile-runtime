@@ -1,0 +1,33 @@
+AXWindow Title=Runstir — RunstirSmoke.app
+  AXGroup 
+    AXHeading Description=RunstirSmoke.app
+    AXStaticText Value=<scratch>/app/RunstirSmoke.app
+    AXStaticText Value=파일을 확인하고 실행할 기기를 선택하세요. 변경 계획을 승인하면 설치 후 실행을 요청합니다.
+    AXStaticText Value=소스 빌드와 환경 준비를 자동으로 시작하지 않습니다.
+    AXScrollArea 
+      AXHeading Description=1. 파일 확인
+      AXStaticText Value=확인됨
+      AXStaticText Value=RunstirSmoke
+      AXStaticText Value=ios · 앱 ID: dev.runstir.simulator-smoke
+      AXStaticText Value=표시 버전: 1.0 · 빌드: 1
+      AXStaticText Value=아키텍처: arm64 · 최소 OS: 17.0
+      AXStaticText Value=출처: 사용자 선택 파일 · 제작자 신뢰와 안전성은 확인하지 않았습니다.
+      AXStaticText Value=sha256-tree-v1: 0dd93b3b1f3477b227325a3970123b2438b27d646e04fd6b31d9afcee3aa9713
+      AXStaticText Value=Simulator input; final platform acceptance is checked by simctl install. No signing or re-signing is performed
+      AXHeading Description=파일 확인 결과: 완료
+      AXStaticText Value=다음 단계: Select a listed device: a booted virtual device, a shut-down Simulator or installed AVD that Runstir bo
+      AXStaticText Value=완료 단계: inspect
+      AXButton Description=파일 다시 확인 | Help=파일과 기기 후보를 다시 확인합니다. 설치하지 않습니다.
+      AXHeading Description=2. 실행 기기 선택
+      AXStaticText Value=선택 필요
+      AXPopUpButton [FOCUSED] Description=실행 기기 | Value=기기를 선택하세요
+      AXButton Description=변경 계획 확인
+      AXHeading Description=3. 설치·실행
+      AXStaticText Value=기기를 고르고 변경 계획을 확인하면 이곳에서 승인합니다.
+      AXDisclosureTriangle Description=실행 상세 | Value=false
+  AXButton 
+  AXButton Help=this button also has an action to zoom the window
+    AXGroup 
+      AXGroup 
+  AXButton 
+  AXStaticText Value=Runstir — RunstirSmoke.app
