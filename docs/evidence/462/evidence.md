@@ -30,18 +30,18 @@ prebuild 첫 시도는 셸 로케일이 C라서 CocoaPods가 `Unicode Normalizat
 | 2 | managed | `mobile up --platform ios --device <UDID> --non-interactive --json` | 1 | 1s | `Environment is not ready: project.detected`, remediation은 `npx expo prebuild`. 폴더가 생기지 않았다 | `logs/managed-up-ios.{out,err}`(폴더를 본 `ls` 출력은 커밋하지 않았다) |
 | 3 | prebuild | `mobile doctor --platform ios --non-interactive` | 0 | 1s | `[✓] Project — Expo (React Native 0.88.2) at prebuild/`, `[✓] iOS Simulator — iOS 27.2`, scheme `HelloWorld`. Xcode는 매트릭스 행 없음으로 `?` | `logs/prebuild-doctor-ios.out` |
 | 4 | prebuild | `mobile up --platform ios --device <UDID> --non-interactive --json` | 0 | 237s | stage validate·dependencies·device·metro·build(81s)·install(15s)·launch 모두 pass. 최종 `status: unknown`(launch 시점에 `Metro still bundling`). 앱 pid 67539 | `logs/prebuild-up-ios.{out,err}` |
-| 5 | prebuild | `xcrun simctl io <UDID> screenshot` (up 종료 5초 뒤) | 0 | | 앱 첫 화면 `Open up App.js to start working on your app!`이 떴다. 앱 프로세스는 `launchctl list`에 살아 있었다. 앱 로그에 `UIScene`·crash·terminat 문자열이 0건이다 | `screenshots/prebuild-ios-first-screen.png`, `logs/prebuild-ios-applog.txt` |
+| 5 | prebuild | `xcrun simctl io <UDID> screenshot` (up 종료 5초 뒤) | 0 | | 앱 첫 화면 `Open up App.js to start working on your app!`이 떴다. 앱 프로세스는 `launchctl list`에 살아 있었다(원문은 커밋하지 않았다). 앱 로그에 `UIScene`·crash·terminat 문자열이 0건이다(커밋한 앱 로그는 16:18:54 이후 60줄 발췌다) | `screenshots/prebuild-ios-first-screen.png`, `logs/prebuild-ios-applog.txt` |
 | 6 | router | `mobile doctor --platform ios --non-interactive` | 0 | 1s | managed와 같은 `[!] Project — Expo …, no ios/ or android/` 경고 | `logs/router-doctor-ios.out` |
 | 7 | router | `mobile up --platform ios …` | 1 | 0s(1초 미만) | managed와 같은 `Environment is not ready: project.detected`. 폴더가 생기지 않았다 | `logs/router-up-ios.{out,err}`(폴더를 본 `ls` 출력은 커밋하지 않았다) |
 | 8 | managed·prebuild·router | `mobile doctor --platform android --non-interactive` (JAVA_HOME 없이) | 1 | 0~1s | managed·router: android/ 없음과 Gradle wrapper 없음으로 `[✗]`. prebuild: `[✗] JDK — Unable to locate a Java Runtime`, `[✗] Project tools` | `logs/*-doctor-android.out` |
 | 9 | prebuild | `JAVA_HOME=<mise temurin-17> mobile doctor --platform android --non-interactive` | 0 | | JDK·Gradle 9.4.1·AGP 9.2.1·SDK 통과. `[!] Android Emulator — multiple compatible installed AVDs` | `logs/prebuild-doctor-android-java17.out` |
 | 10 | prebuild | `JAVA_HOME=<temurin-17> mobile up --platform android --device avd:Pixel_10_API_37_1_Play16k --non-interactive --json` | 0 | 107s | 최종 `status: pass`, state `succeeded`. android.launch pass(pid 8771) | `logs/prebuild-up-android.{out,err}` |
-| 11 | prebuild | `adb exec-out screencap` | | | 앱 위에 `Allow HelloWorld to find, connect to…` 권한 대화상자가 떠 있다. 이 대화상자를 누르지 않았으므로 앱 본문 화면은 보지 못했다. logcat에서 `FATAL`/`AndroidRuntime`은 0건 | `screenshots/prebuild-android-permission-dialog.png` |
+| 11 | prebuild | `adb exec-out screencap` | | | 앱 위에 `Allow HelloWorld to find, connect to…` 권한 대화상자가 떠 있다. 이 대화상자를 누르지 않았으므로 앱 본문 화면은 보지 못했다. logcat에서 `FATAL`/`AndroidRuntime`은 0건(logcat 원문은 커밋하지 않았다) | `screenshots/prebuild-android-permission-dialog.png` |
 
 ## 정리
 
 - iOS: `mobile down --platform ios --non-interactive`(exit 0) 뒤에도 시뮬레이터가 Booted여서 `xcrun simctl shutdown <UDID>`로 끈 뒤 booted 목록이 비어 있음을 확인했다(`logs/simctl-after-shutdown.txt`). 실행 전 상태(Shutdown)로 돌아왔다.
-- Android: `mobile down --platform android`(exit 0) 뒤 `adb devices`가 비어 있다.
+- Android: `mobile down --platform android`(exit 0) 뒤 `adb devices`가 비어 있다(`adb devices` 원문은 커밋하지 않았다. `logs/prebuild-down-android.out`에서 에뮬레이터 stage는 `stopped`다).
 - 기기·AVD를 만들거나 지우지 않았다.
 
 ## 확인하지 못한 것
