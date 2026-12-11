@@ -2,7 +2,7 @@ AXWindow/AXStandardWindow | title=Runstir — prebuilt
   AXGroup/AXHostingView
     AXScrollArea
       AXHeading | desc=prebuilt
-      AXStaticText | value=/tmp/claude-501/s/741935134937/scratchpad/proj/prebuilt
+      AXStaticText | value=<scratch>/proj/prebuilt
       AXHeading | desc=직접 준비할 항목이 11개 있습니다. 마친 뒤 다시 확인하세요. | id=project.readiness
       AXButton | desc=다시 확인 | help=선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다. | FOCUSED
       AXButton | desc=실행 | help=선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 세부 선택을 엽니다. | id=project.run
@@ -21,8 +21,8 @@ AXWindow/AXStandardWindow | title=Runstir — prebuilt
       AXUnknown | desc=android.emulator.preparation [provider] → Android Emulator, 요구: Exact compatible image and AVD identity, Exact SDK root, AVD home, selected Gradle target and minSdk are required before Emulator preparation.
       AXUnknown | desc=android.sdk.requirements [provider] → Android SDK, 요구: exact evaluated requirements and official compatible archive metadata, An exact locally evaluated Gradle model and wrapper are required; setup does not guess SDK requirements.
       AXUnknown | desc=android.tools.java [provider] → Gradle wrapper + AGP/JDK compatibility; fixed candidate (actual validation pending), 요구: exact declared/compatible version, No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually.
-      AXUnknown | desc=dependencies.node [align] → /tmp/claude-501/s/741935134937/scratchpad/proj/prebuilt/node_modules, 요구: existing lockfile and usable Node/package manager, 명령: npm ci, Use the declared locked package manager. Prepare missing tools separately; do not generate a lockfile in setup.
-      AXUnknown | desc=dependencies.pods [align] → /tmp/claude-501/s/741935134937/scratchpad/proj/prebuilt/ios/Pods, 요구: existing Podfile.lock; declared installation, 명령: pod install --deployment, Use the declared locked Pod installation. Source or lockfile migration requires manual handling.
+      AXUnknown | desc=dependencies.node [align] → <scratch>/proj/prebuilt/node_modules, 요구: existing lockfile and usable Node/package manager, 명령: npm ci, Use the declared locked package manager. Prepare missing tools separately; do not generate a lockfile in setup.
+      AXUnknown | desc=dependencies.pods [align] → <scratch>/proj/prebuilt/ios/Pods, 요구: existing Podfile.lock; declared installation, 명령: pod install --deployment, Use the declared locked Pod installation. Source or lockfile migration requires manual handling.
       AXUnknown | desc=tools.java [provider] → java, 요구: exact declared/compatible version, No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually.
       AXDisclosureTriangle | desc=검사 근거 | value=0
       AXStaticText | value=ios: 직접 준비가 필요합니다 / android: 직접 준비가 필요합니다

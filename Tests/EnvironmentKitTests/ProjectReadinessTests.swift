@@ -43,6 +43,17 @@ struct ProjectReadinessTests {
         #expect(ProjectReadiness.judge(empty, report: doctor) == .needsAttention(errors: 1, unknown: 1))
     }
 
+    @Test("an unknown check is shown, but 실행 stays as available as `up`, which steps over unknown (ADR-0004)")
+    func unknownDoesNotBlockRun() throws {
+        let doctor = report(.unknown(reason: "r"))
+        let planned = ProjectReadiness.judge(try result(state: "needs-approval"), report: doctor)
+        #expect(planned == .needsAttention(errors: 0, unknown: 1))
+        #expect(planned.allowsRun)
+        let opened = ProjectReadiness.judge(report: doctor)
+        #expect(opened == .needsAttention(errors: 0, unknown: 1))
+        #expect(opened.allowsRun)
+    }
+
     @Test("a prepared RN project with only align steps can run and its plan stays approvable")
     func alignOnly() throws {
         let align = try result(state: "needs-approval", steps: [step("dependencies.node", "align"), step("dependencies.pods", "align")])
@@ -62,12 +73,12 @@ struct ProjectReadinessTests {
         #expect(ProjectReadiness.approvalSteps(change) == 3)
     }
 
-    @Test("align steps with a check error show the error and keep the approval path")
+    @Test("align steps with a check error show the error, keep the approval path, and leave the refusal to up")
     func alignWithError() throws {
         let align = try result(state: "needs-approval", steps: [step("dependencies.flutter", "align")])
         let state = ProjectReadiness.judge(align, report: report(.error(remediation: Remediation(summary: "x"))))
         #expect(state == .needsAttention(errors: 1, unknown: 0))
-        #expect(!state.allowsRun)
+        #expect(state.allowsRun)
         #expect(ProjectReadiness.approvalSteps(align) == 1)
     }
 

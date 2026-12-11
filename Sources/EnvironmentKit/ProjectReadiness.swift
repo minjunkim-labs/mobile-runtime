@@ -18,10 +18,12 @@ public enum ProjectReadiness: Equatable, Sendable {
     case unchecked
     case failed(String)
 
-    /// `실행`: a host-tool install or an environment error must be settled first. Everything else lets Core
-    /// report what is missing, e.g. the Scheme that setup cannot choose for a multi-scheme native iOS project.
+    /// `실행`: only a host-tool install waits for its approved plan. Everything else is `up`'s to judge, like
+    /// `mobile up`: its validate stage refuses errors in its own named checks and steps over unknown (ADR-0004),
+    /// and it asks for what is missing, e.g. the Scheme of a multi-scheme native iOS project.
     public var allowsRun: Bool {
-        switch self { case .needsChange, .needsAttention: false; default: true }
+        if case .needsChange = self { return false }
+        return true
     }
 
     /// Steps the user can approve (or, for manual steps, read) in the current plan: any kind counts.

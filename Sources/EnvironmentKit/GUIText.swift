@@ -45,16 +45,19 @@ public enum GUIText {
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
 
-    /// Shown when the plan still has dependency alignment steps. `up` installs only what is missing
-    /// (RN `node_modules`, Pods whose Manifest.lock differs) and does not align Flutter dependencies.
+    /// Shown when the plan still has dependency alignment steps. Approved alignment also needs repository trust
+    /// (`PreparationExecution`). `up` installs `node_modules` only when missing, incomplete or a workspace, Pods
+    /// only when Manifest.lock differs from Podfile.lock, and has no Flutter dependency stage (`DependenciesStage`).
     public static func alignmentNote(steps: Int) -> String {
-        "의존성 정렬 \(steps)단계를 승인하면 저장소의 잠금 파일대로 맞춥니다. 승인하지 않아도 실행할 수 있지만, 실행은 없거나 달라진 의존성만 설치하고 Flutter는 설치하지 않습니다."
+        "의존성 정렬 \(steps)단계는 계획을 승인하고 저장소 스크립트 실행 허용을 켜야 잠금 파일대로 맞춥니다. 승인하지 않아도 실행할 수 있습니다. "
+            + "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, Flutter 의존성은 맞추지 않습니다."
     }
 
     /// The one line a project window shows about its environment.
     public static func readiness(_ value: ProjectReadiness?) -> String {
         switch value {
-        case nil: "환경을 확인하는 중입니다."
+        // Also the line after a check that failed or was cancelled before any result.
+        case nil: "환경 확인 결과가 아직 없습니다."
         case .ready(let warnings)?: warnings == 0 ? "환경이 요구 사항과 맞습니다."
             : "환경이 요구 사항과 맞습니다. 주의 \(warnings)개는 아래에서 확인하세요."
         case .needsChange(let steps)?: "환경이 요구 사항과 다릅니다. 변경 계획 \(steps)개를 확인하고 승인하세요."
