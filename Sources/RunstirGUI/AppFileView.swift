@@ -97,7 +97,8 @@ struct AppFileView: View {
     // MARK: Step 2 — 실행 기기 선택
 
     private var deviceStep: some View {
-        step(2, "실행 기기 선택", status: device.isEmpty
+        // A stale selection that is no longer a current candidate is not "selected".
+        step(2, "실행 기기 선택", status: candidate == nil
             ? ("circle.dashed", "선택 필요", RunstirPalette.warning)
             : ("checkmark.circle.fill", "선택됨", RunstirPalette.success)) {
             HStack {
