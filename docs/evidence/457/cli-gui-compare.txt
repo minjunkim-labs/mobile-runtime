@@ -1,0 +1,19 @@
+CLI devices 17 GUI rows 17 CLI state devices
+OK  avd:Galaxy_Z_Flip_API_37_1_Play16k | Android 에뮬레이터 Galaxy_Z_Flip_API_37_1_Play16k, API 37 · 6.7in Foldable, 종료됨, 외부 기기, 사용하는 프로젝트 없음, 폴더 <path>
+OK  avd:Galaxy_Z_Fold8_API_37_1_Play16k | Android 에뮬레이터 Galaxy_Z_Fold8_API_37_1_Play16k, API 37 · 7.6in Foldable, 종료됨, 외부 기기, 사용하는 프로젝트 없음, 폴더 <path>
+OK  avd:Pixel_10_API_37_1_Play16k | Android 에뮬레이터 Pixel_10_API_37_1_Play16k, API 37 · pixel_10, 종료됨, 외부 기기, 사용하는 프로젝트 없음, 폴더 <path>
+OK  avd:SmallnextCI | Android 에뮬레이터 SmallnextCI, API 35, 종료됨, 외부 기기, 사용하는 프로젝트 없음, 폴더 <path>
+OK  <UDID> | iOS 시뮬레이터 Smallnext111-ios272, iOS 27.2 · iPhone 18 Pro, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPad (A16), iOS 27.2 · iPad (A16), 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPad Air 11-inch (M4), iOS 27.2 · iPad Air 11-inch (M4), 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPad Air 13-inch (M4), iOS 27.2 · iPad Air 13-inch (M4), 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPad Pro 11-inch (M5), iOS 27.2 · iPad Pro 11-inch (M5), 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPad Pro 13-inch (M5), iOS 27.2 · iPad Pro 13-inch (M5), 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPad mini (A20 Pro), iOS 27.2 · iPad mini (A20 Pro), 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPhone 17, iOS 27.2 · iPhone 17, 종료됨, 외부 기기, 사용 중: FoodTruck (실행), 앱 <app-id>
+OK  <UDID> | iOS 시뮬레이터 iPhone 17e, iOS 27.2 · iPhone 17e, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPhone 18 Pro, iOS 27.2 · iPhone 18 Pro, 실행 중, 외부 기기, 사용 중: prebuild (실행), 앱 <app-id>
+OK  <UDID> | iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPhone Air, iOS 27.2 · iPhone Air, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+OK  <UDID> | iOS 시뮬레이터 iPhone Duo, iOS 27.2 (iPhone19-4) · iPhone Duo, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+ALL MATCH
