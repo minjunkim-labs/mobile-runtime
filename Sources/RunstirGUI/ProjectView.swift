@@ -226,7 +226,8 @@ struct ProjectView: View {
             // The failure screen carries the stopped stage, reason, next step, remaining work and logs.
             let failure = FailureSummary(workflow: workflow)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
+                // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
+                Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
                     .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
                 if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
                 if failure == nil, let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }

@@ -186,11 +186,12 @@ struct FailureSummaryTests {
         #expect(!summary.spoken.contains("실패"))
     }
 
-    @Test("a partly done preparation with only manual steps left is manual; with an error it is a failure")
+    @Test("a partly done preparation with only manual steps left is manual; with an error it is a failure; with only approval left it is neither")
     func partialPreparation() throws {
         let manual = [step("provider.android", kind: "provider")]
         #expect(try #require(FailureSummary(preparation: preparation("partial", manual: manual, completed: ["dependencies.node"]))).kind == .manual)
         #expect(try #require(FailureSummary(preparation: preparation("partial", error: "origin not recorded", manual: manual))).kind == .failed)
+        #expect(FailureSummary(preparation: preparation("partial", completed: ["dependencies.node"])) == nil)
     }
 
     @Test("approval and choice waits, and success, are not failures")

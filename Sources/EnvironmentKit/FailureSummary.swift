@@ -126,8 +126,9 @@ public struct FailureSummary: Equatable, Sendable {
         switch operation.state {
         case "cancelled": kind = .cancelled
         case "waiting-manual": kind = .manual
-        // Partly done: the user's next move is manual only when nothing broke and manual steps remain.
-        case "partial": kind = operation.error == nil && !operation.manual.isEmpty ? .manual : .failed
+        // Partly done: an error is a failure, manual steps are a manual wait, and steps that only need approval are neither.
+        case "partial":
+            if operation.error != nil { kind = .failed } else if !operation.manual.isEmpty { kind = .manual } else { return nil }
         case "failed": kind = .failed
         default: return nil
         }
