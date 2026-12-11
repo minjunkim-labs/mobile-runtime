@@ -126,6 +126,24 @@ struct ExpoPrebuildExecutionTests {
         #expect(FileManager.default.fileExists(atPath: repo.url("ios/Podfile").path))
     }
 
+    @Test("a prebuild cancelled after it wrote files is cancelled, reports those files and keeps them")
+    func cancelledRun() async throws {
+        let repo = try managedExpo()
+        let runner = PrebuildRunner { directory in
+            try write(directory, "ios/Podfile", "pods")
+            throw CancellationError()
+        }
+        let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+        let id = try #require(await ExpoPrebuildExecution.run(input: input, planOnly: true, runner: runner, leases: leases()).plan?.id)
+
+        let result = await ExpoPrebuildExecution.run(input: input, approvedPlanID: id, trustRepository: true, runner: runner, leases: leases(), logs: try logs(repo))
+
+        #expect(result.operation.state == "cancelled")
+        #expect(result.exitCode == 130)
+        #expect(result.operation.changes?.added == ["ios/Podfile"])
+        #expect(FileManager.default.fileExists(atPath: repo.url("ios/Podfile").path))
+    }
+
     @Test("an app with a native folder, or without its own expo installed, gets no runnable plan")
     func noPlan() async throws {
         let native = try managedExpo()
