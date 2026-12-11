@@ -1,7 +1,7 @@
 import Foundation
 
 /// The command that switches tool versions *on this host*. A remediation is defined
-/// by being pasteable (CONTEXT.md), and doctor was printing `nvm use` and
+/// by being pasteable (GLOSSARY.md), and doctor was printing `nvm use` and
 /// `rbenv install` to a machine that had neither — both answered
 /// `command not found`.
 ///

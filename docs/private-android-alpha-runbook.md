@@ -2,7 +2,7 @@
 
 이 문서는 Private Phase 4A Android 내부 alpha를 SHA를 고정한 공개 OSS 실제
 React Native Android 앱 한 개에서 반복 검증하기 위한 단일 handoff다. 표본 정의는
-`CONTEXT.md`의 **내부 alpha**와 **Known-good 표본**을 따른다. fixture나 생성
+`GLOSSARY.md`의 **내부 alpha**와 **Known-good 표본**을 따른다. fixture나 생성
 표본은 필수 표본을 대신하지 않는다. maintainer 소유 프로젝트 검증은 후속
 milestone이다. 6절의 결과는 일반적인 React Native Android 지원 판정이 아니다.
 

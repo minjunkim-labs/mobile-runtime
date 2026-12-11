@@ -3,7 +3,7 @@
 프로필: 1인
 
 재현 가능한 모바일 개발 런타임(`mobile` CLI와 macOS GUI). North Star: `git clone → mobile up`.
-현재 상태는 [README](README.md)의 Status와 `CONTEXT.md`·`docs/adr/`가 기준이다.
+현재 상태는 [README](README.md)의 Status와 `GLOSSARY.md`·`docs/adr/`가 기준이다.
 
 ## 명령
 
@@ -23,7 +23,7 @@ CI 전체(`.github/workflows/ci.yml`)는 위에 더해 actionlint·shellcheck, `
 | `Sources/` | Core(플랫폼 독립), EnvironmentKit(CLI·GUI 공통 판단), SimulatorKit·AndroidKit, `mobile` CLI, RunstirGUI |
 | `Tests/` | Swift 테스트와 fixture |
 | `scripts/` | 패키징·검증 스크립트. `scripts/source-only/`는 합성 테스트 |
-| `CONTEXT.md`, `docs/adr/` | 도메인 용어와 결정. [도메인 읽기](docs/agents/domain.md) |
+| `GLOSSARY.md`, `docs/adr/` | 도메인 용어와 결정. [도메인 읽기](docs/agents/domain.md) |
 | `docs/agents/` | [개발 절차](docs/agents/development.md)(작업 진입), [리뷰 절차](docs/agents/review.md)(CI·병합), [이슈 추적](docs/agents/issue-tracker.md), [라벨](docs/agents/triage-labels.md) |
 | `.mise.toml` | 툴체인 판. `run`이 이 판(Python)으로 돈다. Swift·Xcode는 mise 밖이다. CI는 `macos-26` runner image의 기본 Xcode, Linux Core 컴파일은 `ci.yml`이 digest로 고정한 `swift` Docker image를 쓴다. 로컬은 Xcode를 App Store나 developer.apple.com에서 설치한다 |
 | `docs/REPOSITORY_SETUP.md` | GitHub 설정 기대값과 감사 방법 |
