@@ -62,6 +62,8 @@ struct PreparationExecutionTests {
         #expect(untrusted.operation.state == "waiting-manual")
         let diagnostic = try plan.encoded(toolVersion: "test")
         #expect(untrusted.operation.requiredInput == ["--trust-repository"], Comment(rawValue: diagnostic))
+        #expect(untrusted.operation.failedStep == nil)
+        #expect(FailureSummary(preparation: untrusted)?.kind == .manual)
         #expect(!runner.log.all.contains { $0.description == "yarn install --frozen-lockfile" })
         var selectedTool = try tools(repo)
         selectedTool.responses["/usr/bin/which node"] = .ok("/another/bin/node")
@@ -321,6 +323,9 @@ struct PreparationExecutionTests {
         #expect(result.operation.state == "failed")
         #expect(result.operation.completed.isEmpty)
         #expect(result.operation.remaining.contains("dependencies.node"))
+        // The command that did not succeed is the failed step; a window and the CLI both name it.
+        #expect(result.operation.failedStep == "dependencies.node")
+        #expect(FailureSummary(preparation: result)?.stage == "dependencies.node")
         #expect(FileManager.default.fileExists(atPath: repo.url("node_modules/.mobile-install.incomplete").path))
         let retry = await PreparationExecution.run(input: input, planOnly: true, runner: runner)
         #expect(retry.plan?.id != plan.plan?.id)

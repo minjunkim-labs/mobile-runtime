@@ -102,12 +102,14 @@ struct FlutterIOSWorkflowTests {
         #expect(!runner.commands.contains { $0.arguments.contains("build") || $0.arguments.contains("get") })
     }
 
-    @Test("GUI inspection retains the prepared Flutter iOS app and SDK choices without starting the app", arguments: [false, true])
-    func inspectedTargets(_ workspace: Bool) async throws {
+    @Test("GUI inspection retains the prepared Flutter iOS app and SDK choices without starting the app",
+        arguments: [false, true], [false, true])
+    func inspectedTargets(_ workspace: Bool, _ slowXcodeProbe: Bool) async throws {
         let f = try FlutterIOSFixture(workspace: workspace)
         let source = f.app.appendingPathComponent("lib/main.dart")
         let before = try Data(contentsOf: source)
-        let doctorRunner = FlutterIOSRunner(fixture: f)
+        // A slow probe makes concurrent doctor checks repeat it in the reference run only.
+        let doctorRunner = FlutterIOSRunner(fixture: f, fault: slowXcodeProbe ? "slow-xcode-select" : nil)
         let doctor = try await EnvironmentInspection.run(input: f.input().project, runner: doctorRunner)
         #expect(doctor.targets == nil)
         let runner = FlutterIOSRunner(fixture: f)
@@ -116,16 +118,29 @@ struct FlutterIOSWorkflowTests {
         #expect(result.targets?.configurations == ["Debug", "Release"])
         #expect(result.targets?.devices.map(\.id) == ["A"])
         #expect(result.targets?.configuration == "Debug")
-        let metadata = runner.commands.filter { $0.arguments.contains("-list") || $0.arguments.contains("-showBuildSettings") }
-        let candidates = runner.commands.dropFirst(doctorRunner.commands.count).filter {
-            $0.arguments.contains("-list") || $0.arguments.contains("-showBuildSettings")
-        }
-        // The existing doctor lists schemes before SDK selection. Only the later
-        // target queries must carry the selected SDK, while all queries freeze SPM.
         func query(_ command: ProcessCommand) -> String {
             "\(command.description) FLUTTER_ROOT=\(command.environment["FLUTTER_ROOT"] ?? "<unset>")"
         }
-        #expect(runner.commands.prefix(doctorRunner.commands.count).map(query).sorted() == doctorRunner.commands.map(query).sorted())
+        func counts(_ commands: [ProcessCommand]) -> [String: Int] { commands.reduce(into: [:]) { $0[query($1), default: 0] += 1 } }
+        // Concurrent doctor checks can each probe Xcode before XcodeLocator caches the answer,
+        // so these probes repeat a varying number of times and no command count ends the doctor phase.
+        func xcodeProbe(_ command: ProcessCommand) -> Bool {
+            command.executable == "xcode-select" || (command.executable == "xcodebuild" && command.arguments == ["-version"])
+        }
+        #expect(Set(runner.commands.filter(xcodeProbe).map(query)) == Set(doctorRunner.commands.filter(xcodeProbe).map(query)))
+        let observed = counts(runner.commands.filter { !xcodeProbe($0) })
+        #expect(counts(doctorRunner.commands.filter { !xcodeProbe($0) }).allSatisfy { observed[$0.key, default: 0] >= $0.value },
+            Comment(rawValue: runner.commands.map(query).joined(separator: "\n")))
+        func isMetadata(_ command: ProcessCommand) -> Bool { command.arguments.contains("-list") || command.arguments.contains("-showBuildSettings") }
+        let metadata = runner.commands.filter(isMetadata)
+        // The existing doctor lists schemes before SDK selection. Only the target queries left after
+        // removing the doctor's own queries must carry the selected SDK, while all queries freeze SPM.
+        var doctorQueries = counts(doctorRunner.commands.filter(isMetadata))
+        let candidates = metadata.filter { command in
+            guard let count = doctorQueries[query(command)], count > 0 else { return true }
+            doctorQueries[query(command)] = count - 1
+            return false
+        }
         #expect(candidates.contains { $0.arguments.contains("-list") })
         #expect(candidates.contains { $0.arguments.contains("-showBuildSettings") })
         #expect(candidates.allSatisfy { $0.environment["FLUTTER_ROOT"] == f.repo.url("sdk").path },
@@ -682,13 +697,24 @@ final class FlutterIOSRunner: ProcessRunner, @unchecked Sendable {
             if fault == "history:source" { try fixture.repo.write("lib/main.dart", "changed by query fixture\n") }
             let port = lock.withLock { launchedPort } ?? "12345"
             let selectedPort = fault == "history:port" ? "12346" : port
-            let date = Date().addingTimeInterval(fault == "history:old" ? -3600 : fault == "history:future" ? 3600 : 0)
+            var now = Date()
+            if fault == "history:second-boundary" && query == 1 {
+                // Answer in the last half millisecond of a second, where DateFormatter rounds up. Sleeps overshoot, so spin the end.
+                while now.timeIntervalSince1970 - floor(now.timeIntervalSince1970) < 0.9995 {
+                    let fraction = now.timeIntervalSince1970 - floor(now.timeIntervalSince1970)
+                    if fraction < 0.9 { try await Task.sleep(for: .seconds(0.9 - fraction)) }
+                    now = Date()
+                }
+            }
+            let date = now.addingTimeInterval(fault == "history:old" ? -3600 : fault == "history:future" ? 3600 : 0)
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.timeZone = TimeZone(secondsFromGMT: 0)
             formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-            let fraction = Int((date.timeIntervalSince1970 - floor(date.timeIntervalSince1970)) * 1_000_000)
-            let timestamp = formatter.string(from: date) + String(format: ".%06d+0000", fraction)
+            let whole = floor(date.timeIntervalSince1970)
+            let fraction = Int((date.timeIntervalSince1970 - whole) * 1_000_000)
+            // DateFormatter rounds to milliseconds; format whole seconds so the fraction cannot carry into them.
+            let timestamp = formatter.string(from: Date(timeIntervalSince1970: whole)) + String(format: ".%06d+0000", fraction)
             let row: [String: Any] = [
                 "processID": fault == "history:pid" ? 9999 : 3538,
                 "processImagePath": fault == "history:stale-path" ? "/earlier-install/Runner.app/Runner" : fault == "history:exe" ? installedExecutable + ".other" : installedExecutable,
@@ -715,7 +741,10 @@ final class FlutterIOSRunner: ProcessRunner, @unchecked Sendable {
             lock.withLock { launchedPort = value; appRunning = true }
             return ok("dev.test.flutter: 3538")
         }
-        if command.executable == "xcode-select" { return ok("/test/Xcode") }
+        if command.executable == "xcode-select" {
+            if fault == "slow-xcode-select" { try await Task.sleep(for: .milliseconds(200)) }
+            return ok("/test/Xcode")
+        }
         if command.executable == "pod" { return ok("1.16.2") }
         if command.executable == "ruby" { return ok("ruby 3.2.2") }
         if command.arguments == ["simctl", "list", "runtimes", "-j"] {

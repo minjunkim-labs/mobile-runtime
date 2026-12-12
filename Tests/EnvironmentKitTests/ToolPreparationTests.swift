@@ -436,7 +436,7 @@ struct ToolPreparationTests {
     }
 }
 
-private struct MissingProjectToolchainRunner: ProcessRunner {
+struct MissingProjectToolchainRunner: ProcessRunner {
     let base: ToolPreparationFixtureRunner
     func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
         do { return try await base.run(command, onLine: onLine) }

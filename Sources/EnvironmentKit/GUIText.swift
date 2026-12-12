@@ -110,4 +110,89 @@ public enum GUIText {
                 "바뀐 파일: " + list(changes.modified), "지운 파일: " + list(changes.removed),
                 "계획 밖 변경: " + list(changes.unplanned)]
     }
+
+    // MARK: 기기 홈
+
+    public static func platformTitle(_ platform: ProjectPlatform) -> String {
+        platform == .ios ? "iOS 시뮬레이터" : "Android 에뮬레이터"
+    }
+
+    /// Text and icon together, so the run state never rests on color.
+    public static func deviceRunState(_ state: DeviceRunState) -> (text: String, symbol: String) {
+        switch state {
+        case .running: ("실행 중", "play.circle.fill")
+        case .stopped: ("종료됨", "stop.circle")
+        case .transitioning: ("전환 중", "arrow.triangle.2.circlepath")
+        }
+    }
+
+    public static func deviceUsage(_ usage: DeviceUsage) -> String {
+        switch usage.status {
+        case .free: return "사용하는 프로젝트 없음"
+        case .unknown: return "사용 여부를 확인하지 못함"
+        case .inUse:
+            let project = usage.project.map { URL(fileURLWithPath: $0).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? "알 수 없는 프로젝트"
+            let command = usage.command.map { ["build": "빌드", "up": "실행", "down": "종료"][$0] ?? $0 }
+            return "사용 중: \(project)" + (command.map { " (\($0))" } ?? "") + (usage.appID.map { ", 앱 \($0)" } ?? "")
+        }
+    }
+
+    public struct DeviceRowText: Equatable, Sendable {
+        public let id: String
+        public let title: String
+        /// OS and model, then the platform, as one line.
+        public let detail: String
+        public let stateText: String
+        public let stateSymbol: String
+        public let origin: String
+        public let usage: String
+        /// Android only: the AVD folder, so two devices with one name stay apart.
+        public let directory: String?
+        /// The whole row as one sentence for a screen reader.
+        public let spoken: String
+    }
+
+    public static func deviceRow(_ device: DeviceListEntry) -> DeviceRowText {
+        let state = deviceRunState(device.state)
+        let usage = deviceUsage(device.usage)
+        let detail = ([device.os] + (device.model.map { [$0] } ?? [])).joined(separator: " · ")
+        return DeviceRowText(id: device.id, title: device.name, detail: detail, stateText: state.text, stateSymbol: state.symbol,
+            origin: device.origin.displayName, usage: usage, directory: device.directory,
+            spoken: "\(platformTitle(device.platform)) \(device.name), \(detail), \(state.text), \(device.origin.displayName), \(usage)"
+                + (device.directory.map { ", 폴더 \($0)" } ?? ""))
+    }
+
+    /// The list headline, also what is announced after a load.
+    public static func deviceListHeadline(_ list: DeviceList) -> String {
+        switch list.state {
+        case .devices: "기기 \(list.devices.count)대"
+        case .empty: "가상 기기가 없습니다"
+        case .unavailable: "기기를 읽지 못했습니다"
+        }
+    }
+
+    /// What to do next when the list is empty; nil otherwise. A platform that could not be read is not "empty".
+    public static func deviceListGuidance(_ list: DeviceList) -> String? {
+        switch list.state {
+        case .devices: nil
+        case .empty: "이 Mac에는 가상 기기가 없습니다. 프로젝트를 열어 환경을 확인하고 준비하면 실행할 기기를 만들 수 있습니다."
+        case .unavailable: "기기가 없는 것이 아닙니다. 아래 플랫폼을 읽지 못해 목록이 비어 있습니다. 도구를 확인한 뒤 새로고침하세요."
+        }
+    }
+
+    /// One sentence per platform that was not fully read, whether or not other devices were found.
+    public static func platformNotices(_ list: DeviceList) -> [String] {
+        list.platforms.compactMap { observation in
+            let reason = observation.reason.map { " (\($0))" } ?? ""
+            switch observation.status {
+            case .observed: return nil
+            case .partial: return "\(platformTitle(observation.platform)): 일부 기기가 빠졌을 수 있습니다\(reason)"
+            case .unavailable: return "\(platformTitle(observation.platform)): 읽지 못했습니다\(reason)"
+            }
+        } + (list.warning != nil ? ["기기 출처 기록을 읽지 못해 모든 출처를 출처 불명으로 표시합니다."] : [])
+    }
+
+    public static func deviceListAnnouncement(_ list: DeviceList) -> String {
+        spoken(deviceListHeadline(list), [deviceListGuidance(list)] + platformNotices(list))
+    }
 }

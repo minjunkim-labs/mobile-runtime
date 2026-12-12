@@ -1,0 +1,53 @@
+AXWindow | title=Runstir — prebuilt
+    AXScrollArea
+      AXHeading | desc=prebuilt
+      AXStaticText | value=<scratch>/prebuilt
+      AXHeading | desc=환경이 요구 사항과 다릅니다. 변경 계획 3개를 확인하고 승인하세요. | id=project.readiness
+      AXButton | desc=다시 확인
+      AXButton | desc=실행 | id=project.run | disabled
+      AXButton | desc=종료
+      AXHeading | desc=환경 준비 계획
+      AXStaticText | value=승인 대상 plan-id: da2ea81ac8a1a8b12c50f9b93077e34b101a5dd6529a3b05c9cba764ec2c0d1a
+      AXStaticText | value=react-native 준비 대상: ios, android
+      AXHeading | desc=승인하면 설치할 도구 3개
+      AXUnknown | desc=tools.mise 2026.10.7, 설치 위치: <scratch>/mise-store/manager/2026.10.7, Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed.
+      AXUnknown | desc=tools.node 22.23.2, 설치 위치: <scratch>/mise-store/installs/node/22.23.2, Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved.
+      AXUnknown | desc=tools.ruby 3.2.2, 설치 위치: <scratch>/mise-store/installs/ruby/3.2.2, Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved.
+      AXHeading | desc=직접 할 단계 6개 · 승인에 포함되지 않습니다
+      AXUnknown | desc=직접 준비 · android.tools.reinspect, Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요., Preserve completed tools. Inspect again and approve any newly observed dependency or SDK steps.
+      AXUnknown | desc=직접 준비 · dependencies.node, Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요., Use the declared locked package manager. Prepare missing tools separately; do not generate a lockfile in setup., 명령: npm ci
+      AXUnknown | desc=직접 준비 · dependencies.pods, Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요., Use the declared locked Pod installation. Source or lockfile migration requires manual handling., 명령: pod install --deployment
+      AXUnknown | desc=직접 준비 · ios.tools.reinspect, Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요., Preserve completed tools. Inspect again and approve any newly observed dependency or SDK steps.
+      AXUnknown | desc=직접 준비 · ios.xcode.version, Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요., the compatibility matrix has no row for react-native 0.88.2 from node_modules/react-native (it covers 0.73–0.87)
+      AXUnknown | desc=직접 준비 · tools.java, Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요., One exact AGP compatibility input is required before proposing a JDK
+      AXStaticText | value=아래 단계를 직접 마친 뒤 환경과 준비 계획을 다시 확인하세요.
+      AXButton | desc=직접 할 단계를 마친 뒤 다시 확인 | id=project.plan.recheck
+      AXDisclosureTriangle | desc=검사 근거 | value=0
+      AXStaticText | value=ios: 직접 준비가 필요합니다 / android: 직접 준비가 필요합니다
+      AXStaticText | value=승인하면 plan-id da2ea81ac8a1의 도구 3개 설치만 합니다. 목록에 없는 도구는 설치하지 않습니다. 준비 중에 목록 밖의 프로젝트 파일이 바뀌면 멈추고 바뀐 파일을 보여 줍니다. 실행 직전에 계획이 달라졌으면 설치를 시작하지 않고 다시 승인을 요청합니다.
+      AXButton | desc=계획 승인하고 준비 | FOCUSED
+      AXDisclosureTriangle | desc=세부 선택 | value=1 | id=project.details
+      AXStaticText | value=앱
+      AXPopUpButton | desc=앱 | value=자동 선택
+      AXStaticText | value=플랫폼
+      AXPopUpButton | desc=플랫폼 | value=자동 선택
+      AXStaticText | value=기기 | disabled
+      AXPopUpButton | desc=기기 | value=기기를 선택하세요 | disabled
+      AXStaticText | value=Scheme | disabled
+      AXPopUpButton | desc=Scheme | value=환경 확인이 필요합니다 | disabled
+      AXStaticText | value=빌드 구성 | disabled
+      AXPopUpButton | desc=빌드 구성 | value=환경 확인이 필요합니다 | disabled
+      AXTextField | desc=Metro 포트
+      AXCheckBox | desc=미리 준비한 의존성 사용 | value=0 | id=project.prepared-dependencies
+      AXStaticText | value=의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter는 환경 확인에도 적용합니다. 준비 상태를 직접 확인한 경우에 선택하세요. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.
+      AXCheckBox | desc=저장소 스크립트 실행 허용 | value=0
+      AXButton | desc=빌드만 하기
+      AXDisclosureTriangle | desc=환경 확인 상세 | value=0 | id=project.checks
+        AXButton
+        AXButton
+        AXButton
+        AXButton
+  AXButton
+  AXButton
+  AXButton
+  AXStaticText | value=Runstir — prebuilt

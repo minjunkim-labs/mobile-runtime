@@ -45,6 +45,9 @@ public struct UpReport: Sendable {
         failure == nil ? (context.validation?.status ?? .pass) : .error
     }
 
+    /// The Stage that stopped the run. nil when nothing ran (a block before the first Stage) or nothing failed.
+    public var failedStageID: String? { stages.last { $0.status == .failed }?.id }
+
     /// What a failed run leaves behind that a user can clean up in one line. Android
     /// names a valid residual ownership record; legacy iOS names only spawned Metro.
     public var teardownHint: String? {
