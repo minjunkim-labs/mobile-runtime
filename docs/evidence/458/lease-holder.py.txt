@@ -1,0 +1,17 @@
+# Holds the device lease the way a running `mobile up` does: the same lock file, an exclusive flock, a LeaseOwner record.
+import fcntl, json, os, signal, sys, time
+key = sys.argv[1]  # e.g. device:ios:<UDID>
+h = 0xcbf29ce484222325
+for b in key.encode():
+    h ^= b; h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+path = os.path.expanduser("~/Library/Caches/dev.runstir/leases/%016x.lock" % h)
+os.makedirs(os.path.dirname(path), exist_ok=True)
+fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+def done(*_):
+    os.ftruncate(fd, 0); fcntl.flock(fd, fcntl.LOCK_UN); os.close(fd); sys.exit(0)
+signal.signal(signal.SIGTERM, done)
+record = json.dumps({"operationId": "evidence-458", "command": "up", "project": "/tmp/458/shop", "pid": os.getpid()}).encode()
+os.ftruncate(fd, 0); os.pwrite(fd, record, 0)
+print("holding", key, flush=True)
+while True: time.sleep(1)

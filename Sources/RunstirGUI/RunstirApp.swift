@@ -41,8 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(item)
         NSApplication.shared.mainMenu = menu
         let window = makeWindow(title: "Runstir")
+        // The device home's start and stop run in this session, so the close and quit sheets list them.
+        let session = GUIOperationSession()
+        sessions[ObjectIdentifier(window)] = session
+        window.delegate = self
         window.contentView = NSHostingView(rootView: ShellView(version: runstirProductVersion,
-            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }))
+            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }, session: session))
         welcome = window
         window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)

@@ -1,4 +1,5 @@
 #if os(macOS)
+import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
@@ -7,8 +8,11 @@ struct ShellView: View {
     let version: String
     let openProject: () -> Void
     let openAppFile: () -> Void
+    /// The window's one task slot: a device start or stop shows in the close and quit sheets.
+    let session: GUIOperationSession
     @State private var state = ShellState()
     @State private var devices = DevicesModel()
+    @State private var power = DevicePowerModel()
     /// Keeps keyboard focus on the chosen row; the screen change itself is announced.
     @FocusState private var focus: SidebarItem?
 
@@ -62,7 +66,7 @@ struct ShellView: View {
 
     @ViewBuilder private var content: some View {
         if state.selection == .devices {
-            DevicesView(model: devices)
+            DevicesView(model: devices, power: power, session: session)
         } else {
             otherContent
         }
