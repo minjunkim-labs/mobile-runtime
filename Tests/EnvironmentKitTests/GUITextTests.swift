@@ -1,5 +1,6 @@
 import Core
 import EnvironmentKit
+import Foundation
 import Testing
 
 @Suite("GUI status text preserves app observations")
@@ -45,5 +46,83 @@ struct GUITextTests {
         #expect(GUIText.outcome("needs-selection") == .needsInput)
         #expect(GUIText.outcome("failed") == .failed)
         #expect(GUIText.outcome("blocked") == .failed)
+    }
+
+    // MARK: 기기 홈
+
+    private func list(_ json: String) throws -> DeviceList {
+        try JSONDecoder().decode(DeviceList.self, from: Data(json.utf8))
+    }
+
+    private func entry(platform: String = "ios", id: String = "U1", name: String = "My phone", os: String = "iOS 18.2",
+                       model: String? = "iPhone 16", state: String = "stopped", origin: String = "external",
+                       usage: String = "{\"status\":\"free\"}", directory: String? = nil) -> String {
+        """
+        {"id":"\(id)","platform":"\(platform)","name":"\(name)","os":"\(os)",\(model.map { "\"model\":\"\($0)\"," } ?? "")
+         "state":"\(state)","origin":"\(origin)","usage":\(usage)\(directory.map { ",\"directory\":\"\($0)\"" } ?? "")}
+        """
+    }
+
+    private func document(_ state: String, platforms: String, devices: [String] = [], warning: String? = nil) throws -> DeviceList {
+        try list("{\"state\":\"\(state)\",\"platforms\":[\(platforms)],\"devices\":[\(devices.joined(separator: ","))]\(warning.map { ",\"warning\":\"\($0)\"" } ?? "")}")
+    }
+
+    private let readOK = "{\"platform\":\"ios\",\"status\":\"observed\"},{\"platform\":\"android\",\"status\":\"observed\"}"
+
+    @Test("a row reads as one sentence with state in text, origin and usage; each origin and state has its own words")
+    func deviceRow() throws {
+        let cases: [(String, String, String)] = [("runstir", "stopped", "Runstir가 만듦"), ("external", "running", "외부 기기"), ("unknown", "transitioning", "출처 불명")]
+        for (origin, state, words) in cases {
+            let result = try document("devices", platforms: readOK, devices: [entry(state: state, origin: origin)])
+            let row = GUIText.deviceRow(result.devices[0])
+            #expect(row.origin == words)
+            #expect(row.spoken == "iOS 시뮬레이터 My phone, iOS 18.2 · iPhone 16, \(GUIText.deviceRunState(result.devices[0].state).text), \(words), 사용하는 프로젝트 없음")
+            #expect(!row.stateSymbol.isEmpty)
+        }
+        #expect(Set(cases.map { GUIText.deviceRunState(try! document("devices", platforms: readOK, devices: [entry(state: $0.1)]).devices[0].state).text }).count == 3)
+    }
+
+    @Test("an Android row keeps the AVD folder and tolerates a missing model")
+    func androidRow() throws {
+        let result = try document("devices", platforms: readOK, devices: [entry(platform: "android", id: "avd:Pixel", name: "Pixel", os: "API 35", model: nil, directory: "/avd/Pixel.avd")])
+        let row = GUIText.deviceRow(result.devices[0])
+        #expect(row.detail == "API 35")
+        #expect(row.directory == "/avd/Pixel.avd")
+        #expect(row.spoken.hasPrefix("Android 에뮬레이터 Pixel, API 35, 종료됨"))
+        #expect(row.spoken.hasSuffix("폴더 /avd/Pixel.avd"))
+    }
+
+    @Test("usage names the project folder and command; a held but unconfirmed device is not shown as free")
+    func usage() throws {
+        let inUse = try document("devices", platforms: readOK, devices: [
+            entry(usage: "{\"status\":\"in-use\",\"project\":\"/Users/a/work/shop\",\"command\":\"up\"}"),
+            entry(id: "U2", usage: "{\"status\":\"in-use\",\"project\":\"/x/app\",\"command\":\"up\",\"appID\":\"com.a.b\"}"),
+            entry(id: "U3", usage: "{\"status\":\"in-use\"}"),
+            entry(id: "U4", usage: "{\"status\":\"unknown\",\"detail\":\"unreadable\"}"),
+        ])
+        let texts = inUse.devices.map { GUIText.deviceUsage($0.usage) }
+        #expect(texts == ["사용 중: shop (실행)", "사용 중: app (실행), 앱 com.a.b", "사용 중: 알 수 없는 프로젝트", "사용 여부를 확인하지 못함"])
+    }
+
+    @Test("empty gets next-step guidance; unavailable says absence is not proven; partial lists the platform")
+    func listStates() throws {
+        let devices = try document("devices", platforms: readOK, devices: [entry(), entry(id: "U2")])
+        #expect(GUIText.deviceListHeadline(devices) == "기기 2대")
+        #expect(GUIText.deviceListGuidance(devices) == nil && GUIText.platformNotices(devices).isEmpty)
+        #expect(GUIText.deviceListAnnouncement(devices) == "기기 2대.")
+
+        let empty = try document("empty", platforms: readOK)
+        #expect(GUIText.deviceListHeadline(empty) == "가상 기기가 없습니다")
+        #expect(GUIText.deviceListGuidance(empty)?.contains("프로젝트를 열어") == true)
+
+        let unavailable = try document("unavailable", platforms: "{\"platform\":\"ios\",\"status\":\"observed\"},{\"platform\":\"android\",\"status\":\"unavailable\",\"reason\":\"no SDK\"}")
+        #expect(GUIText.deviceListHeadline(unavailable) == "기기를 읽지 못했습니다")
+        #expect(GUIText.deviceListGuidance(unavailable)?.hasPrefix("기기가 없는 것이 아닙니다") == true)
+        #expect(GUIText.platformNotices(unavailable) == ["Android 에뮬레이터: 읽지 못했습니다 (no SDK)"])
+
+        let partial = try document("devices", platforms: "{\"platform\":\"ios\",\"status\":\"partial\",\"reason\":\"one failed\"},{\"platform\":\"android\",\"status\":\"observed\"}", devices: [entry()], warning: "x")
+        #expect(GUIText.deviceListHeadline(partial) == "기기 1대")
+        #expect(GUIText.platformNotices(partial) == ["iOS 시뮬레이터: 일부 기기가 빠졌을 수 있습니다 (one failed)", "기기 출처 기록을 읽지 못해 모든 출처를 출처 불명으로 표시합니다."])
+        #expect(GUIText.deviceListAnnouncement(partial).hasPrefix("기기 1대. iOS 시뮬레이터: 일부 기기가"))
     }
 }
