@@ -204,6 +204,19 @@ struct DevicePowerTests {
         #expect(runner.log.contains("\(emulator) -avd Pixel"))
     }
 
+    @Test("an AVD that turns ready after the started launcher exited is not ours: failure, not success")
+    func androidStartLauncherGone() async throws {
+        try androidSDK()
+        let ready = "\(adb) -s emulator-5554 shell getprop sys.boot_completed"
+        // The launcher dies while readiness is being read, as when another Emulator already held the AVD.
+        let runner = androidRunner(running: false, effects: [
+            "\(emulator) -avd Pixel": online, ready: ["ps -p 4242 -o pid=": .failed(1, "")],
+        ])
+        let result = await run(.start, try await pixel(runner), runner, environment: androidEnvironment)
+        #expect(result.outcome == .failed)
+        #expect(result.detail.contains("exited before Pixel became ready"))
+    }
+
     @Test("a running AVD is stopped by adb emu kill and counts once adb no longer lists it")
     func androidStop() async throws {
         try androidSDK()

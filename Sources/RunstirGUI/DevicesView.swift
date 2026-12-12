@@ -75,7 +75,8 @@ struct DevicesView: View {
             Spacer(minLength: 0)
         }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
             .task { if model.phase == .idle { model.load() } }
-            .onChange(of: power.finishCount) { _, _ in returnFocusAfterPower() }
+            // `initial`: a result that ended while another screen was shown is spoken on return.
+            .onChange(of: power.finishCount, initial: true) { _, _ in returnFocusAfterPower() }
             .onDisappear { model.cancel() }
     }
 

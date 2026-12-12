@@ -30,17 +30,23 @@ public struct AndroidDevicePower: Sendable {
         guard try await serials(of: name).isEmpty else {
             throw Self.failure("An Emulator for \(name) is already running. Nothing was started.")
         }
+        // A serial that ran before our launcher is never the Emulator it starts (ADR-0043).
+        let preexisting = Set(try await serials(sdk: sdk))
         let pid = try await runner.spawnDetached(ProcessCommand(emulator.path, ["-avd", name]), logFile: log)
         let deadline = ContinuousClock.now + timeouts.boot
         while true {
+            var ready = false
+            if let serial = try await serials(of: name).first(where: { !preexisting.contains($0) }) {
+                ready = try await androidEmulatorReadiness(serial: serial, adb: { try await adb($0, sdk: sdk) }) != nil
+            }
+            // Checked after readiness, as `up` does: an AVD that appears after our launcher exits is not ours.
             switch try await androidLauncherPresence(pid, runner: runner) {
             case false?:
                 throw Self.failure("The Emulator launcher Runstir started (pid \(pid)) exited before \(name) became ready. See \(log.path).")
             case nil:
                 throw Self.failure("Whether the Emulator launcher Runstir started (pid \(pid)) is alive could not be confirmed.")
             case true?:
-                if let serial = try await serials(of: name).first,
-                   try await androidEmulatorReadiness(serial: serial, adb: { try await adb($0, sdk: sdk) }) != nil { return }
+                if ready { return }
             }
             guard ContinuousClock.now < deadline else {
                 throw Self.failure("\(name) did not become ready within \(timeouts.boot). Runstir left it running.")

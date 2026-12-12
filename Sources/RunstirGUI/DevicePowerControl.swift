@@ -15,6 +15,14 @@ final class DevicePowerModel {
     /// The device whose action ended last, and a count that changes each time one ends.
     private(set) var lastFinished: String?
     private(set) var finishCount = 0
+    @ObservationIgnored private var announcedCount = 0
+
+    /// The device whose result has not been spoken yet, at most once; a view gone when it ended asks on return.
+    func takeUnannounced() -> String? {
+        guard finishCount != announcedCount else { return nil }
+        announcedCount = finishCount
+        return lastFinished
+    }
 
     func run(_ action: DevicePowerAction, _ device: DeviceListEntry, session: GUIOperationSession, devices: DevicesModel) {
         let progress = GUIText.devicePowerProgress(action, name: device.name)
@@ -38,7 +46,8 @@ final class DevicePowerModel {
 extension DevicesView {
     func powerControl(_ device: DeviceListEntry) -> some View {
         let button = GUIText.devicePowerButton(device)
-        let busy = session.task != nil
+        // A session that stopped accepting work (Runstir is quitting) would refuse the press silently.
+        let busy = session.task != nil || !session.acceptsNewOperations
         let result = power.results[device.id].map { GUIText.devicePowerResult($0, name: device.name) }
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
@@ -70,7 +79,7 @@ extension DevicesView {
 
     /// Focus goes back to the button that was pressed, then the result is spoken.
     func returnFocusAfterPower() {
-        guard let id = power.lastFinished, let result = power.results[id] else { return }
+        guard let id = power.takeUnannounced(), let result = power.results[id] else { return }
         focus = .power(id)
         let name = model.phase.loadedName(id) ?? id
         announceAfterFocus(GUIText.devicePowerResult(result, name: name).text)
