@@ -48,6 +48,16 @@ struct GUITextTests {
         #expect(GUIText.outcome("blocked") == .failed)
     }
 
+    @Test("prebuild changes are counted per folder and every change outside the plan is named")
+    func prebuildChanges() {
+        var changes = ExpoPrebuildChanges(added: ["android/a", "ios/b", "ios/c"], modified: ["app.json"], filesBefore: 4, filesAfter: 7)
+        #expect(GUIText.prebuildChanges(changes) == ["실행 전 파일 4개, 실행 후 7개", "새 파일: android/ 1개, ios/ 2개",
+            "바뀐 파일: app.json", "지운 파일: 없음", "계획 밖 변경: 없음"])
+        changes.removed = ["App.js"]
+        changes.unplanned = ["App.js"]
+        #expect(GUIText.prebuildChanges(changes).suffix(2) == ["지운 파일: App.js", "계획 밖 변경: App.js"])
+    }
+
     // MARK: 기기 홈
 
     private func list(_ json: String) throws -> DeviceList {

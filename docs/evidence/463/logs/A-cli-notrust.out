@@ -1,0 +1,7 @@
+prebuild: waiting-manual
+plan-id: 78a587cd6e5d3b0b5e3f8b49dac136621828ac737b279c1c0a83276b1eaab13d
+directory: <scratch>/A/managed
+command: <scratch>/A/managed/node_modules/.bin/expo prebuild --no-install
+creates: android/, ios/, .expo/
+may modify: app.json, package.json
+Prebuild runs the repository's Expo config and plugins. Inspect them, then trust this repository separately from plan approval.
