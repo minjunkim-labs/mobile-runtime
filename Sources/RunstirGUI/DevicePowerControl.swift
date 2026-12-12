@@ -9,7 +9,8 @@ import SwiftUI
 /// `DevicePower`; this only runs it in the window's session and keeps the last result per device.
 @MainActor @Observable
 final class DevicePowerModel {
-    private(set) var inFlight: String?
+    /// Kept with its action: a refresh during the run lists the device as held, so the row's button no longer names it.
+    private(set) var inFlight: (id: String, action: DevicePowerAction)?
     private(set) var results: [String: DevicePowerResult] = [:]
     /// The device whose action ended last, and a count that changes each time one ends.
     private(set) var lastFinished: String?
@@ -20,7 +21,7 @@ final class DevicePowerModel {
         let environment = ProcessInfo.processInfo.environment
         let started = session.start { [self] in
             session.progress = progress
-            inFlight = device.id
+            inFlight = (device.id, action)
             results[device.id] = nil
             let result = await DevicePower.run(action, device: device, environment: environment)
             inFlight = nil
@@ -52,9 +53,9 @@ extension DevicesView {
                     .accessibilityHint(button.refusal ?? (button.action == .stop
                         ? "기기를 끕니다. 기기와 데이터는 지우지 않습니다."
                         : "기기를 켭니다. 앱은 설치하지 않습니다."))
-                if power.inFlight == device.id {
+                if let running = power.inFlight, running.id == device.id {
                     ProgressView().controlSize(.small).accessibilityHidden(true)
-                    Text(session.cancelling ? "취소하는 중" : GUIText.devicePowerProgress(button.action ?? .start, name: device.name))
+                    Text(session.cancelling ? "취소하는 중" : GUIText.devicePowerProgress(running.action, name: device.name))
                         .foregroundStyle(RunstirPalette.textSecondary.color)
                 }
             }
