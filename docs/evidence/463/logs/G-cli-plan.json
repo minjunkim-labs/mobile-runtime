@@ -1,0 +1,88 @@
+{
+  "command" : "prebuild",
+  "exitCode" : 0,
+  "operation" : {
+    "id" : "FA780950-AFFC-4FD8-9524-464EB33D737E",
+    "kind" : "prebuild",
+    "nextAction" : "Review this plan. Approve only its exact plan-id; repository trust is separate.",
+    "requiredInput" : [
+
+    ],
+    "state" : "needs-approval"
+  },
+  "plan" : {
+    "app" : ".",
+    "command" : [
+      "<scratch2>/1/node_modules/.bin/expo",
+      "prebuild",
+      "--no-install"
+    ],
+    "creates" : [
+      "android/",
+      "ios/",
+      ".expo/"
+    ],
+    "directory" : "<scratch2>/1",
+    "id" : "464e22c1b423c42cb481ff9087fec4bd7c70fad5963231ced0ff95c040cb1ccf",
+    "mayModify" : [
+      "app.json",
+      "package.json"
+    ],
+    "project" : {
+      "file" : 66185169,
+      "path" : "<scratch2>/1",
+      "volume" : 16777240
+    }
+  },
+  "schemaVersion" : 1,
+  "selection" : {
+    "candidates" : [
+      {
+        "app" : {
+          "file" : 66185169,
+          "path" : "<scratch2>/1",
+          "volume" : 16777240
+        },
+        "framework" : "react-native",
+        "id" : ".",
+        "isExpo" : true,
+        "platforms" : [
+
+        ],
+        "workspace" : {
+          "file" : 66185169,
+          "path" : "<scratch2>/1",
+          "volume" : 16777240
+        }
+      }
+    ],
+    "directory" : {
+      "file" : 66185169,
+      "path" : "<scratch2>/1",
+      "volume" : 16777240
+    },
+    "requiredInput" : [
+
+    ],
+    "selected" : {
+      "app" : {
+        "file" : 66185169,
+        "path" : "<scratch2>/1",
+        "volume" : 16777240
+      },
+      "framework" : "react-native",
+      "id" : ".",
+      "isExpo" : true,
+      "platforms" : [
+
+      ],
+      "workspace" : {
+        "file" : 66185169,
+        "path" : "<scratch2>/1",
+        "volume" : 16777240
+      }
+    }
+  },
+  "status" : "pass",
+  "toolVersion" : "0.1.0"
+}

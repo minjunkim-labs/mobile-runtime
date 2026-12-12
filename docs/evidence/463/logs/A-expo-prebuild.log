@@ -1,0 +1,10 @@
+› Android package name: com.anonymous.expotemplateblank
+› Apple bundle identifier: com.anonymous.expotemplateblank
+- Creating native directories (./ios and ./android)
+✔ Created native directories
+- Updating package.json
+✔ Updated package.json
+- Running prebuild
+» android: userInterfaceStyle: Install expo-system-ui in your project to enable this feature.
+- Running prebuild
+✔ Finished prebuild

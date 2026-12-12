@@ -102,6 +102,15 @@ public enum GUIText {
         }
     }
 
+    /// Expo prebuild's before/after difference in words. Added files are counted per top-level folder.
+    public static func prebuildChanges(_ changes: ExpoPrebuildChanges) -> [String] {
+        let list = { (paths: [String]) in paths.isEmpty ? "없음" : paths.joined(separator: ", ") }
+        return ["실행 전 파일 \(changes.filesBefore)개, 실행 후 \(changes.filesAfter)개",
+                "새 파일: " + (changes.added.isEmpty ? "없음" : changes.addedByFolder.map { "\($0.folder) \($0.count)개" }.joined(separator: ", ")),
+                "바뀐 파일: " + list(changes.modified), "지운 파일: " + list(changes.removed),
+                "계획 밖 변경: " + list(changes.unplanned)]
+    }
+
     // MARK: 기기 홈
 
     public static func platformTitle(_ platform: ProjectPlatform) -> String {

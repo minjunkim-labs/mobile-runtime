@@ -1,0 +1,88 @@
+{
+  "command" : "prebuild",
+  "exitCode" : 0,
+  "operation" : {
+    "id" : "31C6CFFD-E685-4334-8410-8FA4B355BB84",
+    "kind" : "prebuild",
+    "nextAction" : "Review this plan. Approve only its exact plan-id; repository trust is separate.",
+    "requiredInput" : [
+
+    ],
+    "state" : "needs-approval"
+  },
+  "plan" : {
+    "app" : ".",
+    "command" : [
+      "<scratch>/A/managed/node_modules/.bin/expo",
+      "prebuild",
+      "--no-install"
+    ],
+    "creates" : [
+      "android/",
+      "ios/",
+      ".expo/"
+    ],
+    "directory" : "<scratch>/A/managed",
+    "id" : "78a587cd6e5d3b0b5e3f8b49dac136621828ac737b279c1c0a83276b1eaab13d",
+    "mayModify" : [
+      "app.json",
+      "package.json"
+    ],
+    "project" : {
+      "file" : 468588553,
+      "path" : "<scratch>/A/managed",
+      "volume" : 16777231
+    }
+  },
+  "schemaVersion" : 1,
+  "selection" : {
+    "candidates" : [
+      {
+        "app" : {
+          "file" : 468588553,
+          "path" : "<scratch>/A/managed",
+          "volume" : 16777231
+        },
+        "framework" : "react-native",
+        "id" : ".",
+        "isExpo" : true,
+        "platforms" : [
+
+        ],
+        "workspace" : {
+          "file" : 468588553,
+          "path" : "<scratch>/A/managed",
+          "volume" : 16777231
+        }
+      }
+    ],
+    "directory" : {
+      "file" : 468588553,
+      "path" : "<scratch>/A/managed",
+      "volume" : 16777231
+    },
+    "requiredInput" : [
+
+    ],
+    "selected" : {
+      "app" : {
+        "file" : 468588553,
+        "path" : "<scratch>/A/managed",
+        "volume" : 16777231
+      },
+      "framework" : "react-native",
+      "id" : ".",
+      "isExpo" : true,
+      "platforms" : [
+
+      ],
+      "workspace" : {
+        "file" : 468588553,
+        "path" : "<scratch>/A/managed",
+        "volume" : 16777231
+      }
+    }
+  },
+  "status" : "pass",
+  "toolVersion" : "0.1.0"
+}

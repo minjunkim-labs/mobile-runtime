@@ -38,6 +38,8 @@ struct ProjectView: View {
     @State private var repositoryTrusted = false
     @State private var detailsOpen = false
     @State private var refreshAfterIdle = false
+    /// The latest Expo prebuild plan or result; kept after the folders exist so the difference stays readable.
+    @State private var prebuild: ExpoPrebuildResult?
     @FocusState private var focus: Field?
     /// Controls stay disabled until the session ends, so focus moves only once the window is idle.
     @State private var nextFocus: Field?
@@ -62,6 +64,10 @@ struct ProjectView: View {
                 Text(directory.path).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color).textSelection(.enabled)
                 readinessRow
                 runRow
+                if prebuild != nil || ExpoPrebuildExecution.isOffered(result?.selection) {
+                    ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy,
+                                        trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
+                }
                 if case .ready? = readiness, ProjectReadiness.alignSteps(preparation) > 0 {
                     Text(GUIText.alignmentNote(steps: ProjectReadiness.alignSteps(preparation))).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                 }
@@ -85,6 +91,7 @@ struct ProjectView: View {
             }
             .onChange(of: app) { _, _ in
                 platform = ""
+                prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""

@@ -1,0 +1,7 @@
+started: running — Inspect Expo prebuild
+prebuild: running — <scratch>/A/managed/node_modules/.bin/expo prebuild --no-install
+prebuild: succeeded
+finished: succeeded — Native folders were generated. Check the environment again; Pods and the build run with `mobile up`.
+real 1.97
+user 1.23
+sys 0.39

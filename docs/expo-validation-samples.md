@@ -7,7 +7,7 @@
 | 종류 | 표본 | 고정 버전 | 만드는 법 |
 | --- | --- | --- | --- |
 | managed | `expo-template-blank` | `58.0.38` (`expo ~58.1.2`, `react-native 0.88.2`) | 이 템플릿 tarball을 풀고 `npm install`. `ios/`·`android/`가 없다. |
-| prebuild된 앱 | 위 managed 표본에 공식 prebuild | 위 표본이 설치한 `expo`의 `@expo/cli`(`expo 58.1.2`는 `^58.1.24`를 요구) | managed 표본 폴더에서 `npx expo prebuild`. 생성은 사람이 한다. Runstir의 prebuild 계획·승인·실행은 #464 몫이다. |
+| prebuild된 앱 | 위 managed 표본에 공식 prebuild | 위 표본이 설치한 `expo`의 `@expo/cli`(`expo 58.1.2`는 `^58.1.24`를 요구) | managed 표본 폴더에서 `npx expo prebuild`. 생성은 사람이 했다. Runstir의 prebuild 계획·승인·실행은 #463(`mobile prebuild`, GUI 프로젝트 창)이다. |
 | expo-router | `expo-template-default` | `58.0.38` (`expo ~58.1.2`, `expo-router ~58.0.35`, `react-native 0.88.2`) | 위와 같다. 이 템플릿은 managed이고 expo-router를 쓴다. |
 
 실제 앱 표본으로 Mattermost `c2fe3beda22befd2178dce431793c09111ed903e`(`expo 55.0.23`, `react-native 0.83.9`, ExpoRouter `55.0.14`, `ios/`·`android/`가 저장소에 있음)가 있다. 이 앱은 prebuild된 expo-router 앱에 해당한다. 템플릿 표본과 달리 Expo SDK 55이므로 Xcode 27 SDK에서 첫 화면이 뜨는지는 [attempt-22](rn-baseline-212-attempt-22.md)의 직접 실행 기록으로만 안다.
