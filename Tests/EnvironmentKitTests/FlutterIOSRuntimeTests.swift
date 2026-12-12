@@ -536,7 +536,7 @@ struct FlutterIOSRuntimeTests {
         #expect(runner.commands.contains { $0.executable == "curl" })
     }
 
-    @Test("history retries finite queries and passes installed image paths as literal tool arguments", arguments: ["delayed", "quoted", "uuid-fat", "lowercase-uuid"])
+    @Test("history retries finite queries and passes installed image paths as literal tool arguments", arguments: ["delayed", "second-boundary", "quoted", "uuid-fat", "lowercase-uuid"])
     func historyRetryAndEscaping(_ fault: String) async throws {
         let f = try FlutterIOSFixture()
         let runner = FlutterIOSRunner(fixture: f, fault: "history:" + fault)
