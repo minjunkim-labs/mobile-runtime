@@ -123,7 +123,7 @@ public enum GUIText {
         case .unknown: return "사용 여부를 확인하지 못함"
         case .inUse:
             let project = usage.project.map { URL(fileURLWithPath: $0).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? "알 수 없는 프로젝트"
-            let command = usage.command.map { ["build": "빌드", "up": "실행", "down": "종료"][$0] ?? $0 }
+            let command = usage.command.map { ["build": "빌드", "up": "실행", "down": "종료", "device start": "기기 홈 실행", "device stop": "기기 홈 종료"][$0] ?? $0 }
             return "사용 중: \(project)" + (command.map { " (\($0))" } ?? "") + (usage.appID.map { ", 앱 \($0)" } ?? "")
         }
     }

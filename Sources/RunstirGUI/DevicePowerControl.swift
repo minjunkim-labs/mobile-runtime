@@ -1,0 +1,85 @@
+#if os(macOS)
+import Core
+import EnvironmentKit
+import Foundation
+import RunstirDesign
+import SwiftUI
+
+/// The device home's start and stop. The judgement and the lease live in EnvironmentKit's
+/// `DevicePower`; this only runs it in the window's session and keeps the last result per device.
+@MainActor @Observable
+final class DevicePowerModel {
+    private(set) var inFlight: String?
+    private(set) var results: [String: DevicePowerResult] = [:]
+    /// The device whose action ended last, and a count that changes each time one ends.
+    private(set) var lastFinished: String?
+    private(set) var finishCount = 0
+
+    func run(_ action: DevicePowerAction, _ device: DeviceListEntry, session: GUIOperationSession, devices: DevicesModel) {
+        let progress = GUIText.devicePowerProgress(action, name: device.name)
+        let environment = ProcessInfo.processInfo.environment
+        let started = session.start { [self] in
+            session.progress = progress
+            inFlight = device.id
+            results[device.id] = nil
+            let result = await DevicePower.run(action, device: device, environment: environment)
+            inFlight = nil
+            results[device.id] = result
+            lastFinished = device.id
+            finishCount += 1
+            // The result is announced by the view after focus returns; the reload stays quiet.
+            devices.load(announcing: false)
+        }
+        if started { announce(progress) }
+    }
+}
+
+extension DevicesView {
+    func powerControl(_ device: DeviceListEntry) -> some View {
+        let button = GUIText.devicePowerButton(device)
+        let busy = session.task != nil
+        let result = power.results[device.id].map { GUIText.devicePowerResult($0, name: device.name) }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button {
+                    if let action = button.action { power.run(action, device, session: session, devices: model) }
+                } label: { Label(button.title, systemImage: button.symbol) }
+                    .disabled(!button.enabled || busy)
+                    // Without this the button is skipped by Tab unless Full Keyboard Access is on.
+                    .focusable().focused($focus, equals: .power(device.id))
+                    .onMoveCommand { move(from: device.id, $0) }
+                    .accessibilityLabel("\(device.name) \(button.title)")
+                    .accessibilityHint(button.refusal ?? (button.action == .stop
+                        ? "기기를 끕니다. 기기와 데이터는 지우지 않습니다."
+                        : "기기를 켭니다. 앱은 설치하지 않습니다."))
+                if power.inFlight == device.id {
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                    Text(session.cancelling ? "취소하는 중" : GUIText.devicePowerProgress(button.action ?? .start, name: device.name))
+                        .foregroundStyle(RunstirPalette.textSecondary.color)
+                }
+            }
+            if let refusal = button.refusal {
+                Label(refusal, systemImage: "hand.raised").foregroundStyle(RunstirPalette.textSecondary.color)
+            }
+            if let result {
+                Label(result.text, systemImage: result.symbol).font(RunstirFont.caption)
+            }
+        }
+    }
+
+    /// Focus goes back to the button that was pressed, then the result is spoken.
+    func returnFocusAfterPower() {
+        guard let id = power.lastFinished, let result = power.results[id] else { return }
+        focus = .power(id)
+        let name = model.phase.loadedName(id) ?? id
+        announceAfterFocus(GUIText.devicePowerResult(result, name: name).text)
+    }
+}
+
+private extension DevicesModel.Phase {
+    func loadedName(_ id: String) -> String? {
+        guard case .loaded(let list) = self else { return nil }
+        return list.devices.first { $0.id == id }?.name
+    }
+}
+#endif
