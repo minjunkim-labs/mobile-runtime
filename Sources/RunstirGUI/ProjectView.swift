@@ -196,16 +196,22 @@ struct ProjectView: View {
     }
 
     private func preparationResult(_ preparation: PreparationResult) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let failure = FailureSummary(preparation: preparation)
+        return VStack(alignment: .leading, spacing: 4) {
             Text("환경 준비: \(GUIText.state(preparation.operation.state))").help("종료 코드: \(preparation.exitCode)")
                 .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .preparation)
-            if preparation.operation.state == "waiting-manual" { Text(GUIText.manualPreparationGuidance) }
-            if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
-            if !preparation.operation.completed.isEmpty { Text("완료한 변경: \(preparation.operation.completed.joined(separator: ", "))") }
-            if !preparation.operation.remaining.isEmpty { Text("남은 작업: \(preparation.operation.remaining.joined(separator: ", "))") }
-            ForEach(preparation.operation.changedFiles, id: \.self) { Text("변경 파일: \($0)") }
-            if let next = preparation.operation.nextAction { Text("다음 단계: \(next)") }
-            if let log = preparation.operation.log { Text("설치 로그: \(log)") }
+            // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
+            if let failure {
+                FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) }
+            } else {
+                if preparation.operation.state == "waiting-manual" { Text(GUIText.manualPreparationGuidance) }
+                if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
+                if !preparation.operation.completed.isEmpty { Text("완료한 변경: \(preparation.operation.completed.joined(separator: ", "))") }
+                if !preparation.operation.remaining.isEmpty { Text("남은 작업: \(preparation.operation.remaining.joined(separator: ", "))") }
+                ForEach(preparation.operation.changedFiles, id: \.self) { Text("변경 파일: \($0)") }
+                if let next = preparation.operation.nextAction { Text("다음 단계: \(next)") }
+                if let log = preparation.operation.log { Text("설치 로그: \(log)") }
+            }
         }.textSelection(.enabled)
     }
 
@@ -213,12 +219,16 @@ struct ProjectView: View {
 
     @ViewBuilder private var workflowResult: some View {
         if let workflow {
+            // The failure screen carries the stopped stage, reason, next step, remaining work and logs.
+            let failure = FailureSummary(workflow: workflow)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
+                // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
+                Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
                     .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
-                if let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }
-                ForEach(workflow.down?.toolFailures ?? [], id: \.self) { Text($0).foregroundStyle(RunstirPalette.danger.color) }
-                ForEach(workflow.down?.items ?? [], id: \.id) { item in
+                if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
+                if failure == nil, let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }
+                ForEach(failure == nil ? workflow.down?.toolFailures ?? [] : [], id: \.self) { Text($0).foregroundStyle(RunstirPalette.danger.color) }
+                ForEach(failure == nil ? workflow.down?.items ?? [] : [], id: \.id) { item in
                     Text("\(item.id): \(item.status.rawValue)\(item.detail.map { " — \($0)" } ?? "")")
                 }
                 if !workflow.operation.requiredInput.isEmpty { Text("선택 필요: \(workflow.operation.requiredInput.map(GUIText.field).joined(separator: ", "))") }
@@ -226,11 +236,11 @@ struct ProjectView: View {
                 if !workflow.operation.configurations.isEmpty { Text("빌드 구성 선택지: \(workflow.operation.configurations.joined(separator: ", "))") }
                 if !workflow.operation.modules.isEmpty { Text("모듈 선택지: \(workflow.operation.modules.joined(separator: ", "))") }
                 if !workflow.operation.variants.isEmpty { Text("빌드 변형 선택지: \(workflow.operation.variants.joined(separator: ", "))") }
-                if let next = workflow.operation.nextAction { Text("다음 단계: \(next)") }
-                ForEach(workflow.operation.remaining, id: \.self) { Text("남은 작업: \($0)") }
+                if failure == nil, let next = workflow.operation.nextAction { Text("다음 단계: \(next)") }
+                ForEach(failure == nil ? workflow.operation.remaining : [], id: \.self) { Text("남은 작업: \($0)") }
                 if let uri = workflow.operation.developmentServiceURI { Text("Flutter VM 서비스: \(uri)") }
                 if workflow.operation.preparedDependencies == true { Text("미리 준비한 의존성 사용: 재설치·lock 정렬·Flutter 플러그인 정합성 재검증을 생략했습니다") }
-                if let log = workflow.up?.context.buildLog { Text("빌드 로그: \(log)") }
+                if failure == nil, let log = workflow.up?.context.buildLog { Text("빌드 로그: \(log)") }
             }.textSelection(.enabled)
         }
     }
@@ -512,7 +522,7 @@ struct ProjectView: View {
             default: nextFocus = .recheck
             }
             resultFocus = .workflow
-            announceAfterFocus(GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
+            announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \($0)" },
                  output.operation.nextAction]))
         }
@@ -551,7 +561,7 @@ struct ProjectView: View {
             default: nextFocus = .recheck
             }
             resultFocus = .preparation
-            announceAfterFocus(GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
+            announceAfterFocus(FailureSummary(preparation: output)?.spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
                  output.operation.error, output.operation.nextAction]))
         }

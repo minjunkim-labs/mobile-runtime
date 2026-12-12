@@ -563,6 +563,23 @@ struct BuildStageTests {
         #expect(runner.log.all.map(\.description).contains { $0.contains("-showBuildSettings") } == false)
     }
 
+    @Test("a failed build still reports where its log is, for a window that has only the result")
+    func failureReportsLog() async throws {
+        let repo = try project(workspace: false)
+        let runner = try runner(
+            repo, workspace: false, schemes: ["MyApp"], scheme: "MyApp",
+            build: .failed(65, "error: no such module 'React'\n")
+        )
+        let logs = RunLogs(project: repo.root)
+        var context = afterDevice()
+
+        _ = await #expect(throws: DomainError.self) {
+            try await run(repo, runner, context: &context, logs: logs)
+        }
+
+        #expect(context.buildLog == (try logs.url("build.log").path))
+    }
+
     /// Not a `DomainError`: a project with no `ios/` Xcode project is a real project
     /// problem, but a build with no device is the pipeline run out of order.
     @Test("building before a device was chosen is a tool failure")

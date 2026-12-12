@@ -72,6 +72,7 @@ struct Setup: AsyncParsableCommand {
                 for platform in plan.platforms { print("\(platform.platform.rawValue): \(platform.state)") }
             }
             if let error = result.operation.error { writeError(error) }
+            if let step = result.operation.failedStep { writeError("failed step: \(step)") }
             if let next = result.operation.nextAction { print(next) }
             for path in result.operation.changedFiles { print("changed file: \(path)") }
             if let log = result.operation.log { print("log: \(log)") }

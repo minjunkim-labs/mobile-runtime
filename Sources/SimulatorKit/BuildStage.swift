@@ -82,7 +82,9 @@ public struct BuildStage: Stage {
                 + (anchor.framework == .flutter && !genericDestination ? ["ONLY_ACTIVE_ARCH=YES"] : [])
                 + (anchor.framework == .reactNative ? metroPort.map { ["RCT_METRO_PORT=\($0)"] } ?? [] : [])
 
-        context.buildLog = try await build(arguments, environment).path
+        // Set before the build, as Android does: a failed build still names the log to read.
+        context.buildLog = try logs.url("build.log").path
+        _ = try await build(arguments, environment)
         context.product = try await product(arguments, scheme: scheme, environment: environment,
             nativeTarget: anchor.framework != .reactNative ? target : nil)
         return .pass(scheme)
