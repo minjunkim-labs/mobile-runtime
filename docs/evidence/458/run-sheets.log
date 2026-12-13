@@ -1,0 +1,29 @@
+== 21:58:53 start Pixel_10_API_37_1_Play16k
+performed AXPress on Pixel_10_API_37_1_Play16k 실행: 0
+== 21:58:55 close sheet
+      AXStaticText | value=Pixel_10_API_37_1_Play16k 실행하는 중
+    AXStaticText | value=이 창에서 작업이 진행 중입니다. | id=_NS:74
+performed AXPress on 작업 계속: 0
+== 21:58:56 quit sheet
+  AXStaticText | value=1개 작업이 진행 중입니다. | id=_NS:74
+  AXStaticText | value=Runstir — Pixel_10_API_37_1_Play16k 실행하는 중
+작업 계속은 Runstir와 모든 작업을 유지합니다. 모두 취소 후 종료는 새 단계를 막고 모든 도구가 반환될 때까지 창을 유지한 뒤 종료합니다. 실행을 마친 모바일 앱과 기기는 종료하지 않습니다. | id=_NS:58
+  AXButton | title=작업 계속 | id=action-button-1
+  AXButton | title=모두 취소 후 종료 | id=action-button-2 | FOCUSED
+performed AXPress on 작업 계속: 0
+      AXButton | desc=Pixel_10_API_37_1_Play16k 종료 | help=기기를 끕니다. 기기와 데이터는 지우지 않습니다. | FOCUSED
+      AXStaticText | value=Pixel_10_API_37_1_Play16k을(를) 실행했습니다.
+== 21:58:59 quit with no task
+Runstir exited
+List of devices attached
+emulator-5554	device
+
+{"command": "devices", "name": "Pixel_10_API_37_1_Play16k", "state": "running", "usage": {"status": "free"}}
+== 21:59:03 relaunch and stop
+performed AXPress on Pixel_10_API_37_1_Play16k 종료: 0
+      AXButton | desc=Pixel_10_API_37_1_Play16k 실행 | help=기기를 켭니다. 앱은 설치하지 않습니다. | FOCUSED
+      AXStaticText | value=Pixel_10_API_37_1_Play16k을(를) 종료했습니다.
+{"command": "devices", "name": "Pixel_10_API_37_1_Play16k", "state": "stopped", "usage": {"status": "free"}}
+== 21:59:27 after
+List of devices attached
+

@@ -13,26 +13,30 @@ final class DevicesModel {
     private var task: Task<Void, Never>?
     private var generation = 0
 
-    func load() {
+    /// `announcing: false` when the caller announces its own result right after. The task ends when the list is in.
+    @discardableResult
+    func load(announcing: Bool = true) -> Task<Void, Never> {
         task?.cancel()
         generation += 1
         let mine = generation
         if case .loaded = phase {} else { phase = .loading }
         let environment = ProcessInfo.processInfo.environment
-        task = Task {
+        let loading = Task {
             let result: Result<DeviceList, any Error>
             do { result = .success(try await DeviceListing.run(environment: environment)) } catch { result = .failure(error) }
             guard mine == generation, !Task.isCancelled else { return }
             switch result {
             case .success(let list):
                 phase = .loaded(list)
-                announce(GUIText.deviceListAnnouncement(list))
+                if announcing { announce(GUIText.deviceListAnnouncement(list)) }
             case .failure(let error):
                 if error is CancellationError { return }
                 phase = .failed(error.localizedDescription)
                 announce("기기 목록을 읽지 못했습니다. \(error.localizedDescription)")
             }
         }
+        task = loading
+        return loading
     }
 
     /// A load cut off before its first result goes back to idle, so the next appearance reads again.
@@ -42,11 +46,13 @@ final class DevicesModel {
     }
 }
 
-/// Read-only: no control here changes a device.
+/// Each row's only control starts or stops that device (DevicePowerControl.swift); nothing here creates or deletes one.
 struct DevicesView: View {
     let model: DevicesModel
-    private enum Focus: Hashable { case refresh, row(String) }
-    @FocusState private var focus: Focus?
+    let power: DevicePowerModel
+    let session: GUIOperationSession
+    enum Focus: Hashable { case refresh, row(String), power(String) }
+    @FocusState var focus: Focus?
 
     var body: some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
@@ -72,6 +78,8 @@ struct DevicesView: View {
             Spacer(minLength: 0)
         }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
             .task { if model.phase == .idle { model.load() } }
+            // `initial`: a result that ended while another screen was shown is spoken on return.
+            .onChange(of: power.finishCount, initial: true) { _, _ in returnFocusAfterPower() }
             .onDisappear { model.cancel() }
     }
 
@@ -94,7 +102,10 @@ struct DevicesView: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-          }.onChange(of: focus) { _, new in if case .row(let id) = new { withAnimation { proxy.scrollTo(id) } } }
+          }.onChange(of: focus) { _, new in
+              if case .row(let id) = new { withAnimation { proxy.scrollTo(id) } }
+              if case .power(let id) = new { withAnimation { proxy.scrollTo(id) } }
+          }
         }
     }
 
@@ -106,30 +117,33 @@ struct DevicesView: View {
 
     private func row(_ device: DeviceListEntry) -> some View {
         let text = GUIText.deviceRow(device)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(text.title).font(RunstirFont.heading)
-                Spacer(minLength: 0)
-                Label(text.stateText, systemImage: text.stateSymbol)
-            }
-            Text(text.detail).foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("\(text.origin) · \(text.usage)").font(RunstirFont.caption)
-            if let directory = text.directory {
-                Text(directory).font(RunstirFont.mono).foregroundStyle(RunstirPalette.textSecondary.color)
-                    .lineLimit(1).truncationMode(.middle)
-            }
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(text.title).font(RunstirFont.heading)
+                    Spacer(minLength: 0)
+                    Label(text.stateText, systemImage: text.stateSymbol)
+                }
+                Text(text.detail).foregroundStyle(RunstirPalette.textSecondary.color)
+                Text("\(text.origin) · \(text.usage)").font(RunstirFont.caption)
+                if let directory = text.directory {
+                    Text(directory).font(RunstirFont.mono).foregroundStyle(RunstirPalette.textSecondary.color)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                .accessibilityElement(children: .ignore).accessibilityLabel(text.spoken)
+                .focusable().focused($focus, equals: .row(text.id)).focusEffectDisabled()
+                .onMoveCommand { direction in move(from: text.id, direction) }
+            powerControl(device)
         }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
             .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
-            .accessibilityElement(children: .ignore).accessibilityLabel(text.spoken)
             .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius)
                 .stroke(RunstirPalette.accentSoft.color, lineWidth: focus == .row(text.id) ? 2 : 0))
             .id(text.id)
-            .focusable().focused($focus, equals: .row(text.id)).focusEffectDisabled()
-            .onMoveCommand { direction in move(from: text.id, direction) }
     }
 
     /// Arrow keys walk the rows in the order shown; Up from the first row returns to 새로고침.
-    private func move(from id: String, _ direction: MoveCommandDirection) {
+    func move(from id: String, _ direction: MoveCommandDirection) {
         let ids = orderedIDs
         guard let index = ids.firstIndex(of: id) else { return }
         switch direction {

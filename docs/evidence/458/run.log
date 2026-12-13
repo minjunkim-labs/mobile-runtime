@@ -1,0 +1,72 @@
+== 21:53:52 CLI before
+{"command": "devices", "name": "iPhone 18 Pro Max", "state": "stopped", "usage": {"status": "free"}}
+{"command": "devices", "name": "Pixel_10_API_37_1_Play16k", "state": "stopped", "usage": {"status": "free"}}
+== 21:53:56 Runstir pid 38207
+    AXHeading | desc=기기 17대
+      AXUnknown | desc=iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+      AXButton | desc=iPhone 18 Pro Max 실행 | help=기기를 켭니다. 앱은 설치하지 않습니다.
+== 21:54:08 iOS start via GUI
+performed AXPress on iPhone 18 Pro Max 실행: 0
+      AXUnknown | desc=iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+      AXButton | desc=iPhone 18 Pro Max 실행 | help=기기를 켭니다. 앱은 설치하지 않습니다. | disabled
+      AXStaticText | value=iPhone 18 Pro Max 실행하는 중
+== 21:54:11 CLI sees running after 3s
+== 21:54:16 GUI result after 8s
+      AXUnknown | desc=iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 실행 중, 외부 기기, 사용하는 프로젝트 없음
+      AXButton | desc=iPhone 18 Pro Max 종료 | help=기기를 끕니다. 기기와 데이터는 지우지 않습니다. | FOCUSED
+      AXStaticText | value=iPhone 18 Pro Max을(를) 실행했습니다.
+AXButton | iPhone 18 Pro Max 종료 |  | 
+{"command": "devices", "name": "iPhone 18 Pro Max", "state": "running", "usage": {"status": "free"}}
+== 21:54:23 refusal: a live up-style lease on the running device
+holding device:ios:<UUID>
+{"command": "devices", "name": "iPhone 18 Pro Max", "state": "running", "usage": {"command": "up", "detail": "up operation evidence-458 is running", "project": "/tmp/458/shop", "status": "in-use"}}
+== 21:54:26 press 종료 without refreshing: Core must refuse at the lease
+performed AXPress on iPhone 18 Pro Max 종료: 0
+      AXUnknown | desc=iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 실행 중, 외부 기기, 사용하는 프로젝트 없음
+      AXButton | desc=iPhone 18 Pro Max 종료 | help=기기를 끕니다. 기기와 데이터는 지우지 않습니다. | FOCUSED
+      AXStaticText | value=iPhone 18 Pro Max을(를) 종료하지 않았습니다. shop의 up 작업이 사용 중입니다. 이유: held by up operation evidence-458 for /tmp/458/shop (pid 39929)
+AXButton | iPhone 18 Pro Max 종료 |  | 
+still booted: 1
+== 21:54:27 refresh: the list judgement disables the button with owner and reason
+performed AXPress on 새로고침: 0
+      AXUnknown | desc=iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 실행 중, 외부 기기, 사용 중: shop (실행)
+      AXButton | desc=iPhone 18 Pro Max 종료 | help=사용 중: shop (실행). 다른 작업이 쓰는 기기라 종료할 수 없고 Runstir는 건드리지 않습니다. 이유: up operation evidence-458 is running | FOCUSED | disabled
+      AXStaticText | value=사용 중: shop (실행). 다른 작업이 쓰는 기기라 종료할 수 없고 Runstir는 건드리지 않습니다. 이유: up operation evidence-458 is running
+      AXStaticText | value=iPhone 18 Pro Max을(를) 종료하지 않았습니다. shop의 up 작업이 사용 중입니다. 이유: held by up operation evidence-458 for /tmp/458/shop (pid 39929)
+종료 button is disabled
+{"command": "devices", "name": "iPhone 18 Pro Max", "state": "running", "usage": {"status": "free"}}
+performed AXPress on 새로고침: 0
+== 21:54:46 iOS stop via GUI
+performed AXPress on iPhone 18 Pro Max 종료: 0
+== 21:54:51 CLI sees stopped
+      AXUnknown | desc=iOS 시뮬레이터 iPhone 18 Pro Max, iOS 27.2 · iPhone 18 Pro Max, 종료됨, 외부 기기, 사용하는 프로젝트 없음
+      AXButton | desc=iPhone 18 Pro Max 실행 | help=기기를 켭니다. 앱은 설치하지 않습니다. | FOCUSED
+      AXStaticText | value=iPhone 18 Pro Max을(를) 종료했습니다.
+AXButton | iPhone 18 Pro Max 실행 |  | 
+{"command": "devices", "name": "iPhone 18 Pro Max", "state": "stopped", "usage": {"status": "free"}}
+== 21:54:55 Android start via GUI
+performed AXPress on Pixel_10_API_37_1_Play16k 실행: 0
+      AXUnknown | desc=Android 에뮬레이터 Pixel_10_API_37_1_Play16k, API 37 · pixel_10, 종료됨, 외부 기기, 사용하는 프로젝트 없음, 폴더 <AVD_HOME>/Pixel_10_API_37_1_Play16k.avd
+      AXButton | desc=Pixel_10_API_37_1_Play16k 실행 | help=기기를 켭니다. 앱은 설치하지 않습니다. | disabled
+      AXStaticText | value=Pixel_10_API_37_1_Play16k 실행하는 중
+== 21:55:03 CLI sees running after 8s
+      AXUnknown | desc=Android 에뮬레이터 Pixel_10_API_37_1_Play16k, API 37 · pixel_10, 실행 중, 외부 기기, 사용하는 프로젝트 없음, 폴더 <AVD_HOME>/Pixel_10_API_37_1_Play16k.avd
+      AXButton | desc=Pixel_10_API_37_1_Play16k 종료 | help=기기를 끕니다. 기기와 데이터는 지우지 않습니다. | FOCUSED
+      AXStaticText | value=Pixel_10_API_37_1_Play16k을(를) 실행했습니다.
+AXButton | Pixel_10_API_37_1_Play16k 종료 |  | 
+{"command": "devices", "name": "Pixel_10_API_37_1_Play16k", "state": "running", "usage": {"status": "free"}}
+== 21:55:13 Android stop via GUI
+performed AXPress on Pixel_10_API_37_1_Play16k 종료: 0
+== 21:55:25 CLI sees stopped
+      AXStaticText | value=iPhone 18 Pro Max을(를) 종료했습니다.
+      AXUnknown | desc=Android 에뮬레이터 Pixel_10_API_37_1_Play16k, API 37 · pixel_10, 종료됨, 외부 기기, 사용하는 프로젝트 없음, 폴더 <AVD_HOME>/Pixel_10_API_37_1_Play16k.avd
+      AXButton | desc=Pixel_10_API_37_1_Play16k 실행 | help=기기를 켭니다. 앱은 설치하지 않습니다. | FOCUSED
+      AXStaticText | value=Pixel_10_API_37_1_Play16k을(를) 종료했습니다.
+AXButton | Pixel_10_API_37_1_Play16k 실행 |  | 
+{"command": "devices", "name": "Pixel_10_API_37_1_Play16k", "state": "stopped", "usage": {"status": "free"}}
+== 21:55:29 quit
+Runstir exited
+== 21:55:33 after
+booted simulators: 0
+List of devices attached
+
