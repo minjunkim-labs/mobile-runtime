@@ -13,14 +13,15 @@ final class DevicesModel {
     private var task: Task<Void, Never>?
     private var generation = 0
 
-    /// `announcing: false` when the caller announces its own result right after.
-    func load(announcing: Bool = true) {
+    /// `announcing: false` when the caller announces its own result right after. The task ends when the list is in.
+    @discardableResult
+    func load(announcing: Bool = true) -> Task<Void, Never> {
         task?.cancel()
         generation += 1
         let mine = generation
         if case .loaded = phase {} else { phase = .loading }
         let environment = ProcessInfo.processInfo.environment
-        task = Task {
+        let loading = Task {
             let result: Result<DeviceList, any Error>
             do { result = .success(try await DeviceListing.run(environment: environment)) } catch { result = .failure(error) }
             guard mine == generation, !Task.isCancelled else { return }
@@ -34,6 +35,8 @@ final class DevicesModel {
                 announce("기기 목록을 읽지 못했습니다. \(error.localizedDescription)")
             }
         }
+        task = loading
+        return loading
     }
 
     /// A load cut off before its first result goes back to idle, so the next appearance reads again.

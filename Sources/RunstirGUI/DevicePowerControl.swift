@@ -32,12 +32,13 @@ final class DevicePowerModel {
             inFlight = (device.id, action)
             results[device.id] = nil
             let result = await DevicePower.run(action, device: device, environment: environment)
+            // The run ends only once the new list is in, or the row and focused button would still show the old state.
+            // The reload stays quiet: the view announces the result after focus returns.
+            await devices.load(announcing: false).value
             inFlight = nil
             results[device.id] = result
             lastFinished = device.id
             finishCount += 1
-            // The result is announced by the view after focus returns; the reload stays quiet.
-            devices.load(announcing: false)
         }
         if started { announce(progress) }
     }
