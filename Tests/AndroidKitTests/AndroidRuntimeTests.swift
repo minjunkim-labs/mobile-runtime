@@ -393,7 +393,7 @@ struct AndroidRuntimeTests {
 
     private final class LogPath: @unchecked Sendable { var path: String? }
 
-    enum BundleCase: String, CaseIterable { case expoBundled, metroBundled, stillBundling, noRequest, appExited, reusedMetro }
+    enum BundleCase: String, CaseIterable { case expoBundled, metroBundled, stillBundling, expoBundling, metroFailed, expoFailed, noRequest, appExited, reusedMetro }
 
     /// #473: a launched pid alone passed while the app never asked Metro for its bundle.
     @Test("android.launch passes only when Metro sees the app's bundle request", arguments: BundleCase.allCases)
@@ -432,6 +432,9 @@ struct AndroidRuntimeTests {
         case .expoBundled: "\u{1b}[32mAndroid Bundled 2807ms index.js (715 modules)\u{1b}[39m\n"
         case .metroBundled: "\u{1b}[32m\u{1b}[7m\u{1b}[1m BUNDLE \u{1b}[22m\u{1b}[27m\u{1b}[39m ./index.js\n"
         case .stillBundling: " BUNDLE ./index.js 84.7% (3728/4050)\n"
+        case .expoBundling: "\u{1b}[1mAndroid \u{1b}[22m./index.js \u{1b}[1m 36.6% \u{1b}[22m\u{1b}[2m( 790/7922)\u{1b}[22m\n"
+        case .metroFailed: "\u{1b}[31m\u{1b}[7m\u{1b}[1m BUNDLE \u{1b}[22m\u{1b}[27m\u{1b}[39m ./index.js\n"
+        case .expoFailed: "\u{1b}[31m\u{1b}[1mAndroid \u{1b}[22mBundling failed \u{1b}[39m2807ms index.js (715 modules)\n"
         case .noRequest, .appExited, .reusedMetro: ""
         }
         let state = ScriptedProcessState(responses)
@@ -460,12 +463,16 @@ struct AndroidRuntimeTests {
         case .expoBundled, .metroBundled:
             let outcome = try await launch.run(&context)
             #expect(outcome == .pass("dev.mobile.fixture — pid 8123"))
-        case .stillBundling:
+        case .stillBundling, .expoBundling:
             let outcome = try await launch.run(&context)
             #expect(outcome == .pass("dev.mobile.fixture — pid 8123 — Metro still bundling; log at \(metroLog.path ?? "")"))
         case .reusedMetro:
             let outcome = try await launch.run(&context)
             #expect(outcome == .pass("dev.mobile.fixture — pid 8123 — bundle request not observed: no readable Metro log for port 8081"))
+        case .metroFailed, .expoFailed:
+            let error = await #expect(throws: DomainError.self) { try await launch.run(&context) }
+            #expect(error?.summary.contains("Metro failed to bundle dev.mobile.fixture") == true)
+            #expect(error?.observed?.contains("shows a failed bundle") == true)
         case .noRequest, .appExited:
             let error = await #expect(throws: DomainError.self) { try await launch.run(&context) }
             let observed = error?.observed ?? ""

@@ -568,6 +568,12 @@ actor AndroidRuntime {
             }
             switch Self.bundle(in: log) {
             case .finished: return ""
+            case .failed:
+                throw DomainError(
+                    summary: "Metro failed to bundle \(product.applicationId) (pid \(pid)) on \(metro.port)",
+                    observed: "The Metro log at \(path) shows a failed bundle after launch.",
+                    remediation: Remediation(summary: "Fix the bundling error in the Metro log at \(path) and run mobile up again.")
+                )
             case .requested: requested = true
             case .none: break
             }
@@ -607,10 +613,12 @@ actor AndroidRuntime {
             + "Reload from the app's developer menu, and read adb logcat and the Metro log for the cause.")
     }
 
-    enum BundleProgress { case none, requested, finished }
+    enum BundleProgress { case none, requested, failed, finished }
 
-    /// Metro's own reporter prints `BUNDLE` frames (green when done, as iOS reads them);
-    /// `expo start` prints `Android Bundling …` then `Android Bundled …`.
+    /// Metro's own reporter labels `BUNDLE` frames green when done and red when failed
+    /// (FORCE_COLOR keeps them, as iOS reads them); `expo start` prints
+    /// `Android <entry> ▓░ 36.6% (4790/7922)` while bundling, then `Android Bundled …`
+    /// or `Android Bundling failed …`. A later finished bundle outranks a failed one.
     /// shortcut: a plain `BUNDLE` frame names no platform, so another platform's request
     /// in the same window counts; scope it if a shared Metro shows that in practice.
     static func bundle(in log: String) -> BundleProgress {
@@ -619,13 +627,19 @@ actor AndroidRuntime {
             let line = rawLine.replacingOccurrences(of: #"\x1B\[[0-9;]*m"#, with: "", options: .regularExpression)
                 .split(whereSeparator: \.isWhitespace).joined(separator: " ")
             let metroFrame = line.uppercased().hasPrefix("BUNDLE ")
-            let greenBundle = rawLine.range(
-                of: #"^\s*(?:\x1B\[(?:1|7)m)*\x1B\[32m(?:\x1B\[(?:1|7)m)*\s*BUNDLE\b"#, options: .regularExpression
-            ) != nil
+            func label(_ color: String) -> Bool {
+                rawLine.range(of: #"^\s*(?:\x1B\[(?:1|7)m)*\x1B\["# + color + #"m(?:\x1B\[(?:1|7)m)*\s*BUNDLE\b"#,
+                              options: .regularExpression) != nil
+            }
             let connectedApp = line.contains("Running \"") && line.contains(" with {")
             if connectedApp || line.hasPrefix("Android Bundled ")
-                || metroFrame && (greenBundle || line.contains("100.0%") || line.contains("100%")) { return .finished }
-            if metroFrame || line.hasPrefix("Android Bundling") { found = .requested }
+                || metroFrame && (label("32") || line.contains("100.0%") || line.contains("100%")) { return .finished }
+            if line.hasPrefix("Android Bundling failed") || metroFrame && label("31") {
+                found = .failed
+            } else if found == .none, metroFrame
+                || line.range(of: #"^Android \S+ .*\d% \(\s*\d+/\d+\)$"#, options: .regularExpression) != nil {
+                found = .requested
+            }
         }
         return found
     }
