@@ -32,6 +32,12 @@ public struct RubyVersionCheck: Check {
         pin.value.hasPrefix("ruby-") ? String(pin.value.dropFirst(5)) : pin.value
     }
 
+    /// Pins mobile can compare; the rest are judged `unknown`. VersionPin, not
+    /// setup's token grammar, decides: `3.2.*` stays judged as it always was.
+    private static func resolved(_ pins: [ToolDeclaration]) -> [ToolDeclaration] {
+        pins.filter { VersionPin(version($0)) != nil }
+    }
+
     private static func described(_ pins: [ToolDeclaration]) -> String {
         "Ruby " + pins.map { "\(version($0)) (\($0.origin))" }.joined(separator: ", ")
     }
@@ -40,10 +46,10 @@ public struct RubyVersionCheck: Check {
         CheckSource(tier: 1, origin: pins.map(\.origin).joined(separator: ", "))
     }
 
-    /// One command only when every pin agrees; otherwise any command breaks a pin.
+    /// One command only when every pin accepts the same version; otherwise any
+    /// command breaks a pin.
     private func command() async throws -> String? {
-        let versions = Set(pins.map(Self.version))
-        guard versions.count == 1, let version = versions.first else { return nil }
+        guard let version = VersionPin.agreed(Self.resolved(pins).map(Self.version)) else { return nil }
         return try await VersionManagerCommand.detect(for: .ruby, version: version, runner: runner)
     }
 
@@ -80,19 +86,20 @@ public struct RubyVersionCheck: Check {
         let observed = "Ruby \(installed)"
         // Every pin is judged, so two files that disagree surface as the broken one
         // instead of whichever file happened to be read first (#471).
-        let unresolved = pins.filter { !$0.isSupported || VersionPin(Self.version($0)) == nil }
-        let broken = pins.filter { $0.isSupported && VersionPin(Self.version($0)).map { !$0.matches(installed) } == true }
+        let unresolved = pins.filter { Self.resolved([$0]).isEmpty }
+        let broken = pins.filter { VersionPin(Self.version($0)).map { !$0.matches(installed) } == true }
         if !broken.isEmpty {
-            let agreed = Set(pins.map(Self.version)).count == 1
+            let agreed = VersionPin.agreed(Self.resolved(pins).map(Self.version)) != nil
+            let unjudged = unresolved.isEmpty ? "" : " " + NodeVersionCheck.unjudged(unresolved)
             return .warning(
                 observed: observed,
                 required: Self.described(broken),
                 source: Self.source(broken),
                 remediation: Remediation(
                     summary: agreed
-                        ? "Switch to the pinned Ruby version — the project's gems are built against it."
+                        ? "Switch to the pinned Ruby version — the project's gems are built against it.\(unjudged)"
                         : "The project pins different Ruby versions (\(Self.described(pins))). "
-                            + "Settle on one in every file, then switch to it.",
+                            + "Settle on one in every file, then switch to it.\(unjudged)",
                     command: try await command()
                 )
             )

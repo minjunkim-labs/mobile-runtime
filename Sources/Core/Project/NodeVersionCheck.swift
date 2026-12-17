@@ -104,25 +104,26 @@ public struct NodeVersionCheck: Check {
         // Every pin is judged, so two files that disagree surface as the broken one
         // instead of whichever file happened to be read first (#471).
         let pins = anchor.nodePins
-        let unresolved = pins.filter { !$0.isSupported || VersionPin($0.value) == nil }
-        let broken = pins.filter { $0.isSupported && VersionPin($0.value).map { !$0.matches(installed) } == true }
+        // VersionPin, not setup's token grammar, decides what doctor can compare:
+        // `20.*` stays judged as it always was.
+        let unresolved = pins.filter { VersionPin($0.value) == nil }
+        let broken = pins.filter { VersionPin($0.value).map { !$0.matches(installed) } == true }
         if !broken.isEmpty {
-            let values = Set(pins.map(\.value))
+            // One command only when every pin accepts the same version; otherwise any
+            // command breaks a pin. Unresolved pins are named, not dropped.
+            let agreed = VersionPin.agreed(pins.filter { !unresolved.contains($0) }.map(\.value))
+            let unjudged = unresolved.isEmpty ? "" : " " + Self.unjudged(unresolved)
+            let summary = agreed == nil
+                ? "The project pins different Node versions (\(Self.described(pins))). "
+                    + "Settle on one in every file, then switch to it.\(unjudged)"
+                : "Switch to the pinned Node version — the team runs on it.\(unjudged)"
+            var command: String?
+            if let agreed { command = try await VersionManagerCommand.detect(for: .node, version: agreed, runner: runner) }
             return .warning(
                 observed: observed,
                 required: Self.described(broken),
                 source: CheckSource(tier: 1, origin: broken.map(\.origin).joined(separator: ", ")),
-                remediation: values.count == 1
-                    ? Remediation(
-                        summary: "Switch to the pinned Node version — the team runs on it.",
-                        command: try await VersionManagerCommand.detect(
-                            for: .node, version: broken[0].value, runner: runner
-                        )
-                    )
-                    : Remediation(
-                        summary: "The project pins different Node versions (\(Self.described(pins))). "
-                            + "Settle on one in every file, then switch to it."
-                    )
+                remediation: Remediation(summary: summary, command: command)
             )
         }
         if !unresolved.isEmpty {
@@ -161,6 +162,12 @@ public struct NodeVersionCheck: Check {
 
     private static func described(_ pins: [ToolDeclaration]) -> String {
         pins.map { "\($0.value) (\($0.origin))" }.joined(separator: ", ")
+    }
+
+    /// Names pins that a warning left unjudged, so they do not vanish behind it.
+    static func unjudged(_ pins: [ToolDeclaration]) -> String {
+        pins.map { "`\($0.origin)` pins `\($0.value)`" }.joined(separator: " and ")
+            + ", which mobile cannot resolve to a version, so it was not checked."
     }
 
     private static func files(_ pins: [ToolDeclaration]) -> String {

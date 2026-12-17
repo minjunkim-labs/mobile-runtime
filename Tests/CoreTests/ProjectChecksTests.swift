@@ -569,6 +569,48 @@ struct NodeVersionCheckTests {
         #expect(check.outcome.remediation?.command == nil)
     }
 
+    @Test("pins written differently but accepting one version still get one command")
+    func agreeingPinsKeepTheCommand() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "v24.15.0\n")
+        try repo.write(".tool-versions", "nodejs 24\n")
+
+        let (report, _) = await runProjectChecks(
+            repo, node: .ok("v22.1.0\n"), tools: ["mise --version": .ok("2026.8.1\n")]
+        )
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.remediation?.command == "mise use node@v24.15.0")
+    }
+
+    @Test("a broken pin still names the pin it could not resolve")
+    func brokenPinNamesTheUnresolvedOne() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "lts/*\n")
+        try repo.write(".node-version", "18.19.0\n")
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.remediation?.summary.contains("lts/*") == true)
+    }
+
+    @Test("a wildcard pin is still judged, not dropped as unsupported")
+    func wildcardPin() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "18.*\n")
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+    }
+
     @Test("a project that declares nothing still gets a verdict on whether Node is installed")
     func noDeclarationsStillChecksInstallation() async throws {
         let repo = try FixtureRepo()

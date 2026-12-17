@@ -52,7 +52,9 @@ enum VersionManagerCommand {
         case .node:
             [
                 (.onPath("mise"), "mise use node@\(version)"),
-                (.environment("NVM_DIR"), "nvm use"),
+                // The version is explicit: bare `nvm use` reads `.nvmrc`, which may not
+                // be the pin that broke (#471).
+                (.environment("NVM_DIR"), "nvm use \(version)"),
                 (.onPath("fnm"), "fnm use \(version)"),
                 (.onPath("asdf"), "asdf install nodejs \(version)"),
             ]
