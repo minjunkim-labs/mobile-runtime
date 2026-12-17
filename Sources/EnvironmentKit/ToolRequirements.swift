@@ -14,7 +14,7 @@ enum ToolRequirements {
     static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
         let podfile = anchor.directory.appendingPathComponent(anchor.framework == .nativeIOS ? "Podfile" : "ios/Podfile")
-        if platforms.contains(.ios), anchor.hasGemfile || anchor.rubyPins.contains(where: \.namesTool) || FileManager.default.fileExists(atPath: podfile.path) {
+        if platforms.contains(.ios), anchor.hasGemfile || !anchor.rubyPins.isEmpty || FileManager.default.fileExists(atPath: podfile.path) {
             tools.append(.ruby)
         }
         if platforms.contains(.android), anchor.hasAndroidDirectory { tools.append(.java) }

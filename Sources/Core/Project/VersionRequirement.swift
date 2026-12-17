@@ -251,8 +251,8 @@ extension VersionPin {
     public static func agreed(_ values: [String]) -> String? {
         let parsed = values.compactMap { value in VersionComponents(value).map { (value, $0.values.count) } }
         // The value lands in a command a human pastes into a shell, so only plain
-        // version characters pass.
-        let plain = values.allSatisfy { $0.range(of: #"^[A-Za-z0-9_.+*\-]+$"#, options: .regularExpression) != nil }
+        // version characters pass; `*` would glob.
+        let plain = values.allSatisfy { $0.range(of: #"^[A-Za-z0-9_.+\-]+$"#, options: .regularExpression) != nil }
         guard plain, parsed.count == values.count,
               let best = parsed.max(by: { $0.1 < $1.1 })?.0,
               let version = SemanticVersion(best),

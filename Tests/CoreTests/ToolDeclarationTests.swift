@@ -70,5 +70,18 @@ struct ToolDeclarationTests {
         #expect(VersionPin.agreed(["v20.11.1", "20"]) == "v20.11.1")
         #expect(VersionPin.agreed(["20", "22"]) == nil)
         #expect(VersionPin.agreed(["3.2.2-$(touch x)"]) == nil)
+        #expect(VersionPin.agreed(["20.*"]) == nil)
+    }
+
+    @Test("doctor has no pin to judge in a shared file it could not read")
+    func unreadableSharedFileIsNoPin() throws {
+        let repo = try FixtureRepo()
+        try repo.write("package.json", #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try Data([0xFF, 0xFE]).write(to: repo.root.appendingPathComponent("mise.toml"))
+
+        let anchor = try #require(ProjectAnchor.detect(from: repo.root))
+
+        #expect(anchor.nodePins.isEmpty)
+        #expect(anchor.rubyPins.isEmpty)
     }
 }

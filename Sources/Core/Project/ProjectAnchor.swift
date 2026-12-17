@@ -317,7 +317,7 @@ public struct ProjectAnchor: Sendable, Equatable {
                 )
             )
         }
-        if rubyPins.contains(where: \.namesTool) {
+        if !rubyPins.isEmpty {
             checks.append(
                 RubyVersionCheck(pins: rubyPins, anchor: self, context: context, runner: runner)
             )
@@ -442,6 +442,7 @@ public struct ProjectAnchor: Sendable, Equatable {
 
         let podInstall = framework == .reactNative ? podInstallDeclaration(in: manifest) : nil
         // The same roots setup reads, so doctor and setup see the same pins (#471).
+        // An unreadable shared file is setup's blocker; doctor has no pin to judge.
         let roots = [URL(fileURLWithPath: directory)]
             + [workspaceRoot?.directory].compactMap { $0 }.filter { $0.path != directory }
         return ProjectAnchor(
@@ -460,14 +461,14 @@ public struct ProjectAnchor: Sendable, Equatable {
             hasIOSDirectory: framework != .nativeAndroid && (framework == .nativeIOS || isDirectory(directory.appending("/ios"), fileManager)),
             hasAndroidDirectory: framework != .nativeIOS && (framework == .nativeAndroid || isDirectory(directory.appending("/android"), fileManager)),
             hasNodeModules: framework == .reactNative && isDirectory(directory.appending("/node_modules"), fileManager),
-            nodePins: framework == .reactNative ? ToolDeclaration.read(.node, roots: roots) : [],
+            nodePins: framework == .reactNative ? ToolDeclaration.read(.node, roots: roots).filter(\.namesTool) : [],
             nodeEngines: framework == .reactNative ? nodeEngines(anchor: manifest, root: root) : [],
             packageManager: framework == .reactNative ? packageManagerRequirement(anchor: manifest, root: root) : nil,
             cocoapods: CocoaPodsRequirement.resolve(
                 anchorDirectory: directory, fileManager: fileManager
             ),
             hasGemfile: fileManager.fileExists(atPath: directory.appending("/Gemfile")),
-            rubyPins: ToolDeclaration.read(.ruby, roots: roots),
+            rubyPins: ToolDeclaration.read(.ruby, roots: roots).filter(\.namesTool),
             declaredXcodeVersion: declaration(
                 at: directory.appending("/\(xcodeVersionFile)"), fileManager: fileManager
             ),
