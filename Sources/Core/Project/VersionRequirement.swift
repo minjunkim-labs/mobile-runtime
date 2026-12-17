@@ -243,3 +243,21 @@ struct VersionComponents {
         }
     }
 }
+
+extension VersionPin {
+    /// The most specific of `values` when every value's pin accepts it, so one
+    /// command satisfies them all: `v20.11.1` and `20` agree; `20` and `22` do not.
+    /// nil when any value is not a pin or two of them disagree.
+    public static func agreed(_ values: [String]) -> String? {
+        let parsed = values.compactMap { value in VersionComponents(value).map { (value, $0.values.count) } }
+        // The value lands in a command a human pastes into a shell, so only plain
+        // version characters pass; `*` would glob.
+        let plain = values.allSatisfy { $0.range(of: #"^[A-Za-z0-9_.+\-]+$"#, options: .regularExpression) != nil }
+        guard plain, parsed.count == values.count,
+              let best = parsed.max(by: { $0.1 < $1.1 })?.0,
+              let version = SemanticVersion(best),
+              values.allSatisfy({ VersionPin($0)?.matches(version) == true })
+        else { return nil }
+        return best
+    }
+}

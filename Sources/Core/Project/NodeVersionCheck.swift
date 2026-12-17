@@ -40,7 +40,7 @@ public struct NodeVersionCheck: Check {
             // Node is as unusable as an absent one, and that is an error. Undeclared:
             // there is nothing it could be failing, so the question stays open
             // (ADR-0004).
-            guard anchor.nodePin != nil || !anchor.nodeEngines.isEmpty else {
+            guard !anchor.nodePins.isEmpty || !anchor.nodeEngines.isEmpty else {
                 return .unknown(
                     reason: "\(complaint), and this project declares no Node version — "
                         + "mobile cannot tell whether the one here would do",
@@ -89,7 +89,7 @@ public struct NodeVersionCheck: Check {
         if !unreadable.isEmpty {
             // Say that the pin went unjudged too, rather than letting the second
             // requirement disappear behind the first one's failure.
-            let pin = anchor.nodePin.map { ", so the `\($0.file)` pin was not checked either" } ?? ""
+            let pin = anchor.nodePins.isEmpty ? "" : ", so the \(Self.files(anchor.nodePins)) pin was not checked either"
             let ranges = unreadable
                 .map { "`engines.node` (\($0.range)) in \($0.origin)" }
                 .joined(separator: " and ")
@@ -101,28 +101,41 @@ public struct NodeVersionCheck: Check {
             )
         }
 
-        if let pin = anchor.nodePin {
-            let source = CheckSource(tier: 1, origin: pin.file)
-            let required = "\(pin.value) (\(pin.file))"
-            guard let expected = VersionPin(pin.value) else {
-                return .unknown(
-                    reason: "`\(pin.file)` pins `\(pin.value)`, which mobile cannot resolve to a version",
-                    observed: observed, required: required, source: source
-                )
+        // Every pin is judged, so two files that disagree surface as the broken one
+        // instead of whichever file happened to be read first (#471).
+        let pins = anchor.nodePins
+        // VersionPin, not setup's token grammar, decides what doctor can compare:
+        // `20.*` stays judged as it always was.
+        let unresolved = pins.filter { VersionPin($0.value) == nil }
+        let broken = pins.filter { VersionPin($0.value).map { !$0.matches(installed) } == true }
+        if !broken.isEmpty {
+            // One command only when every pin accepts the same version; otherwise any
+            // command breaks a pin. Unresolved pins are named, not dropped.
+            let agreed = VersionPin.agreed(pins.filter { !unresolved.contains($0) }.map(\.value))
+            let unjudged = unresolved.isEmpty ? "" : " " + Self.unjudged(unresolved)
+            let summary = agreed == nil
+                ? "The project pins different Node versions (\(Self.described(pins))). "
+                    + "Settle on one in every file, then switch to it.\(unjudged)"
+                : "Switch to the pinned Node version — the team runs on it.\(unjudged)"
+            var command: String?
+            // An unresolved pin may want something else, so no command then.
+            if let agreed, unresolved.isEmpty {
+                command = try await VersionManagerCommand.detect(for: .node, version: agreed, runner: runner)
             }
-            guard expected.matches(installed) else {
-                return .warning(
-                    observed: observed,
-                    required: required,
-                    source: source,
-                    remediation: Remediation(
-                        summary: "Switch to the pinned Node version — the team runs on it.",
-                        command: try await VersionManagerCommand.detect(
-                            for: .node, version: pin.value, runner: runner
-                        )
-                    )
-                )
-            }
+            return .warning(
+                observed: observed,
+                required: Self.described(broken),
+                source: CheckSource(tier: 1, origin: broken.map(\.origin).joined(separator: ", ")),
+                remediation: Remediation(summary: summary, command: command)
+            )
+        }
+        if !unresolved.isEmpty {
+            return .unknown(
+                reason: unresolved.map { "`\($0.origin)` pins `\($0.value)`" }.joined(separator: " and ")
+                    + ", which mobile cannot resolve to a version",
+                observed: observed, required: Self.described(unresolved),
+                source: CheckSource(tier: 1, origin: unresolved.map(\.origin).joined(separator: ", "))
+            )
         }
 
         return .pass(observed: observed, required: requirement, source: source)
@@ -133,7 +146,7 @@ public struct NodeVersionCheck: Check {
     /// Check: "is Node installed at all" is a verdict on its own.
     private var requirement: String {
         let declarations = anchor.nodeEngines.map(\.described)
-            + [anchor.nodePin.map { "\($0.value) (\($0.file))" }].compactMap { $0 }
+            + anchor.nodePins.map { "\($0.value) (\($0.origin))" }
         return declarations.isEmpty ? "no Node version declared" : declarations.joined(separator: ", ")
     }
 
@@ -146,7 +159,21 @@ public struct NodeVersionCheck: Check {
 
     private var source: CheckSource {
         anchor.nodeEngines.isEmpty
-            ? CheckSource(tier: 1, origin: anchor.nodePin?.file ?? "package.json")
+            ? CheckSource(tier: 1, origin: anchor.nodePins.isEmpty ? "package.json" : Self.files(anchor.nodePins))
             : source(of: anchor.nodeEngines)
+    }
+
+    private static func described(_ pins: [ToolDeclaration]) -> String {
+        pins.map { "\($0.value) (\($0.origin))" }.joined(separator: ", ")
+    }
+
+    /// Names pins that a warning left unjudged, so they do not vanish behind it.
+    static func unjudged(_ pins: [ToolDeclaration]) -> String {
+        pins.map { "`\($0.origin)` pins `\($0.value)`" }.joined(separator: " and ")
+            + ", which mobile cannot resolve to a version, so it was not checked."
+    }
+
+    private static func files(_ pins: [ToolDeclaration]) -> String {
+        pins.map { "`\($0.origin)`" }.joined(separator: ", ")
     }
 }

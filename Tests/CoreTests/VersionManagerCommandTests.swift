@@ -35,7 +35,7 @@ struct VersionManagerCommandTests {
             environment: ["NVM_DIR": "/Users/someone/.nvm"]
         )
 
-        #expect(command == "nvm use")
+        #expect(command == "nvm use 24.15.0")
     }
 
     @Test("the search falls through to whatever this host does have")

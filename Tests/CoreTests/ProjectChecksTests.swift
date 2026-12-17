@@ -537,6 +537,81 @@ struct NodeVersionCheckTests {
         #expect(check.outcome.reason?.contains(".nvmrc") == true)
     }
 
+    /// doctor reads the same files setup does (#471): a pin only in `.tool-versions`
+    /// or `mise.toml` is still a pin.
+    @Test("a Node pin in .tool-versions or mise.toml is judged like .nvmrc")
+    func pinFromToolVersionsAndMise() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".tool-versions", "nodejs 18.19.0\n")
+        try repo.write("mise.toml", "[tools]\nnode = \"18.19.0\"\n")
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.source.origin == ".tool-versions nodejs, mise.toml tools.node")
+    }
+
+    @Test("pins that disagree name the broken file and suggest no single command")
+    func conflictingPins() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "20\n")
+        try repo.write(".tool-versions", "node 22.1.0\n")
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.required == "22.1.0 (.tool-versions node)")
+        #expect(check.outcome.remediation?.summary.contains(".nvmrc") == true)
+        #expect(check.outcome.remediation?.command == nil)
+    }
+
+    @Test("pins written differently but accepting one version still get one command")
+    func agreeingPinsKeepTheCommand() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "v24.15.0\n")
+        try repo.write(".tool-versions", "nodejs 24\n")
+
+        let (report, _) = await runProjectChecks(
+            repo, node: .ok("v22.1.0\n"), tools: ["mise --version": .ok("2026.8.1\n")]
+        )
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.remediation?.command == "mise use node@v24.15.0")
+    }
+
+    @Test("a broken pin still names the pin it could not resolve")
+    func brokenPinNamesTheUnresolvedOne() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "lts/*\n")
+        try repo.write(".node-version", "18.19.0\n")
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.remediation?.summary.contains("lts/*") == true)
+        #expect(check.outcome.remediation?.command == nil)
+    }
+
+    @Test("a wildcard pin is still judged, not dropped as unsupported")
+    func wildcardPin() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".nvmrc", "18.*\n")
+
+        let (report, _) = await runProjectChecks(repo)
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .warning)
+    }
+
     @Test("a project that declares nothing still gets a verdict on whether Node is installed")
     func noDeclarationsStillChecksInstallation() async throws {
         let repo = try FixtureRepo()
@@ -1210,6 +1285,19 @@ struct RubyVersionCheckTests {
 
         #expect(check.status == .error)
         #expect(check.outcome.remediation != nil)
+    }
+
+    @Test("a Ruby pin only in .tool-versions makes the Check exist")
+    func pinFromToolVersions() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}}"#)
+        try repo.write(".tool-versions", "ruby 3.3.0\n")
+
+        let (report, _) = await runProjectChecks(repo, tools: ["ruby --version": Self.installed])
+        let check = try #require(report.checks.first { $0.id == "ruby.version" })
+
+        #expect(check.status == .warning)
+        #expect(check.outcome.source.origin == ".tool-versions ruby")
     }
 
     @Test("a pin mobile cannot resolve is unknown with a reason, never a silent pass")

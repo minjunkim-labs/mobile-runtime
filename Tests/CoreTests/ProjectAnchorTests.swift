@@ -111,8 +111,7 @@ struct ProjectAnchorTests {
 
         let anchor = try #require(ProjectAnchor.detect(from: repo.root))
 
-        #expect(anchor.nodePin?.value == "v20.11.1")
-        #expect(anchor.nodePin?.file == ".nvmrc")
+        #expect(anchor.nodePins == [ToolDeclaration(value: "v20.11.1", origin: ".nvmrc")])
         #expect(anchor.nodeEngines == [NodeEngines(range: ">=18")])
         // The corepack hash is not part of the version being compared.
         #expect(anchor.packageManager == PackageManagerRequirement(name: "yarn", version: "3.6.4"))
@@ -126,7 +125,7 @@ struct ProjectAnchorTests {
 
         let anchor = try #require(ProjectAnchor.detect(from: repo.root))
 
-        #expect(anchor.nodePin?.file == ".node-version")
+        #expect(anchor.nodePins.map(\.origin) == [".node-version"])
     }
 
     @Test(".xcode-version is the project's own Xcode declaration")
