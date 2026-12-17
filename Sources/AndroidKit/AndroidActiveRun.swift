@@ -316,6 +316,8 @@ public struct AndroidRuntimeTimeouts: Sendable {
     public var install: Duration
     public var launch: Duration
     public var metroBind: Duration
+    /// How long `android.launch` waits for the app's bundle request to reach Metro (#473).
+    public var bundle: Duration
     public var cleanupGrace: Duration
     public var poll: Duration
 
@@ -324,6 +326,7 @@ public struct AndroidRuntimeTimeouts: Sendable {
         install: Duration = .seconds(120),
         launch: Duration = .seconds(30),
         metroBind: Duration = MetroLaunch.defaultBindWait,
+        bundle: Duration = .seconds(120),
         cleanupGrace: Duration = .seconds(2),
         poll: Duration = .milliseconds(250)
     ) {
@@ -331,6 +334,7 @@ public struct AndroidRuntimeTimeouts: Sendable {
         self.install = install
         self.launch = launch
         self.metroBind = metroBind
+        self.bundle = bundle
         self.cleanupGrace = cleanupGrace
         self.poll = poll
     }
