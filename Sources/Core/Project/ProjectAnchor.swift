@@ -1,18 +1,6 @@
 import Foundation
 import Yams
 
-/// A Node version pinned by team convention (`.nvmrc`, `.node-version`). Breaking
-/// a pin is a warning; `engines` is the contract that errors.
-public struct NodePin: Sendable, Equatable {
-    public let value: String
-    public let file: String
-
-    public init(value: String, file: String) {
-        self.value = value
-        self.file = file
-    }
-}
-
 /// How a verdict spells where a declaration was read. The anchor's `package.json`
 /// and the workspace root's must never read alike: the source string is the only
 /// record of what a judgement believed (ADR-0003), and in a monorepo the two files
@@ -103,7 +91,10 @@ public struct ProjectAnchor: Sendable, Equatable {
     public let hasIOSDirectory: Bool
     public let hasAndroidDirectory: Bool
     public let hasNodeModules: Bool
-    public let nodePin: NodePin?
+    /// Node versions pinned by team convention (`.nvmrc`, `.node-version`,
+    /// `.tool-versions`, mise), read by the same reader setup uses. Breaking one is a
+    /// warning; `engines` is the contract that errors. Empty is silence.
+    public let nodePins: [ToolDeclaration]
     /// Every `engines.node` that binds this project, anchor first. Empty when nobody
     /// declared one — that is silence, not a range that everything satisfies.
     public let nodeEngines: [NodeEngines]
@@ -112,8 +103,9 @@ public struct ProjectAnchor: Sendable, Equatable {
     public let cocoapods: CocoaPodsRequirement?
     /// `bundle install` has a declaration to read only when this file exists.
     public let hasGemfile: Bool
-    /// From `.ruby-version`. nil means no Ruby Check — absence, not `unknown`.
-    public let rubyPin: String?
+    /// From `.ruby-version`, `.tool-versions` or mise, as written (RVM's `ruby-`
+    /// prefix included). Empty means no Ruby Check — absence, not `unknown`.
+    public let rubyPins: [ToolDeclaration]
     /// From `.xcode-version`, the file xcodes and fastlane already read. Tier 1
     /// evidence for a requirement the matrix only knows a framework floor for;
     /// nil is silence, not a missing answer.
@@ -325,9 +317,9 @@ public struct ProjectAnchor: Sendable, Equatable {
                 )
             )
         }
-        if let rubyPin {
+        if !rubyPins.isEmpty {
             checks.append(
-                RubyVersionCheck(pin: rubyPin, anchor: self, context: context, runner: runner)
+                RubyVersionCheck(pins: rubyPins, anchor: self, context: context, runner: runner)
             )
         }
         return checks
@@ -435,8 +427,6 @@ public struct ProjectAnchor: Sendable, Equatable {
         }
     }
 
-    private static let pinFiles = [".nvmrc", ".node-version"]
-
     private static func read(at directory: String, framework: ProjectFramework = .reactNative,
                              container: String? = nil, fileManager: FileManager) -> ProjectAnchor? {
         let manifest = manifest(in: directory, fileManager: fileManager) ?? [:]
@@ -451,6 +441,9 @@ public struct ProjectAnchor: Sendable, Equatable {
         }
 
         let podInstall = framework == .reactNative ? podInstallDeclaration(in: manifest) : nil
+        // The same roots setup reads, so doctor and setup see the same pins (#471).
+        let roots = [URL(fileURLWithPath: directory)]
+            + [workspaceRoot?.directory].compactMap { $0 }.filter { $0.path != directory }
         return ProjectAnchor(
             directory: URL(fileURLWithPath: directory),
             framework: framework, iosContainer: container,
@@ -467,14 +460,14 @@ public struct ProjectAnchor: Sendable, Equatable {
             hasIOSDirectory: framework != .nativeAndroid && (framework == .nativeIOS || isDirectory(directory.appending("/ios"), fileManager)),
             hasAndroidDirectory: framework != .nativeIOS && (framework == .nativeAndroid || isDirectory(directory.appending("/android"), fileManager)),
             hasNodeModules: framework == .reactNative && isDirectory(directory.appending("/node_modules"), fileManager),
-            nodePin: framework == .reactNative ? pin(in: directory, fileManager: fileManager) : nil,
+            nodePins: framework == .reactNative ? ToolDeclaration.read(.node, roots: roots) : [],
             nodeEngines: framework == .reactNative ? nodeEngines(anchor: manifest, root: root) : [],
             packageManager: framework == .reactNative ? packageManagerRequirement(anchor: manifest, root: root) : nil,
             cocoapods: CocoaPodsRequirement.resolve(
                 anchorDirectory: directory, fileManager: fileManager
             ),
             hasGemfile: fileManager.fileExists(atPath: directory.appending("/Gemfile")),
-            rubyPin: rubyPin(in: directory, fileManager: fileManager),
+            rubyPins: ToolDeclaration.read(.ruby, roots: roots),
             declaredXcodeVersion: declaration(
                 at: directory.appending("/\(xcodeVersionFile)"), fileManager: fileManager
             ),
@@ -580,21 +573,13 @@ public struct ProjectAnchor: Sendable, Equatable {
     /// Named here because the origin string in a verdict has to quote it back.
     public static let xcodeVersionFile = ".xcode-version"
 
-    /// A one-line declaration file — `.nvmrc`, `.ruby-version`, `.xcode-version`.
+    /// A one-line declaration file — `.xcode-version`.
     /// A blank file declares nothing, the same as no file at all.
     private static func declaration(at path: String, fileManager: FileManager) -> String? {
         guard let data = fileManager.contents(atPath: path) else { return nil }
         let value = String(decoding: data, as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
-    }
-
-    /// RVM writes `ruby-3.2.2` where rbenv writes `3.2.2` — the prefix is the version
-    /// manager's, not part of the version.
-    private static func rubyPin(in directory: String, fileManager: FileManager) -> String? {
-        guard let value = declaration(at: directory.appending("/.ruby-version"), fileManager: fileManager)
-        else { return nil }
-        return value.hasPrefix("ruby-") ? String(value.dropFirst(5)) : value
     }
 
     private static func installedReactNative(in directory: String, fileManager: FileManager) -> String? {
@@ -605,15 +590,6 @@ public struct ProjectAnchor: Sendable, Equatable {
             let manifest = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         else { return nil }
         return manifest["version"] as? String
-    }
-
-    private static func pin(in directory: String, fileManager: FileManager) -> NodePin? {
-        for file in pinFiles {
-            guard let value = declaration(at: directory.appending("/\(file)"), fileManager: fileManager)
-            else { continue }
-            return NodePin(value: value, file: file)
-        }
-        return nil
     }
 
     /// `yarn@3.6.4+sha224.…` → yarn 3.6.4.

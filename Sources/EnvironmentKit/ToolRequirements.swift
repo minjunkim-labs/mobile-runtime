@@ -14,7 +14,7 @@ enum ToolRequirements {
     static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
         let podfile = anchor.directory.appendingPathComponent(anchor.framework == .nativeIOS ? "Podfile" : "ios/Podfile")
-        if platforms.contains(.ios), anchor.hasGemfile || anchor.rubyPin != nil || FileManager.default.fileExists(atPath: podfile.path) {
+        if platforms.contains(.ios), anchor.hasGemfile || !anchor.rubyPins.isEmpty || FileManager.default.fileExists(atPath: podfile.path) {
             tools.append(.ruby)
         }
         if platforms.contains(.android), anchor.hasAndroidDirectory { tools.append(.java) }
@@ -66,55 +66,15 @@ enum ToolRequirements {
         return result
     }
 
+    /// The shared reader doctor uses too; unsupported syntax keeps its sentinel value
+    /// so it can never pass as an exact version.
     private static func declarations(_ tool: PreparedTool, anchor: ProjectAnchor) -> [Declaration] {
         var roots = [anchor.directory]
         if let root = anchor.workspaceRoot?.directory, root != anchor.directory { roots.append(root) }
-        var found: [Declaration] = []
-        let aliases = tool == .node ? ["node", "nodejs"] : [tool.rawValue]
-        let filenames: [String] = switch tool { case .node: [".nvmrc", ".node-version"]; case .ruby: [".ruby-version"]; case .java: [".java-version"] }
-        for (index, root) in roots.enumerated() {
-            let prefix = index == 0 ? "" : "workspace/"
-            func append(_ raw: String, _ name: String) {
-                let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                let scalar = value.range(of: #"^[A-Za-z0-9_.+\-]+$"#, options: .regularExpression) != nil
-                found.append(Declaration(value: scalar ? value : "unsupported-declaration", origin: prefix + name))
-            }
-            for name in filenames {
-                let file = root.appendingPathComponent(name)
-                if exists(file) { append(read(file) ?? "unsupported-declaration", name) }
-            }
-            if let text = read(root.appendingPathComponent(".tool-versions")) {
-                for line in text.components(separatedBy: .newlines) {
-                    let fields = line.components(separatedBy: "#")[0].split(whereSeparator: \.isWhitespace)
-                    if let name = fields.first, aliases.contains(String(name)) { append(fields.dropFirst().joined(separator: " "), ".tool-versions \(name)") }
-                }
-            } else if exists(root.appendingPathComponent(".tool-versions")) { append("unsupported-declaration", ".tool-versions") }
-            for name in ["mise.toml", ".mise.toml", ".config/mise/config.toml"] {
-                let file = root.appendingPathComponent(name)
-                guard let text = read(file) else {
-                    if exists(file) { append("unsupported-declaration", name) }
-                    continue
-                }
-                var section = ""
-                for raw in text.components(separatedBy: .newlines) {
-                    let line = raw.components(separatedBy: "#")[0].trimmingCharacters(in: .whitespaces)
-                    if line.hasPrefix("[") {
-                        section = line
-                        if aliases.contains(where: { line == "[tools.\($0)]" }) { append("unsupported-declaration", name + " tools.\(tool.rawValue)") }
-                        continue
-                    }
-                    let fields = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-                    guard fields.count == 2 else { continue }
-                    let key = fields[0].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                    guard section == "[tools]" && aliases.contains(key) || section.isEmpty && aliases.contains(where: { key == "tools.\($0)" }) else { continue }
-                    let value = fields[1]
-                    if value.count >= 2, let quote = value.first, ["\"", "'"].contains(String(quote)), value.last == quote {
-                        append(String(value.dropFirst().dropLast()), name + " tools.\(key)")
-                    } else { append("unsupported-declaration", name + " tools.\(key)") }
-                }
-            }
+        let declared: ToolDeclaration.Tool = switch tool { case .node: .node; case .ruby: .ruby; case .java: .java }
+        return ToolDeclaration.read(declared, roots: roots).map {
+            Declaration(value: $0.isSupported ? $0.value : "unsupported-declaration", origin: $0.origin)
         }
-        return found
     }
 
     private static func compatibility(_ tool: PreparedTool, version: String, anchor: ProjectAnchor, existing: Bool = false) -> String? {

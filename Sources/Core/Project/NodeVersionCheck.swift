@@ -40,7 +40,7 @@ public struct NodeVersionCheck: Check {
             // Node is as unusable as an absent one, and that is an error. Undeclared:
             // there is nothing it could be failing, so the question stays open
             // (ADR-0004).
-            guard anchor.nodePin != nil || !anchor.nodeEngines.isEmpty else {
+            guard !anchor.nodePins.isEmpty || !anchor.nodeEngines.isEmpty else {
                 return .unknown(
                     reason: "\(complaint), and this project declares no Node version — "
                         + "mobile cannot tell whether the one here would do",
@@ -89,7 +89,7 @@ public struct NodeVersionCheck: Check {
         if !unreadable.isEmpty {
             // Say that the pin went unjudged too, rather than letting the second
             // requirement disappear behind the first one's failure.
-            let pin = anchor.nodePin.map { ", so the `\($0.file)` pin was not checked either" } ?? ""
+            let pin = anchor.nodePins.isEmpty ? "" : ", so the \(Self.files(anchor.nodePins)) pin was not checked either"
             let ranges = unreadable
                 .map { "`engines.node` (\($0.range)) in \($0.origin)" }
                 .joined(separator: " and ")
@@ -101,28 +101,37 @@ public struct NodeVersionCheck: Check {
             )
         }
 
-        if let pin = anchor.nodePin {
-            let source = CheckSource(tier: 1, origin: pin.file)
-            let required = "\(pin.value) (\(pin.file))"
-            guard let expected = VersionPin(pin.value) else {
-                return .unknown(
-                    reason: "`\(pin.file)` pins `\(pin.value)`, which mobile cannot resolve to a version",
-                    observed: observed, required: required, source: source
-                )
-            }
-            guard expected.matches(installed) else {
-                return .warning(
-                    observed: observed,
-                    required: required,
-                    source: source,
-                    remediation: Remediation(
+        // Every pin is judged, so two files that disagree surface as the broken one
+        // instead of whichever file happened to be read first (#471).
+        let pins = anchor.nodePins
+        let unresolved = pins.filter { !$0.isSupported || VersionPin($0.value) == nil }
+        let broken = pins.filter { $0.isSupported && VersionPin($0.value).map { !$0.matches(installed) } == true }
+        if !broken.isEmpty {
+            let values = Set(pins.map(\.value))
+            return .warning(
+                observed: observed,
+                required: Self.described(broken),
+                source: CheckSource(tier: 1, origin: broken.map(\.origin).joined(separator: ", ")),
+                remediation: values.count == 1
+                    ? Remediation(
                         summary: "Switch to the pinned Node version — the team runs on it.",
                         command: try await VersionManagerCommand.detect(
-                            for: .node, version: pin.value, runner: runner
+                            for: .node, version: broken[0].value, runner: runner
                         )
                     )
-                )
-            }
+                    : Remediation(
+                        summary: "The project pins different Node versions (\(Self.described(pins))). "
+                            + "Settle on one in every file, then switch to it."
+                    )
+            )
+        }
+        if !unresolved.isEmpty {
+            return .unknown(
+                reason: unresolved.map { "`\($0.origin)` pins `\($0.value)`" }.joined(separator: " and ")
+                    + ", which mobile cannot resolve to a version",
+                observed: observed, required: Self.described(unresolved),
+                source: CheckSource(tier: 1, origin: unresolved.map(\.origin).joined(separator: ", "))
+            )
         }
 
         return .pass(observed: observed, required: requirement, source: source)
@@ -133,7 +142,7 @@ public struct NodeVersionCheck: Check {
     /// Check: "is Node installed at all" is a verdict on its own.
     private var requirement: String {
         let declarations = anchor.nodeEngines.map(\.described)
-            + [anchor.nodePin.map { "\($0.value) (\($0.file))" }].compactMap { $0 }
+            + anchor.nodePins.map { "\($0.value) (\($0.origin))" }
         return declarations.isEmpty ? "no Node version declared" : declarations.joined(separator: ", ")
     }
 
@@ -146,7 +155,15 @@ public struct NodeVersionCheck: Check {
 
     private var source: CheckSource {
         anchor.nodeEngines.isEmpty
-            ? CheckSource(tier: 1, origin: anchor.nodePin?.file ?? "package.json")
+            ? CheckSource(tier: 1, origin: anchor.nodePins.isEmpty ? "package.json" : Self.files(anchor.nodePins))
             : source(of: anchor.nodeEngines)
+    }
+
+    private static func described(_ pins: [ToolDeclaration]) -> String {
+        pins.map { "\($0.value) (\($0.origin))" }.joined(separator: ", ")
+    }
+
+    private static func files(_ pins: [ToolDeclaration]) -> String {
+        pins.map { "`\($0.origin)`" }.joined(separator: ", ")
     }
 }

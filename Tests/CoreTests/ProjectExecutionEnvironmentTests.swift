@@ -269,7 +269,7 @@ struct ProjectExecutionEnvironmentTests {
         )
         try repo.write("node_modules/react-native/package.json", #"{"version":"0.83.10"}"#)
         try repo.directory("ios")
-        try repo.write("mise.toml", "[tools]\nnode = \"20\"\n")
+        try repo.write("mise.toml", "[tools]\nnode = \"22\"\n")
 
         let tracked = "git -C \(repo.root.path) ls-files --error-unmatch -- mise.toml"
         let host = FakeProcessRunner(
