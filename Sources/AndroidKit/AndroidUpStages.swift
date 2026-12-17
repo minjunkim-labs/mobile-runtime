@@ -548,6 +548,115 @@ actor AndroidRuntime {
         }
     }
 
+    /// A started pid is not a loaded app (#473): the app can sit behind a system dialog
+    /// or a red "Unable to load script" screen without ever asking Metro for its bundle.
+    /// Returns the detail suffix; throws when no request reached Metro or the app exited.
+    func bundleRequest(
+        metro: MetroProcess, logStart: UInt64?, product: AndroidBuiltProduct, device: AndroidDevice, pid: Int32
+    ) async throws -> String {
+        // A reused Metro's output is not ours to read; say so instead of claiming a load.
+        guard let path = metro.logPath, let logStart else {
+            return " — bundle request not observed: no readable Metro log for port \(metro.port)"
+        }
+        let sdk = try doctorContext.requiredSDKRoot()
+        let deadline = ContinuousClock.now + timeouts.bundle
+        var requested = false
+        var app = "could not be observed"
+        while true {
+            guard let log = Self.metroLog(path, from: logStart) else {
+                return " — bundle request not observed: the Metro log at \(path) could not be read"
+            }
+            switch Self.bundle(in: log) {
+            case .finished: return ""
+            case .failed:
+                throw DomainError(
+                    summary: "Metro failed to bundle \(product.applicationId) (pid \(pid)) on \(metro.port)",
+                    observed: "The Metro log at \(path) shows a failed bundle after launch.",
+                    remediation: Remediation(summary: "Fix the bundling error in the Metro log at \(path) and run mobile up again.")
+                )
+            case .requested: requested = true
+            case .none: break
+            }
+            let answer = try await hostRunner.run(adb(["-s", device.serial, "shell", "pidof", product.applicationId], sdk: sdk))
+            let pids = answer.standardOutput.split(whereSeparator: \.isWhitespace)
+            let silentExit = answer.terminationStatus == .exited(1) && answer.combinedOutput.allSatisfy(\.isWhitespace)
+            if pids.contains(Substring("\(pid)")) {
+                app = "still running"
+            } else if silentExit || answer.terminationStatus.isSuccess && !pids.isEmpty {
+                // Only pidof's silent exit 1, or another pid, shows the launched process is gone.
+                throw DomainError(
+                    summary: "\(product.applicationId) (pid \(pid)) exited before it loaded its bundle from Metro on \(metro.port)",
+                    observed: "pidof \(product.applicationId) on \(device.serial) no longer lists pid \(pid). "
+                        + (requested ? "Metro had started a bundle for it" : "No bundle request appeared in the Metro log")
+                        + " at \(path).",
+                    remediation: bundleRemediation
+                )
+            } else {
+                app = "could not be observed (\(answer.combinedOutput.lastLines(2)))"
+            }
+            if requested && ContinuousClock.now >= deadline { return " — Metro still bundling; log at \(path)" }
+            guard ContinuousClock.now < deadline else { break }
+            try await pause()
+        }
+        throw DomainError(
+            summary: "\(product.applicationId) started (pid \(pid)) but no bundle request reached Metro on \(metro.port) within \(timeouts.bundle)",
+            observed: "No bundle request appeared in the Metro log at \(path) after launch. "
+                + "adb reverse tcp:\(metro.port) and the Metro identity were confirmed at launch. "
+                + "App process pid \(pid): \(app).",
+            remediation: bundleRemediation
+        )
+    }
+
+    private var bundleRemediation: Remediation {
+        Remediation(summary: "Run mobile up again and watch the Emulator screen: a system dialog over the app "
+            + "or a red \"Unable to load script\" screen means the app could not load its bundle. "
+            + "Reload from the app's developer menu, and read adb logcat and the Metro log for the cause.")
+    }
+
+    enum BundleProgress { case none, requested, failed, finished }
+
+    /// Metro's own reporter labels `BUNDLE` frames green when done and red when failed
+    /// (FORCE_COLOR keeps them, as iOS reads them); `expo start` prints
+    /// `Android <entry> ▓░ 36.6% (4790/7922)` while bundling, then `Android Bundled …`
+    /// or `Android Bundling failed …`. A later finished bundle outranks a failed one.
+    /// shortcut: a plain `BUNDLE` frame names no platform, so another platform's request
+    /// in the same window counts; scope it if a shared Metro shows that in practice.
+    static func bundle(in log: String) -> BundleProgress {
+        var found = BundleProgress.none
+        for rawLine in log.split(whereSeparator: \.isNewline) {
+            let line = rawLine.replacingOccurrences(of: #"\x1B\[[0-9;]*m"#, with: "", options: .regularExpression)
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let metroFrame = line.uppercased().hasPrefix("BUNDLE ")
+            func label(_ color: String) -> Bool {
+                rawLine.range(of: #"^\s*(?:\x1B\[(?:1|7)m)*\x1B\["# + color + #"m(?:\x1B\[(?:1|7)m)*\s*BUNDLE\b"#,
+                              options: .regularExpression) != nil
+            }
+            let connectedApp = line.contains("Running \"") && line.contains(" with {")
+            if connectedApp || line.hasPrefix("Android Bundled ")
+                || metroFrame && (label("32") || line.contains("100.0%") || line.contains("100%")) { return .finished }
+            if line.hasPrefix("Android Bundling failed") || metroFrame && label("31") {
+                found = .failed
+            } else if found == .none, metroFrame
+                || line.range(of: #"^Android \S+ .*\d% \(\s*\d+/\d+\)$"#, options: .regularExpression) != nil {
+                found = .requested
+            }
+        }
+        return found
+    }
+
+    static func metroLogSize(_ path: String) -> UInt64? {
+        (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.uint64Value
+    }
+
+    private static func metroLog(_ path: String, from offset: UInt64) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        do {
+            try handle.seek(toOffset: offset)
+            return String(decoding: try handle.readToEnd() ?? Data(), as: UTF8.self)
+        } catch { return nil }
+    }
+
     func flutterConnection() async throws -> AndroidFlutterConnection {
         guard let port, let flutterLaunchMarker else {
             throw AndroidStateError("Flutter service setup requires a selected host port and pre-launch marker")
@@ -979,10 +1088,15 @@ private func androidRuntimeStages(anchor: ProjectAnchor, runtime: AndroidRuntime
             guard var product = context.androidProduct, let device = product.device else {
                 throw AndroidStateError("android.launch requires a selected Emulator")
             }
+            // Only Metro output written after this launch can be this app's bundle request.
+            let logStart = context.metro?.logPath.flatMap(AndroidRuntime.metroLogSize)
             let pid = try await runtime.launch(product, on: device)
             product.appPid = pid
             context.androidProduct = product
-            return .pass("\(product.applicationId) — pid \(pid)")
+            let detail = "\(product.applicationId) — pid \(pid)"
+            guard let metro = context.metro else { return .pass(detail) }
+            return .pass(detail + (try await runtime.bundleRequest(
+                metro: metro, logStart: logStart, product: product, device: device, pid: pid)))
         },
     ] + (anchor.framework == .flutter ? [
         AndroidRuntimeStage(id: "android.flutter.service") { context in

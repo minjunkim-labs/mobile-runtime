@@ -39,11 +39,13 @@ private struct ScriptedProcessRunner: ProcessRunner {
     let state: ScriptedProcessState
     var spawnedPID: Int32 = 7001
     var timingOut: Set<String> = []
+    var onRun: (@Sendable (ProcessCommand) -> Void)? = nil
 
     func run(
         _ command: ProcessCommand,
         onLine: (@Sendable (String) -> Void)?
     ) async throws -> ProcessResult {
+        onRun?(command)
         if timingOut.contains(command.description) {
             state.record(command)
             throw ProcessError.timedOut(command: command.description, timeout: command.timeout ?? .zero)
@@ -387,6 +389,103 @@ struct AndroidRuntimeTests {
         #expect(record.app?.launched == true)
         #expect(record.app?.pid == 8123)
         #expect(state.all.contains { ["avdmanager", "sdkmanager"].contains($0.executable) } == false)
+    }
+
+    private final class LogPath: @unchecked Sendable { var path: String? }
+
+    enum BundleCase: String, CaseIterable { case expoBundled, metroBundled, stillBundling, expoBundling, metroFailed, expoFailed, noRequest, appExited, reusedMetro }
+
+    /// #473: a launched pid alone passed while the app never asked Metro for its bundle.
+    @Test("android.launch passes only when Metro sees the app's bundle request", arguments: BundleCase.allCases)
+    func launchWaitsForBundleRequest(_ bundleCase: BundleCase) async throws {
+        let scenario = try runtimeScenario()
+        let start = command("adb", ["-s", serial, "shell", "am", "start", "-W", "-n",
+                                    "dev.mobile.fixture/dev.mobile.fixture.MainActivity"])
+        let pidof = command("adb", ["-s", serial, "shell", "pidof", scenario.product.applicationId])
+        var responses: [String: [FakeProcessRunner.Response]] = [
+            command("emulator", ["-list-avds"]): [.ok("Pixel\n")],
+            command("adb", ["devices"]): [.ok("List of devices attached\n\(serial) device\n")],
+            command("adb", ["-s", serial, "emu", "avd", "name"]): [.ok("Pixel\n")],
+            command("adb", ["-s", serial, "install", "-r", scenario.product.apkPath]): [.ok("Success\n")],
+            command("adb", ["-s", serial, "shell", "pm", "path", scenario.product.applicationId]): [.ok("package:/data/app/base.apk\n")],
+            command("adb", ["-s", serial, "shell", "cmd", "package", "resolve-activity", "--brief",
+                            "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+                            scenario.product.applicationId]): [.ok("dev.mobile.fixture/.MainActivity\n")],
+            "curl -s -i -m 2 http://localhost:8081/status": bundleCase == .reusedMetro
+                ? [.ok(MetroStatus.running(projectRoot: scenario.repo.root))]
+                : [.failed(7, ""), .ok(MetroStatus.running(projectRoot: scenario.repo.root))],
+            "kill -0 7001": [.ok("")],
+            command("adb", ["-s", serial, "reverse", "--list"]): [.ok(""), .ok("\(serial) \(reverseSource) \(reverseSource)\n")],
+            command("adb", ["-s", serial, "reverse", reverseSource, reverseSource]): [.ok("")],
+            command("adb", ["-s", serial, "shell", "am", "force-stop", scenario.product.applicationId]): [.ok("")],
+            start: [.ok("Status: ok\n")],
+            pidof: bundleCase == .appExited ? [.ok("8123\n"), .failed(1, "")] : [.ok("8123\n")],
+            command("adb", ["-s", serial, "shell", "dumpsys", "activity", "activities"]): [.ok("mResumedActivity dev.mobile.fixture/dev.mobile.fixture.MainActivity\n")],
+        ].merging(readyResponses(serial)) { $1 }
+        for (command, response) in MetroStatus.startupResponses(
+            projectRoot: scenario.repo.root, startPID: 7001, listenerPID: 7003
+        ) { responses[command] = [response] }
+        let metroLog = LogPath()
+        // A finished bundle from before this launch must not count for it.
+        let earlier = " BUNDLE ./index.js 100.0% (4050/4050)\n"
+        let written: String = switch bundleCase {
+        case .expoBundled: "\u{1b}[32mAndroid Bundled 2807ms index.js (715 modules)\u{1b}[39m\n"
+        case .metroBundled: "\u{1b}[32m\u{1b}[7m\u{1b}[1m BUNDLE \u{1b}[22m\u{1b}[27m\u{1b}[39m ./index.js\n"
+        case .stillBundling: " BUNDLE ./index.js 84.7% (3728/4050)\n"
+        case .expoBundling: "\u{1b}[1mAndroid \u{1b}[22m./index.js \u{1b}[1m 36.6% \u{1b}[22m\u{1b}[2m( 790/7922)\u{1b}[22m\n"
+        case .metroFailed: "\u{1b}[31m\u{1b}[7m\u{1b}[1m BUNDLE \u{1b}[22m\u{1b}[27m\u{1b}[39m ./index.js\n"
+        case .expoFailed: "\u{1b}[31m\u{1b}[1mAndroid \u{1b}[22mBundling failed \u{1b}[39m2807ms index.js (715 modules)\n"
+        case .noRequest, .appExited, .reusedMetro: ""
+        }
+        let state = ScriptedProcessState(responses)
+        var runner = ScriptedProcessRunner(state: state)
+        runner.onRun = { command in
+            guard command.description == start, let path = metroLog.path else { return }
+            try? (earlier + written).write(toFile: path, atomically: false, encoding: .utf8)
+        }
+        let stages = androidUpStages(anchor: scenario.anchor, doctor: DoctorEngine(checks: []),
+            config: scenario.config, hostRunner: runner, projectRunner: runner,
+            environment: scenario.environment, logs: scenario.logs,
+            timeouts: AndroidRuntimeTimeouts(bundle: .zero, poll: .zero), note: { _ in })
+        var context = UpContext()
+        context.androidProduct = scenario.product
+        for stage in stages.drop(while: { $0.id != "android.device" }) where stage.id != "android.launch" {
+            _ = try await stage.run(&context)
+        }
+        if let path = context.metro?.logPath {
+            metroLog.path = path
+            try earlier.write(toFile: path, atomically: false, encoding: .utf8)
+        }
+        #expect(context.metro?.state == (bundleCase == .reusedMetro ? .reused : .spawned))
+        let launch = try #require(stages.first { $0.id == "android.launch" })
+
+        switch bundleCase {
+        case .expoBundled, .metroBundled:
+            let outcome = try await launch.run(&context)
+            #expect(outcome == .pass("dev.mobile.fixture — pid 8123"))
+        case .stillBundling, .expoBundling:
+            let outcome = try await launch.run(&context)
+            #expect(outcome == .pass("dev.mobile.fixture — pid 8123 — Metro still bundling; log at \(metroLog.path ?? "")"))
+        case .reusedMetro:
+            let outcome = try await launch.run(&context)
+            #expect(outcome == .pass("dev.mobile.fixture — pid 8123 — bundle request not observed: no readable Metro log for port 8081"))
+        case .metroFailed, .expoFailed:
+            let error = await #expect(throws: DomainError.self) { try await launch.run(&context) }
+            #expect(error?.summary.contains("Metro failed to bundle dev.mobile.fixture") == true)
+            #expect(error?.observed?.contains("shows a failed bundle") == true)
+        case .noRequest, .appExited:
+            let error = await #expect(throws: DomainError.self) { try await launch.run(&context) }
+            let observed = error?.observed ?? ""
+            #expect(observed.contains("No bundle request appeared in the Metro log at \(metroLog.path ?? "")"))
+            if bundleCase == .noRequest {
+                #expect(error?.summary.contains("no bundle request reached Metro on 8081") == true)
+                #expect(observed.contains("App process pid 8123: still running."))
+            } else {
+                #expect(error?.summary.contains("exited before it loaded its bundle") == true)
+                #expect(observed.contains("no longer lists pid 8123"))
+            }
+            #expect(context.androidProduct?.appPid == 8123)
+        }
     }
 
     @Test("changing a recorded Android endpoint preserves its active run before any subprocess")
