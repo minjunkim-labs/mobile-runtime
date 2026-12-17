@@ -118,7 +118,10 @@ public struct NodeVersionCheck: Check {
                     + "Settle on one in every file, then switch to it.\(unjudged)"
                 : "Switch to the pinned Node version — the team runs on it.\(unjudged)"
             var command: String?
-            if let agreed { command = try await VersionManagerCommand.detect(for: .node, version: agreed, runner: runner) }
+            // An unresolved pin may want something else, so no command then.
+            if let agreed, unresolved.isEmpty {
+                command = try await VersionManagerCommand.detect(for: .node, version: agreed, runner: runner)
+            }
             return .warning(
                 observed: observed,
                 required: Self.described(broken),

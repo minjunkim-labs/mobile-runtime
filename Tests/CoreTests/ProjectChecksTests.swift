@@ -597,6 +597,7 @@ struct NodeVersionCheckTests {
 
         #expect(check.status == .warning)
         #expect(check.outcome.remediation?.summary.contains("lts/*") == true)
+        #expect(check.outcome.remediation?.command == nil)
     }
 
     @Test("a wildcard pin is still judged, not dropped as unsupported")

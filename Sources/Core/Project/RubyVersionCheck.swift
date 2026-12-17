@@ -46,10 +46,12 @@ public struct RubyVersionCheck: Check {
         CheckSource(tier: 1, origin: pins.map(\.origin).joined(separator: ", "))
     }
 
-    /// One command only when every pin accepts the same version; otherwise any
-    /// command breaks a pin.
+    /// One command only when every pin resolves and accepts the same version;
+    /// otherwise any command may break a pin.
     private func command() async throws -> String? {
-        guard let version = VersionPin.agreed(Self.resolved(pins).map(Self.version)) else { return nil }
+        // An unresolved pin may want something else, so no command then.
+        guard Self.resolved(pins).count == pins.count,
+              let version = VersionPin.agreed(pins.map(Self.version)) else { return nil }
         return try await VersionManagerCommand.detect(for: .ruby, version: version, runner: runner)
     }
 
