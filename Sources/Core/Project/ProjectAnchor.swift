@@ -317,7 +317,7 @@ public struct ProjectAnchor: Sendable, Equatable {
                 )
             )
         }
-        if !rubyPins.isEmpty {
+        if rubyPins.contains(where: \.namesTool) {
             checks.append(
                 RubyVersionCheck(pins: rubyPins, anchor: self, context: context, runner: runner)
             )

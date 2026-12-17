@@ -49,4 +49,26 @@ struct ToolDeclarationTests {
             ToolDeclaration(value: "[tools.java]", origin: "mise.toml tools.java", isSupported: false),
         ])
     }
+
+    @Test("an unreadable shared file blocks but does not name the tool; workspace origins keep their prefix")
+    func unreadableAndWorkspace() throws {
+        let app = try FixtureRepo()
+        let workspace = try FixtureRepo()
+        try Data([0xFF, 0xFE]).write(to: app.root.appendingPathComponent(".tool-versions"))
+        try workspace.write("mise.toml", "[tools]\nruby = [\"3.2\"]\n")
+
+        let found = ToolDeclaration.read(.ruby, roots: [app.root, workspace.root])
+
+        #expect(found == [
+            ToolDeclaration(value: "", origin: ".tool-versions", isSupported: false, namesTool: false),
+            ToolDeclaration(value: "[\"3.2\"]", origin: "workspace/mise.toml tools.ruby", isSupported: false),
+        ])
+    }
+
+    @Test("one command only for pins that accept one version and are plain text")
+    func agreedPin() {
+        #expect(VersionPin.agreed(["v20.11.1", "20"]) == "v20.11.1")
+        #expect(VersionPin.agreed(["20", "22"]) == nil)
+        #expect(VersionPin.agreed(["3.2.2-$(touch x)"]) == nil)
+    }
 }

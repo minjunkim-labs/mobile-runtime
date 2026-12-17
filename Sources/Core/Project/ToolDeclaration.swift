@@ -14,11 +14,15 @@ public struct ToolDeclaration: Sendable, Equatable {
     public let origin: String
     /// false when mobile cannot read the value as one plain version token.
     public let isSupported: Bool
+    /// false for an unreadable multi-tool file: it may not name this tool at all, so
+    /// it blocks a version choice but never makes the tool required by itself.
+    public let namesTool: Bool
 
-    public init(value: String, origin: String, isSupported: Bool = true) {
+    public init(value: String, origin: String, isSupported: Bool = true, namesTool: Bool = true) {
         self.value = value
         self.origin = origin
         self.isSupported = isSupported
+        self.namesTool = namesTool
     }
 
     /// Every declaration in `roots`, in file order: the one-line files, then
@@ -54,11 +58,15 @@ public struct ToolDeclaration: Sendable, Equatable {
                         append(fields.dropFirst().joined(separator: " "), ".tool-versions \(name)")
                     }
                 }
-            } else if exists(toolVersions) { append("", ".tool-versions") }
+            } else if exists(toolVersions) {
+                found.append(ToolDeclaration(value: "", origin: prefix + ".tool-versions", isSupported: false, namesTool: false))
+            }
             for name in ["mise.toml", ".mise.toml", ".config/mise/config.toml"] {
                 let file = root.appendingPathComponent(name)
                 guard let text = read(file) else {
-                    if exists(file) { append("", name) }
+                    if exists(file) {
+                        found.append(ToolDeclaration(value: "", origin: prefix + name, isSupported: false, namesTool: false))
+                    }
                     continue
                 }
                 var section = ""
@@ -78,7 +86,7 @@ public struct ToolDeclaration: Sendable, Equatable {
                     if value.count >= 2, let quote = value.first, ["\"", "'"].contains(String(quote)), value.last == quote {
                         append(String(value.dropFirst().dropLast()), name + " tools.\(key)")
                     } else {
-                        found.append(ToolDeclaration(value: value, origin: name + " tools.\(key)", isSupported: false))
+                        found.append(ToolDeclaration(value: value, origin: prefix + name + " tools.\(key)", isSupported: false))
                     }
                 }
             }
