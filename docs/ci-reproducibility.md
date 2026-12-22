@@ -2,7 +2,8 @@
 
 CI는 저장소 위생, macOS build·test, macOS release package, Linux Core compile을 병렬로
 실행한다. 필수 check는 결과를 모으는 `CI` 하나다. 넷 중 실패·취소·skip이 있으면
-`CI`도 실패한다. LICENSE와 README의 SPDX 선언은 #132의 공개 문서를 기준으로 한다.
+`CI`도 실패한다. 예외는 머지 큐(`merge_group`)의 release package 하나다. 큐는 이 job을
+건너뛰고, PR 실행과 `main` push 실행이 검사한다. LICENSE와 README의 SPDX 선언은 #132의 공개 문서를 기준으로 한다.
 
 ## 캐시와 무효화
 
@@ -23,7 +24,8 @@ Xcode·Swift·SDK 버전이며, Linux는 고정 Swift 이미지 digest와 컨테
 
 모든 build·test는 `--force-resolved-versions`로 lockfile만 사용한다. 캐시 없이
 실행할 때는 `workflow_dispatch`의 `use-cache=false`를 지정한다. 이 경우 캐시 복원과
-저장을 모두 건너뛴다. 툴체인 버전과 캐시 hit 여부는 각 job의 step summary에 남는다.
+저장을 모두 건너뛴다. 머지 큐 실행은 빌드 산출물을 복원만 하고 저장하지 않는다.
+큐 브랜치의 캐시는 다른 실행이 복원할 수 없기 때문이다. 툴체인 버전과 캐시 hit 여부는 각 job의 step summary에 남는다.
 
 ## 공개 전환 후 같은 SHA로 검증한다
 
