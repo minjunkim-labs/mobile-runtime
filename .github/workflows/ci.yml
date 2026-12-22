@@ -38,9 +38,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Also here, not only in `test`: this job still runs in the queue, which has no macOS job.
+      # These three also run in `test`; this job runs them in the queue too, which has no macOS job.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: baseline check
         run: python3 -I .baseline/baseline.py check
+      - name: baseline budget
+        run: python3 -I .baseline/baseline.py budget
+      - name: run check
+        run: python3 -I .baseline/baseline.py run check
       - name: Check LICENSE and SPDX declaration
         run: |
           test -f LICENSE
