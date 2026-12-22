@@ -39,12 +39,15 @@ jobs:
         run: |
           title="main의 CI가 통과하지 못했다"
           # Runs can finish out of order: an older commit's result says nothing about main now.
-          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$HEAD_SHA" ]; then
+          # Assign first: a failed read inside `[ ]` or a pipe would pass as "not the head" or "no Issue".
+          main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$main_sha" != "$HEAD_SHA" ]; then
             echo "$HEAD_SHA is no longer main's head."
             exit 0
           fi
-          issue=$(gh issue list --state open --app github-actions --limit 100 --json number,title |
-            jq -r --arg title "$title" '[.[] | select(.title == $title) | .number][0] // empty')
+          # Not `--app github-actions`: it finds no Issue that GITHUB_TOKEN opened (checked 2026-12-23, gh 2.108.0).
+          issues=$(gh issue list --state open --author 'github-actions[bot]' --limit 100 --json number,title)
+          issue=$(jq -r --arg title "$title" '[.[] | select(.title == $title) | .number][0] // empty' <<< "$issues")
           if [ "$CONCLUSION" = success ]; then
             [ -z "$issue" ] || gh issue close "$issue" --comment "\`${HEAD_SHA:0:7}\`에서 CI가 통과했다: $RUN_URL"
             exit 0
@@ -54,7 +57,8 @@ jobs:
             echo
             gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]
               | select(.conclusion != "success" and .conclusion != "skipped" and .name != "CI" and .name != "ci")
-              | "- \(.name): \(.conclusion)" + (if (.runner_name // "") == "" then " (실행기를 받지 못했다. 실패한 job만 다시 돌린다)" else "" end)'
+              | "- \(.name): \(.conclusion)" + (if (.runner_name // "") == "" then " (실행기를 받지 못했다. 실패한 job만 다시 돌린다)" else "" end)' ||
+              echo "- 실패한 job 목록을 읽지 못했다."
             echo
             echo "큐는 macOS job을 건너뛴다. 코드 문제이면 고치는 PR이나 revert PR을 연다. 다음 통과가 이 Issue를 닫는다."
           } > "$RUNNER_TEMP/body.md"

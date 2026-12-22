@@ -18,7 +18,7 @@ CI 성공은 티켓의 실제 측정이나 독립 리뷰를 대체하지 않는�
 
 ## CI
 
-필수 check 이름 `ci`는 `.github/workflows/ci.yml`의 판정 job이다. 모든 하위 job과 옛 집계 job `CI`가 성공해야 `ci`가 성공한다. `.github/repository-settings.json`이 `ci`를 필수 체크로 기록한다. `CI`는 release 근거가 찾는 이름이라 남긴다.
+필수 check 이름 `ci`는 `.github/workflows/ci.yml`의 판정 job이다. 모든 하위 job과 옛 집계 job `CI`가 성공해야 `ci`가 성공한다. 예외로 머지 큐(`merge_group`)에서는 macOS job 둘을 건너뛰므로, 큐의 `ci` 통과는 합친 코드의 Swift 테스트와 패키지 검증을 뜻하지 않는다. `.github/repository-settings.json`이 `ci`를 필수 체크로 기록한다. `CI`는 release 근거가 찾는 이름이라 남긴다.
 
 | 검사 | 확인하는 것 | 확인하지 않는 것 |
 | --- | --- | --- |
