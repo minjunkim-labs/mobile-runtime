@@ -39,7 +39,7 @@ test -x "$MOBILE_BIN"
 ```
 
 순서는 setup(`swift build`) → repository tests(`swift test`) → Linux Core →
-tracked-clean 확인이다. 같은 SHA의 GitHub 필수 check `CI`(hygiene, macOS Swift
+tracked-clean 확인이다. 같은 SHA의 GitHub 필수 check `ci`(hygiene, macOS Swift
 build and tests, Linux Core compile 포함)도 green이어야 실제 프로젝트 실행을 시작한다. build 또는
 test 실패, CI 미완료·실패, tracked mutation은 Alpha blocker다. installer나 별도
 배포물은 만들지 않는다.

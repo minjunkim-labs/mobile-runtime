@@ -174,7 +174,7 @@ jobs:
             "$CACHE_ENABLED" "${PACKAGES_HIT:-false}" "${BUILD_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
 
   macos-release-package:
-    name: macOS release package verification
+    name: macOS release package
     # Skipped together with `test`.
     needs: scope
     if: needs.scope.outputs.macos != 'false'
@@ -241,8 +241,8 @@ jobs:
           printf 'Cache enabled: %s; dependencies hit: %s; exact build hit: %s\n' \
             "$CACHE_ENABLED" "${PACKAGES_HIT:-false}" "${BUILD_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
 
-  ci:
-    name: CI
+  all-jobs:
+    name: All jobs
     if: always()
     needs: [scope, repository-hygiene, test, macos-release-package, linux-core-compile]
     runs-on: ubuntu-24.04
@@ -268,12 +268,12 @@ jobs:
           done
 
   # 필수 체크 계약(repo-baseline github/README.md): 판정 job 하나, 이름 `ci`.
-  # 위 `CI`는 옛 필수 체크이자 release 근거가 찾는 이름이라 그대로 둔다.
+  # 위 `All jobs`는 release 근거(scripts/verify-release-evidence.py)가 이름으로 찾는다. 이름을 바꾸면 함께 바꾼다.
   gate:
     name: ci
     if: always()
-    # `CI` above judges `scope` and the macOS jobs it can skip on purpose, so they are not listed here.
-    needs: [repository-hygiene, linux-core-compile, ci]
+    # `All jobs` above judges `scope` and the macOS jobs it can skip on purpose, so they are not listed here.
+    needs: [repository-hygiene, linux-core-compile, all-jobs]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

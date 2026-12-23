@@ -19,6 +19,8 @@ def digest(data):
 
 
 class ReleaseEvidenceTests(unittest.TestCase):
+    ci_job = "All jobs"
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -41,7 +43,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.candidate_id = self.files[-1]["sha256"]
         self.private_file("ci", "CI.json", self.encode({
             "headSha": SOURCE, "databaseId": 123, "name": "CI", "status": "completed",
-            "conclusion": "success", "jobs": [{"name": "CI", "status": "completed", "conclusion": "success"}],
+            "conclusion": "success", "jobs": [{"name": self.ci_job, "status": "completed", "conclusion": "success"}],
         }))
         origin = {"schemaVersion": 1, "sourceSHA": SOURCE, "files": [
             {"file": "evidence/" + e["path"], "bytes": e["bytes"], "SHA256": e["sha256"]}
@@ -123,6 +125,14 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertEqual(payload["gateEvaluation"], "pass")
         self.assertIn("fixture-evidence", payload["blockers"])
         self.assertIsNone(self.candidate["ciRun"])
+        self.assertNotIn("source-ci-unverified", payload["blockers"])
+
+    def test_source_ci_needs_the_aggregate_job_under_its_new_or_old_name(self):
+        for name, blocked in [("All jobs", False), ("CI", False), ("ci", True)]:
+            with self.subTest(job=name):
+                self.ci_job = name
+                self.setUp()
+                self.assertEqual("source-ci-unverified" in self.verify()["blockers"], blocked)
 
     def test_missing_checksum_and_foreign_candidate_are_rejected(self):
         original = copy.deepcopy(self.results)
