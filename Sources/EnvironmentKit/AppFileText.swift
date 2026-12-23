@@ -102,6 +102,8 @@ extension GUIText {
          "설치한 앱은 그대로 있습니다. 기기 잠금을 푸세요. 기기가 아직 신뢰하지 않는 개발자의 앱이면 기기의 설정 > 일반 > VPN 및 기기 관리에서 신뢰하세요. 그다음 기기에서 앱을 열거나, 다시 확인한 뒤 실행하세요. Runstir는 앱을 종료하거나 삭제하지 않았습니다."),
         ("Use one complete APK and a booted Android Emulator, or an installed AVD that Runstir boots after approval. Inspect again after fixing the reported condition. No SDK install, AVD creation, app deletion or data reset was attempted.",
          "완전한 APK 하나와 켜져 있는 Android 에뮬레이터 또는 승인 후 부팅할 수 있는 AVD를 쓰세요. 알려 준 문제를 고친 뒤 다시 확인하세요. SDK 설치, AVD 생성, 앱 삭제, 데이터 초기화는 하지 않았습니다."),
+        ("Boot it by hand to see what the Simulator says. A device wedged in `Creating` or `Booting` is erased with `xcrun simctl erase {}`.",
+         "직접 부팅해 Simulator가 알려 주는 내용을 확인하세요. `Creating`이나 `Booting` 상태에서 멈춘 기기는 `xcrun simctl erase {}`로 내용을 지워 초기화합니다."),
         // Conditions of a physical iOS device
         ("Sign with a certificate that this {} profile lists, from the same team. " + reexport.core, "이 {} 프로파일에 있는 같은 팀의 인증서로 서명하세요. " + reexport.korean),
         ("Use a profile whose App ID matches {}. " + reexport.core, "앱 ID {}에 맞는 프로파일을 쓰세요. " + reexport.korean),
