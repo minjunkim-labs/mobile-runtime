@@ -131,7 +131,7 @@ macOS의 시스템 설정에서 제공하는 보안 승인 절차를 따른다.
 
 `CANDIDATE.json`은 artifact SHA-256·source SHA·제품 버전·Core build identity와 서명·공증 상태를 고정한다.
 `ciRun`은 후보를 제작한 Actions workflow의 `GITHUB_RUN_ID`다. 로컬 제작에서는 `null`이다.
-같은 source의 필수 `CI` run URL과 최종 head는 별도 검증 근거에 기록한다.
+같은 source의 필수 `ci` run URL과 최종 head는 별도 검증 근거에 기록한다.
 PR CI의 source SHA는 합성 merge commit일 수 있다. `CANDIDATE.json`의 `sourceSHA`를 확인한다. PR head와 같다고 추정하지 않는다.
 `distributionReady`는 자동으로 참이 되지 않는다. 실제 다운로드·설치·CLI 없는 GUI·Gatekeeper·후보 간 수동 업데이트는 AC16의 별도 실제 검증이다.
 CLI·GUI의 실제 실행, 알려진 성공 표본, tuple, 화면 증거를 같은 후보에 연결한다. 기능이 바뀌면 새 버전의 후보와 증거를 만든다.

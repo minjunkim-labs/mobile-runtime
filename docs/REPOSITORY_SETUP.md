@@ -30,7 +30,7 @@ CodeQL workflow는 경로와 active 상태만 본다. 분석 job이 빠져도 �
 ## CodeQL
 
 [advanced workflow](../.github/workflows/codeql.yml)는 Actions·Python·Ruby·Swift를 분석한다.
-default setup은 `not-configured`로 둔다. 필수 체크 `ci`와 `CI`는 바꾸지 않는다. CodeQL은 검증 전 필수 체크에 추가하지 않는다.
+default setup은 `not-configured`로 둔다. 필수 체크 `ci`는 바꾸지 않는다. CodeQL은 검증 전 필수 체크에 추가하지 않는다.
 같은 저장소 PR·main push·주간·수동 이벤트를 사용한다. fork PR 분석 job은 제외한다.
 PR의 Swift 분석은 `Sources/`·`Tests/`·`Package*.swift`·`Package.resolved`·CodeQL workflow가 바뀐 경우만 실행한다.
 Swift 분석은 공유 macOS runner를 약 25분 점유한다. PR diff를 읽지 못하면 Swift도 분석한다. main push·주간·수동 실행은 항상 Swift를 분석한다.
@@ -61,5 +61,5 @@ repo-baseline v2 코어(`.baseline/`)를 쓴다. 옮겨 온 이력은 git 이력
 - 리뷰 기준은 루트 `REVIEW.md`, 에이전트 권한은 `.claude/settings.json`이다.
 - 머지 큐 ruleset은 조직이 소유한 공개 저장소에서만 쓸 수 있다.
 - `repository-settings.json`에는 저장소마다 다른 값(저장소 이름·ID, 필수 체크 `ci`, `patterns_allowed`, CodeQL advanced setup)만 두고, 공통값은 repo-baseline에서 받는다.
-- 옛 판정 job `CI`는 release 근거(`scripts/verify-release-evidence.py`)가 그 이름을 찾으므로 세부 job으로 남긴다.
+- 집계 job `All jobs`는 release 근거(`scripts/verify-release-evidence.py`)가 그 이름을 찾으므로 남긴다. 옛 이름은 `CI`이고, 이름을 바꾸기 전 실행도 근거로 쓸 수 있게 두 이름을 모두 받는다.
 - 관측 기록은 감사 항목을 빼지 않는다. 실제 미지원·비해당을 감사에서 빼려면 repo-baseline `github/README.md`의 `exceptions` 형식과 사유·근거가 필요하다. release Environment는 「자체 리뷰와 배포 경계」, Swift CodeQL toolchain guard는 「CodeQL」 절에 있다.

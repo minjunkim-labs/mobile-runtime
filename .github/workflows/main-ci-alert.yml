@@ -56,7 +56,7 @@ jobs:
             echo "\`${HEAD_SHA:0:7}\`의 CI가 \`$CONCLUSION\`로 끝났다: $RUN_URL"
             echo
             gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]
-              | select(.conclusion != "success" and .conclusion != "skipped" and .name != "CI" and .name != "ci")
+              | select(.conclusion != "success" and .conclusion != "skipped" and .name != "All jobs" and .name != "ci")
               | "- \(.name): \(.conclusion)" + (if (.runner_name // "") == "" then " (실행기를 받지 못했다. 실패한 job만 다시 돌린다)" else "" end)' ||
               echo "- 실패한 job 목록을 읽지 못했다."
             echo

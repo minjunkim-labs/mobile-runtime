@@ -236,7 +236,8 @@ def verify(manifest_path, private_root):
     jobs = ci_receipt.get("jobs", [])
     ci_pass = (ci_receipt.get("name") == "CI" and ci_receipt.get("status") == "completed"
                and ci_receipt.get("conclusion") == "success" and isinstance(jobs, list) and bool(jobs)
-               and any(job.get("name") == "CI" for job in jobs)
+               # Runs from before the job was renamed call it `CI`.
+               and any(job.get("name") in ("All jobs", "CI") for job in jobs)
                and all(job.get("status") == "completed" and job.get("conclusion") == "success" for job in jobs))
     tuples_document, results = loaded["tuples"], loaded["results"]
     fields(tuples_document, ("schemaVersion", "tuples"))
