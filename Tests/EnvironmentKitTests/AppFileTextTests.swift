@@ -16,6 +16,25 @@ struct AppFileTextTests {
             == "앱 ID dev.runstir.app에 맞는 프로파일을 쓰세요. Xcode나 빌드 시스템에서 직접 다시 서명해 내보내세요. Runstir는 다시 서명하지 않습니다. 이 기기가 지원하는 아키텍처의 빌드를 쓰세요.")
     }
 
+    @Test("conditions that fail together are all translated, though they end with the same words")
+    func joinedConditions() {
+        let export = " Sign and export the app again yourself in Xcode or your build system. Runstir does not re-sign."
+        let text = GUIText.appFileSentences("Use a profile whose App ID matches dev.app." + export + " Use a current, unexpired profile." + export)
+        #expect(text.hasPrefix("앱 ID dev.app에 맞는 프로파일을 쓰세요. ") && text.contains("만료되지 않은 프로파일을 쓰세요. "))
+        #expect(!text.contains("Sign and export"))
+    }
+
+    @Test("a value that holds a placeholder is copied as it is, and one that holds the words around it stays in English")
+    func values() {
+        func next(_ project: String) -> String {
+            "Start this AVD if it is off, run mobile down --platform android in \(project) to stop dev.app and release its claim, then check again. Nothing was switched, stopped, queued or removed."
+        }
+        #expect(GUIText.appFileSentences(next("/tmp/work")).contains("/tmp/work 폴더에서 mobile down --platform android를 실행해 dev.app 앱을"))
+        #expect(GUIText.appFileSentences(next("/tmp/{}/app")).contains("/tmp/{}/app 폴더에서 mobile down --platform android를 실행해 dev.app 앱을"))
+        // Cutting at the first " to stop " would name the wrong folder.
+        #expect(GUIText.appFileSentences(next("/tmp/work to stop backup")) == next("/tmp/work to stop backup"))
+    }
+
     @Test("an unknown sentence, alone or after a known one, stays as Core wrote it")
     func unknown() {
         #expect(GUIText.appFileSentences("Turn the device around.") == "Turn the device around.")

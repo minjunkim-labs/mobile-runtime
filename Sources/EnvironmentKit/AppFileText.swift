@@ -46,16 +46,17 @@ extension GUIText {
         warning.hasPrefix("OLDER BUILD:") || warning.hasPrefix("UNKNOWN BUILD ORDER:")
     }
 
-    /// `{}` stands for a value Core filled in; it is copied over in the same order.
+    /// `{}` stands for a value Core filled in; it is copied over in the same order. When the words between two values
+    /// come again, where the first value ends is a guess, so the sentence is not translated.
     private static func match(_ text: Substring, _ core: String, _ korean: String) -> (String, Substring)? {
-        let parts = core.components(separatedBy: "{}")
-        guard text.hasPrefix(parts[0]) else { return nil }
-        var rest = text.dropFirst(parts[0].count), result = korean
-        for part in parts.dropFirst() {
+        let parts = core.components(separatedBy: "{}"), translated = korean.components(separatedBy: "{}")
+        guard text.hasPrefix(parts[0]), parts.count == translated.count else { return nil }
+        var rest = text.dropFirst(parts[0].count), result = translated[0]
+        for index in parts.indices.dropFirst() {
+            let part = parts[index]
             guard let next = part.isEmpty ? rest.endIndex..<rest.endIndex : rest.range(of: part),
-                  let slot = result.range(of: "{}") else { return nil }
-            let filled = rest[..<next.lowerBound]
-            result.replaceSubrange(slot, with: filled)
+                  index == parts.count - 1 || rest[next.upperBound...].range(of: part) == nil else { return nil }
+            result += rest[..<next.lowerBound] + translated[index]
             rest = rest[next.upperBound...]
         }
         return (result, rest)

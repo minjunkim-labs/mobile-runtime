@@ -210,6 +210,8 @@ struct AppFileProgressTests {
     @Test("a warning Core adds later is shown as written, not dropped")
     func warnings() {
         #expect(GUIText.appFileWarning("NEW RISK: x") == "NEW RISK: x")
+        // The boot is approved before anyone knows whether the installed app can be read.
+        #expect(GUIText.appFileWarning("BOOT: x").contains("설치 상태를 확인하지 못하면"))
         #expect(GUIText.appFileWarning("OLDER BUILD: the new build is older").hasPrefix("설치된 앱보다 이전 빌드"))
     }
 }
