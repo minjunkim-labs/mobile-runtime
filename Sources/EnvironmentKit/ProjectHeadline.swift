@@ -49,6 +49,12 @@ public struct ProjectHeadline: Equatable, Sendable {
     /// nil for a build, a stop and an `up` that only waits for a choice: those keep the environment line.
     private static func run(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?) -> Self? {
         guard workflow.operation.kind == .up else { return nil }
+        // A run does not settle what the check found.
+        let left: String? = switch readiness {
+        case .ready(warnings: 1...)?, .needsAttention?: GUIText.readinessLines(readiness).title
+        case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
+        default: nil
+        }
         if let summary = FailureSummary(workflow: workflow) {
             let tone: Tone = switch summary.kind {
             case .failed: .failed
@@ -56,15 +62,9 @@ public struct ProjectHeadline: Equatable, Sendable {
             case .manual: .warning
             case .caution: summary.findingCounts.warnings > 0 ? .warning : .unknown
             }
-            return Self(summary.headline, nil, tone, .run, exitCode: workflow.exitCode)
+            return Self(summary.headline, summary.kind == .caution ? left : nil, tone, .run, exitCode: workflow.exitCode)
         }
         guard workflow.operation.state == "succeeded" else { return nil }
-        // A run does not settle what the check found.
-        let left: String? = switch readiness {
-        case .ready(warnings: 1...)?, .needsAttention?: GUIText.readinessLines(readiness).title
-        case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
-        default: nil
-        }
         return Self("\(GUIText.operation(.up)): \(GUIText.state("succeeded"))", left, .success, .run, exitCode: workflow.exitCode)
     }
 

@@ -49,6 +49,14 @@ struct ProjectHeadlineTests {
         #expect(unplanned.detail == "변경 계획은 아직 확인하지 않았습니다.")
         #expect(ProjectHeadline(readiness: .needsAttention(errors: 0, unknown: 1), latestRun: workflow("succeeded", .pass())).detail
             == "환경 확인에서 오류 0개, 확인 불가 1개가 있습니다.")
+        // A run that left something says it too; one that did not finish leaves the environment line out.
+        let cautioned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", warning))
+        #expect(cautioned.title == "실행: 끝났지만 확인할 것이 있습니다")
+        #expect(cautioned.detail == unplanned.detail)
+        #expect(cautioned.tone == .warning)
+        for state in ["failed", "cancelled"] {
+            #expect(ProjectHeadline(readiness: .unchecked, latestRun: workflow(state)).detail == nil)
+        }
         #expect(ProjectHeadline(readiness: .ready(warnings: 1), latestRun: workflow("succeeded", warning)).tone == .warning)
         #expect(ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .unknown(reason: "r"))).tone == .unknown)
         let failed = workflow("failed", failure: .domain(DomainError(summary: "boom", remediation: Remediation(summary: "x"))))
