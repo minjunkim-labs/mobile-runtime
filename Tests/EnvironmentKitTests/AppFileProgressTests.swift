@@ -1,0 +1,170 @@
+import Core
+import EnvironmentKit
+import Foundation
+import Testing
+
+@Suite("the app file window's steps, largest line and filled button")
+struct AppFileProgressTests {
+    private let phone = AppFileDevice(id: "U1", handle: "U1", name: "iPhone 17", os: "27.2", architectures: ["arm64"], ready: true, toolIdentity: "t")
+
+    private func artifact() throws -> AppFileArtifact {
+        AppFileArtifact(file: try AppFileIdentity(url: FileManager.default.temporaryDirectory), contentIdentity: "hash",
+                        metadata: AppFileMetadata(platform: .ios, appID: "dev.app", name: "App", version: "1.0", build: "1",
+                                                  architectures: ["arm64"], minimumOS: "17.0", signatureCondition: "s"))
+    }
+
+    /// The result of a check: `plan` adds the plan for the phone.
+    private func operation(_ state: String, plan: Bool = true, boot: Bool = false, downgrade: Bool = false, unknownOrder: Bool = false,
+                           replacement: Bool = false) throws -> AppFileOperation {
+        var operation = AppFileOperation(id: "op", command: "app run")
+        let file = try artifact()
+        let device = boot ? AppFileDevice(id: "U1", handle: "U1", name: "iPhone 17", os: "27.2", architectures: ["arm64"], ready: false,
+                                          toolIdentity: "t", boot: "required") : phone
+        operation.state = state
+        operation.artifact = file
+        operation.devices = [device]
+        if plan {
+            operation.plan = AppFilePlan(id: "plan", artifact: file, device: device, installed: AppFileInstalledState(state: "absent"),
+                                         replacement: replacement, downgrade: downgrade, buildOrderUnknown: unknownOrder, warnings: [])
+        }
+        return operation
+    }
+
+    private func ran(_ state: String, installation: String, launch: String = "not-requested", running: String = "not-observed") throws -> AppFileOperation {
+        var operation = try operation(state)
+        operation.installation = installation
+        operation.launch = launch
+        operation.running = running
+        return operation
+    }
+
+    private func steps(_ operation: AppFileOperation?, current: Bool = true) -> [CheckStatus?] {
+        let progress = AppFileProgress(operation, current: current)
+        return [progress.file, progress.device, progress.install, progress.run]
+    }
+
+    private func headline(_ operation: AppFileOperation?, device: String? = "U1", current: Bool = true) -> AppFileHeadline {
+        AppFileHeadline(operation: operation, device: device, current: current)
+    }
+
+    private func action(_ operation: AppFileOperation?, device: String? = "U1", current: Bool = true) -> AppFileMainAction {
+        AppFileMainAction(operation: operation, device: device, current: current)
+    }
+
+    @Test("a file check moves only the file step, and a cancelled one is not a failed one")
+    func file() throws {
+        #expect(steps(nil) == [nil, nil, nil, nil])
+        var unread = AppFileOperation(id: "op", command: "app inspect")
+        unread.state = "failed"
+        #expect(steps(unread) == [.error, nil, nil, nil])
+        #expect(headline(unread, device: nil).tone == .failed)
+        #expect(action(unread, device: nil) == .recheck)
+        unread.state = "cancelled"
+        #expect(steps(unread) == [nil, nil, nil, nil])
+        #expect(headline(unread, device: nil).tone == .cancelled)
+
+        let checked = try operation("succeeded", plan: false)
+        #expect(steps(checked) == [.pass, nil, nil, nil])
+        #expect(headline(checked, device: nil).title == "설치할 기기를 선택하세요.")
+        // A finished file check says "succeeded" too, and must not read as a running app.
+        #expect(headline(checked, device: nil).tone == .pending)
+        #expect(action(checked, device: nil) == .plan)
+        #expect(headline(checked, current: false).title == "iPhone 17: 변경 계획을 확인하세요.")
+        #expect(action(checked, current: false) == .plan)
+        var none = checked
+        none.devices = []
+        #expect(headline(none, device: nil).title == "설치할 기기를 찾지 못했습니다.")
+        #expect(action(none, device: nil) == .recheck)
+    }
+
+    @Test("a plan passes the device step and waits for approval, naming its risk")
+    func plan() throws {
+        for state in ["planned", "needs-approval"] {
+            #expect(steps(try operation(state)) == [.pass, .pass, nil, nil])
+            #expect(AppFileProgress(try operation(state), current: true).plan?.id == "plan")
+            #expect(action(try operation(state)) == .approve)
+        }
+        #expect(headline(try operation("planned")).title == "iPhone 17: 설치할 수 있습니다.")
+        #expect(headline(try operation("planned", boot: true)).detail?.contains("부팅") == true)
+        #expect(headline(try operation("planned", replacement: true)).title.contains("교체"))
+        #expect(headline(try operation("planned", downgrade: true, replacement: true)).tone == .warning)
+        #expect(headline(try operation("planned", unknownOrder: true, replacement: true)).tone == .warning)
+        var booted = try operation("needs-approval", replacement: true)
+        #expect(headline(booted).detail?.contains("달라져") == true)
+        booted.deviceBoot = AppFileDeviceBoot(state: "started", device: "U1", detail: "d")
+        #expect(headline(booted).detail?.contains("부팅했습니다") == true)
+    }
+
+    @Test("a result for another device keeps its file facts only, so its plan cannot be approved")
+    func otherDevice() throws {
+        for operation in [try operation("planned"), try ran("succeeded", installation: "installed", launch: "accepted", running: "running: pid 1")] {
+            #expect(steps(operation, current: false) == [.pass, nil, nil, nil])
+            #expect(AppFileProgress(operation, current: false).plan == nil)
+            #expect(headline(operation, device: nil, current: false).title == "설치할 기기를 선택하세요.")
+            #expect(action(operation, current: false) == .plan)
+        }
+    }
+
+    @Test("installing and running need their own evidence")
+    func evidence() throws {
+        let running = try ran("succeeded", installation: "installed", launch: "accepted", running: "running: pid 1")
+        #expect(steps(running) == [.pass, .pass, .pass, .pass])
+        #expect(headline(running).tone == .success)
+        // The finished plan is not one press from a repeat.
+        #expect(action(running) == .plan)
+
+        let stopped = try ran("partially-completed", installation: "installed", launch: "accepted", running: "stopped")
+        #expect(steps(stopped) == [.pass, .pass, .pass, .warning])
+        #expect(headline(stopped).tone == .warning)
+        let unclear = try ran("partially-completed", installation: "installed", launch: "accepted", running: "unknown: no answer")
+        #expect(steps(unclear) == [.pass, .pass, .pass, .unknown])
+        #expect(headline(unclear).tone == .unknown)
+        #expect(action(unclear) == .recheck)
+    }
+
+    @Test("a failure stays on the step it stopped at")
+    func failed() throws {
+        let incompatible = try operation("failed", plan: false)
+        #expect(steps(incompatible) == [.pass, .error, nil, nil])
+        #expect(headline(incompatible).title == "iPhone 17: 지금은 설치할 수 없습니다.")
+        #expect(action(incompatible) == .recheck)
+        // The chosen device is gone: a new choice comes first.
+        #expect(headline(incompatible, device: nil).title.contains("다시 선택"))
+        #expect(action(incompatible, device: nil) == .plan)
+        #expect(steps(try operation("failed")) == [.pass, .pass, .error, nil])
+        #expect(steps(try ran("failed", installation: "unconfirmed")) == [.pass, .pass, .error, nil])
+        let launch = try ran("failed", installation: "installed", launch: "requested")
+        #expect(steps(launch) == [.pass, .pass, .pass, .error])
+        #expect(headline(launch).title == "앱은 설치했지만 실행하지 못했습니다.")
+        #expect(AppFileProgress(launch, current: true).plan == nil)
+    }
+
+    @Test("a cancelled run is never a failure and says whether the app was installed")
+    func cancelled() throws {
+        let cases: [(AppFileOperation, [CheckStatus?], String)] = [
+            (try operation("cancelled"), [.pass, .pass, nil, nil], "취소했습니다. 앱은 설치하지 않았습니다."),
+            (try ran("cancelled", installation: "unconfirmed"), [.pass, .pass, .unknown, nil], "취소했습니다. 설치 결과는 확인하지 못했습니다."),
+            (try ran("cancelled", installation: "installed"), [.pass, .pass, .pass, nil], "취소했습니다. 앱은 설치했습니다."),
+            (try ran("cancelled", installation: "installed", launch: "requested"), [.pass, .pass, .pass, .unknown], "취소했습니다. 앱은 설치했습니다."),
+        ]
+        for (operation, expected, title) in cases {
+            #expect(steps(operation) == expected)
+            #expect(headline(operation).title == title)
+            #expect(headline(operation).tone == .cancelled)
+            #expect(action(operation) == .recheck)
+        }
+    }
+
+    @Test("a running task is the headline whatever the last result was", arguments: [AppFileHeadline.Activity.checking, .planning, .installing])
+    func running(activity: AppFileHeadline.Activity) throws {
+        let headline = AppFileHeadline(activity: activity, operation: try operation("failed"), device: "U1", current: true)
+        #expect(headline.title.hasSuffix("중입니다."))
+        #expect(headline.tone == .pending)
+    }
+
+    @Test("a warning Core adds later is shown as written, not dropped")
+    func warnings() {
+        #expect(GUIText.appFileWarning("NEW RISK: x") == "NEW RISK: x")
+        #expect(GUIText.appFileWarning("OLDER BUILD: the new build is older").hasPrefix("설치된 앱보다 이전 빌드"))
+    }
+}
