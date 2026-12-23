@@ -276,7 +276,9 @@ public struct SystemProcessRunner: ProcessRunner {
         // Raised with `expired` unless the command had already ended by itself. Its result can
         // reach us long after that when the executor is busy, and the kill then changes nothing.
         let cutShort = Flag()
-        // A descendant that left the group is not seen by that check, but what it writes is.
+        // A descendant that left the group is not seen by that check, but one that keeps the pipe
+        // full afterwards raises the flag too (`LateOutput`). One that writes slower than we read is
+        // missed, and so is any under `.collected` without `onBytes`, where nothing counts the bytes.
         @Sendable func lateOutput() -> LateOutput { LateOutput(expired: expired, cutShort: cutShort) }
         let work = Task { () async throws -> ProcessResult in
             let executable: Subprocess.Executable = invocation.executable.hasPrefix("/")
@@ -409,8 +411,8 @@ public struct SystemProcessRunner: ProcessRunner {
             let result = try finished.get()
             try Task.checkCancellation()
             // The status alone cannot tell a command the deadline stopped from one that failed by
-            // itself, so what was seen before the kill decides. Success is always a real result:
-            // a killed process that also raced to the finish line still counts.
+            // itself, so what was seen at the limit and written after it decides. Success is always
+            // a real result: a killed process that also raced to the finish line still counts.
             if cutShort.isRaised, !result.terminationStatus.isSuccess {
                 throw timedOut()
             }
