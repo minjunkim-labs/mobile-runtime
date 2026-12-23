@@ -85,21 +85,30 @@ public enum GUIText {
             + "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, Flutter 의존성은 맞추지 않습니다."
     }
 
-    /// The one line a project window shows about its environment.
-    public static func readiness(_ value: ProjectReadiness?) -> String {
+    /// The headline a project window shows about its environment, and the sentence under it.
+    public static func readinessLines(_ value: ProjectReadiness?) -> (title: String, detail: String?) {
         switch value {
         // Also the line after a check that failed or was cancelled before any result.
-        case nil: "환경 확인 결과가 아직 없습니다."
-        case .ready(let warnings)?: warnings == 0 ? "환경이 요구 사항과 맞습니다."
-            : "환경이 요구 사항과 맞습니다. 주의 \(warnings)개는 아래에서 확인하세요."
-        case .needsChange(let steps)?: "환경이 요구 사항과 다릅니다. 변경 계획 \(steps)개를 확인하고 승인하세요."
-        case .manual(let steps)?: "직접 준비할 항목이 \(steps)개 있습니다. 마친 뒤 다시 확인하세요."
-        case .needsSelection(let fields)?: fields.isEmpty ? "이 폴더에서 실행할 앱을 찾지 못했습니다."
-            : "\(fields.map(field).joined(separator: ", ")) 선택이 필요합니다."
-        case .needsAttention(let errors, let unknown)?: "환경 확인에서 오류 \(errors)개, 확인 불가 \(unknown)개가 있습니다."
-        case .unchecked?: "환경 확인은 마쳤습니다. 변경이 필요한지는 다시 확인을 눌러 계획을 확인하세요."
-        case .failed(let reason)?: "환경 준비를 마치지 못했습니다: \(reason)"
+        case nil: ("환경 확인 결과가 아직 없습니다.", nil)
+        // A warning is not hidden behind the sentence a clean environment gets.
+        case .ready(let warnings)?: warnings == 0 ? ("환경이 요구 사항과 맞습니다.", nil)
+            : ("환경 확인에서 주의 \(warnings)개가 있습니다.", "실행할 수 있습니다. 주의 항목은 환경 확인 상세에서 확인하세요.")
+        case .needsChange(let steps)?: ("도구 \(steps)개가 더 필요합니다.", "변경 계획을 확인하고 승인하세요.")
+        case .manual(let steps)?: ("직접 할 일이 \(steps)개 있습니다.", "마친 뒤 다시 확인하세요.")
+        case .needsSelection(let fields)?: (fields.isEmpty ? "이 폴더에서 실행할 앱을 찾지 못했습니다."
+            : "\(fields.map(field).joined(separator: ", ")) 선택이 필요합니다.", nil)
+        case .needsAttention(let errors, let unknown)?: ("환경 확인에서 오류 \(errors)개, 확인 불가 \(unknown)개가 있습니다.",
+            "환경 확인 상세에서 원인을 확인하세요.")
+        // Also true once the app runs, and while warnings are left.
+        case .unchecked?: ("환경 확인에서 오류를 찾지 못했습니다.", "변경 계획은 아직 확인하지 않았습니다. 실행하거나, 다시 확인을 눌러 계획을 확인하세요.")
+        case .failed(let reason)?: ("환경 준비를 마치지 못했습니다.", reason)
         }
+    }
+
+    /// Both lines as one announcement.
+    public static func readiness(_ value: ProjectReadiness?) -> String {
+        let lines = readinessLines(value)
+        return spoken(lines.title, [lines.detail])
     }
 
     /// Expo prebuild's before/after difference in words. Added files are counted per top-level folder.

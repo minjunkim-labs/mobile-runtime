@@ -33,7 +33,8 @@ public enum StepResult: CaseIterable, Sendable {
 
 /// The steps until the app runs, drawn above a project or an app file. It names the current step, never an overall
 /// percentage. Callers pass results, not states: only `succeeded` moves the track on, so a warning or an unknown
-/// result stays the current step, with its own mark, and cannot be shown as done.
+/// result stays the current step, with its own mark, and cannot be shown as done. Neither blocks a run, so once the run
+/// has a result the track shows it and leaves that step `behind`, still with its own mark.
 public struct StepTrack: Equatable, Sendable {
     public enum Flow: CaseIterable, Sendable {
         case project, appFile
@@ -47,11 +48,12 @@ public struct StepTrack: Equatable, Sendable {
     }
 
     public enum State: Sendable {
-        case done, current, upcoming
+        case done, behind, current, upcoming
 
         var title: String {
             switch self {
             case .done: "완료"
+            case .behind: "지나온 단계"
             case .current: "지금 단계"
             case .upcoming: "남은 단계"
             }
@@ -63,7 +65,7 @@ public struct StepTrack: Equatable, Sendable {
 
     public struct Item: Equatable, Sendable {
         public let step: TrackStep, number: Int, state: State
-        /// Why the current step has not succeeded; nil while it has no result, and on every other step.
+        /// Why the current step, or one left behind, has not succeeded; nil while it has no result, and on every other step.
         public let result: StepResult?
 
         public var mark: Mark {
@@ -80,10 +82,21 @@ public struct StepTrack: Equatable, Sendable {
 
     public let items: [Item]
 
-    /// The first step that has not succeeded is current, whatever later steps report. Steps of the other flow are ignored.
+    /// The first step that has not succeeded is current, whatever later steps report, unless it ended with a warning or an
+    /// unknown and the run has a result. Steps of the other flow are ignored.
     public init(_ flow: Flow, results: [TrackStep: StepResult] = [:]) {
         let steps = flow.steps
         let current = steps.firstIndex { results[$0] != .succeeded } ?? steps.count
+        if current < steps.count - 1, [.warning, .unknown].contains(results[steps[current]]), let run = results[.run] {
+            items = steps.enumerated().map { index, step in
+                let result = results[step]
+                // A step between them that nothing proved stays open.
+                let state: State = result == .succeeded ? .done : index == current ? .behind : step == .run ? .current : .upcoming
+                return Item(step: step, number: index + 1, state: state,
+                            result: index == current ? result : step == .run && run != .succeeded ? run : nil)
+            }
+            return
+        }
         items = steps.enumerated().map { index, step in
             Item(step: step, number: index + 1, state: index < current ? .done : index == current ? .current : .upcoming,
                  result: index == current ? results[step] : nil)

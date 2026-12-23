@@ -177,6 +177,8 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(preparation: result))
         #expect(summary.kind == .failed)
         #expect(summary.stage == "dependencies.pods")
+        // A step without a word of its own is named once.
+        #expect(summary.stageText == "dependencies.pods")
         #expect(summary.logs == [.init(label: "설치 로그", path: "/tmp/setup.log")])
         #expect(summary.completed == ["dependencies.node"])
         #expect(summary.manualSteps.isEmpty)

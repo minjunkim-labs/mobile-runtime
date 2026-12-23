@@ -66,6 +66,10 @@ struct IOSPreparationTests {
         #expect(result.operation.resources.contains { $0.kind == .simulator && $0.origin == .created })
         #expect(result.operation.completed.contains("ios.simulator.create"))
         #expect(try Data(contentsOf: store.file) == bytes)
+        // The step is completed, but neither the preparation nor the person's work is.
+        let progress = ProjectProgress(readiness: .judge(result), report: nil, applied: result)
+        #expect(progress.install == .error)
+        #expect(progress.manual == nil)
         #expect(!runner.log.contains { ["delete", "erase", "shutdown"].contains(where: $0.arguments.contains) })
     }
 

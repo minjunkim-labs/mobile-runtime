@@ -1,0 +1,135 @@
+import Core
+@testable import EnvironmentKit
+import Foundation
+import Testing
+
+@Suite("the project window's largest line and its one filled button")
+struct ProjectHeadlineTests {
+    private func preparation(_ state: String, completed: [String] = [], error: String? = nil) -> PreparationResult {
+        var operation = PreparationOperation(id: "op")
+        operation.state = state
+        operation.completed = completed
+        operation.error = error
+        return PreparationResult(plan: nil, selection: nil, operation: operation, exitCode: 1)
+    }
+
+    private func workflow(_ state: String, kind: WorkflowKind = .up, _ outcomes: CheckOutcome..., failure: UpFailure? = nil) -> WorkflowResult {
+        var context = UpContext()
+        context.validation = DoctorReport(checks: outcomes.enumerated().map {
+            CheckResult(id: "c\($0.offset)", category: "t", title: "t", outcome: $0.element)
+        })
+        return WorkflowResult(operation: WorkflowOperation(id: "op", kind: kind, state: state),
+                              up: UpReport(stages: [], context: context, failure: failure), down: nil, devicesLoaded: false)
+    }
+
+    private let warning = CheckOutcome.warning(remediation: Remediation(summary: "x"))
+
+    @Test("a running task says what happens now, whatever the last result was",
+          arguments: [ProjectHeadline.Activity.checking, .preparing, .prebuild, .workflow(.build), .workflow(.up), .workflow(.down)])
+    func running(activity: ProjectHeadline.Activity) {
+        let headline = ProjectHeadline(activity: activity, readiness: .needsChange(steps: 3), applied: preparation("failed", error: "boom"),
+                                       latestRun: workflow("succeeded", .pass()))
+        #expect(headline.title.hasSuffix("중입니다."))
+        #expect(headline.detail == nil)
+        #expect(headline.tone == .pending)
+        #expect(headline.source == .activity)
+    }
+
+    @Test("the latest run is the headline, and what the check left stays under it")
+    func run() {
+        let clean = ProjectHeadline(readiness: .ready(warnings: 0), latestRun: workflow("succeeded", .pass()))
+        #expect(clean.title == "실행: 완료")
+        #expect(clean.detail == nil)
+        #expect(clean.tone == .success)
+        #expect(clean.source == .run)
+        #expect(ProjectHeadline(readiness: .ready(warnings: 2), latestRun: workflow("succeeded", .pass())).detail == "환경 확인에서 주의 2개가 있습니다.")
+        // Without a plan the run does not tell whether something is left.
+        let unplanned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .pass()))
+        #expect(unplanned.title == "실행: 완료")
+        #expect(unplanned.detail == "변경 계획은 아직 확인하지 않았습니다.")
+        #expect(ProjectHeadline(readiness: .needsAttention(errors: 0, unknown: 1), latestRun: workflow("succeeded", .pass())).detail
+            == "환경 확인에서 오류 0개, 확인 불가 1개가 있습니다.")
+        // A run that left something says it too; one that did not finish leaves the environment line out.
+        let cautioned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", warning))
+        #expect(cautioned.title == "실행: 끝났지만 확인할 것이 있습니다")
+        #expect(cautioned.detail == unplanned.detail)
+        #expect(cautioned.tone == .warning)
+        for state in ["failed", "cancelled"] {
+            #expect(ProjectHeadline(readiness: .unchecked, latestRun: workflow(state)).detail == nil)
+        }
+        #expect(ProjectHeadline(readiness: .ready(warnings: 1), latestRun: workflow("succeeded", warning)).tone == .warning)
+        #expect(ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .unknown(reason: "r"))).tone == .unknown)
+        let failed = workflow("failed", failure: .domain(DomainError(summary: "boom", remediation: Remediation(summary: "x"))))
+        #expect(ProjectHeadline(readiness: .ready(warnings: 0), latestRun: failed).tone == .failed)
+        let cancelled = ProjectHeadline(readiness: .ready(warnings: 0), latestRun: workflow("cancelled"))
+        #expect(cancelled.title == "실행: 취소됨")
+        #expect(cancelled.tone == .cancelled)
+        for other in [workflow("succeeded", kind: .build, .pass()), workflow("succeeded", kind: .down), workflow("needs-selection")] {
+            #expect(ProjectHeadline(readiness: .ready(warnings: 0), latestRun: other).source == .readiness)
+        }
+    }
+
+    @Test("a clean run does not hide manual work, an unfinished preparation, a missing check or a warning the check found")
+    func leftAfterRun() {
+        let warned = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: warning)])
+        func detail(_ readiness: ProjectReadiness?, _ report: DoctorReport? = nil) -> String? {
+            ProjectHeadline(readiness: readiness, report: report, latestRun: workflow("succeeded", .pass())).detail
+        }
+        #expect(detail(.manual(steps: 1)) == "직접 할 일이 1개 있습니다.")
+        #expect(detail(.failed("boom")) == "환경 준비를 마치지 못했습니다.")
+        #expect(detail(nil) == "환경 확인 결과가 아직 없습니다.")
+        #expect(detail(.unchecked, warned) == "변경 계획은 아직 확인하지 않았습니다. 환경 확인에서 주의 1개가 있습니다.")
+        #expect(detail(.manual(steps: 1), warned) == "직접 할 일이 1개 있습니다. 환경 확인에서 주의 1개가 있습니다.")
+        // Already counted in the readiness.
+        #expect(detail(.ready(warnings: 1), warned) == "환경 확인에서 주의 1개가 있습니다.")
+        // Before a run the plan's line does not hide it either.
+        #expect(ProjectHeadline(readiness: .needsChange(steps: 1), report: warned).detail == "변경 계획을 확인하고 승인하세요. 환경 확인에서 주의 1개가 있습니다.")
+    }
+
+    @Test("a cancelled or partly finished preparation is not called failed, and a failed one leaves its cause to the card")
+    func stopped() {
+        func headline(_ result: PreparationResult) -> ProjectHeadline { ProjectHeadline(readiness: .judge(result), applied: result) }
+        #expect(headline(preparation("cancelled")).title == "환경 준비: 취소됨")
+        #expect(headline(preparation("cancelled")).tone == .cancelled)
+        #expect(headline(preparation("partial", completed: ["a"])).title == "환경 준비: 일부 완료")
+        #expect(headline(preparation("partial", completed: ["a"])).tone == .warning)
+        for failed in [preparation("failed", error: "boom"), preparation("partial", completed: ["a"], error: "boom")] {
+            #expect(headline(failed).title == "환경 준비를 마치지 못했습니다.")
+            #expect(headline(failed).detail == nil)
+            #expect(headline(failed).tone == .failed)
+            #expect(headline(failed).source == .preparation)
+        }
+        // A plan that could not be made has no card, so its cause stays here.
+        #expect(ProjectHeadline(readiness: .failed("boom")).detail == "boom")
+        #expect(ProjectHeadline(readiness: .ready(warnings: 0), applied: preparation("succeeded")).source == .readiness)
+        #expect(ProjectHeadline(readiness: .needsSelection(["--trust-repository"]), applied: preparation("waiting-manual")).source == .readiness)
+    }
+
+    @Test("the environment line is a success only when nothing is left")
+    func readiness() {
+        let left: [ProjectReadiness?] = [nil, .ready(warnings: 1), .needsChange(steps: 1), .manual(steps: 1), .needsSelection([]),
+                                         .needsAttention(errors: 0, unknown: 1), .needsAttention(errors: 1, unknown: 0), .unchecked, .failed("x")]
+        #expect(ProjectHeadline(readiness: .ready(warnings: 0)).tone == .success)
+        #expect(left.allSatisfy { ProjectHeadline(readiness: $0).tone != .success })
+    }
+
+    @Test("the filled button is the approval or a new check while installs are left or a preparation stopped")
+    func mainAction() {
+        func action(_ readiness: ProjectReadiness?, _ applied: PreparationResult? = nil, approvable: Bool = false) -> ProjectMainAction {
+            ProjectMainAction(readiness: readiness, applied: applied, approvable: approvable)
+        }
+        #expect(action(.needsChange(steps: 1), approvable: true) == .approve)
+        for state in ["failed", "cancelled", "partial"] {
+            let stopped = preparation(state)
+            // A run stays allowed there; it is only not the filled button.
+            #expect(ProjectReadiness.judge(stopped).allowsRun)
+            #expect(action(.judge(stopped), stopped, approvable: true) == .approve)
+            #expect(action(.judge(stopped), stopped) == .recheck)
+        }
+        #expect(action(.failed("boom")) == .recheck)
+        // Optional alignment that is unfolded can be approved, but the run is next.
+        #expect(action(.ready(warnings: 0), preparation("succeeded"), approvable: true) == .run)
+        #expect(action(nil) == .run)
+        #expect(action(.unchecked) == .run)
+    }
+}

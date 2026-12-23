@@ -13,6 +13,8 @@ struct ExpoPrebuildSection: View {
     let app: String?
     let session: GUIOperationSession
     let busy: Bool
+    /// What the window's headline says while this section works.
+    @Binding var activity: ProjectHeadline.Activity?
     @Binding var trusted: Bool
     @Binding var result: ExpoPrebuildResult?
     /// Called once a prebuild ran, so the window checks its environment again.
@@ -94,7 +96,9 @@ struct ExpoPrebuildSection: View {
         let id = UUID()
         generation = id
         session.progress = "prebuild 계획 확인 중"
+        activity = .prebuild
         session.start {
+            defer { activity = nil }
             let output = await ExpoPrebuildExecution.run(input: input, planOnly: true)
             guard generation == id else { return }
             result = output
@@ -113,7 +117,9 @@ struct ExpoPrebuildSection: View {
         let id = UUID()
         generation = id
         session.progress = "prebuild 조건 확인"
+        activity = .prebuild
         session.start {
+            defer { activity = nil }
             let output = await ExpoPrebuildExecution.run(input: input, approvedPlanID: approvedPlanID, trustRepository: trust) { event in
                 Task { @MainActor in if generation == id { session.record(event) } }
             }
