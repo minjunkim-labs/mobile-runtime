@@ -89,6 +89,8 @@ struct ProjectProgressTests {
         }
         #expect(applied(try preparation("failed", ["install"], error: "boom")) == [.pass, .error, nil, nil])
         #expect(applied(try preparation("partial", ["license"], completed: ["install"], error: "boom")) == [.pass, .error, nil, nil])
+        // A device that was created but not recorded: its step is completed and nothing is planned, yet work is left.
+        #expect(applied(try preparation("partial", ["install"], completed: ["install"], error: "boom")) == [.pass, .error, nil, nil])
         #expect(applied(try preparation("partial", ["license"], completed: ["install"])) == [.pass, .pass, nil, nil])
         #expect(applied(try preparation("partial", ["install", "license"])) == [.pass, nil, nil, nil])
         #expect(applied(try preparation("cancelled", ["install"])) == [.pass, nil, nil, nil])
