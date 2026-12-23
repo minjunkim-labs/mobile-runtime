@@ -44,11 +44,18 @@ struct EnvironmentInstallPlanView: View {
 
     private func installRow(_ install: EnvironmentInstallPlan.Install) -> some View {
         let package = GUIText.plannedPackage(install.package)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(package.name)
-            if let purpose = package.purpose { Text(purpose).foregroundStyle(secondary) }
-            Spacer(minLength: RunstirMetrics.spacing)
-            Text(install.version).font(RunstirFont.mono).foregroundStyle(secondary)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(package.name)
+                if let purpose = package.purpose { Text(purpose).foregroundStyle(secondary) }
+                Spacer(minLength: RunstirMetrics.spacing)
+                Text(install.version).font(RunstirFont.mono).foregroundStyle(secondary)
+            }
+            // The approval rests on these too, so they wrap instead of being cut.
+            Group {
+                Text("설치 위치: \(install.destinations.joined(separator: ", "))").font(RunstirFont.mono)
+                if let note = install.note { Text(note) }
+            }.foregroundStyle(secondary).fixedSize(horizontal: false, vertical: true)
         }.accessibilityElement(children: .combine)
     }
 
@@ -91,16 +98,12 @@ struct EnvironmentInstallPlanView: View {
                 Text("승인 대상 plan-id: \(source.id)").font(RunstirFont.mono)
                 Text("\(source.projectKind) 준비 대상: \(source.platforms.map { "\($0.platform.rawValue) \(GUIText.state($0.state))" }.joined(separator: ", "))")
                 ForEach(plan.installs, id: \.id) { install in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(install.package) \(install.version)").font(RunstirFont.body.weight(.semibold))
-                        Text("설치 위치: \(install.destinations.joined(separator: ", "))").font(RunstirFont.mono)
-                        if let note = install.note { Text(note).foregroundStyle(secondary) }
-                    }.accessibilityElement(children: .combine)
+                    Text("\(install.package) \(install.version)").font(RunstirFont.mono)
                 }
                 Text("검사 근거").font(RunstirFont.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 ForEach(source.inspectionLines, id: \.self) { Text($0).font(RunstirFont.mono) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
-        } label: { Text("기술 정보: 설치 위치, plan-id, 검사 근거").accessibilityIdentifier("project.plan.details") }
+        } label: { Text("기술 정보: plan-id, 도구 ID, 검사 근거").accessibilityIdentifier("project.plan.details") }
     }
 
     /// A header with an icon and words, so the group is never told apart by color alone.
