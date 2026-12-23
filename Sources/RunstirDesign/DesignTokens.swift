@@ -24,31 +24,50 @@ public struct RGB: Equatable, Sendable {
     }
 }
 
-/// Every color the GUI draws with. Provisional (dark only, purple accent): change a value here, nowhere else.
-public enum RunstirPalette {
-    public static let background = RGB(hex: 0x0F1115)
-    public static let panel = RGB(hex: 0x161A21)
-    public static let panelRaised = RGB(hex: 0x1D222B)
-    /// Decorative separator. Never the only cue for state or selection.
-    public static let border = RGB(hex: 0x272D38)
-    public static let text = RGB(hex: 0xE8EAF0)
-    public static let textSecondary = RGB(hex: 0x8B93A3)
-    /// Fills and selection marks. As text on the dark surfaces it is below 4.5:1, so text uses `accentSoft`.
-    public static let accent = RGB(hex: 0x6B5CFF)
-    public static let accentSoft = RGB(hex: 0xA89DFF)
-    /// Text drawn on an `accent` fill.
-    public static let onAccent = RGB(hex: 0xFFFFFF)
-    public static let success = RGB(hex: 0x3DD68C)
-    public static let warning = RGB(hex: 0xF5B84B)
-    public static let danger = RGB(hex: 0xFF6B6B)
+/// One token's value in each appearance. Views draw it with `.color`, which follows the window's appearance.
+public struct AdaptiveRGB: Equatable, Sendable {
+    public let light: RGB, dark: RGB
 
-    /// Text colors paired with the surfaces they are drawn on; the contrast test walks this list.
+    public init(light: UInt32, dark: UInt32) {
+        self.light = RGB(hex: light); self.dark = RGB(hex: dark)
+    }
+}
+
+/// Every color the GUI draws with, for the light and the dark appearance. Change a value here, nowhere else.
+public enum RunstirPalette {
+    // MARK: Brand accent
+    // Ink (monochrome), so hue is left to status. These three tokens are the whole accent: a new brand color changes
+    // only this block and the app icon, which keeps its own copy (docs/brand-assets.md).
+
+    /// Fills and selection marks.
+    public static let accent = AdaptiveRGB(light: 0x1F2328, dark: 0xF2F2F4)
+    /// The accent as text and tint, and the outline of the focused device row. The system draws every other focus ring
+    /// in its own color. It reads like body text, so a link also needs an underline or a border.
+    public static let accentSoft = accent
+    /// Text drawn on an `accent` fill.
+    public static let onAccent = AdaptiveRGB(light: 0xFFFFFF, dark: 0x16161A)
+
+    // MARK: Surfaces, text and status
+
+    public static let background = AdaptiveRGB(light: 0xFFFFFF, dark: 0x0F1115)
+    public static let panel = AdaptiveRGB(light: 0xF5F5F8, dark: 0x161A21)
+    public static let panelRaised = AdaptiveRGB(light: 0xECECF1, dark: 0x1D222B)
+    /// Decorative separator. Never the only cue for state or selection.
+    public static let border = AdaptiveRGB(light: 0xD8D8DF, dark: 0x272D38)
+    public static let text = AdaptiveRGB(light: 0x1D1D1F, dark: 0xE8EAF0)
+    public static let textSecondary = AdaptiveRGB(light: 0x5F5F66, dark: 0xA9A9B0)
+    public static let success = AdaptiveRGB(light: 0x14713F, dark: 0x3DD68C)
+    public static let warning = AdaptiveRGB(light: 0x8A5200, dark: 0xF5B84B)
+    public static let danger = AdaptiveRGB(light: 0xB3261E, dark: 0xFF6B6B)
+
+    /// Text colors paired with the surfaces they are drawn on, in both appearances; the contrast test walks this list.
     public static let textPairs: [(name: String, foreground: RGB, background: RGB)] = {
         let surfaces = [("background", background), ("panel", panel), ("panelRaised", panelRaised)]
         let texts = [("text", text), ("textSecondary", textSecondary), ("accentSoft", accentSoft),
                      ("success", success), ("warning", warning), ("danger", danger)]
-        return texts.flatMap { t in surfaces.map { s in ("\(t.0) on \(s.0)", t.1, s.1) } }
+        let pairs = texts.flatMap { t in surfaces.map { s in ("\(t.0) on \(s.0)", t.1, s.1) } }
             + [("onAccent on accent", onAccent, accent)]
+        return pairs.flatMap { [("light: \($0.0)", $0.1.light, $0.2.light), ("dark: \($0.0)", $0.1.dark, $0.2.dark)] }
     }()
 }
 

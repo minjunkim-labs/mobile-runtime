@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import Testing
 import RunstirDesign
 
@@ -10,6 +13,30 @@ struct DesignTokensTests {
             #expect(ratio >= 4.5, "\(pair.name) is \(ratio):1")
         }
     }
+
+    @Test("selection fills and focus outlines stand out from every surface (WCAG non-text, 3:1)")
+    func accentStandsOut() {
+        for mark in [RunstirPalette.accent, RunstirPalette.accentSoft] {
+            for surface in [RunstirPalette.background, RunstirPalette.panel, RunstirPalette.panelRaised] {
+                #expect(mark.light.contrast(with: surface.light) >= 3)
+                #expect(mark.dark.contrast(with: surface.dark) >= 3)
+            }
+        }
+    }
+
+    #if os(macOS)
+    @Test("a token is drawn with the value of the appearance around it")
+    func followsAppearance() throws {
+        let token = AdaptiveRGB(light: 0x102030, dark: 0xA0B0C0)
+        for (name, expected) in [(NSAppearance.Name.aqua, token.light), (.darkAqua, token.dark)] {
+            var drawn: NSColor?
+            try #require(NSAppearance(named: name)).performAsCurrentDrawingAppearance { drawn = token.nsColor.usingColorSpace(.sRGB) }
+            let color = try #require(drawn)
+            #expect([color.redComponent, color.greenComponent, color.blueComponent].map { UInt8(($0 * 255).rounded()) }
+                == [expected.red, expected.green, expected.blue])
+        }
+    }
+    #endif
 
     @Test("contrast follows the WCAG definition")
     func contrastDefinition() {
@@ -49,5 +76,58 @@ struct ShellModelTests {
     func tagsMatchAvailability() {
         #expect(Set(SidebarItem.available + SidebarItem.later) == Set(SidebarItem.allCases))
         for item in SidebarItem.allCases { #expect((item.tag != nil) == !item.isAvailable) }
+    }
+}
+
+@Suite("Step track")
+struct StepTrackTests {
+    @Test("a new track starts at its first step, and both flows end with running the app", arguments: StepTrack.Flow.allCases)
+    func startsAtFirstStep(flow: StepTrack.Flow) {
+        let items = StepTrack(flow).items
+        #expect(items.map(\.state) == [.current, .upcoming, .upcoming, .upcoming])
+        #expect(items.map(\.mark) == [.number(1), .number(2), .number(3), .play])
+        #expect(items.last?.step == .run)
+    }
+
+    @Test("success moves the track on, and running last leaves every step done")
+    func successMovesOn() {
+        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded])
+        #expect(ready.items.map(\.state) == [.done, .done, .done, .current])
+        #expect(ready.items.map(\.mark) == [.check, .check, .check, .play])
+        let running = StepTrack(.appFile, results: [.checkFile: .succeeded, .chooseDevice: .succeeded, .install: .succeeded, .run: .succeeded])
+        #expect(running.items.allSatisfy { $0.state == .done && $0.mark == .check })
+    }
+
+    @Test("a warning, unknown or failed step is never done, and nothing after it is either",
+          arguments: StepTrack.Flow.allCases, StepResult.allCases.filter { $0 != .succeeded })
+    func onlySuccessIsDone(flow: StepTrack.Flow, result: StepResult) {
+        for (stopped, step) in flow.steps.enumerated() {
+            var results = Dictionary(uniqueKeysWithValues: flow.steps.map { ($0, StepResult.succeeded) })
+            results[step] = result
+            for (index, item) in StepTrack(flow, results: results).items.enumerated() {
+                #expect(item.state == (index < stopped ? .done : index == stopped ? .current : .upcoming))
+                #expect((item.mark == .check) == (index < stopped))
+                #expect(item.result == (index == stopped ? result : nil))
+            }
+        }
+    }
+
+    @Test("a current step that did not succeed has its own mark and words, on the last step too",
+          arguments: [(StepResult.warning, StepTrack.Mark.warning, "주의"), (.unknown, .unknown, "확인 불가"), (.failed, .failed, "실패")])
+    func problemsAreMarked(result: StepResult, mark: StepTrack.Mark, word: String) {
+        let first = StepTrack(.project, results: [.checkEnvironment: result]).items[0]
+        #expect(first.mark == mark)
+        #expect(first.spoken == "1단계, 환경 확인, 지금 단계, \(word)")
+        let last = StepTrack(.appFile, results: [.checkFile: .succeeded, .chooseDevice: .succeeded, .install: .succeeded, .run: result]).items[3]
+        #expect(last.mark == mark)
+        #expect(last.spoken == "4단계, 실행, 지금 단계, \(word)")
+    }
+
+    @Test("VoiceOver hears each step's place, name and state")
+    func spoken() {
+        let track = StepTrack(.project, results: [.checkEnvironment: .succeeded])
+        #expect(track.items.map(\.spoken) == [
+            "1단계, 환경 확인, 완료", "2단계, 도구 설치, 지금 단계", "3단계, 직접 할 일, 남은 단계", "4단계, 실행, 남은 단계",
+        ])
     }
 }

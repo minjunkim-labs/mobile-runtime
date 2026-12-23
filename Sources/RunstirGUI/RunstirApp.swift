@@ -26,20 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var welcome: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let menu = NSMenu()
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Runstir 정보", action: #selector(showAbout), keyEquivalent: "").target = self
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "프로젝트 열기…", action: #selector(openProject), keyEquivalent: "o").target = self
-        appMenu.addItem(withTitle: "앱 파일 열기…", action: #selector(openAppFile), keyEquivalent: "O").target = self
-        // The key window receives performClose, so Cmd-W reaches the same close sheet as the title bar.
-        appMenu.addItem(withTitle: "창 닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let item = NSMenuItem()
-        item.submenu = appMenu
-        menu.addItem(item)
-        NSApplication.shared.mainMenu = menu
+        installMainMenu()
         let window = makeWindow(title: "Runstir")
         // The device home's start and stop run in this session, so the close and quit sheets list them.
         let session = GUIOperationSession()
@@ -51,6 +38,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
+
+    private func installMainMenu() {
+        let main = NSMenu()
+        func addMenu(_ title: String) -> NSMenu {
+            let menu = NSMenu(title: title)
+            main.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = menu
+            return menu
+        }
+
+        let app = addMenu("Runstir")
+        app.addItem(withTitle: "Runstir에 관하여", action: #selector(showAbout), keyEquivalent: "").target = self
+        app.addItem(.separator())
+        app.addItem(withTitle: "Runstir 가리기", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "기타 가리기", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+            .keyEquivalentModifierMask = [.command, .option]
+        app.addItem(withTitle: "모두 보기", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        let file = addMenu("파일")
+        file.addItem(withTitle: "프로젝트 열기…", action: #selector(openProject), keyEquivalent: "o").target = self
+        file.addItem(withTitle: "앱 파일 열기…", action: #selector(openAppFile), keyEquivalent: "O").target = self
+        file.addItem(.separator())
+        // The key window receives performClose, so Cmd-W reaches the same close sheet as the title bar.
+        file.addItem(withTitle: "윈도우 닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+
+        // No target: each command goes to the focused text field through the responder chain.
+        let edit = addMenu("편집")
+        edit.addItem(withTitle: "실행 취소", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "실행 복귀", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "오려두기", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "복사하기", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "붙여넣기", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "전체 선택", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        let window = addMenu("윈도우")
+        window.addItem(withTitle: "최소화", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: "확대/축소", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        window.addItem(.separator())
+        window.addItem(withTitle: "모두 앞으로 가져오기", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+
+        let help = addMenu("도움말")
+        help.addItem(withTitle: "공식 다운로드", action: #selector(openDownloads), keyEquivalent: "").target = self
+
+        NSApplication.shared.mainMenu = main
+        NSApplication.shared.windowsMenu = window // AppKit lists the open windows here.
+        NSApplication.shared.helpMenu = help
+    }
+
+    @objc func openDownloads() { NSWorkspace.shared.open(runstirDownloadURL) }
 
     @objc func showAbout() {
         NSApplication.shared.orderFrontStandardAboutPanel(options: [.applicationVersion: runstirProductVersion])
@@ -164,7 +202,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = title
         window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
-        window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
         window.center()
         return window
@@ -179,6 +216,9 @@ extension GUIOperationSession {
             + (progress.isEmpty ? "" : " 현재 단계: \(progress)")
     }
 }
+
+/// The one official download page, linked from the start window and the Help menu.
+let runstirDownloadURL = URL(string: "https://github.com/minjunkim-labs/mobile-runtime/releases")!
 
 /// Cancellation and missing input are not labeled as failures.
 func outcomeLabel(_ state: String) -> String { GUIText.outcomeLabel(state) }

@@ -29,8 +29,10 @@ struct ShellView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Runstir").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                .padding(.bottom, RunstirMetrics.spacing)
+            HStack(spacing: 8) {
+                RunstirMark(size: 26)
+                Text("Runstir").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
+            }.padding(.bottom, RunstirMetrics.spacing)
             ForEach(SidebarItem.available, id: \.self) { item in
                 Button { choose(item) } label: { row(item) }
                     .buttonStyle(.plain).focused($focus, equals: item)
@@ -96,7 +98,8 @@ struct ShellView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Text("버전 \(version)")
-            Link("공식 다운로드", destination: URL(string: "https://github.com/minjunkim-labs/mobile-runtime/releases")!)
+            // Underlined: the tint alone looks like the text beside it.
+            Link(destination: runstirDownloadURL) { Text("공식 다운로드").underline() }
             Text("업데이트하려면 새 DMG의 Runstir.app으로 교체하세요. 별도 CLI는 유지됩니다.")
                 .foregroundStyle(RunstirPalette.textSecondary.color)
             Spacer(minLength: 0)

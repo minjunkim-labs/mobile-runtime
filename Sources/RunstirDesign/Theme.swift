@@ -1,10 +1,17 @@
-#if canImport(SwiftUI)
+#if os(macOS)
+import AppKit
 import SwiftUI
 
-extension RGB {
-    public var color: Color {
-        Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
+extension AdaptiveRGB {
+    /// Resolved each time it is drawn, so an open window follows a change of the system appearance.
+    public var nsColor: NSColor {
+        NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
+        }
     }
+
+    public var color: Color { Color(nsColor: nsColor) }
 }
 
 /// Type styles by role. Decided in #455 (docs/brand-assets.md): system fonts stand in for the spec's families —
@@ -19,14 +26,13 @@ public enum RunstirFont {
 }
 
 extension View {
-    /// Dark surface, text color and scheme shared by every Runstir window. Links and controls tint with `accentSoft`,
-    /// the accent shade that reads as text on the dark surfaces.
+    /// Surface and text color shared by every Runstir window, in the system's light or dark appearance. Links and
+    /// controls tint with `accentSoft`.
     public func runstirTheme() -> some View {
         self.foregroundStyle(RunstirPalette.text.color)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RunstirPalette.background.color)
             .tint(RunstirPalette.accentSoft.color)
-            .preferredColorScheme(.dark)
     }
 }
 
