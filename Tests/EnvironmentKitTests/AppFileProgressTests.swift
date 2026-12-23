@@ -123,6 +123,45 @@ struct AppFileProgressTests {
         #expect(action(unclear) == .recheck)
     }
 
+    @Test("a build approved with its risk never ends without saying the data was not checked")
+    func riskyResult() throws {
+        let unchecked = "기존 앱 데이터가 남아 있는지는 확인하지 않았습니다."
+        func ended(_ state: String, _ installation: String, launch: String = "accepted", running: String = "not-observed",
+                   downgrade: Bool = false, unknownOrder: Bool = false) throws -> AppFileHeadline {
+            var operation = try operation(state, downgrade: downgrade, unknownOrder: unknownOrder, replacement: true)
+            operation.installation = installation
+            operation.launch = launch
+            operation.running = running
+            return headline(operation)
+        }
+        let running = try ended("succeeded", "installed", running: "running: pid 1", downgrade: true)
+        #expect(running.tone == .success)
+        #expect(running.detail == "앱 화면은 기기에서 직접 확인하세요. " + unchecked)
+        #expect(try ended("partially-completed", "installed", running: "stopped", unknownOrder: true).detail?.hasSuffix(unchecked) == true)
+        #expect(try ended("failed", "unconfirmed", downgrade: true).detail == unchecked)
+        #expect(try ended("cancelled", "unconfirmed", downgrade: true).detail?.hasSuffix(unchecked) == true)
+        // Nothing was installed yet, or the platform keeps the data of a newer build.
+        #expect(try ended("failed", "not-requested", downgrade: true).detail == nil)
+        #expect(try ended("succeeded", "installed", running: "running: pid 1").detail == "앱 화면은 기기에서 직접 확인하세요.")
+    }
+
+    @Test("the approval names the one device, also when another has the same name")
+    func approvalTarget() throws {
+        let plan = try #require(try operation("planned").plan)
+        #expect(GUIText.appFileApproval(plan) == "승인 대상: iPhone 17 · OS 27.2 · U1 · plan-id plan. 설치 직전에 계획이 달라지면 다시 승인받습니다.")
+    }
+
+    @Test("a signature the profile does not cover is not shown as confirmed",
+          arguments: [(true, "TEAM", true, true), (false, "TEAM", true, false), (true, "OTHER", true, false), (true, "TEAM", false, false)])
+    func signature(verified: Bool, team: String, listed: Bool, confirmed: Bool) {
+        let profile = AppFileProvisioning(kind: "Development", profileUUID: "u", profileName: nil, teamID: "TEAM", applicationIdentifierPrefixes: ["TEAM"],
+                                          applicationIdentifier: "TEAM.dev.app", expiration: "2027-01-01T00:00:00Z", provisionedDevices: [],
+                                          signatureVerified: verified, signingTeamID: team, signingCertificateInProfile: listed)
+        let text = GUIText.appFileSignature(AppFileMetadata(platform: .ios, appID: "dev.app", name: nil, version: nil, build: "1", architectures: ["arm64"],
+                                                            minimumOS: "17.0", signatureCondition: "s", provisioning: profile))
+        #expect(text.hasPrefix("확인됨") == confirmed)
+    }
+
     @Test("a failure stays on the step it stopped at")
     func failed() throws {
         let incompatible = try operation("failed", plan: false)

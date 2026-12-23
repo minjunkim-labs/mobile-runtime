@@ -219,6 +219,8 @@ struct AppFileView: View {
             group("앱", symbol: "shippingbox") {
                 row("이름", metadata.name ?? "확인 불가")
                 Divider()
+                row("앱 ID", metadata.appID)
+                Divider()
                 row("버전", "\(metadata.version ?? "확인 불가") (\(metadata.build))")
                 Divider()
                 row(metadata.platform == .ios ? "필요한 iOS" : "필요한 Android API", "\(metadata.minimumOS) 이상")
@@ -232,7 +234,7 @@ struct AppFileView: View {
         }
     }
 
-    /// Every warning of the plan that is approved, as Core wrote it, or what holds for the file before there is one.
+    /// Every warning of the plan that waits for approval, or what holds for the file before there is one.
     private var planWarnings: [String] { progress.plan?.warnings ?? [GUIText.unknownProducer] }
 
     @ViewBuilder private func warningList(_ warnings: [String]) -> some View {
@@ -269,13 +271,12 @@ struct AppFileView: View {
                         if !settled.completed.isEmpty { Text("완료 단계: \(settled.completed.joined(separator: ", "))") }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
-            } label: { Text(artifact == nil ? "기술 정보: 원본 오류" : "기술 정보: \(original == nil ? "" : "원본 오류, ")앱 ID, 파일 해시, plan-id").accessibilityIdentifier("appfile.details") }
+            } label: { Text(artifact == nil ? "기술 정보: 원본 오류" : "기술 정보: \(original == nil ? "" : "원본 오류, ")파일 해시, plan-id").accessibilityIdentifier("appfile.details") }
         }
     }
 
     @ViewBuilder private func fileDetails(_ artifact: AppFileArtifact) -> some View {
         if let plan = progress.plan { Text("plan-id: \(plan.id)").font(RunstirFont.mono) }
-        Text("앱 ID: \(artifact.metadata.appID)")
         Text("\(artifact.contentIdentityAlgorithm): \(artifact.contentIdentity)").font(RunstirFont.mono)
         Text("아키텍처: \(artifact.metadata.architectures.joined(separator: ", "))")
         Text(artifact.metadata.signatureCondition)
@@ -326,8 +327,9 @@ struct AppFileView: View {
                         Text(session.statusText).lineLimit(2).help(session.statusText)
                             .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                     } else if let plan {
-                        Text("승인 대상: \(plan.device.name) · plan-id \(String(plan.id.prefix(12))). 설치 직전에 계획이 달라지면 다시 승인받습니다.")
+                        Text(GUIText.appFileApproval(plan))
                             .font(RunstirFont.caption).foregroundStyle(secondary).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     if let plan {

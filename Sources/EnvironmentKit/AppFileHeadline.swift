@@ -24,7 +24,10 @@ public struct AppFileHeadline: Equatable, Sendable {
         if let activity {
             self.init(activity.title, nil, .pending)
         } else if let operation, current || operation.artifact == nil, let ended = Self.ended(operation, progress, name) {
-            self = ended
+            // The risk was accepted, not settled: nothing looked at the data after the install was requested.
+            let risked = operation.plan?.requiresRiskApproval == true && operation.installation != "not-requested"
+            let details = [ended.detail, risked ? "기존 앱 데이터가 남아 있는지는 확인하지 않았습니다." : nil].compactMap { $0 }
+            self.init(ended.title, details.isEmpty ? nil : details.joined(separator: " "), ended.tone)
         } else if operation?.artifact == nil {
             self.init("파일 확인 결과가 아직 없습니다.", nil, .pending)
         } else if let plan = progress.plan, let operation {
@@ -116,7 +119,7 @@ extension GUIText {
     public static func appFileSignature(_ metadata: AppFileMetadata) -> String {
         if metadata.platform == .android { return "확인됨 · 설치된 앱과 맞는지는 설치할 때 확인" }
         guard let provisioning = metadata.provisioning else { return "시뮬레이터용 · 설치할 때 확인" }
-        return (provisioning.signatureVerified ? "확인됨" : "확인하지 못함") + " · 최종 판단은 설치할 때"
+        return (provisioning.signatureMatchesProfile ? "확인됨" : "프로파일과 맞지 않거나 확인하지 못함") + " · 최종 판단은 설치할 때"
     }
 
     /// The app that is on the plan's device now, before anything is installed.
@@ -126,6 +129,11 @@ extension GUIText {
         case "unobserved": "기기를 부팅한 뒤 확인"
         default: state(installed.state)
         }
+    }
+
+    /// What the approve button approves. A name alone does not tell two devices apart.
+    public static func appFileApproval(_ plan: AppFilePlan) -> String {
+        "승인 대상: \(plan.device.name) · OS \(plan.device.os) · \(plan.device.id) · plan-id \(plan.id.prefix(12)). 설치 직전에 계획이 달라지면 다시 승인받습니다."
     }
 
     public static let unknownProducer = "제작자와 안전성은 확인하지 않았습니다. 받은 곳을 믿을 때만 설치하세요."
