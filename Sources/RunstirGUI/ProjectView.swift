@@ -434,13 +434,20 @@ struct ProjectView: View {
             .accessibilityHint("프로젝트에서 확인한 항목 중에서 선택하세요.")
     }
 
-    /// The system draws the placeholder and the field's edge too faintly in dark mode, so both use a readable token.
+    /// The system draws the placeholder and the field's edge too faintly, and may ignore a color set on `prompt`, so both
+    /// are drawn here with a readable token.
     private func inputField(_ title: String, prompt: String, text: Binding<String>, field: Field) -> some View {
         LabeledContent(title) {
-            TextField(title, text: text, prompt: Text(prompt).foregroundStyle(RunstirPalette.textSecondary.color))
+            TextField(title, text: text, prompt: Text(verbatim: ""))
                 .textFieldStyle(.roundedBorder)
+                .overlay(alignment: .leading) {
+                    if text.wrappedValue.isEmpty {
+                        Text(prompt).foregroundStyle(RunstirPalette.textSecondary.color).lineLimit(1).padding(.horizontal, 8)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(RunstirPalette.textSecondary.color.opacity(0.7)).allowsHitTesting(false))
-                .disabled(busy).focused($focus, equals: field).accessibilityLabel(title)
+                .disabled(busy).focused($focus, equals: field).accessibilityLabel(title).accessibilityHint(prompt)
         }
     }
 
