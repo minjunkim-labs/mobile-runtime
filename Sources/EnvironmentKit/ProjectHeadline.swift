@@ -62,6 +62,7 @@ public struct ProjectHeadline: Equatable, Sendable {
         // A run does not settle what the check found.
         let left: String? = switch readiness {
         case .ready(warnings: 1...)?, .needsAttention?: GUIText.readinessLines(readiness).title
+        case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
         default: nil
         }
         return Self("\(GUIText.operation(.up)): \(GUIText.state("succeeded"))", left, .success, .run, exitCode: workflow.exitCode)

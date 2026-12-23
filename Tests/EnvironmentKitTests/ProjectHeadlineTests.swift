@@ -43,6 +43,12 @@ struct ProjectHeadlineTests {
         #expect(clean.tone == .success)
         #expect(clean.source == .run)
         #expect(ProjectHeadline(readiness: .ready(warnings: 2), latestRun: workflow("succeeded", .pass())).detail == "환경 확인에서 주의 2개가 있습니다.")
+        // Without a plan the run does not tell whether something is left.
+        let unplanned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .pass()))
+        #expect(unplanned.title == "실행: 완료")
+        #expect(unplanned.detail == "변경 계획은 아직 확인하지 않았습니다.")
+        #expect(ProjectHeadline(readiness: .needsAttention(errors: 0, unknown: 1), latestRun: workflow("succeeded", .pass())).detail
+            == "환경 확인에서 오류 0개, 확인 불가 1개가 있습니다.")
         #expect(ProjectHeadline(readiness: .ready(warnings: 1), latestRun: workflow("succeeded", warning)).tone == .warning)
         #expect(ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .unknown(reason: "r"))).tone == .unknown)
         let failed = workflow("failed", failure: .domain(DomainError(summary: "boom", remediation: Remediation(summary: "x"))))

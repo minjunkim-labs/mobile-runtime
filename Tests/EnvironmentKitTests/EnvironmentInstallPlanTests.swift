@@ -31,6 +31,10 @@ struct EnvironmentInstallPlanTests {
         // Every kind the person must handle has its own guidance.
         #expect(Set(EnvironmentInstallPlan.HumanKind.allCases.map { GUIText.humanStep($0).title }).count == EnvironmentInstallPlan.HumanKind.allCases.count)
 
+        // While it is applied, the same scope reads as already approved.
+        #expect(GUIText.approvalScope(plan).hasPrefix("승인하면 이 계획의 도구 1개 설치, 의존성 정렬 1단계만 합니다."))
+        #expect(GUIText.approvalScope(plan, approved: true).hasPrefix("승인한 계획의 도구 1개 설치, 의존성 정렬 1단계만 합니다."))
+
         let manualOnly = EnvironmentInstallPlan(PreparationPlan(id: "m", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: [step("xcode", "license")], files: [:], installed: [:]))
         #expect(!manualOnly.isApprovable)

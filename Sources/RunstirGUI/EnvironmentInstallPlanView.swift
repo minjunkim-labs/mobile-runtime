@@ -7,6 +7,8 @@ import SwiftUI
 /// Approval stays in `ProjectView`, which owns the session and the focus regions.
 struct EnvironmentInstallPlanView: View {
     let source: PreparationPlan
+    /// The person approved this plan and it is being applied.
+    let approved: Bool
     /// The window is busy with another task.
     let recheckDisabled: Bool
     let recheck: () -> Void
@@ -15,7 +17,7 @@ struct EnvironmentInstallPlanView: View {
         let plan = EnvironmentInstallPlan(source)
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             if !plan.installs.isEmpty {
-                group("승인하면 설치할 도구 \(plan.installs.count)개", symbol: "arrow.down.circle") {
+                group("\(approved ? "설치하도록 승인한" : "승인하면 설치할") 도구 \(plan.installs.count)개", symbol: "arrow.down.circle") {
                     ForEach(plan.installs, id: \.id) { install in
                         if install.id != plan.installs.first?.id { Divider() }
                         installRow(install)
@@ -23,7 +25,7 @@ struct EnvironmentInstallPlanView: View {
                 }
             }
             if !plan.alignments.isEmpty {
-                group("승인하면 맞출 의존성 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath") {
+                group("\(approved ? "맞추도록 승인한" : "승인하면 맞출") 의존성 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath") {
                     ForEach(plan.alignments, id: \.id) { alignment in
                         if alignment.id != plan.alignments.first?.id { Divider() }
                         VStack(alignment: .leading, spacing: 2) {

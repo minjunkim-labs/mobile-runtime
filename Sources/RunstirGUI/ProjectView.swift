@@ -165,12 +165,7 @@ struct ProjectView: View {
                     .font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Picker("기기", selection: $device) {
-                Text("기기를 선택하세요").tag("")
-                ForEach(devices, id: \.id) { candidate in
-                    Text("\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")").tag(candidate.id)
-                }
-            }.labelsHidden().frame(width: 240).disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
+            devicePicker
             Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy).focused($focus, equals: .recheck)
                 .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
             Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
@@ -183,6 +178,26 @@ struct ProjectView: View {
                     .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 기기 목록으로 이동합니다.")
             }
         }
+    }
+
+    /// As wide as the chosen name, from 160 to 360 points. A pop-up button fills any width it is offered, so a hidden text
+    /// sets the size; its side padding stands for the button's edge and arrows.
+    private var devicePicker: some View {
+        let chosen = devices.first { $0.id == device }.map(Self.deviceTitle)
+        return Text(chosen ?? "기기를 선택하세요").lineLimit(1).padding(.horizontal, 22).padding(.vertical, 4).hidden()
+            .frame(minWidth: 160)
+            .overlay(alignment: .center) {
+                Picker("기기", selection: $device) {
+                    Text("기기를 선택하세요").tag("")
+                    ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
+                }.labelsHidden().disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
+                    .help(chosen ?? "")
+            }
+            .frame(maxWidth: 360, alignment: .trailing)
+    }
+
+    private static func deviceTitle(_ candidate: RuntimeDeviceCandidate) -> String {
+        "\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")"
     }
 
     private var canRun: Bool { readiness?.allowsRun ?? true }
@@ -244,6 +259,9 @@ struct ProjectView: View {
         return plan
     }
 
+    /// The plan on screen is the one being applied, until the check after it makes a new one.
+    private var planIsApproved: Bool { activity == .preparing || (checking && applied?.operation.state == "succeeded") }
+
     private func planSection(_ preparation: PreparationResult, _ plan: PreparationPlan) -> some View {
         let install = EnvironmentInstallPlan(plan)
         return VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
@@ -253,10 +271,10 @@ struct ProjectView: View {
                 if let error = preparation.operation.error {
                     Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.warning.color)
                 }
-                if planIsOptional { Text(GUIText.alignmentNote(steps: ProjectReadiness.alignSteps(preparation))).foregroundStyle(RunstirPalette.textSecondary.color) }
-                if install.isApprovable { Text(GUIText.approvalScope(install)).foregroundStyle(RunstirPalette.textSecondary.color) }
+                if planIsOptional, !planIsApproved { Text(GUIText.alignmentNote(steps: ProjectReadiness.alignSteps(preparation))).foregroundStyle(RunstirPalette.textSecondary.color) }
+                if install.isApprovable { Text(GUIText.approvalScope(install, approved: planIsApproved)).foregroundStyle(RunstirPalette.textSecondary.color) }
             }
-            EnvironmentInstallPlanView(source: plan, recheckDisabled: busy) { inspect(withPlan: true) }
+            EnvironmentInstallPlanView(source: plan, approved: planIsApproved, recheckDisabled: busy) { inspect(withPlan: true) }
         }.textSelection(.enabled)
     }
 
@@ -316,30 +334,43 @@ struct ProjectView: View {
         if let workflow {
             // The failure screen carries the stopped stage, reason, next step, remaining work and logs.
             let failure = FailureSummary(workflow: workflow)
-            VStack(alignment: .leading, spacing: 4) {
-                // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
-                if headline.source != .run {
-                    Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
-                        .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
-                }
-                if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
-                if failure == nil, let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }
-                ForEach(failure == nil ? workflow.down?.toolFailures ?? [] : [], id: \.self) { Text($0).foregroundStyle(RunstirPalette.danger.color) }
-                ForEach(failure == nil ? workflow.down?.items ?? [] : [], id: \.id) { item in
-                    Text("\(item.id): \(item.status.rawValue)\(item.detail.map { " — \($0)" } ?? "")")
-                }
-                if !workflow.operation.requiredInput.isEmpty { Text("선택 필요: \(workflow.operation.requiredInput.map(GUIText.field).joined(separator: ", "))") }
-                if !workflow.operation.schemes.isEmpty { Text("Scheme 선택지: \(workflow.operation.schemes.joined(separator: ", "))") }
-                if !workflow.operation.configurations.isEmpty { Text("빌드 구성 선택지: \(workflow.operation.configurations.joined(separator: ", "))") }
-                if !workflow.operation.modules.isEmpty { Text("모듈 선택지: \(workflow.operation.modules.joined(separator: ", "))") }
-                if !workflow.operation.variants.isEmpty { Text("빌드 변형 선택지: \(workflow.operation.variants.joined(separator: ", "))") }
-                if failure == nil, let next = workflow.operation.nextAction { Text("다음 단계: \(next)") }
-                ForEach(failure == nil ? workflow.operation.remaining : [], id: \.self) { Text("남은 작업: \($0)") }
-                if let uri = workflow.operation.developmentServiceURI { Text("Flutter VM 서비스: \(uri)") }
-                if workflow.operation.preparedDependencies == true { Text("미리 준비한 의존성 사용: 재설치·lock 정렬·Flutter 플러그인 정합성 재검증을 생략했습니다") }
-                if failure == nil, let log = workflow.up?.context.buildLog { Text("빌드 로그: \(log)") }
-            }.textSelection(.enabled)
+            let errors = failure == nil ? workflowErrors(workflow) : []
+            let lines = workflowLines(workflow, failed: failure != nil)
+            // Nothing is left to show under a headline that already gives a clean result.
+            if headline.source != .run || failure != nil || !errors.isEmpty || !lines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
+                    if headline.source != .run {
+                        Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
+                            .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
+                    }
+                    if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
+                    ForEach(Array(errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(RunstirPalette.danger.color) }
+                    ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
+                }.textSelection(.enabled)
+            }
         }
+    }
+
+    private func workflowErrors(_ workflow: WorkflowResult) -> [String] {
+        let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message
+        return (message.map { ["\(outcomeLabel(workflow.operation.state)): \($0)"] } ?? []) + (workflow.down?.toolFailures ?? [])
+    }
+
+    private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [String] {
+        let operation = workflow.operation
+        var lines = failed ? [] : (workflow.down?.items ?? []).map { "\($0.id): \($0.status.rawValue)\($0.detail.map { " — \($0)" } ?? "")" }
+        for (title, values) in [("선택 필요", operation.requiredInput.map(GUIText.field)), ("Scheme 선택지", operation.schemes),
+                                ("빌드 구성 선택지", operation.configurations), ("모듈 선택지", operation.modules), ("빌드 변형 선택지", operation.variants)]
+        where !values.isEmpty { lines.append("\(title): \(values.joined(separator: ", "))") }
+        if !failed {
+            if let next = operation.nextAction { lines.append("다음 단계: \(next)") }
+            lines += operation.remaining.map { "남은 작업: \($0)" }
+        }
+        if let uri = operation.developmentServiceURI { lines.append("Flutter VM 서비스: \(uri)") }
+        if operation.preparedDependencies == true { lines.append("미리 준비한 의존성 사용: 재설치·lock 정렬·Flutter 플러그인 정합성 재검증을 생략했습니다") }
+        if !failed, let log = workflow.up?.context.buildLog { lines.append("빌드 로그: \(log)") }
+        return lines
     }
 
     // MARK: Run settings
