@@ -507,9 +507,10 @@ private struct ProcessLogCapture: LogHandler {
     }
 }
 
-/// The callback holds the output reader past the limit, so the runner learns how the command ended only after the
-/// deadline fired. Each case blocks one cooperative thread until then, so they run one at a time: together they
-/// would take every thread of a three-core CI runner, and the deadline would have none to fire on.
+/// Where there is a callback, it holds the output reader past the limit, so the runner learns how the command ended
+/// only after the deadline fired. Each of those cases blocks one cooperative thread until then, so the suite runs one
+/// case at a time: together they would take every thread of a three-core CI runner, and the deadline would have none
+/// to fire on.
 @Suite("SystemProcessRunner results that arrive after the limit", .serialized)
 struct LateResultTests {
     @Test("a command that ended by itself within the limit keeps its status when the result arrives late",
@@ -530,6 +531,28 @@ struct LateResultTests {
 
         #expect(result.terminationStatus == status)
         #expect(try (streamed ? String(contentsOf: log, encoding: .utf8) : result.standardOutput) == "out\n")
+    }
+
+    /// Without a callback nothing here can hold the result back, so the command ends while the runner asks about it
+    /// at the limit. The answer returns at once, and the result still has to come through the subprocess library.
+    @Test("a collected command without a callback keeps its status when the result arrives late")
+    func lateResultWithoutCallback() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let gate = directory.appendingPathComponent("limit-passed").path
+        let script = #"echo out; while [ ! -f "$1" ]; do /bin/sleep 0.01; done; exit 1"#
+        let runner = Self.runner { pid, endedAlone in
+            _ = FileManager.default.createFile(atPath: gate, contents: nil)
+            let giveUp = ContinuousClock.now + .seconds(30)
+            // No sleep between the questions: it would let the result arrive first, and then it is not late.
+            while ContinuousClock.now < giveUp { if endedAlone(pid) { return true } }
+            return false
+        }
+
+        let result = try await runner.run(ProcessCommand("/bin/sh", ["-c", script, "_", gate], timeout: Self.lateLimit))
+
+        #expect(result.terminationStatus == .exited(1))
+        #expect(result.standardOutput == "out\n")
     }
 
     @Test("a command whose descendant is still running at the limit times out even though its own process ended")
@@ -555,6 +578,17 @@ struct LateResultTests {
     /// Spawning shares CI executors with the full suite and has to fit inside this.
     private static let lateLimit: Duration = .seconds(5)
 
+    /// - Parameter atLimit: answers the runner's question at the limit, given the pid and the real check.
+    private static func runner(
+        atLimit: @escaping @Sendable (Int32, @Sendable (Int32) -> Bool) -> Bool
+    ) -> SystemProcessRunner {
+        var table = ProcessTable.system
+        let endedAlone = table.endedAlone
+        table.endedAlone = { pid in atLimit(pid, endedAlone) }
+        return SystemProcessRunner(logger: Logger(label: "late-result"), environment: ProcessInfo.processInfo.environment,
+                                   workingDirectory: nil, outlived: nil, table: table, settleLimit: OwnedDescendants.settleLimit)
+    }
+
     private func expectTimeout(_ command: ProcessCommand) async throws {
         do {
             let result = try await runPastLimit(command)
@@ -568,14 +602,10 @@ struct LateResultTests {
         // The runner asks this once, when the limit passes. Waiting for the question instead of a clock keeps a
         // deadline that got its thread late from losing to the end of the output.
         let limitPassed = Mutable(false)
-        var table = ProcessTable.system
-        let endedAlone = table.endedAlone
-        table.endedAlone = { pid in
+        let runner = Self.runner { pid, endedAlone in
             defer { limitPassed.value = true }
             return endedAlone(pid)
         }
-        let runner = SystemProcessRunner(logger: Logger(label: "late-result"), environment: ProcessInfo.processInfo.environment,
-                                         workingDirectory: nil, outlived: nil, table: table, settleLimit: OwnedDescendants.settleLimit)
         let giveUp = ContinuousClock.now + Self.lateLimit + .seconds(30)
         return try await runner.run(command, onBytes: { _, _ in
             while !limitPassed.value, ContinuousClock.now < giveUp { usleep(5_000) }
