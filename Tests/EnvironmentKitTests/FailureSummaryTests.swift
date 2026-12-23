@@ -95,6 +95,7 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
         #expect(summary.stage == nil)
         #expect(!summary.stageText.contains("들어가기 전"))
+        #expect(summary.stageText == "기록되지 않음")
     }
 
     @Test("cancellation is neither a failure nor a success")
@@ -125,7 +126,7 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(workflow: workflow(state: "succeeded", up: up)))
         #expect(summary.kind == .caution)
         #expect(summary.stage == nil)
-        #expect(summary.headline == "실행: 끝났지만 확인할 것이 있습니다")
+        #expect(summary.headline == "실행: 확인할 항목 있음")
         #expect(summary.findingCounts == (warnings: 1, unknown: 1, errors: 0))
         #expect(summary.spoken.contains("성공으로 확인되지 않았습니다"))
     }
@@ -190,7 +191,7 @@ struct FailureSummaryTests {
                                  input: ["--trust-repository"])
         let summary = try #require(FailureSummary(preparation: result))
         #expect(summary.kind == .manual)
-        #expect(summary.headline == "환경 준비: 직접 준비가 필요합니다")
+        #expect(summary.headline == "환경 준비: 직접 할 일 1개")
         #expect(summary.manualSteps == [.init(id: "android.licenses", target: "/tmp/android.licenses", summary: "Accept the licenses", command: "sdkmanager --licenses")])
         #expect(summary.requiredInput == ["--trust-repository"])
         #expect(summary.reason == nil)

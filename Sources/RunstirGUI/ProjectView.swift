@@ -296,22 +296,36 @@ struct ProjectView: View {
         let failure = FailureSummary(preparation: preparation)
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
-                Text("환경 준비: \(GUIText.state(preparation.operation.state))").help("종료 코드: \(preparation.exitCode)")
-                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .preparation)
+                resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
+                              failure?.tone ?? Self.tone(preparation.operation.state), exitCode: preparation.exitCode, region: .preparation)
             }
             // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
             if let failure {
                 FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) }
             } else {
-                if preparation.operation.state == "waiting-manual" { Text(GUIText.manualPreparationGuidance) }
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
-                if !preparation.operation.completed.isEmpty { Text("완료한 변경: \(preparation.operation.completed.joined(separator: ", "))") }
-                if !preparation.operation.remaining.isEmpty { Text("남은 작업: \(preparation.operation.remaining.joined(separator: ", "))") }
-                ForEach(preparation.operation.changedFiles, id: \.self) { Text("변경 파일: \($0)") }
-                if let next = preparation.operation.nextAction { Text("다음 단계: \(next)") }
-                if let log = preparation.operation.log { Text("설치 로그: \(log)") }
+                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: preparation.operation.completed.joined(separator: ", ")),
+                          preparation.operation.remaining.isEmpty ? nil : .init(name: "남음", value: preparation.operation.remaining.joined(separator: ", "))]
+                    + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
+                    + [preparation.operation.nextAction.map { .init(name: "다음 단계", value: $0) },
+                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
             }
         }.textSelection(.enabled)
+    }
+
+    private static func tone(_ state: String) -> ProjectHeadline.Tone {
+        switch state {
+        case "succeeded": .success
+        case "partial": .warning
+        default: .pending
+        }
+    }
+
+    private func resultHeading(_ title: String, _ tone: ProjectHeadline.Tone, exitCode: Int32, region: Region) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: tone.mark.symbol).foregroundStyle(tone.mark.color.color).accessibilityHidden(true)
+            Text(title).help("종료 코드: \(exitCode)").accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: region)
+        }.font(RunstirFont.heading)
     }
 
     // MARK: Run and stop result
@@ -327,12 +341,12 @@ struct ProjectView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
                     if headline.source != .run {
-                        Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
-                            .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
+                        resultHeading(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))",
+                                      failure?.tone ?? Self.tone(workflow.operation.state), exitCode: workflow.exitCode, region: .workflow)
                     }
                     if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
                     ForEach(Array(errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(RunstirPalette.danger.color) }
-                    ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
+                    FactRows(lines)
                 }.textSelection(.enabled)
             }
         }
@@ -343,19 +357,21 @@ struct ProjectView: View {
         return (message.map { ["\(outcomeLabel(workflow.operation.state)): \($0)"] } ?? []) + (workflow.down?.toolFailures ?? [])
     }
 
-    private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [String] {
+    private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
-        var lines = failed ? [] : (workflow.down?.items ?? []).map { "\($0.id): \($0.status.rawValue)\($0.detail.map { " — \($0)" } ?? "")" }
+        var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
+            .init(name: $0.id, value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \($0)" } ?? ""))
+        }
         for (title, values) in [("선택 필요", operation.requiredInput.map(GUIText.field)), ("Scheme 선택지", operation.schemes),
                                 ("빌드 구성 선택지", operation.configurations), ("모듈 선택지", operation.modules), ("빌드 변형 선택지", operation.variants)]
-        where !values.isEmpty { lines.append("\(title): \(values.joined(separator: ", "))") }
+        where !values.isEmpty { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
         if !failed {
-            if let next = operation.nextAction { lines.append("다음 단계: \(next)") }
-            lines += operation.remaining.map { "남은 작업: \($0)" }
+            if let next = operation.nextAction { lines.append(.init(name: "다음 단계", value: next)) }
+            lines += operation.remaining.map { .init(name: "남음", value: $0) }
         }
-        if let uri = operation.developmentServiceURI { lines.append("Flutter VM 서비스: \(uri)") }
-        if operation.preparedDependencies == true { lines.append("미리 준비한 의존성 사용: 재설치·lock 정렬·Flutter 플러그인 정합성 재검증을 생략했습니다") }
-        if !failed, let log = workflow.up?.context.buildLog { lines.append("빌드 로그: \(log)") }
+        if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
+        if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
+        if !failed, let log = workflow.up?.context.buildLog { lines.append(.init(name: "빌드 로그", value: log, mono: true, oneLine: true)) }
         return lines
     }
 

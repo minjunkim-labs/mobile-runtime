@@ -51,7 +51,7 @@ struct ProjectHeadlineTests {
             == "환경 확인: 확인 불가 1개")
         // A run that left something says it too; one that did not finish leaves the environment line out.
         let cautioned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", warning))
-        #expect(cautioned.title == "실행: 끝났지만 확인할 것이 있습니다")
+        #expect(cautioned.title == "실행: 확인할 항목 있음")
         #expect(cautioned.detail == unplanned.detail)
         #expect(cautioned.tone == .warning)
         for state in ["failed", "cancelled"] {

@@ -163,16 +163,16 @@ public struct FailureSummary: Equatable, Sendable {
     public var headline: String {
         switch kind {
         case .failed: "\(operation): 실패"
-        case .manual: "\(operation): 직접 준비가 필요합니다"
+        case .manual: "\(operation): " + (manualSteps.isEmpty ? "직접 준비 필요" : "직접 할 일 \(manualSteps.count)개")
         case .cancelled: "\(operation): 취소됨"
-        case .caution: "\(operation): 끝났지만 확인할 것이 있습니다"
+        case .caution: "\(operation): 확인할 항목 있음"
         }
     }
 
     /// Where it stopped, in words. A stage that was not recorded is said so instead of guessed: a run can also stop
     /// after every stage passed, e.g. when recording the app claim or the installed origin fails.
     public var stageText: String {
-        guard let stage else { return "어느 단계에서 멈췄는지 기록되지 않았습니다. 원인을 확인하세요." }
+        guard let stage else { return "기록되지 않음" }
         let name = GUIText.stage(stage)
         return name == stage ? stage : "\(name) (\(stage))"
     }
