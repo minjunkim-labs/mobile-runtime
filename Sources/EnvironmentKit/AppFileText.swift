@@ -41,11 +41,6 @@ extension GUIText {
         error.range(of: #"^(?s:Error Domain=.*|[A-Za-z_][\w.]*(\(.*\))?)$"#, options: .regularExpression) != nil
     }
 
-    /// Whether a plan warning is the risk that needs its own confirmation.
-    public static func isAppFileRisk(_ warning: String) -> Bool {
-        warning.hasPrefix("OLDER BUILD:") || warning.hasPrefix("UNKNOWN BUILD ORDER:")
-    }
-
     /// `{}` stands for a value Core filled in; it is copied over in the same order. When the words between two values
     /// come again, where the first value ends is a guess, so the sentence is not translated.
     private static func match(_ text: Substring, _ core: String, _ korean: String) -> (String, Substring)? {

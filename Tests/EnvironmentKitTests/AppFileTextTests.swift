@@ -80,7 +80,8 @@ struct AppFileTextTests {
 
     @Test("only the build-order warnings are the risk to confirm")
     func risk() {
-        #expect(GUIText.isAppFileRisk("OLDER BUILD: x") && GUIText.isAppFileRisk("UNKNOWN BUILD ORDER: x"))
-        #expect(!GUIText.isAppFileRisk("BOOT: x") && !GUIText.isAppFileRisk(GUIText.unknownProducer))
+        #expect(GUIText.appFileWarningKind("OLDER BUILD: x") == .risk && GUIText.appFileWarningKind("UNKNOWN BUILD ORDER: x") == .risk)
+        #expect(GUIText.appFileWarningKind("BOOT: x") == .boot && GUIText.appFileWarningKind(GUIText.unknownProducer) == .unchecked)
+        #expect(GUIText.appFileWarningKind("NEW RISK: x") == .other)
     }
 }

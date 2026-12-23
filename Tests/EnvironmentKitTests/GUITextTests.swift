@@ -30,10 +30,10 @@ struct GUITextTests {
                           ready: ready, toolIdentity: "t", boot: boot)
         }
         #expect(GUIText.deviceChoice(device(ready: true, boot: nil)) == "준비됨 / Pixel / OS 35")
-        #expect(GUIText.deviceChoice(device(ready: false, boot: "required")) == "꺼짐 · 승인 후 Runstir가 부팅 / Pixel / OS 35")
+        #expect(GUIText.deviceChoice(device(ready: false, boot: "required")) == "꺼짐(승인하면 켬) / Pixel / OS 35")
         var manual = device(ready: false, boot: nil)
         manual.avdDirectory = "/avd"
-        #expect(GUIText.deviceChoice(manual) == "수동 준비 필요 / Pixel / OS 35 / /avd")
+        #expect(GUIText.deviceChoice(manual) == "직접 준비 필요 / Pixel / OS 35 / /avd")
     }
 
     @Test("cancellation and missing input are named and classified apart from failure")

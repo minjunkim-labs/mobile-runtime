@@ -31,7 +31,7 @@ public enum GUIText {
 
     /// How ready an app-file target is, in words (a status is never conveyed by color alone).
     public static func deviceReadiness(_ device: AppFileDevice) -> String {
-        device.ready ? "준비됨" : device.boot == "required" ? "꺼짐 · 승인 후 Runstir가 부팅" : "수동 준비 필요"
+        device.ready ? "준비됨" : device.boot == "required" ? "꺼짐(승인하면 켬)" : "직접 준비 필요"
     }
 
     /// One picker row for an app-file device candidate. A narrow picker cuts the end, so readiness stands first.
