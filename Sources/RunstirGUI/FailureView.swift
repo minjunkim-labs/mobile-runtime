@@ -131,8 +131,7 @@ struct FailureView: View {
 
     private var recheckButton: some View {
         Button(summary.kind == .manual ? "직접 마친 뒤 다시 확인" : "상태 다시 확인", action: recheck)
-            .buttonStyle(RunstirPrimaryButtonStyle()).disabled(recheckDisabled).opacity(recheckDisabled ? 0.5 : 1)
-            .accessibilityIdentifier("failure.recheck")
+            .disabled(recheckDisabled).accessibilityIdentifier("failure.recheck")
             .accessibilityHint(summary.kind == .manual
                 ? "직접 할 일을 마친 뒤 누릅니다. 환경과 변경 계획을 다시 확인하고, 변경하지 않습니다."
                 : "환경과 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
