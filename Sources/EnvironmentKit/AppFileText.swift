@@ -26,11 +26,19 @@ extension GUIText {
 
     /// Why an app file task stopped. A Swift value printed as text is no reason a person can read, so a sentence stands in.
     public static func appFileReason(_ operation: AppFileOperation) -> String? {
-        guard let error = operation.error else { return nil }
-        // What String(describing:) gives for an NSError, and for a type or a case with or without its values.
-        guard error.range(of: #"^(?s:Error Domain=.*|[A-Za-z_][\w.]*(\(.*\))?)$"#, options: .regularExpression) != nil else { return error }
+        guard let error = operation.error, isSwiftValue(error) else { return operation.error }
         return operation.state == "cancelled" ? "취소 요청을 받아 작업을 멈췄습니다."
-            : "예상하지 못한 오류로 멈췄습니다. 오류 원문은 터미널에서 mobile app run으로 같은 작업을 실행하면 볼 수 있습니다."
+            : "예상하지 못한 오류로 멈췄습니다. 원본 오류는 아래 기술 정보에서 확인하세요."
+    }
+
+    /// The value `appFileReason` replaced, for the details. A cancellation has no cause to look up.
+    public static func appFileOriginalError(_ operation: AppFileOperation) -> String? {
+        operation.state == "cancelled" ? nil : operation.error.flatMap { isSwiftValue($0) ? $0 : nil }
+    }
+
+    /// What String(describing:) gives for an NSError, and for a type or a case with or without its values.
+    private static func isSwiftValue(_ error: String) -> Bool {
+        error.range(of: #"^(?s:Error Domain=.*|[A-Za-z_][\w.]*(\(.*\))?)$"#, options: .regularExpression) != nil
     }
 
     /// Whether a plan warning is the risk that needs its own confirmation.

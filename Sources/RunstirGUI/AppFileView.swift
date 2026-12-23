@@ -250,15 +250,14 @@ struct AppFileView: View {
     // MARK: Collapsed areas
 
     @ViewBuilder private var technicalDetails: some View {
-        if let artifact = operation?.artifact {
+        let artifact = operation?.artifact
+        let original = settled.flatMap(GUIText.appFileOriginalError)
+        // A file that could not be read has no facts, but its error still has to be reachable.
+        if artifact != nil || original != nil {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let plan = progress.plan { Text("plan-id: \(plan.id)").font(RunstirFont.mono) }
-                    Text("앱 ID: \(artifact.metadata.appID)")
-                    Text("\(artifact.contentIdentityAlgorithm): \(artifact.contentIdentity)").font(RunstirFont.mono)
-                    Text("아키텍처: \(artifact.metadata.architectures.joined(separator: ", "))")
-                    Text(artifact.metadata.signatureCondition)
-                    if let signer = artifact.metadata.signingIdentity { Text("서명 인증서 SHA-256: \(signer)").font(RunstirFont.mono) }
+                    if let original { Text("원본 오류: \(original)").font(RunstirFont.mono) }
+                    if let artifact { fileDetails(artifact) }
                     if let candidate { deviceDetails(candidate) }
                     if let settled {
                         ForEach((settled.prerequisites ?? []).filter { $0.state == "satisfied" }, id: \.id) { check in
@@ -270,8 +269,17 @@ struct AppFileView: View {
                         if !settled.completed.isEmpty { Text("완료 단계: \(settled.completed.joined(separator: ", "))") }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
-            } label: { Text("기술 정보: 앱 ID, 파일 해시, plan-id").accessibilityIdentifier("appfile.details") }
+            } label: { Text(artifact == nil ? "기술 정보: 원본 오류" : "기술 정보: \(original == nil ? "" : "원본 오류, ")앱 ID, 파일 해시, plan-id").accessibilityIdentifier("appfile.details") }
         }
+    }
+
+    @ViewBuilder private func fileDetails(_ artifact: AppFileArtifact) -> some View {
+        if let plan = progress.plan { Text("plan-id: \(plan.id)").font(RunstirFont.mono) }
+        Text("앱 ID: \(artifact.metadata.appID)")
+        Text("\(artifact.contentIdentityAlgorithm): \(artifact.contentIdentity)").font(RunstirFont.mono)
+        Text("아키텍처: \(artifact.metadata.architectures.joined(separator: ", "))")
+        Text(artifact.metadata.signatureCondition)
+        if let signer = artifact.metadata.signingIdentity { Text("서명 인증서 SHA-256: \(signer)").font(RunstirFont.mono) }
     }
 
     @ViewBuilder private func deviceDetails(_ device: AppFileDevice) -> some View {

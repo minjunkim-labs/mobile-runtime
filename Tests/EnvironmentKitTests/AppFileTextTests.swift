@@ -36,18 +36,23 @@ struct AppFileTextTests {
 
     @Test("a Swift error value is replaced by a sentence, and a readable cause is kept")
     func reason() {
-        func reason(_ state: String, _ error: String?) -> String? {
+        func operation(_ state: String, _ error: String?) -> AppFileOperation {
             var operation = AppFileOperation(id: "op", command: "app run")
             operation.state = state
             operation.error = error
-            return GUIText.appFileReason(operation)
+            return operation
         }
+        func reason(_ state: String, _ error: String?) -> String? { GUIText.appFileReason(operation(state, error)) }
+        func original(_ state: String, _ error: String?) -> String? { GUIText.appFileOriginalError(operation(state, error)) }
         #expect(reason("cancelled", "CancellationError()") == "취소 요청을 받아 작업을 멈췄습니다.")
+        #expect(original("cancelled", "CancellationError()") == nil)
         for raw in ["CancellationError()", "timedOut", "Kit.Failure.spawn(code: 2)", "Error Domain=NSCocoaErrorDomain Code=640 \"No space\"\nUserInfo={}"] {
-            #expect(reason("failed", raw)?.hasPrefix("예상하지 못한 오류") == true)
+            #expect(reason("failed", raw)?.contains("기술 정보") == true)
+            #expect(original("failed", raw) == raw)
         }
         for readable in ["The app architecture or minimum OS is incompatible with the selected device.", "simctl refused the app installation: IXError (code 1)"] {
             #expect(reason("failed", readable) == readable)
+            #expect(original("failed", readable) == nil)
             #expect(reason("cancelled", readable) == readable)
         }
         #expect(reason("succeeded", nil) == nil)
