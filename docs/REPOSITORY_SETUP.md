@@ -19,7 +19,7 @@ CodeQL workflow는 경로와 active 상태만 본다. 분석 job이 빠져도 �
 | main 보호 | PR 필수·관리자 적용·선형 이력·대화 해결 On. `strict`는 끈다(머지 큐가 최신 base와 합쳐 다시 검사한다) |
 | 승인 | GitHub 0명. 병합은 `AGENTS.md`의 병합 줄을 따른다. 되돌리기 어려움은 사람이 diff를 읽은 head에서 병합 |
 | 필수 체크 | 판정 job `ci` 하나(GitHub Actions App `15368`). 값은 repo-baseline `github/README.md` 「저장소 설정 파일」을 따른다 |
-| 머지 큐 | ruleset `merge-queue`: `main`, squash, `ALLGREEN`. `ci`는 `merge_group`에서도 돈다. 큐 실행은 macOS job을 건너뛴다 |
+| 머지 큐 | ruleset `merge-queue`: `main`, squash, `ALLGREEN`. `ci`는 `merge_group`에서도 돈다. 큐 실행은 macOS job을 건너뛴다. macOS job이 읽지 않는 경로만 바꾼 PR 실행도 건너뛴다 |
 | force push·main 삭제 | Off |
 | Actions | GitHub 공식과 `.github/repository-settings.json`의 `patterns_allowed`(`jdx/mise-action@*`, Claude 리뷰용 `anthropics/claude-code-action@*`·`oven-sh/setup-bun@*`)만, 전체 SHA 필수, 기본 token read, PR 생성·승인 Off |
 | fork | 모든 외부 기여자 승인. Secret과 쓰기 token 분리 |

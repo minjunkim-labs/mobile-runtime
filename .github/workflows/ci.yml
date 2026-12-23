@@ -6,7 +6,7 @@ on:
       - main
   # 머지 큐는 base와 합친 결과를 여기서 검사한다. 없으면 큐에 넣은 PR이 병합되지 않는다.
   merge_group:
-  # main keeps push: the queue run skips both macOS jobs, so this is the only run that tests and packages the merged
+  # main keeps push: the queue run and some pull request runs skip both macOS jobs, so this is the only run that tests and packages the merged
   # tree on macOS, and the caches this run saves on main are the ones pull request and queue runs can restore.
   push:
     branches:
@@ -30,6 +30,42 @@ env:
   CACHE_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.use-cache }}
 
 jobs:
+  # The one place that decides whether both macOS jobs run. It runs on every event: release evidence accepts only a CI run
+  # in which every job succeeded, so a skipped job here would reject each main push run.
+  scope:
+    name: Select checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      macos: ${{ steps.select.outputs.macos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request diff needs the base commit.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          persist-credentials: false
+      - id: select
+        name: Select macOS jobs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          macos=true
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
+            macos=false
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Skip only when every changed file is on this list of paths that neither macOS job reads. A path that is not
+            # listed runs them. --quiet exits 1 for a change and 128 for an unreadable diff; both run them.
+            # The release package ships docs/release-install.md, and ci.yml defines the jobs.
+            if git diff --quiet --no-renames "$BASE_SHA" HEAD -- docs/release-install.md .github/workflows/ci.yml &&
+               git diff --quiet --no-renames "$BASE_SHA" HEAD -- . ':(exclude,glob)*.md' ':(exclude)docs/' \
+                 ':(exclude).github/' ':(exclude).agents/' ':(exclude).claude/' ':(exclude).gemini/' \
+                 ':(exclude).serena/' ':(exclude).coderabbit.yaml'; then
+              macos=false
+            fi
+          fi
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+          echo "macOS jobs selected: $macos" >> "$GITHUB_STEP_SUMMARY"
+
   repository-hygiene:
     name: Repository hygiene
     runs-on: ubuntu-24.04
@@ -38,7 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # These three also run in `test`; this job runs them in the queue too, which has no macOS job.
+      # These three also run in `test`; this job also runs them when both macOS jobs are skipped.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: baseline check
         run: python3 -I .baseline/baseline.py check
@@ -67,9 +103,10 @@ jobs:
   # Swift는 Apple 프레임워크가 있어 macOS에서만 테스트한다. Linux는 아래 linux-core-compile이 Core를 컴파일한다.
   test:
     name: test (macos-26)
-    # The queue skips both macOS jobs: the pull request run already passed them and the main push run repeats them.
-    # Hosted macOS runners run short, and a queue entry leaves the queue when its runner never comes.
-    if: github.event_name != 'merge_group'
+    # The queue skips both macOS jobs, and so does a pull request that changes nothing they read (`scope`). The main push
+    # run always runs them. Hosted macOS runners run short, and a run whose runner never comes fails the required check.
+    needs: scope
+    if: needs.scope.outputs.macos != 'false'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -135,8 +172,9 @@ jobs:
 
   macos-release-package:
     name: macOS release package verification
-    # Skipped in the queue for the same reason as `test`.
-    if: github.event_name != 'merge_group'
+    # Skipped together with `test`.
+    needs: scope
+    if: needs.scope.outputs.macos != 'false'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -203,22 +241,23 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [repository-hygiene, test, macos-release-package, linux-core-compile]
+    needs: [scope, repository-hygiene, test, macos-release-package, linux-core-compile]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require every gate to succeed
         env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
           HYGIENE_RESULT: ${{ needs.repository-hygiene.result }}
           MACOS_RESULT: ${{ needs.test.result }}
           PACKAGE_RESULT: ${{ needs.macos-release-package.result }}
-          # The queue skips both macOS jobs on purpose; in every other run a skip is a failure.
-          MACOS_EXPECTED: ${{ github.event_name == 'merge_group' && 'skipped' || 'success' }}
+          # Both macOS jobs may be skipped only when `scope` said exactly `false`; any other skip is a failure.
+          MACOS_EXPECTED: ${{ needs.scope.outputs.macos == 'false' && 'skipped' || 'success' }}
           LINUX_RESULT: ${{ needs.linux-core-compile.result }}
         run: |
-          printf 'Hygiene: %s; macOS: %s; release package: %s; Linux Core: %s\n' \
-            "$HYGIENE_RESULT" "$MACOS_RESULT" "$PACKAGE_RESULT" "$LINUX_RESULT" >> "$GITHUB_STEP_SUMMARY"
-          for result in "$HYGIENE_RESULT" "$LINUX_RESULT"; do
+          printf 'Scope: %s; hygiene: %s; macOS: %s; release package: %s; Linux Core: %s\n' \
+            "$SCOPE_RESULT" "$HYGIENE_RESULT" "$MACOS_RESULT" "$PACKAGE_RESULT" "$LINUX_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          for result in "$SCOPE_RESULT" "$HYGIENE_RESULT" "$LINUX_RESULT"; do
             test "$result" = success
           done
           for result in "$MACOS_RESULT" "$PACKAGE_RESULT"; do
@@ -230,7 +269,7 @@ jobs:
   gate:
     name: ci
     if: always()
-    # `CI` above judges the macOS jobs, which the queue skips on purpose, so they are not listed here.
+    # `CI` above judges `scope` and the macOS jobs it can skip on purpose, so they are not listed here.
     needs: [repository-hygiene, linux-core-compile, ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
