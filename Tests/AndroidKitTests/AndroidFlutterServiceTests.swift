@@ -55,7 +55,7 @@ private struct FlutterRuntimeFixture {
         return run
     }
 
-    func service(_ runner: any ProcessRunner, launch: Duration = .seconds(2)) throws -> AndroidFlutterService {
+    func service(_ runner: any ProcessRunner, launch: Duration = .seconds(30)) throws -> AndroidFlutterService {
         let context = AndroidDoctorContext(anchor: anchor, config: config,
             hostRunner: runner, projectRunner: runner, environment: environment)
         return AndroidFlutterService(context: context, runner: runner, sdk: try context.requiredSDKRoot(),

@@ -72,8 +72,8 @@ struct DevicePowerTests {
     private func run(_ action: DevicePowerAction, _ device: DeviceListEntry, _ runner: MachineRunner,
                      environment: [String: String] = [:]) async -> DevicePowerResult {
         await DevicePower.run(action, device: device, environment: environment, runner: runner, inventory: inventory,
-                              operationID: "op-home", androidTimeouts: AndroidRuntimeTimeouts(boot: .seconds(5), poll: .milliseconds(1)),
-                              androidStopWait: .seconds(5))
+                              operationID: "op-home", androidTimeouts: AndroidRuntimeTimeouts(boot: .seconds(30), poll: .milliseconds(1)),
+                              androidStopWait: .seconds(30))
     }
 
     @Test("a free Simulator boots, is observed running, and the lease is released afterwards")

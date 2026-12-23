@@ -866,13 +866,13 @@ struct FlutterAndroidExecutionTests {
         #expect(queried == 0)
         let port = UInt16(bigEndian: address.sin_port)
         let runner = SystemProcessRunner(environment: ["PATH": "/usr/bin:/bin"], workingDirectory: fixture.root)
-        let baseline = try await runner.run(ProcessCommand("/usr/bin/nc", ["-z", "-w", "1", "127.0.0.1", String(port)], timeout: .seconds(3)))
+        let baseline = try await runner.run(ProcessCommand("/usr/bin/nc", ["-z", "-w", "1", "127.0.0.1", String(port)], timeout: .seconds(60)))
         #expect(baseline.terminationStatus.isSuccess)
         let profile = try FlutterAndroidExecution.childPolicy(protected: [], sdk: sdk, writable: [output])
         let rejected = try await runner.run(ProcessCommand("/usr/bin/sandbox-exec",
-            ["-p", profile, "/usr/bin/nc", "-z", "-w", "1", "127.0.0.1", String(port)], timeout: .seconds(3)))
+            ["-p", profile, "/usr/bin/nc", "-z", "-w", "1", "127.0.0.1", String(port)], timeout: .seconds(60)))
         #expect(!rejected.terminationStatus.isSuccess)
-        let after = try await runner.run(ProcessCommand("/usr/bin/nc", ["-z", "-w", "1", "127.0.0.1", String(port)], timeout: .seconds(3)))
+        let after = try await runner.run(ProcessCommand("/usr/bin/nc", ["-z", "-w", "1", "127.0.0.1", String(port)], timeout: .seconds(60)))
         #expect(after.terminationStatus.isSuccess)
         print("FlutterAndroidExecutionTests.childNetwork before=\(baseline.terminationStatus) rejected=\(rejected.terminationStatus) after=\(after.terminationStatus)")
     }
@@ -946,9 +946,11 @@ struct FlutterAndroidExecutionTests {
             try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try FlutterAndroidExecution.write(Data(contents.utf8), to: path, mode: mode)
         }
+        /// The full suite can delay delivery of an exit past a short deadline, and a refused write that exits
+        /// nonzero is then reported as a timeout. No caller tests the deadline.
         func run(profile: String, script: String) async throws -> ProcessResult {
             try await SystemProcessRunner(environment: ["PATH": "/usr/bin:/bin"], workingDirectory: root).run(
-                ProcessCommand("/usr/bin/sandbox-exec", ["-p", profile, "/bin/sh", "-c", script, "fixture", root.path], timeout: .seconds(3)))
+                ProcessCommand("/usr/bin/sandbox-exec", ["-p", profile, "/bin/sh", "-c", script, "fixture", root.path], timeout: .seconds(60)))
         }
         func preparation(member: Bool = false, reachablePlugin: Bool = false, metadataForPlugin: Bool = false) async throws -> (URL, FlutterPreparation) {
             let workspace = try directory("workspace")

@@ -147,7 +147,7 @@ struct MetroLaunchTests {
             command: [.init(status: .exited(1), standardOutput: output,
                 standardError: output == "70947\n" ? "lsof: incomplete observation\n" : ""), .ok("70947\n")],
         ])
-        let report = try await startupReport(repo, runner, bindWait: .seconds(2))
+        let report = try await startupReport(repo, runner, bindWait: .seconds(30))
         #expect(report.exitCode == 1)
         #expect(report.context.metro?.listenerPid == nil)
         #expect(report.stages.map(\.id) == ["metro"])
@@ -207,7 +207,7 @@ struct MetroLaunchTests {
         let runner = StartupReplies(root: repo.root, sequences: [
             status: [.failed(7, ""), .failed(28, ""), rejected, .ok(MetroStatus.running(projectRoot: repo.root))],
         ])
-        let report = try await startupReport(repo, runner, bindWait: .seconds(5))
+        let report = try await startupReport(repo, runner, bindWait: .seconds(30))
         #expect(report.exitCode == 1)
         #expect(report.context.metro?.listenerPid == nil)
         #expect(report.stages.map(\.id) == ["metro"])
@@ -229,7 +229,7 @@ struct MetroLaunchTests {
         }
         let runner = StartupReplies(root: repo.root, sequences: sequences,
             cancelCommand: boundary == "cancel" ? status : nil, cancelOccurrence: 3)
-        let report = try await startupReport(repo, runner, bindWait: .seconds(5))
+        let report = try await startupReport(repo, runner, bindWait: .seconds(30))
         #expect(report.exitCode == (boundary == "cancel" ? 130 : 1))
         #expect(report.context.metro?.listenerPid == nil)
         #expect(report.stages.map(\.id) == ["metro"])

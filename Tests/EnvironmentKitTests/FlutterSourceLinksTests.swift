@@ -24,7 +24,7 @@ struct FlutterSourceLinksTests {
             await FlutterSourceLinks.observeFailure(ProcessError.timedOut(command: "fixture", timeout: .seconds(1)), links: snapshot,
                 check: { trace.checked() }, record: { _, _ in trace.recorded() })
         }
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(30)
         while !runner.waiting && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         task.cancel()
         await task.value

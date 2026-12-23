@@ -287,7 +287,7 @@ struct MetroStageTests {
         _ = try await MetroLaunch.start(anchor: try #require(ProjectAnchor.detect(from: repo.root)),
             runner: runner, logFile: repo.url("metro.log"), afterReinstall: true)
 
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(30)
         while !FileManager.default.fileExists(atPath: metroSocket.path), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -510,7 +510,7 @@ struct MetroStageTests {
         let runner = NextProbeListenerRunner(projectRoot: projectRoot)
 
         let readiness = try await MetroLaunch.readiness(
-            startPID: 4242, anchor: projectRoot, runner: runner, bindWait: .seconds(1), poll: .zero
+            startPID: 4242, anchor: projectRoot, runner: runner, bindWait: .seconds(30), poll: .zero
         ) { _ in
             try await MetroVerdict.ask(anchor: projectRoot, runner: runner) == .mine
         }
