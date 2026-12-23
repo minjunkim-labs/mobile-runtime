@@ -61,7 +61,13 @@ struct ProjectView: View {
         let source = applied.flatMap { $0.operation.state == "succeeded" ? nil : $0 } ?? preparation
         if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report) }
         // Opening a folder runs the environment check; the plan waits for 다시 확인.
-        return result.map { ProjectReadiness.judge(report: $0.report, requiredInput: requiredInput) }
+        return result.map { opened($0) }
+    }
+
+    /// The check without a plan. A selection that no longer fits the folder is not a check without errors.
+    private func opened(_ inspection: EnvironmentInspection) -> ProjectReadiness {
+        if let error = inspection.selection.error { return .failed(error) }
+        return ProjectReadiness.judge(report: inspection.report, requiredInput: requiredInput)
     }
 
     /// What the window may claim now. An outdated result is not shown as the current one.
@@ -170,7 +176,7 @@ struct ProjectView: View {
                 .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
             Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
                 .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
-            // A tool install waits for approval first, so that screen has no run button.
+            // A tool install waits for its first approval, so that screen has no run button. After a stopped one it is back.
             if canRun {
                 Button { execute(.up) } label: { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) }
                     .primary(mainAction == .run, enabled: !busy)
@@ -214,7 +220,8 @@ struct ProjectView: View {
     // MARK: Readiness
 
     private var headline: ProjectHeadline {
-        ProjectHeadline(activity: checking ? .checking : activity, readiness: shownReadiness, applied: applied, latestRun: runIsLatest ? workflow : nil)
+        ProjectHeadline(activity: checking ? .checking : activity, readiness: shownReadiness, report: checked ? result?.report : nil,
+                        applied: applied, latestRun: runIsLatest ? workflow : nil)
     }
 
     private var readinessHeadline: some View {
@@ -572,7 +579,7 @@ struct ProjectView: View {
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report)
                 } else {
                     preparation = nil
-                    state = ProjectReadiness.judge(report: inspection.report, requiredInput: requiredInput)
+                    state = opened(inspection)
                 }
                 checked = true
                 switch state {

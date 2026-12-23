@@ -69,6 +69,23 @@ struct ProjectHeadlineTests {
         }
     }
 
+    @Test("a clean run does not hide manual work, an unfinished preparation, a missing check or a warning the check found")
+    func leftAfterRun() {
+        let warned = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: warning)])
+        func detail(_ readiness: ProjectReadiness?, _ report: DoctorReport? = nil) -> String? {
+            ProjectHeadline(readiness: readiness, report: report, latestRun: workflow("succeeded", .pass())).detail
+        }
+        #expect(detail(.manual(steps: 1)) == "직접 할 일이 1개 있습니다.")
+        #expect(detail(.failed("boom")) == "환경 준비를 마치지 못했습니다.")
+        #expect(detail(nil) == "환경 확인 결과가 아직 없습니다.")
+        #expect(detail(.unchecked, warned) == "변경 계획은 아직 확인하지 않았습니다. 환경 확인에서 주의 1개가 있습니다.")
+        #expect(detail(.manual(steps: 1), warned) == "직접 할 일이 1개 있습니다. 환경 확인에서 주의 1개가 있습니다.")
+        // Already counted in the readiness.
+        #expect(detail(.ready(warnings: 1), warned) == "환경 확인에서 주의 1개가 있습니다.")
+        // Before a run the plan's line does not hide it either.
+        #expect(ProjectHeadline(readiness: .needsChange(steps: 1), report: warned).detail == "변경 계획을 확인하고 승인하세요. 환경 확인에서 주의 1개가 있습니다.")
+    }
+
     @Test("a cancelled or partly finished preparation is not called failed, and a failed one leaves its cause to the card")
     func stopped() {
         func headline(_ result: PreparationResult) -> ProjectHeadline { ProjectHeadline(readiness: .judge(result), applied: result) }

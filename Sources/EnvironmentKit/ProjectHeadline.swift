@@ -17,22 +17,33 @@ public struct ProjectHeadline: Equatable, Sendable {
     public let exitCode: Int32?
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
-    /// started after it.
-    public init(activity: Activity? = nil, readiness: ProjectReadiness?, applied: PreparationResult? = nil, latestRun: WorkflowResult? = nil) {
+    /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
+    public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil, latestRun: WorkflowResult? = nil) {
         if let activity {
             self.init(Self.activity(activity), nil, .pending, .activity)
-        } else if let latestRun, let run = Self.run(latestRun, readiness) {
+        } else if let latestRun, let run = Self.run(latestRun, readiness, report) {
             self = run
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
         } else {
             let lines = GUIText.readinessLines(readiness)
-            self.init(lines.title, lines.detail, Self.tone(readiness), .readiness)
+            self.init(lines.title, Self.joined(lines.detail, Self.warnings(readiness, report)), Self.tone(readiness), .readiness)
         }
     }
 
     private init(_ title: String, _ detail: String?, _ tone: Tone, _ source: Source, exitCode: Int32? = nil) {
         self.title = title; self.detail = detail; self.tone = tone; self.source = source; self.exitCode = exitCode
+    }
+
+    private static func warnings(_ readiness: ProjectReadiness?, _ report: DoctorReport?) -> String? {
+        if case .ready? = readiness { return nil }
+        let count = report?.checks.filter { $0.status == .warning }.count ?? 0
+        return count > 0 ? GUIText.readinessLines(.ready(warnings: count)).title : nil
+    }
+
+    private static func joined(_ first: String?, _ second: String?) -> String? {
+        let parts = [first, second].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     private static func activity(_ activity: Activity) -> String {
@@ -47,14 +58,15 @@ public struct ProjectHeadline: Equatable, Sendable {
     }
 
     /// nil for a build, a stop and an `up` that only waits for a choice: those keep the environment line.
-    private static func run(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?) -> Self? {
+    private static func run(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?, _ report: DoctorReport?) -> Self? {
         guard workflow.operation.kind == .up else { return nil }
-        // A run does not settle what the check found.
-        let left: String? = switch readiness {
-        case .ready(warnings: 1...)?, .needsAttention?: GUIText.readinessLines(readiness).title
+        // A run does not settle what the check found, nor that it or the plan is missing.
+        let state: String? = switch readiness {
+        case .ready(warnings: 0)?: nil
         case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
-        default: nil
+        default: GUIText.readinessLines(readiness).title
         }
+        let left = joined(state, warnings(readiness, report))
         if let summary = FailureSummary(workflow: workflow) {
             let tone: Tone = switch summary.kind {
             case .failed: .failed
