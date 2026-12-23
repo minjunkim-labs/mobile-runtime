@@ -41,7 +41,8 @@ public enum RunstirPalette {
 
     /// Fills and selection marks.
     public static let accent = AdaptiveRGB(light: 0x1F2328, dark: 0xF2F2F4)
-    /// The accent as text, tint and focus outline. It reads like body text, so a link also needs an underline or a border.
+    /// The accent as text and tint, and the outline of the focused device row. The system draws every other focus ring
+    /// in its own color. It reads like body text, so a link also needs an underline or a border.
     public static let accentSoft = accent
     /// Text drawn on an `accent` fill.
     public static let onAccent = AdaptiveRGB(light: 0xFFFFFF, dark: 0x16161A)

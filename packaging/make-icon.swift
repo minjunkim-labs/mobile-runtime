@@ -8,6 +8,8 @@ let accent = NSColor(srgbRed: 0x1F / 255, green: 0x23 / 255, blue: 0x28 / 255, a
 let onAccent = NSColor.white
 // onAccent at 50% over accent, written as an opaque color.
 let swirlColor = NSColor(srgbRed: 0x8F / 255, green: 0x91 / 255, blue: 0x94 / 255, alpha: 1)
+// onAccent at 25% over accent, opaque: the edge that keeps the square's shape visible on a dark background.
+let edgeColor = NSColor(srgbRed: 0x57 / 255, green: 0x5A / 255, blue: 0x5E / 255, alpha: 1)
 
 func png(pixels: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
@@ -22,6 +24,13 @@ func png(pixels: Int) -> Data {
                            cornerWidth: 185, cornerHeight: 185, transform: nil))
     context.setFillColor(accent.cgColor)
     context.fillPath()
+
+    // Edge: a 12-point line just inside the square, so the outer shape does not grow.
+    context.addPath(CGPath(roundedRect: CGRect(x: 106, y: 106, width: 812, height: 812),
+                           cornerWidth: 179, cornerHeight: 179, transform: nil))
+    context.setStrokeColor(edgeColor.cgColor)
+    context.setLineWidth(12)
+    context.strokePath()
 
     // Swirl: an Archimedean spiral, 1.25 turns from radius 170 to 330 around the centre.
     let swirl = CGMutablePath()
