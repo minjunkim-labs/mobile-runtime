@@ -147,7 +147,7 @@ struct FailureView: View {
 
     // MARK: Tones
 
-    private var tone: (label: String, lead: String, symbol: String, color: RGB) {
+    private var tone: (label: String, lead: String, symbol: String, color: AdaptiveRGB) {
         switch summary.kind {
         case .failed:
             ("실패", "\(summary.operation) 작업이 끝나지 않았습니다. 아래에서 어디서 왜 멈췄는지 확인하세요.", "xmark.octagon.fill", RunstirPalette.danger)
@@ -161,7 +161,7 @@ struct FailureView: View {
     }
 
     /// Warning and unknown are never drawn like a pass: each has its own icon and word.
-    private static func status(_ value: String) -> (word: String, symbol: String, color: RGB) {
+    private static func status(_ value: String) -> (word: String, symbol: String, color: AdaptiveRGB) {
         switch value {
         case "warning": (GUIText.state(value), "exclamationmark.triangle.fill", RunstirPalette.warning)
         case "unknown": (GUIText.state(value), "questionmark.circle.fill", RunstirPalette.textSecondary)

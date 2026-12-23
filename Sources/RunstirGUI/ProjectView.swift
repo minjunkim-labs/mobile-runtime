@@ -139,7 +139,7 @@ struct ProjectView: View {
         }
     }
 
-    private var readinessColor: RGB {
+    private var readinessColor: AdaptiveRGB {
         switch readiness {
         case .ready?: RunstirPalette.success
         case .needsChange?, .manual?, .needsSelection?: RunstirPalette.warning

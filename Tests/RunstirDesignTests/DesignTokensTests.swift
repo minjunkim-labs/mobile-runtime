@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import Testing
 import RunstirDesign
 
@@ -10,6 +13,30 @@ struct DesignTokensTests {
             #expect(ratio >= 4.5, "\(pair.name) is \(ratio):1")
         }
     }
+
+    @Test("selection fills and focus outlines stand out from every surface (WCAG non-text, 3:1)")
+    func accentStandsOut() {
+        for mark in [RunstirPalette.accent, RunstirPalette.accentSoft] {
+            for surface in [RunstirPalette.background, RunstirPalette.panel, RunstirPalette.panelRaised] {
+                #expect(mark.light.contrast(with: surface.light) >= 3)
+                #expect(mark.dark.contrast(with: surface.dark) >= 3)
+            }
+        }
+    }
+
+    #if os(macOS)
+    @Test("a token is drawn with the value of the appearance around it")
+    func followsAppearance() throws {
+        let token = AdaptiveRGB(light: 0x102030, dark: 0xA0B0C0)
+        for (name, expected) in [(NSAppearance.Name.aqua, token.light), (.darkAqua, token.dark)] {
+            var drawn: NSColor?
+            try #require(NSAppearance(named: name)).performAsCurrentDrawingAppearance { drawn = token.nsColor.usingColorSpace(.sRGB) }
+            let color = try #require(drawn)
+            #expect([color.redComponent, color.greenComponent, color.blueComponent].map { UInt8(($0 * 255).rounded()) }
+                == [expected.red, expected.green, expected.blue])
+        }
+    }
+    #endif
 
     @Test("contrast follows the WCAG definition")
     func contrastDefinition() {

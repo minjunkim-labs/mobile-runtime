@@ -1,12 +1,13 @@
-// Regenerates packaging/Runstir.icns: swirl (stir) + play triangle (run) on a purple rounded square.
+// Regenerates packaging/Runstir.icns: swirl (stir) + play triangle (run) on an ink rounded square.
 // Usage (macOS, no downloads): swift packaging/make-icon.swift packaging/Runstir.icns
 // The output is regenerable, not byte-reproducible across macOS versions; commit the result.
 import AppKit
 
-// Mirrors RunstirPalette.accent, accentSoft and onAccent (Sources/RunstirDesign/DesignTokens.swift).
-let accent = NSColor(srgbRed: 0x6B / 255, green: 0x5C / 255, blue: 0xFF / 255, alpha: 1)
-let accentSoft = NSColor(srgbRed: 0xA8 / 255, green: 0x9D / 255, blue: 0xFF / 255, alpha: 1)
+// Mirrors the light values of RunstirPalette.accent and onAccent (Sources/RunstirDesign/DesignTokens.swift).
+let accent = NSColor(srgbRed: 0x1F / 255, green: 0x23 / 255, blue: 0x28 / 255, alpha: 1)
 let onAccent = NSColor.white
+// onAccent at 50% over accent, written as an opaque color.
+let swirlColor = NSColor(srgbRed: 0x8F / 255, green: 0x91 / 255, blue: 0x94 / 255, alpha: 1)
 
 func png(pixels: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
@@ -32,7 +33,7 @@ func png(pixels: Int) -> Data {
         if step == 0 { swirl.move(to: point) } else { swirl.addLine(to: point) }
     }
     context.addPath(swirl)
-    context.setStrokeColor(accentSoft.cgColor)
+    context.setStrokeColor(swirlColor.cgColor)
     context.setLineWidth(64)
     context.setLineCap(.round)
     context.setLineJoin(.round)

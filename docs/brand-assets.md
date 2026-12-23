@@ -1,10 +1,22 @@
-# 브랜드 자산: 앱 아이콘과 글꼴
+# 브랜드 자산: 색, 앱 아이콘, 글꼴
 
-관련: #455, 명세 #452 「디자인(잠정…)」. 색 값은 `Sources/RunstirDesign/DesignTokens.swift`의 `RunstirPalette`가 기준이다.
+관련: #455, 명세 #452 「디자인(잠정…)」. 색 값은 `Sources/RunstirDesign/DesignTokens.swift`의 `RunstirPalette`가 기준이다. 토큰마다 라이트·다크 값이 있고, 창은 시스템 설정을 따른다.
+
+## 브랜드 색: 먹색
+
+| 토큰 | 라이트 | 다크 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| `accent` | `#1F2328` | `#F2F2F4` | 버튼·선택 면 |
+| `accentSoft` | `accent`와 같음 | `accent`와 같음 | 글자, tint, 초점 테두리 |
+| `onAccent` | `#FFFFFF` | `#16161A` | `accent` 면 위의 글자 |
+
+- 색상은 상태(`success`·`warning`·`danger`)에만 쓴다.
+- 먹색은 본문 글자와 비슷하게 보인다. 링크와 글자 버튼은 색에만 기대지 않고 밑줄·테두리·버튼 모양으로 누를 수 있음을 알린다.
+- 브랜드 색을 바꿀 때는 `RunstirPalette`의 `Brand accent` 묶음과 앱 아이콘만 고친다.
 
 ## 앱 아이콘
 
-- 모양: 보라 둥근 사각형(`accent` `#6B5CFF`) 위에 소용돌이(stir, `accentSoft` `#A89DFF`)와 흰 재생 삼각형(run, `onAccent`)이다.
+- 모양: 먹색 둥근 사각형(`accent`의 라이트 값 `#1F2328`) 위에 소용돌이(stir, 흰색 50%를 불투명하게 적은 `#8F9194`)와 흰 재생 삼각형(run)이다. 아이콘은 다크 모드에서도 같은 그림이다.
 - 원본: `packaging/make-icon.swift`. AppKit·CoreGraphics로 1024 캔버스에 그리고, 16~512의 1x·2x PNG 10장을 `iconutil`로 묶는다. 내려받는 파일이 없다.
 - 결과: `packaging/Runstir.icns`. 생성 결과를 커밋한다. 다시 만들면 같은 그림이 나오지만 macOS 판에 따라 바이트는 다를 수 있다.
 
@@ -12,7 +24,7 @@
   swift packaging/make-icon.swift packaging/Runstir.icns
   ```
 
-- 토큰 값을 바꾸면 이 스크립트의 색도 같이 바꾸고 다시 만든다. 스크립트는 토큰을 읽지 않고 같은 값을 적어 둔다.
+- `accent`·`onAccent`의 라이트 값을 바꾸면 이 스크립트의 색도 같이 바꾸고 다시 만든다. 스크립트는 토큰을 읽지 않고 같은 값을 적어 둔다.
 - 패키징: `packaging/Runstir-Info.plist`의 `CFBundleIconFile`이 `Runstir`다. `scripts/package-release.sh`가 `Runstir.icns`를 `Runstir.app/Contents/Resources/`에 복사한다. 개발용 `scripts/run-gui.sh` 번들도 같은 파일을 복사한다.
 - 검증: `scripts/verify-candidate.sh`가 DMG를 열어 `CFBundleIconFile`이 가리키는 `Contents/Resources`의 파일이 있고 `icns` 형식인지 확인한다. 없으면 `Missing GUI icon`으로 실패한다. `scripts/verify-release.sh`는 CLI archive만 보므로 아이콘을 보지 않는다.
 - 아이콘은 이 저장소가 만든 그림이다. 저장소 `LICENSE`(Apache-2.0)를 따른다. 별도 출처 표기가 없다.

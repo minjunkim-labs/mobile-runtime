@@ -207,7 +207,7 @@ struct AppFileView: View {
     // MARK: Frame
 
     /// A numbered panel of the flow. The status is an icon plus words, never color alone.
-    private func step<Content: View>(_ number: Int, _ title: String, status: (symbol: String, text: String, tone: RGB)?,
+    private func step<Content: View>(_ number: Int, _ title: String, status: (symbol: String, text: String, tone: AdaptiveRGB)?,
                                      @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             HStack(spacing: 8) {
@@ -226,7 +226,7 @@ struct AppFileView: View {
     }
 
     /// Icon and color for a non-success outcome; the label beside it says which kind it is.
-    private static func outcomeTone(_ state: String) -> (symbol: String, color: RGB) {
+    private static func outcomeTone(_ state: String) -> (symbol: String, color: AdaptiveRGB) {
         switch GUIText.outcome(state) {
         case .cancelled: ("minus.circle.fill", RunstirPalette.textSecondary)
         case .needsInput: ("exclamationmark.triangle.fill", RunstirPalette.warning)
@@ -235,7 +235,7 @@ struct AppFileView: View {
     }
 
     /// Icon and color for an operation state. The label beside it carries the same meaning in words.
-    private static func tone(_ state: String) -> (symbol: String, color: RGB) {
+    private static func tone(_ state: String) -> (symbol: String, color: AdaptiveRGB) {
         switch state {
         case "succeeded": ("checkmark.circle.fill", RunstirPalette.success)
         case "failed", "error", "blocked": ("xmark.octagon.fill", RunstirPalette.danger)
