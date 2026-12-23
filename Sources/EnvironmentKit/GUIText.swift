@@ -78,13 +78,13 @@ public enum GUIText {
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
 
-    /// Shown when the plan still has dependency alignment steps. Approved alignment also needs repository trust
-    /// (`PreparationExecution`). `up` installs `node_modules` only when missing, incomplete or a workspace, Pods
-    /// only when Manifest.lock differs from Podfile.lock, and has no Flutter dependency stage (`DependenciesStage`).
-    public static func alignmentNote(steps: Int) -> String {
-        "의존성 정렬 \(steps)단계는 계획을 승인하고 저장소 스크립트 실행 허용을 켜야 잠금 파일대로 맞춥니다. 승인하지 않아도 실행할 수 있습니다. "
-            + "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, Flutter 의존성은 맞추지 않습니다."
-    }
+    /// Shown when only dependency alignment is left, so the project can already run.
+    public static let alignmentNote = "승인하지 않아도 실행할 수 있습니다. 대신 의존성이 잠금 파일과 다를 수 있습니다."
+
+    /// What `up` does without the alignment, for the details: `DependenciesStage` installs `node_modules` only when missing,
+    /// incomplete or a workspace, Pods only when Manifest.lock differs from Podfile.lock, and has no Flutter stage.
+    public static let alignmentWithoutApproval = "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, "
+        + "Flutter 의존성은 맞추지 않습니다."
 
     /// The headline a project window shows about its environment, and the sentence under it.
     public static func readinessLines(_ value: ProjectReadiness?) -> (title: String, detail: String?) {

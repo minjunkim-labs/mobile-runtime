@@ -31,9 +31,9 @@ struct EnvironmentInstallPlanTests {
         // Every kind the person must handle has its own guidance.
         #expect(Set(EnvironmentInstallPlan.HumanKind.allCases.map { GUIText.humanStep($0).title }).count == EnvironmentInstallPlan.HumanKind.allCases.count)
 
-        // While it is applied, the same scope reads as already approved.
-        #expect(GUIText.approvalScope(plan).hasPrefix("승인하면 이 계획의 도구 1개 설치, 의존성 정렬 1단계만 합니다."))
-        #expect(GUIText.approvalScope(plan, approved: true).hasPrefix("승인한 계획의 도구 1개 설치, 의존성 정렬 1단계만 합니다."))
+        // Both kinds are named and counted; nothing a person does is part of it.
+        #expect(GUIText.approvalScope(plan) == "승인하면 도구 1개 설치 · 의존성 정렬 1단계만 합니다.")
+        #expect(GUIText.installNote("Install it with care.") == "Install it with care.")
 
         let manualOnly = EnvironmentInstallPlan(PreparationPlan(id: "m", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: [step("xcode", "license")], files: [:], installed: [:]))
@@ -50,6 +50,9 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.id == second.plan?.id)
         #expect(EnvironmentInstallPlan(plan) == EnvironmentInstallPlan(try #require(second.plan)))
         #expect(EnvironmentInstallPlan(plan).approvalScope.contains("tools.node"))
+        // What the approval says about each install is known in Korean, so a reworded Core sentence shows here.
+        let notes = EnvironmentInstallPlan(plan).installs.compactMap(\.note)
+        #expect(!notes.isEmpty && notes.allSatisfy { GUIText.installNote($0) != $0 })
         #expect(fixture.runner.downloads == 0)
         #expect(!FileManager.default.fileExists(atPath: fixture.repo.url("store/installs").path))
     }

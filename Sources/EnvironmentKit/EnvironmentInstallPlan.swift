@@ -89,26 +89,35 @@ public extension GUIText {
     /// What the person does for each kind of human step. Runstir never accepts, grants or trusts on their behalf.
     static func humanStep(_ kind: EnvironmentInstallPlan.HumanKind) -> (title: String, guidance: String) {
         switch kind {
-        case .repositoryTrust: ("저장소 스크립트 실행 허용",
-            "의존성 정렬은 이 저장소의 스크립트를 실행합니다. 계획 승인과 별도로 세부 선택의 저장소 스크립트 실행 허용을 직접 켜세요.")
-        case .license: ("라이선스 동의",
-            "Runstir는 라이선스에 대신 동의하지 않습니다. 안내한 도구에서 내용을 읽고 직접 동의하세요.")
-        case .adminRights: ("관리자 권한·쓰기 권한",
-            "Runstir는 관리자 권한을 요청하지 않습니다. 안내한 위치의 권한을 직접 확인하거나 허용하세요.")
-        case .executionTrust: ("프로젝트 실행 환경 신뢰",
-            "이 프로젝트의 실행 환경 설정을 직접 확인하고 신뢰하세요.")
-        case .manual: ("직접 준비",
-            "Runstir가 설치하지 않는 항목입니다. 안내대로 직접 준비하세요.")
+        case .repositoryTrust: ("저장소 스크립트 실행 허용", "의존성 정렬이 이 저장소의 스크립트를 실행합니다.")
+        case .license: ("라이선스 동의", "직접 읽고 동의하세요.")
+        case .adminRights: ("관리자 권한·쓰기 권한", "아래 위치의 권한을 직접 확인하세요.")
+        case .executionTrust: ("프로젝트 실행 환경 신뢰", "설정을 확인하고 직접 신뢰하세요.")
+        case .manual: ("직접 준비", "Runstir가 설치하지 않습니다.")
         }
     }
 
-    /// Exactly what one approval does, and what it does not. The plan-id stands next to the approve button.
-    /// `approved`: the plan is being applied.
-    static func approvalScope(_ plan: EnvironmentInstallPlan, approved: Bool = false) -> String {
+    /// Exactly what one approval does. The plan-id stands under it, next to the approve button.
+    static func approvalScope(_ plan: EnvironmentInstallPlan) -> String {
         var parts: [String] = []
         if !plan.installs.isEmpty { parts.append("도구 \(plan.installs.count)개 설치") }
         if !plan.alignments.isEmpty { parts.append("의존성 정렬 \(plan.alignments.count)단계") }
-        return "\(approved ? "승인한" : "승인하면 이") 계획의 \(parts.joined(separator: ", "))만 합니다. 목록에 없는 도구는 설치하지 않습니다. 준비 중에 목록 밖의 프로젝트 파일이 바뀌면 멈추고 바뀐 파일을 보여 줍니다. "
-            + "실행 직전에 계획이 달라졌으면 설치를 시작하지 않고 다시 승인을 요청합니다."
+        return "승인하면 \(parts.joined(separator: " · "))만 합니다."
+    }
+
+    static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 계획이 달라지면 다시 승인받습니다."
+
+    /// What Core says about one install, in Korean. A sentence this list does not know is shown as Core wrote it, never dropped.
+    static func installNote(_ note: String) -> String {
+        ["Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved.":
+            "기존 버전 옆에 설치합니다. 전역 설정과 프로젝트 선언은 그대로 둡니다.",
+         "Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed.":
+            "mise 실행 파일만 설치합니다. 전역 설정은 바꾸지 않습니다.",
+         "The selected Xcode downloads and verifies this Apple-managed runtime. Payload checksum is not exposed. Xcode/account/license/administrator actions remain manual. Existing resources are preserved.":
+            "선택한 Xcode가 내려받아 검증합니다. 체크섬은 공개되지 않습니다. 계정·라이선스·권한은 직접 처리합니다. 기존 런타임은 그대로 둡니다.",
+         "Create this exact device without booting it. Existing names and devices are never replaced.":
+            "이 기기만 만들고 켜지 않습니다. 기존 기기는 바꾸지 않습니다.",
+         "Create only this exact AVD. Existing AVDs, images and caches are preserved. Creation does not boot an Emulator or run an app.":
+            "이 AVD만 만들고 켜지 않습니다. 기존 AVD는 바꾸지 않습니다."][note] ?? note
     }
 }

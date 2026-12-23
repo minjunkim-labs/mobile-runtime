@@ -8,7 +8,7 @@ import SwiftUI
 /// or the running task at the bottom. The change plan opens by itself only when something must change.
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
-    private enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
+    enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
     enum Region: Hashable { case readiness, plan, preparation, workflow }
     let directory: URL
     let session: GUIOperationSession
@@ -253,18 +253,12 @@ struct ProjectView: View {
     private var planIsApproved: Bool { activity == .preparing || (checking && applied?.operation.state == "succeeded") }
 
     private func planSection(_ preparation: PreparationResult, _ plan: PreparationPlan) -> some View {
-        let install = EnvironmentInstallPlan(plan)
-        return VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("환경 준비 계획").font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($resultFocus, equals: .plan)
-                if let error = preparation.operation.error {
-                    Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.warning.color)
-                }
-                if planIsOptional, !planIsApproved { Text(GUIText.alignmentNote(steps: ProjectReadiness.alignSteps(preparation))).foregroundStyle(RunstirPalette.textSecondary.color) }
-                if install.isApprovable { Text(GUIText.approvalScope(install, approved: planIsApproved)).foregroundStyle(RunstirPalette.textSecondary.color) }
+        VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
+            if let error = preparation.operation.error {
+                Text("\(outcomeLabel(preparation.operation.state)): \(error)").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
-            EnvironmentInstallPlanView(source: plan, approved: planIsApproved, recheckDisabled: busy) { inspect(withPlan: true) }
+            if planIsOptional, !planIsApproved { Text(GUIText.alignmentNote) }
+            EnvironmentInstallPlanView(source: plan, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus) { inspect(withPlan: true) }
         }.textSelection(.enabled)
     }
 
@@ -283,14 +277,16 @@ struct ProjectView: View {
                     Text(session.statusText).lineLimit(2).help(session.statusText)
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
-                    Text("승인 대상 plan-id: \(String(plan.id.prefix(12)))").font(RunstirFont.caption)
-                        .foregroundStyle(RunstirPalette.textSecondary.color).textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis).fixedSize(horizontal: false, vertical: true)
+                        Text("plan-id \(String(plan.id.prefix(12)))").font(RunstirFont.mono)
+                    }.textSelection(.enabled)
                 }
                 Spacer(minLength: 0)
                 if let plan {
                     Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " 저장소 스크립트 실행 허용은 별도입니다.")
+                        .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits + " 저장소 스크립트 실행 허용은 별도입니다.")
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
@@ -409,16 +405,13 @@ struct ProjectView: View {
                         .help("1부터 65535까지 입력하세요. 비워 두면 사용 가능한 포트를 할당합니다.")
                 }
                 if result?.selection.selected?.framework == .reactNative || result?.selection.selected?.framework == .flutter {
-                    Toggle("미리 준비한 의존성 사용", isOn: $preparedDependencies)
+                    Toggle("직접 준비한 의존성 사용", isOn: $preparedDependencies)
                         .disabled(busy).focused($focus, equals: .preparedDependencies)
                         .accessibilityIdentifier("project.prepared-dependencies")
-                        .accessibilityHint("RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
-                    Text("의존성 재설치와 lock 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter는 환경 확인에도 적용합니다. 준비 상태를 직접 확인한 경우에 선택하세요. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
+                        .accessibilityHint("RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 잠금 파일 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
+                    Text("재설치와 정합성 검증을 생략합니다. 직접 확인한 경우에만 켜세요.")
                         .font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                 }
-                Toggle("저장소 스크립트 실행 허용", isOn: $repositoryTrusted)
-                    .help("이 저장소의 준비 스크립트 실행을 허용합니다. 변경 계획의 승인과 라이선스 동의·관리자 권한은 각각 필요합니다.")
-                    .disabled(busy).focused($focus, equals: .trust)
                 Button("빌드만 하기") { execute(.build) }.disabled(busy).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
             }.padding(.top, 6)
@@ -513,7 +506,7 @@ struct ProjectView: View {
 
     /// A control inside the collapsed 세부 선택 exists only once it is open.
     private func moveFocus(to field: Field) {
-        let inDetails: Set<Field> = [.app, .platform, .entrypoint, .port, .trust, .preparedDependencies, .build]
+        let inDetails: Set<Field> = [.app, .platform, .entrypoint, .port, .preparedDependencies, .build]
         guard inDetails.contains(field), !detailsOpen else { focus = field; return }
         detailsOpen = true
         Task { @MainActor in
