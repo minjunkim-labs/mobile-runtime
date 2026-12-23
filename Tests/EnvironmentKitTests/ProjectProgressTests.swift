@@ -93,6 +93,8 @@ struct ProjectProgressTests {
         #expect(applied(try preparation("partial", ["install", "license"])) == [.pass, nil, nil, nil])
         #expect(applied(try preparation("cancelled", ["install"])) == [.pass, nil, nil, nil])
         #expect(applied(try preparation("cancelled", ["install"], completed: ["install"])) == [.pass, .pass, nil, nil])
+        // Cancelled is not failed, even when the tool left a message.
+        #expect(applied(try preparation("cancelled", ["install"], error: "signal")) == [.pass, nil, nil, nil])
         // Repository trust is the person's to give, even when the plan lists no manual step.
         #expect(applied(try preparation("waiting-manual", ["align"], input: ["--trust-repository"])) == [.pass, .pass, nil, nil])
         // A succeeded one is judged by the plan made after it.

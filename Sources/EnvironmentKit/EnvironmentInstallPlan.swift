@@ -102,12 +102,12 @@ public extension GUIText {
         }
     }
 
-    /// The sentence beside the approve button: exactly what one approval does, and what it does not.
+    /// Exactly what one approval does, and what it does not. The plan-id stands next to the approve button.
     static func approvalScope(_ plan: EnvironmentInstallPlan) -> String {
         var parts: [String] = []
         if !plan.installs.isEmpty { parts.append("도구 \(plan.installs.count)개 설치") }
         if !plan.alignments.isEmpty { parts.append("의존성 정렬 \(plan.alignments.count)단계") }
-        return "승인하면 plan-id \(plan.planID.prefix(12))의 \(parts.joined(separator: ", "))만 합니다. 목록에 없는 도구는 설치하지 않습니다. 준비 중에 목록 밖의 프로젝트 파일이 바뀌면 멈추고 바뀐 파일을 보여 줍니다. "
+        return "승인하면 이 계획의 \(parts.joined(separator: ", "))만 합니다. 목록에 없는 도구는 설치하지 않습니다. 준비 중에 목록 밖의 프로젝트 파일이 바뀌면 멈추고 바뀐 파일을 보여 줍니다. "
             + "실행 직전에 계획이 달라졌으면 설치를 시작하지 않고 다시 승인을 요청합니다."
     }
 }

@@ -49,7 +49,8 @@ public struct StepTrackView: View {
             ForEach(track.items, id: \.number) { item in
                 if item.number > 1 {
                     // The line into a step turns green once every step before it is done.
-                    Capsule().fill((item.state == .upcoming ? RunstirPalette.border : RunstirPalette.success).color)
+                    let done = track.items.prefix(item.number - 1).allSatisfy { $0.state == .done }
+                    Capsule().fill((done ? RunstirPalette.success : RunstirPalette.border).color)
                         .frame(height: 2).padding(.horizontal, RunstirMetrics.spacing).accessibilityHidden(true)
                 }
                 step(item)
@@ -74,7 +75,7 @@ public struct StepTrackView: View {
             if item.result == nil { Circle().fill(RunstirPalette.accent.color).frame(width: 22, height: 22) }
             Swirl(sweep: 1.7 * Double.pi, from: 0.38, to: 0.47)
                 .stroke(RunstirPalette.accentSoft.color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        } else {
+        } else if item.result == nil {
             Circle().stroke(markColor(item).color, lineWidth: 1.5).frame(width: 22, height: 22)
         }
     }

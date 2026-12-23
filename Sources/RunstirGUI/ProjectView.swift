@@ -8,7 +8,7 @@ import SwiftUI
 /// or the running task at the bottom. The change plan opens by itself only when something must change.
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
-    private enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, approve, preparedDependencies, run, down, build }
+    private enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
     private enum Region: Hashable { case readiness, plan, preparation, workflow }
     let directory: URL
     let session: GUIOperationSession
@@ -33,6 +33,10 @@ struct ProjectView: View {
     private var running: Task<Void, Never>? { session.task }
     @State private var events: [WorkflowEvent] = []
     private var cancelling: Bool { session.cancelling }
+    /// The build, run, stop, approved preparation or prebuild that runs now.
+    @State private var activity: ProjectHeadline.Activity?
+    /// No check or preparation started after `workflow`.
+    @State private var runIsLatest = false
     @State private var executionID: UUID?
     @State private var devices: [RuntimeDeviceCandidate] = []
     /// The latest plan-only result: what the environment still needs.
@@ -96,7 +100,7 @@ struct ProjectView: View {
                     workflowResult
                     if let applied { preparationResult(applied) }
                     if prebuild != nil || ExpoPrebuildExecution.isOffered(result?.selection) {
-                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy,
+                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, activity: $activity,
                                             trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                     }
                     if let preparation, let plan = pendingPlan {
@@ -167,14 +171,14 @@ struct ProjectView: View {
                     Text("\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")").tag(candidate.id)
                 }
             }.labelsHidden().frame(width: 240).disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
-            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").disabled(busy).focused($focus, equals: .recheck)
+            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy).focused($focus, equals: .recheck)
                 .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
             Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
                 .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
             // A tool install waits for approval first, so that screen has no run button.
             if canRun {
                 Button { execute(.up) } label: { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) }
-                    .primary(!prebuildWaits, enabled: !busy)
+                    .primary(mainAction == .run, enabled: !busy)
                     .focused($focus, equals: .run).accessibilityIdentifier("project.run")
                     .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 기기 목록으로 이동합니다.")
             }
@@ -183,33 +187,48 @@ struct ProjectView: View {
 
     private var canRun: Bool { readiness?.allowsRun ?? true }
 
-    /// The Expo section then holds the window's one filled button.
+    /// The header's or the bottom bar's filled button; nil while the Expo section holds it.
+    private var mainAction: ProjectMainAction? {
+        prebuildWaits ? nil : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil)
+    }
+
     private var prebuildWaits: Bool {
         prebuild?.plan != nil && ["needs-approval", "waiting-manual"].contains(prebuild?.operation.state)
     }
 
     // MARK: Readiness
 
+    private var headline: ProjectHeadline {
+        ProjectHeadline(activity: checking ? .checking : activity, readiness: shownReadiness, applied: applied, latestRun: runIsLatest ? workflow : nil)
+    }
+
     private var readinessHeadline: some View {
-        let lines: (title: String, detail: String?) = checking ? (title: "환경을 확인하는 중입니다.", detail: nil) : GUIText.readinessLines(shownReadiness)
-        let mark = readinessMark
+        let headline = headline
+        let mark = Self.mark(headline.tone)
+        // The section whose result the headline reports hides its own heading, so its focus lands here.
+        let region: Region = switch headline.source {
+        case .run: .workflow
+        case .preparation: .preparation
+        case .activity, .readiness: .readiness
+        }
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: mark.symbol).foregroundStyle(mark.color.color).accessibilityHidden(true)
-                Text(lines.title).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .readiness)
-                    .accessibilityIdentifier("project.readiness")
+                Text(headline.title).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: region)
+                    .accessibilityIdentifier("project.readiness").help(headline.exitCode.map { "종료 코드: \($0)" } ?? "")
             }.font(RunstirFont.title)
-            if let detail = lines.detail { Text(detail).foregroundStyle(RunstirPalette.textSecondary.color) }
+            if let detail = headline.detail { Text(detail).foregroundStyle(RunstirPalette.textSecondary.color) }
         }.textSelection(.enabled)
     }
 
-    private var readinessMark: (symbol: String, color: AdaptiveRGB) {
-        switch shownReadiness {
-        case .ready(warnings: 0)?: ("checkmark.circle.fill", RunstirPalette.success)
-        case .ready?, .needsChange?, .manual?, .needsSelection?: ("exclamationmark.triangle.fill", RunstirPalette.warning)
-        case .unchecked?, .needsAttention(errors: 0, _)?: ("questionmark.circle", RunstirPalette.textSecondary)
-        case .needsAttention?, .failed?: ("xmark.octagon.fill", RunstirPalette.danger)
-        case nil: ("ellipsis.circle", RunstirPalette.textSecondary)
+    private static func mark(_ tone: ProjectHeadline.Tone) -> (symbol: String, color: AdaptiveRGB) {
+        switch tone {
+        case .success: ("checkmark.circle.fill", RunstirPalette.success)
+        case .warning: ("exclamationmark.triangle.fill", RunstirPalette.warning)
+        case .unknown: ("questionmark.circle", RunstirPalette.textSecondary)
+        case .failed: ("xmark.octagon.fill", RunstirPalette.danger)
+        case .cancelled: ("minus.circle.fill", RunstirPalette.textSecondary)
+        case .pending: ("ellipsis.circle", RunstirPalette.textSecondary)
         }
     }
 
@@ -262,8 +281,8 @@ struct ProjectView: View {
                 Spacer(minLength: 0)
                 if let plan {
                     Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }
-                        .primary(!canRun && !prebuildWaits, enabled: !busy).focused($focus, equals: .approve)
-                        .accessibilityHint(GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " 저장소 스크립트 실행 허용은 별도입니다.")
+                        .primary(mainAction == .approve, enabled: !busy)
+                        .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " 저장소 스크립트 실행 허용은 별도입니다.")
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
@@ -272,8 +291,10 @@ struct ProjectView: View {
     private func preparationResult(_ preparation: PreparationResult) -> some View {
         let failure = FailureSummary(preparation: preparation)
         return VStack(alignment: .leading, spacing: 4) {
-            Text("환경 준비: \(GUIText.state(preparation.operation.state))").help("종료 코드: \(preparation.exitCode)")
-                .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .preparation)
+            if headline.source != .preparation {
+                Text("환경 준비: \(GUIText.state(preparation.operation.state))").help("종료 코드: \(preparation.exitCode)")
+                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .preparation)
+            }
             // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
             if let failure {
                 FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) }
@@ -297,8 +318,10 @@ struct ProjectView: View {
             let failure = FailureSummary(workflow: workflow)
             VStack(alignment: .leading, spacing: 4) {
                 // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
-                Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
-                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
+                if headline.source != .run {
+                    Text(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))").help("종료 코드: \(workflow.exitCode)")
+                        .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($resultFocus, equals: .workflow)
+                }
                 if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
                 if failure == nil, let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message { Text("\(outcomeLabel(workflow.operation.state)): \(message)").foregroundStyle(RunstirPalette.danger.color) }
                 ForEach(failure == nil ? workflow.down?.toolFailures ?? [] : [], id: \.self) { Text($0).foregroundStyle(RunstirPalette.danger.color) }
@@ -472,6 +495,7 @@ struct ProjectView: View {
     @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
         guard !busy else { return }
         checking = true
+        runIsLatest = false
         checked = false
         checkFailed = false
         error = nil
@@ -521,8 +545,8 @@ struct ProjectView: View {
                 checked = true
                 switch state {
                 case .ready: nextFocus = .run
-                case .needsChange: nextFocus = .approve
                 case .needsSelection(let fields): nextFocus = field(for: fields) ?? .recheck
+                // Also with a plan to approve: focus starts at the top, so the plan is passed before its approval.
                 default: nextFocus = .recheck
                 }
                 resultFocus = .readiness
@@ -593,7 +617,9 @@ struct ProjectView: View {
             variant: kind != .down && !variant.isEmpty ? variant : nil,
             port: usesPort && !port.isEmpty ? Int(port) : nil,
             preparedDependencies: kind != .down && (result?.selection.selected?.framework == .reactNative || result?.selection.selected?.framework == .flutter) && preparedDependencies)
+        activity = .workflow(kind)
         session.start {
+            defer { activity = nil }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -603,6 +629,7 @@ struct ProjectView: View {
                 }
             }
             workflow = output
+            runIsLatest = true
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
                 devices = targets?.devices ?? []
@@ -633,8 +660,11 @@ struct ProjectView: View {
         let generation = UUID()
         executionID = generation
         applied = nil // An earlier outcome is not this run's.
+        runIsLatest = false
+        activity = .preparing
         events = []; session.progress = "준비 조건 확인"
         session.start {
+            defer { activity = nil }
             let output = await PreparationExecution.run(input: input, planOnly: false,
                 approvedPlanID: approvedPlanID, trustRepository: trust, module: module, variant: variant) { event in
                 Task { @MainActor in
@@ -649,7 +679,6 @@ struct ProjectView: View {
             let replanned = output.operation.state == "needs-approval" && output.plan != nil
             if replanned { preparation = output; planOpen = true } else { applied = output }
             switch output.operation.state {
-            case "needs-approval": nextFocus = output.plan.map { EnvironmentInstallPlan($0).isApprovable } == true ? .approve : .recheck
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "waiting-manual": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "succeeded": refreshAfterIdle = true; nextFocus = .run

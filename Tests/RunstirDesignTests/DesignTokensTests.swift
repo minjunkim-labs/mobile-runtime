@@ -98,17 +98,37 @@ struct StepTrackTests {
         #expect(running.items.allSatisfy { $0.state == .done && $0.mark == .check })
     }
 
-    @Test("a warning, unknown or failed step is never done, and nothing after it is either",
+    @Test("a warning, unknown or failed step is never done, and before the run ends nothing after it is either",
           arguments: StepTrack.Flow.allCases, StepResult.allCases.filter { $0 != .succeeded })
     func onlySuccessIsDone(flow: StepTrack.Flow, result: StepResult) {
         for (stopped, step) in flow.steps.enumerated() {
             var results = Dictionary(uniqueKeysWithValues: flow.steps.map { ($0, StepResult.succeeded) })
             results[step] = result
+            // A run cannot follow a failure, so only its result is ignored there.
+            if step != .run, result != .failed { results[.run] = nil }
             for (index, item) in StepTrack(flow, results: results).items.enumerated() {
                 #expect(item.state == (index < stopped ? .done : index == stopped ? .current : .upcoming))
                 #expect((item.mark == .check) == (index < stopped))
                 #expect(item.result == (index == stopped ? result : nil))
             }
+        }
+    }
+
+    @Test("a run that ended after a warning or an unknown shows its own result, and the warned step keeps its mark",
+          arguments: [(StepResult.warning, StepTrack.Mark.warning, "주의"), (.unknown, .unknown, "확인 불가")])
+    func runAfterWarning(result: StepResult, mark: StepTrack.Mark, word: String) {
+        let ran = StepTrack(.project, results: [.checkEnvironment: result, .run: .succeeded]).items
+        #expect(ran.map(\.state) == [.behind, .upcoming, .upcoming, .done])
+        #expect(ran.map(\.mark) == [mark, .number(2), .number(3), .check])
+        #expect(ran[0].spoken == "1단계, 환경 확인, 지나온 단계, \(word)")
+        // Steps a plan proved are done; a run that itself left something is where the track stands.
+        let warned = StepTrack(.project, results: [.checkEnvironment: result, .installTools: .succeeded, .manualWork: .succeeded, .run: .warning]).items
+        #expect(warned.map(\.state) == [.behind, .done, .done, .current])
+        #expect(warned.map(\.mark) == [mark, .check, .check, .warning])
+        #expect(StepTrack(.project, results: [.checkEnvironment: result, .run: .failed]).items[3].mark == .failed)
+        // An open or failed step still holds the track.
+        for held in [[TrackStep.checkEnvironment: StepResult.failed, .run: .succeeded], [.checkEnvironment: .succeeded, .run: .succeeded]] {
+            #expect(StepTrack(.project, results: held).items.last?.state == .upcoming)
         }
     }
 

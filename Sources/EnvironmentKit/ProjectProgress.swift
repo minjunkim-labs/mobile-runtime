@@ -55,7 +55,8 @@ public struct ProjectProgress: Equatable, Sendable {
     /// An approved preparation that stopped. Its plan shows that the check itself had finished.
     private static func unfinished(_ applied: PreparationResult) -> (CheckStatus?, CheckStatus?, CheckStatus?) {
         let operation = applied.operation
-        if operation.state == "failed" || operation.error != nil { return (.pass, .error, nil) }
+        // A cancelled or a waiting preparation is not a failed one.
+        if FailureSummary(preparation: applied)?.kind == .failed { return (.pass, .error, nil) }
         guard let plan = applied.plan, operation.state != "needs-selection" else { return (nil, nil, nil) }
         let installs = plan.steps.contains { $0.kind == "install" && !operation.completed.contains($0.id) }
         // A cancelled run did not look again, so manual work that the installs uncover is still unknown.

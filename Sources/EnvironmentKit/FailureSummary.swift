@@ -173,7 +173,8 @@ public struct FailureSummary: Equatable, Sendable {
     /// after every stage passed, e.g. when recording the app claim or the installed origin fails.
     public var stageText: String {
         guard let stage else { return "어느 단계에서 멈췄는지 기록되지 않았습니다. 원인을 확인하세요." }
-        return "\(GUIText.stage(stage)) (\(stage))"
+        let name = GUIText.stage(stage)
+        return name == stage ? stage : "\(name) (\(stage))"
     }
 
     public var findingCounts: (warnings: Int, unknown: Int, errors: Int) {
