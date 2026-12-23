@@ -507,9 +507,10 @@ private struct ProcessLogCapture: LogHandler {
     }
 }
 
-/// The callback holds the output reader past the limit, so the runner learns how the command ended only after the
-/// deadline fired. Each case blocks one cooperative thread until then, so they run one at a time: together they
-/// would take every thread of a three-core CI runner, and the deadline would have none to fire on.
+/// Where there is a callback, it holds the output reader past the limit, so the runner learns how the command ended
+/// only after the deadline fired. Each of those cases blocks one cooperative thread until then, so the suite runs one
+/// case at a time: together they would take every thread of a three-core CI runner, and the deadline would have none
+/// to fire on.
 @Suite("SystemProcessRunner results that arrive after the limit", .serialized)
 struct LateResultTests {
     @Test("a command that ended by itself within the limit keeps its status when the result arrives late",
