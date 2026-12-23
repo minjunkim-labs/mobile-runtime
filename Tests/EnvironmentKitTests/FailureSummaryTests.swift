@@ -220,6 +220,11 @@ struct FailureSummaryTests {
     func stageNames() {
         #expect(GUIText.stage("build") == "빌드")
         #expect(GUIText.stage("android.build") == "빌드")
+        func line(_ stage: String?, _ state: String, _ detail: String? = nil) -> String {
+            GUIText.progress(WorkflowEvent(operationId: "op", sequence: 1, kind: "started", stageId: stage, state: state, detail: detail))
+        }
+        #expect(line("build", "running", "xcodebuild -scheme App") == "빌드: 진행 중 — xcodebuild -scheme App")
+        #expect(line(nil, "later") == "작업 시작: later")
         #expect(GUIText.stage("dependencies.pods") == "dependencies.pods")
     }
 }

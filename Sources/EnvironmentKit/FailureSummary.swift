@@ -224,7 +224,15 @@ extension GUIText {
         case "android.reverse": "포트 연결"
         case "android.flutter.service": "Flutter 서비스 연결"
         case "down": "종료"
+        case "started": "작업 시작"
+        case "finished": "작업 끝"
+        case "cancelled": "작업 취소"
         default: id
         }
+    }
+
+    /// One progress line of a project task. The names are Korean; the tool's own detail is not reworded.
+    public static func progress(_ event: WorkflowEvent) -> String {
+        AppFileHumanOutput.escape("\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \($0)" } ?? "")")
     }
 }

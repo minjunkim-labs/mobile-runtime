@@ -92,7 +92,10 @@ struct ProjectView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
-                    readinessHeadline
+                    VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
+                        readinessHeadline
+                        ForEach(openChecks, id: \.id) { checkRow($0) }
+                    }
                     if let error { Text(error).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
                     workflowResult
                     if let applied { preparationResult(applied) }
@@ -422,31 +425,41 @@ struct ProjectView: View {
         } label: { Text("세부 선택").accessibilityIdentifier("project.details") }
     }
 
+    /// What the check left, with its cause, right under the headline that counts it.
+    private var openChecks: [CheckResult] {
+        guard checked, let report = result?.report else { return [] }
+        return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil)
+    }
+
     @ViewBuilder private var checkDetails: some View {
         if let result {
+            let shown = Set(openChecks.map(\.id))
+            let rest = result.report.checks.filter { !shown.contains($0.id) }
+            let count = { (status: CheckStatus) in rest.filter { $0.status == status }.count }
+            let left = GUIText.problemCounts(errors: count(.error), unknown: count(.unknown))
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-                    Text(inspectionSummary(result)).font(RunstirFont.heading)
-                    if let selected = result.selection.selected {
-                        Text("검사 대상: \(selected.id) / \(result.selection.platform?.rawValue ?? "플랫폼 선택 필요")")
-                    }
                     if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(RunstirPalette.danger.color) }
-                    if result.selection.candidates.isEmpty { Text("프로젝트를 찾지 못했습니다. 호스트 검사만 표시합니다.") }
-                    ForEach(result.report.checks, id: \.id) { check in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("[\(GUIText.state(check.status.rawValue))] \(check.title)").font(RunstirFont.heading)
-                            Text(check.id).font(RunstirFont.caption)
-                            if let observed = check.outcome.observed { Text(observed) }
-                            if let reason = check.outcome.reason { Text(reason) }
-                            if let remediation = check.outcome.remediation {
-                                Text(remediation.summary)
-                                if let command = remediation.command { Text(command).font(RunstirFont.mono) }
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-                    }
+                    ForEach(rest, id: \.id) { checkRow($0) }
                 }.textSelection(.enabled).padding(.top, 6)
-            } label: { Text("환경 확인 상세").accessibilityIdentifier("project.checks") }
+            } label: { Text(left.isEmpty ? "환경 확인 상세" : "환경 확인 상세 · \(left)").accessibilityIdentifier("project.checks") }
         }
+    }
+
+    private func checkRow(_ check: CheckResult) -> some View {
+        let mark = statusMark(check.status.rawValue)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label(mark.word, systemImage: mark.symbol).foregroundStyle(mark.color.color)
+                Text(check.title).font(RunstirFont.emphasis)
+            }
+            if let observed = check.outcome.observed { Text(observed) }
+            if let reason = check.outcome.reason { Text(reason) }
+            if let remediation = check.outcome.remediation {
+                Text(remediation.summary)
+                if let command = remediation.command { Text(command).font(RunstirFont.mono) }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).help(check.id).accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var progressLog: some View {
@@ -454,7 +467,7 @@ struct ProjectView: View {
             DisclosureGroup("진행 기록") {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(events, id: \.sequence) { event in
-                        Text("\(event.stageId ?? event.kind): \(event.state)\(event.detail.map { " — \($0)" } ?? "")")
+                        Text(GUIText.progress(event))
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
             }
@@ -581,14 +594,6 @@ struct ProjectView: View {
                 announceAfterFocus("환경 확인 실패: \(error.localizedDescription)")
             }
         }
-    }
-
-    private func inspectionSummary(_ result: EnvironmentInspection) -> String {
-        if result.selection.error != nil { return "환경 확인: 선택 오류" }
-        let required = result.selection.requiredInput + (result.targets?.requiredInput ?? [])
-        if !required.isEmpty { return "환경 확인: \(required.map(GUIText.field).joined(separator: ", ")) 선택이 필요합니다" }
-        let count = { (status: CheckStatus) in result.report.checks.filter { $0.status == status }.count }
-        return "환경 확인: 오류 \(count(.error))개 · 주의 \(count(.warning))개 · 확인 불가 \(count(.unknown))개"
     }
 
     private func field(for input: [String]) -> Field? {

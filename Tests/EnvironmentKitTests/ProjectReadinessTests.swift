@@ -118,6 +118,6 @@ struct ProjectReadinessTests {
         let all: [ProjectReadiness?] = [nil, .ready(warnings: 0), .needsChange(steps: 2), .manual(steps: 1),
             .needsSelection(["--scheme"]), .needsAttention(errors: 1, unknown: 0), .unchecked, .failed("x")]
         #expect(Set(all.map(GUIText.readiness)).count == all.count)
-        #expect(GUIText.readiness(.needsSelection(["--scheme"])) == "Scheme 선택이 필요합니다.")
+        #expect(GUIText.readiness(.needsSelection(["--scheme"])) == "Scheme 선택 필요.")
     }
 }

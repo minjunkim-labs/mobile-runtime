@@ -29,7 +29,7 @@ struct ProjectHeadlineTests {
     func running(activity: ProjectHeadline.Activity) {
         let headline = ProjectHeadline(activity: activity, readiness: .needsChange(steps: 3), applied: preparation("failed", error: "boom"),
                                        latestRun: workflow("succeeded", .pass()))
-        #expect(headline.title.hasSuffix("중입니다."))
+        #expect(headline.title.hasSuffix("중"))
         #expect(headline.detail == nil)
         #expect(headline.tone == .pending)
         #expect(headline.source == .activity)
@@ -42,13 +42,13 @@ struct ProjectHeadlineTests {
         #expect(clean.detail == nil)
         #expect(clean.tone == .success)
         #expect(clean.source == .run)
-        #expect(ProjectHeadline(readiness: .ready(warnings: 2), latestRun: workflow("succeeded", .pass())).detail == "환경 확인에서 주의 2개가 있습니다.")
+        #expect(ProjectHeadline(readiness: .ready(warnings: 2), latestRun: workflow("succeeded", .pass())).detail == "환경 확인: 주의 2개")
         // Without a plan the run does not tell whether something is left.
         let unplanned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .pass()))
         #expect(unplanned.title == "실행: 완료")
         #expect(unplanned.detail == "변경 계획은 아직 확인하지 않았습니다.")
         #expect(ProjectHeadline(readiness: .needsAttention(errors: 0, unknown: 1), latestRun: workflow("succeeded", .pass())).detail
-            == "환경 확인에서 오류 0개, 확인 불가 1개가 있습니다.")
+            == "환경 확인: 확인 불가 1개")
         // A run that left something says it too; one that did not finish leaves the environment line out.
         let cautioned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", warning))
         #expect(cautioned.title == "실행: 끝났지만 확인할 것이 있습니다")
@@ -75,15 +75,15 @@ struct ProjectHeadlineTests {
         func detail(_ readiness: ProjectReadiness?, _ report: DoctorReport? = nil) -> String? {
             ProjectHeadline(readiness: readiness, report: report, latestRun: workflow("succeeded", .pass())).detail
         }
-        #expect(detail(.manual(steps: 1)) == "직접 할 일이 1개 있습니다.")
-        #expect(detail(.failed("boom")) == "환경 준비를 마치지 못했습니다.")
-        #expect(detail(nil) == "환경 확인 결과가 아직 없습니다.")
-        #expect(detail(.unchecked, warned) == "변경 계획은 아직 확인하지 않았습니다. 환경 확인에서 주의 1개가 있습니다.")
-        #expect(detail(.manual(steps: 1), warned) == "직접 할 일이 1개 있습니다. 환경 확인에서 주의 1개가 있습니다.")
+        #expect(detail(.manual(steps: 1)) == "직접 할 일 1개")
+        #expect(detail(.failed("boom")) == "환경 준비를 마치지 못함")
+        #expect(detail(nil) == "환경 확인 결과 없음")
+        #expect(detail(.unchecked, warned) == "변경 계획은 아직 확인하지 않았습니다. 환경 확인: 주의 1개")
+        #expect(detail(.manual(steps: 1), warned) == "직접 할 일 1개 · 환경 확인: 주의 1개")
         // Already counted in the readiness.
-        #expect(detail(.ready(warnings: 1), warned) == "환경 확인에서 주의 1개가 있습니다.")
+        #expect(detail(.ready(warnings: 1), warned) == "환경 확인: 주의 1개")
         // Before a run the plan's line does not hide it either.
-        #expect(ProjectHeadline(readiness: .needsChange(steps: 1), report: warned).detail == "변경 계획을 확인하고 승인하세요. 환경 확인에서 주의 1개가 있습니다.")
+        #expect(ProjectHeadline(readiness: .needsChange(steps: 1), report: warned).detail == "계획을 확인하고 승인하세요. 환경 확인: 주의 1개")
     }
 
     @Test("a cancelled or partly finished preparation is not called failed, and a failed one leaves its cause to the card")
@@ -94,7 +94,7 @@ struct ProjectHeadlineTests {
         #expect(headline(preparation("partial", completed: ["a"])).title == "환경 준비: 일부 완료")
         #expect(headline(preparation("partial", completed: ["a"])).tone == .warning)
         for failed in [preparation("failed", error: "boom"), preparation("partial", completed: ["a"], error: "boom")] {
-            #expect(headline(failed).title == "환경 준비를 마치지 못했습니다.")
+            #expect(headline(failed).title == "환경 준비를 마치지 못함")
             #expect(headline(failed).detail == nil)
             #expect(headline(failed).tone == .failed)
             #expect(headline(failed).source == .preparation)
@@ -111,6 +111,26 @@ struct ProjectHeadlineTests {
                                          .needsAttention(errors: 0, unknown: 1), .needsAttention(errors: 1, unknown: 0), .unchecked, .failed("x")]
         #expect(ProjectHeadline(readiness: .ready(warnings: 0)).tone == .success)
         #expect(left.allSatisfy { ProjectHeadline(readiness: $0).tone != .success })
+    }
+
+    @Test("what the check left is shown worst first, unless the plan or the run on screen already names it")
+    func openChecks() throws {
+        func check(_ id: String, _ outcome: CheckOutcome) -> CheckResult { CheckResult(id: id, category: "t", title: "t", outcome: outcome) }
+        let report = DoctorReport(checks: [check("ok", .pass()), check("unknown", .unknown(reason: "r")), check("warned", warning),
+                                           check("node", .error(remediation: Remediation(summary: "x")))])
+        #expect(report.openChecks(plan: nil, run: nil).map(\.id) == ["node", "warned", "unknown"])
+        let steps = ["ios.node", "ios.warned"].map {
+            PreparationStep(id: $0, platform: .ios, kind: "provider", target: "/t", observed: nil, required: nil,
+                            source: CheckSource(tier: 1, origin: "t"), command: nil, remediation: nil)
+        }
+        let plan = PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory), app: ".",
+                                   projectKind: "react-native", platforms: [], steps: steps, files: [:], installed: [:])
+        // The headline counts the warning, so its cause stays with it.
+        #expect(report.openChecks(plan: plan, run: nil).map(\.id) == ["warned", "unknown"])
+        // The run's own card lists c0; the same check with another result is news.
+        let run = FailureSummary(workflow: workflow("succeeded", warning))
+        #expect(DoctorReport(checks: [check("c0", warning)]).openChecks(plan: nil, run: run).isEmpty)
+        #expect(DoctorReport(checks: [check("c0", .unknown(reason: "r"))]).openChecks(plan: nil, run: run).map(\.id) == ["c0"])
     }
 
     @Test("the filled button is the approval or a new check while installs are left or a preparation stopped")
@@ -131,5 +151,8 @@ struct ProjectHeadlineTests {
         #expect(action(.ready(warnings: 0), preparation("succeeded"), approvable: true) == .run)
         #expect(action(nil) == .run)
         #expect(action(.unchecked) == .run)
+        // A run that needs a choice asks for it; a folder without an app has nothing to run.
+        #expect(action(.needsSelection(["--app"])) == .run)
+        #expect(action(.needsSelection([])) == .recheck)
     }
 }
