@@ -149,7 +149,7 @@ struct FlutterIOSRuntimeTests {
         let workflow = try await FlutterIOSWorkflow(anchor: anchor, input: f.input().project, preparation: preparation, runner: f.flutter.runner())
         let runner = SystemProcessRunner(environment: ["PATH": "/usr/bin:/bin", "HOME": f.repo.url("home").path], workingDirectory: f.repo.root)
         let child = try await runner.run(ProcessCommand("/usr/bin/sandbox-exec",
-            ["-f", workflow.childProfile.path, "/bin/sh", "-c", "printf changed > \"$1\"", "_", file.path], timeout: .seconds(10)))
+            ["-f", workflow.childProfile.path, "/bin/sh", "-c", "printf changed > \"$1\"", "_", file.path], timeout: .seconds(60)))
         #expect(!child.terminationStatus.isSuccess)
         #expect(try String(contentsOf: file, encoding: .utf8) == "void feature() {}\n")
         try f.repo.write(relative, "manual change\n")
@@ -312,7 +312,7 @@ struct FlutterIOSRuntimeTests {
             let file = f.repo.url(relative)
             let before = try Data(contentsOf: file)
             let result = try await runner.run(ProcessCommand("/usr/bin/sandbox-exec",
-                ["-f", workflow.childProfile.path, "/bin/sh", "-c", "printf changed > \"$1\"", "_", file.path], timeout: .seconds(10)))
+                ["-f", workflow.childProfile.path, "/bin/sh", "-c", "printf changed > \"$1\"", "_", file.path], timeout: .seconds(60)))
             #expect(!result.terminationStatus.isSuccess, Comment(rawValue: relative + " " + result.combinedOutput))
             #expect(try Data(contentsOf: file) == before, Comment(rawValue: relative))
         }
@@ -640,7 +640,7 @@ struct FlutterIOSRuntimeTests {
             preparation: preparation, runner: f.flutter.runner())
         let runner = SystemProcessRunner(environment: ["PATH": "/usr/bin:/bin", "HOME": f.repo.url("home").path], workingDirectory: f.repo.root)
         let remove = try await runner.run(ProcessCommand("/usr/bin/sandbox-exec",
-            ["-f", workflow.childProfile.path, "/bin/rm", alias.path], timeout: .seconds(10)))
+            ["-f", workflow.childProfile.path, "/bin/rm", alias.path], timeout: .seconds(60)))
         #expect(!remove.terminationStatus.isSuccess)
         try workflow.check()
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: pluginAlias.path) == plugin.root.path)

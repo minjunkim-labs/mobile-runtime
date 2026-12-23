@@ -483,13 +483,13 @@ struct SystemProcessRunnerTests {
             )
         }
     }
+}
 
-    private func temporaryDirectory() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mobile-processrunner-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
-    }
+private func temporaryDirectory() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("mobile-processrunner-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
 }
 
 private struct ProcessLogCapture: LogHandler {
@@ -504,5 +504,83 @@ private struct ProcessLogCapture: LogHandler {
 
     func log(event: LogEvent) {
         messages.mutate { $0.append("\(event.message) \(event.metadata ?? [:])") }
+    }
+}
+
+/// The callback holds the output reader past the limit, so the runner learns how the command ended only after the
+/// deadline fired. Each case blocks one cooperative thread until then, so they run one at a time: together they
+/// would take every thread of a three-core CI runner, and the deadline would have none to fire on.
+@Suite("SystemProcessRunner results that arrive after the limit", .serialized)
+struct LateResultTests {
+    @Test("a command that ended by itself within the limit keeps its status when the result arrives late",
+          arguments: [
+              ("exit 1", TerminationStatus.exited(1), false),
+              ("exit 1", .exited(1), true),
+              ("exit 0", .exited(0), false),
+              ("kill -TERM $$", .signaled(15), false),
+          ])
+    func lateResult(_ script: String, _ status: TerminationStatus, _ streamed: Bool) async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let log = directory.appendingPathComponent("command.log")
+        let command = ProcessCommand("/bin/sh", ["-c", "echo out; \(script)"], timeout: Self.lateLimit,
+                                     output: streamed ? .streamed(to: log) : .collected)
+
+        let result = try await runPastLimit(command)
+
+        #expect(result.terminationStatus == status)
+        #expect(try (streamed ? String(contentsOf: log, encoding: .utf8) : result.standardOutput) == "out\n")
+    }
+
+    @Test("a command whose descendant is still running at the limit times out even though its own process ended")
+    func lateResultWithDescendant() async throws {
+        try await expectTimeout(ProcessCommand("/bin/sh", ["-c", "echo out; /bin/sleep 60 & exit 1"], timeout: Self.lateLimit))
+    }
+
+    /// Out of the command's group and orphaned, so only its output shows that it is still there. It waits on a full
+    /// pipe until the callback resumes after the limit, and its 512 KiB stays under the collected limit.
+    @Test("a detached descendant that keeps writing past the limit times the command out", arguments: [false, true])
+    func lateResultWithDetachedWriter(_ streamed: Bool) async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let writer = #"use POSIX qw(setsid); setsid() or die; open(my $m, ">", shift) or die; close $m; for (1..512) { syswrite(STDOUT, "x" x 1024) or exit }"#
+        let script = #"/usr/bin/perl -e "$1" "$2" & while [ ! -f "$2" ]; do /bin/sleep 0.01; done; exit 1"#
+        let command = ProcessCommand("/bin/sh", ["-c", script, "_", writer, directory.appendingPathComponent("ready").path],
+            timeout: Self.lateLimit,
+            output: streamed ? .streamed(to: directory.appendingPathComponent("command.log")) : .collected)
+
+        try await expectTimeout(command)
+    }
+
+    /// Spawning shares CI executors with the full suite and has to fit inside this.
+    private static let lateLimit: Duration = .seconds(5)
+
+    private func expectTimeout(_ command: ProcessCommand) async throws {
+        do {
+            let result = try await runPastLimit(command)
+            Issue.record("expected .timedOut, got \(result.terminationStatus)")
+        } catch let error as ProcessError {
+            guard case .timedOut = error else { throw error }
+        }
+    }
+
+    private func runPastLimit(_ command: ProcessCommand) async throws -> ProcessResult {
+        // The runner asks this once, when the limit passes. Waiting for the question instead of a clock keeps a
+        // deadline that got its thread late from losing to the end of the output.
+        let limitPassed = Mutable(false)
+        var table = ProcessTable.system
+        let endedAlone = table.endedAlone
+        table.endedAlone = { pid in
+            defer { limitPassed.value = true }
+            return endedAlone(pid)
+        }
+        let runner = SystemProcessRunner(logger: Logger(label: "late-result"), environment: ProcessInfo.processInfo.environment,
+                                         workingDirectory: nil, outlived: nil, table: table, settleLimit: OwnedDescendants.settleLimit)
+        let giveUp = ContinuousClock.now + Self.lateLimit + .seconds(30)
+        return try await runner.run(command, onBytes: { _, _ in
+            while !limitPassed.value, ContinuousClock.now < giveUp { usleep(5_000) }
+            // Lets the runner act on the answer, and a writer refill the pipe on a loaded machine.
+            usleep(50_000)
+        })
     }
 }
