@@ -99,8 +99,8 @@ struct ProjectView: View {
                     if let error { Text(error).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
                     workflowResult
                     if let applied { preparationResult(applied) }
-                    if prebuild != nil || ExpoPrebuildExecution.isOffered(result?.selection) {
-                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, activity: $activity,
+                    if prebuild != nil || prebuildIsOffered {
+                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, leads: prebuildLeads, activity: $activity,
                                             trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                     }
                     if let preparation, let plan = pendingPlan {
@@ -203,12 +203,14 @@ struct ProjectView: View {
     private var canRun: Bool { readiness?.allowsRun ?? true }
 
     /// The header's or the bottom bar's filled button; nil while the Expo section holds it.
-    private var mainAction: ProjectMainAction? {
-        prebuildWaits ? nil : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil)
-    }
+    private var mainAction: ProjectMainAction? { prebuildLeads ? nil : projectAction }
+    private var projectAction: ProjectMainAction { ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
 
-    private var prebuildWaits: Bool {
-        prebuild?.plan != nil && ["needs-approval", "waiting-manual"].contains(prebuild?.operation.state)
+    private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
+
+    /// A prebuild plan waits, or the run cannot start until the native folders exist.
+    private var prebuildLeads: Bool {
+        prebuild?.waitsForApproval == true || (prebuildIsOffered && prebuild?.operation.changes == nil && projectAction == .run)
     }
 
     // MARK: Readiness

@@ -116,13 +116,14 @@ public enum GUIText {
         return spoken(lines.title, [lines.detail])
     }
 
-    /// Expo prebuild's before/after difference in words. Added files are counted per top-level folder.
-    public static func prebuildChanges(_ changes: ExpoPrebuildChanges) -> [String] {
+    /// Expo prebuild's before/after difference as names and values. Added files are counted per top-level folder; a change
+    /// outside the plan is a warning. `spoken` replaces a value that only reads well on screen.
+    public static func prebuildChanges(_ changes: ExpoPrebuildChanges) -> [(name: String, value: String, spoken: String?, warning: Bool)] {
         let list = { (paths: [String]) in paths.isEmpty ? "없음" : paths.joined(separator: ", ") }
-        return ["실행 전 파일 \(changes.filesBefore)개, 실행 후 \(changes.filesAfter)개",
-                "새 파일: " + (changes.added.isEmpty ? "없음" : changes.addedByFolder.map { "\($0.folder) \($0.count)개" }.joined(separator: ", ")),
-                "바뀐 파일: " + list(changes.modified), "지운 파일: " + list(changes.removed),
-                "계획 밖 변경: " + list(changes.unplanned)]
+        return [("파일 수", "\(changes.filesBefore) → \(changes.filesAfter)", "실행 전 파일 \(changes.filesBefore)개, 실행 후 \(changes.filesAfter)개", false),
+                ("새 파일", changes.added.isEmpty ? "없음" : changes.addedByFolder.map { "\($0.folder) \($0.count)개" }.joined(separator: ", "), nil, false),
+                ("바뀐 파일", list(changes.modified), nil, false), ("지운 파일", list(changes.removed), nil, false),
+                ("계획 밖 변경", list(changes.unplanned), nil, !changes.unplanned.isEmpty)]
     }
 
     // MARK: 기기 홈
