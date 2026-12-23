@@ -41,13 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The pull request diff needs the base commit.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          # A pull request run checks out the merge commit; the diff also needs its parents.
+          fetch-depth: 2
           persist-credentials: false
       - id: select
         name: Select macOS jobs
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           macos=true
           if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
@@ -55,9 +53,12 @@ jobs:
           elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             # Skip only when every changed file is on this list of paths that neither macOS job reads. A path that is not
             # listed runs them. --quiet exits 1 for a change and 128 for an unreadable diff; both run them.
+            # HEAD^1 is the main commit this run merged with. The event's base.sha can be older, and then the diff would
+            # mix in changes from main. HEAD^2 exists only on a merge commit.
             # The release package ships docs/release-install.md, and ci.yml defines the jobs.
-            if git diff --quiet --no-renames "$BASE_SHA" HEAD -- docs/release-install.md .github/workflows/ci.yml &&
-               git diff --quiet --no-renames "$BASE_SHA" HEAD -- . ':(exclude,glob)*.md' ':(exclude)docs/' \
+            if git rev-parse --quiet --verify HEAD^2 >/dev/null &&
+               git diff --quiet --no-renames HEAD^1 HEAD -- docs/release-install.md .github/workflows/ci.yml &&
+               git diff --quiet --no-renames HEAD^1 HEAD -- . ':(exclude,glob)*.md' ':(exclude)docs/' \
                  ':(exclude).github/' ':(exclude).agents/' ':(exclude).claude/' ':(exclude).gemini/' \
                  ':(exclude).serena/' ':(exclude).coderabbit.yaml'; then
               macos=false
