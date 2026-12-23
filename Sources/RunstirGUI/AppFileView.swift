@@ -62,12 +62,16 @@ struct AppFileView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
-                        headlineLines.id(Region.headline)
+                        VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
+                            headlineLines
+                            // Right under the headline that points at it, so the smallest window shows it too.
+                            warningList(planWarnings.filter(GUIText.isAppFileRisk))
+                        }.id(Region.headline)
                         outcome
                         openConditions
                         runFacts
                         appFacts
-                        warnings
+                        if operation?.artifact != nil { warningList(planWarnings.filter { !GUIText.isAppFileRisk($0) }) }
                         technicalDetails
                         progressLog
                     }.padding(RunstirMetrics.padding)
@@ -103,14 +107,15 @@ struct AppFileView: View {
                 ForEach(operation?.devices ?? [], id: \.id) { candidate in
                     Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
                 }
-            }.labelsHidden().frame(width: 240, alignment: .trailing).help(candidate.map(GUIText.deviceChoice) ?? "")
+            }.labelsHidden().frame(minWidth: 160, maxWidth: 360, alignment: .trailing).layoutPriority(1)
+                .help(candidate.map(GUIText.deviceChoice) ?? "")
                 .disabled(busy || operation?.devices.isEmpty != false)
                 .focused($focus, equals: .device).accessibilityLabel("실행 기기")
             Button("다시 확인") { execute(.checking) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy)
                 .focused($focus, equals: .recheck).accessibilityIdentifier("appfile.recheck")
                 .accessibilityHint("파일과 기기를 다시 확인합니다. 기기를 골랐으면 변경 계획도 다시 만듭니다. 설치하지 않습니다.")
-            if mainAction == .plan {
-                Button("변경 계획 확인") { checkPlan() }.primary(true, enabled: !busy)
+            if [.plan, .done].contains(mainAction) {
+                Button("변경 계획 확인") { checkPlan() }.primary(mainAction == .plan, enabled: !busy)
                     .focused($focus, equals: .plan).accessibilityIdentifier("appfile.plan")
                     .accessibilityHint("선택한 기기에 무엇을 설치할지 확인합니다. 설치하지 않습니다. 기기를 고르지 않았다면 기기 목록으로 이동합니다.")
             }
@@ -159,12 +164,12 @@ struct AppFileView: View {
         if let settled, settled.error != nil || settled.conflict != nil {
             let failed = GUIText.outcome(settled.state) == .failed
             group(failed ? "원인" : outcomeLabel(settled.state), symbol: failed ? "xmark.octagon" : "minus.circle") {
-                if let error = settled.error { Text(error) }
+                if let reason = GUIText.appFileReason(settled) { Text(reason) }
                 if let conflict = settled.conflict {
                     Text("충돌: \(conflict.key.rawValue)")
                     if let owner = conflict.owner { Text("소유 작업: \(owner.command) / \(owner.project)") }
                 }
-                if let next = settled.nextAction { Text("다음 단계: \(next)").foregroundStyle(secondary) }
+                if let next = settled.nextAction { Text("다음 단계: \(GUIText.appFileSentences(next))").foregroundStyle(secondary) }
             }
         }
     }
@@ -179,7 +184,7 @@ struct AppFileView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(GUIText.state(check.state)): \(check.id)")
                         Text(check.observed).foregroundStyle(secondary)
-                        if let action = check.action { Text("할 일: \(action)") }
+                        if let action = check.action { Text("할 일: \(GUIText.appFileSentences(action))") }
                     }.accessibilityElement(children: .combine)
                 }
             }
@@ -227,12 +232,14 @@ struct AppFileView: View {
         }
     }
 
-    /// Every warning of the plan that is approved, or what holds for the file before there is one.
-    @ViewBuilder private var warnings: some View {
-        if operation?.artifact != nil {
+    /// Every warning of the plan that is approved, as Core wrote it, or what holds for the file before there is one.
+    private var planWarnings: [String] { progress.plan?.warnings ?? [GUIText.unknownProducer] }
+
+    @ViewBuilder private func warningList(_ warnings: [String]) -> some View {
+        if !warnings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(progress.plan?.warnings.map(GUIText.appFileWarning) ?? [GUIText.unknownProducer], id: \.self) { warning in
-                    Label { Text(warning) } icon: {
+                ForEach(warnings, id: \.self) { warning in
+                    Label { Text(GUIText.appFileWarning(warning)) } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(RunstirPalette.warning.color)
                     }
                 }
@@ -283,7 +290,7 @@ struct AppFileView: View {
             DisclosureGroup("진행 기록") {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(events, id: \.sequence) { event in
-                        Text("\(event.stageId ?? event.kind): \(event.state)\(event.detail.map { " — \($0)" } ?? "")")
+                        Text(GUIText.appFileProgress(event))
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
             }
@@ -361,7 +368,7 @@ struct AppFileView: View {
         executionID = generation
         events = []
         activity = kind
-        session.progress = "파일과 기기 확인"
+        session.progress = kind.title
         session.start {
             defer { activity = nil }
             let output = await AppFileExecution.run(input: input, inspectOnly: kind == .checking,
@@ -370,7 +377,8 @@ struct AppFileView: View {
                         guard executionID == generation else { return }
                         events.append(event)
                         if events.count > 100 { events.removeFirst(events.count - 100) }
-                        session.record(event)
+                        // A check and a plan stay named as the headline names them; only a run has steps worth following.
+                        if kind == .installing { session.progress = GUIText.appFileProgress(event) }
                     }
                 }
             guard executionID == generation else { return }
@@ -389,8 +397,8 @@ struct AppFileView: View {
             reveal = true
             resultFocus = .headline
             let headline = AppFileHeadline(operation: operation, device: selectedDevice, current: true)
-            announceAfterFocus(GUIText.spoken(headline.title, [headline.detail, operation.error,
-                                                               operation.error == nil ? nil : operation.nextAction]))
+            announceAfterFocus(GUIText.spoken(headline.title, [headline.detail, GUIText.appFileReason(operation),
+                                                               operation.error == nil ? nil : operation.nextAction.map(GUIText.appFileSentences)]))
         }
     }
 }
