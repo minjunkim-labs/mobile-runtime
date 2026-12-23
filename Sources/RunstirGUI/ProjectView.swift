@@ -458,13 +458,14 @@ struct ProjectView: View {
     }
 
     /// The system draws the placeholder and the field's edge too faintly, and may ignore a color set on `prompt`, so both
-    /// are drawn here with a readable token.
+    /// are drawn here with a readable token. The binding stays empty while an input method composes (e.g. Hangul), so the
+    /// placeholder also hides on focus, or the composed text would be drawn over it.
     private func inputField(_ title: String, prompt: String, text: Binding<String>, field: Field) -> some View {
         LabeledContent(title) {
             TextField(title, text: text, prompt: Text(verbatim: ""))
                 .textFieldStyle(.roundedBorder)
                 .overlay(alignment: .leading) {
-                    if text.wrappedValue.isEmpty {
+                    if text.wrappedValue.isEmpty, focus != field {
                         Text(prompt).foregroundStyle(RunstirPalette.textSecondary.color).lineLimit(1).padding(.horizontal, 8)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
