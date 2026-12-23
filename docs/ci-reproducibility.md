@@ -5,7 +5,7 @@ CI는 저장소 위생, macOS build·test, macOS release package, Linux Core com
 `CI`도 실패한다. 예외는 `Select checks`가 건너뛰기로 정한 macOS job 둘(build·test, release package)이다.
 `Select checks`는 머지 큐(`merge_group`)와, 두 job이 읽지 않는 경로만 바꾼 PR에서 건너뛰기로 정한다.
 그 경로 목록은 `ci.yml`의 `scope` job에 있다. 목록에 없는 경로가 하나라도 바뀌거나 diff를 읽지 못하면 두 job을 돌린다.
-`docs/release-install.md`는 release package에 들어가므로 바뀌면 두 job을 돌린다. `scope`가 실패하면 `CI`도 실패한다.
+`docs/release-install.md`와 `.gitattributes`는 release package의 내용을 바꾸므로 바뀌면 두 job을 돌린다. `scope`가 실패하면 `CI`도 실패한다.
 `main` push 실행은 항상 두 job을 돌린다. macOS 실행기를 받지 못한 PR이 큐에서 빠지거나,
 macOS 결과와 무관한 PR이 막히는 일을 막기 위해서다. 합친 코드의 Swift 테스트는 `main` push에서 처음 돈다.
 그 실행이 통과하지 못하면 `main-ci-alert.yml`이 Issue 하나를 열고 병합한 PR의 작성자에게 맡긴다. 다음 통과가 그 Issue를 닫는다. LICENSE와 README의 SPDX 선언은 #132의 공개 문서를 기준으로 한다.
