@@ -34,9 +34,9 @@ public enum GUIText {
         device.ready ? "준비됨" : device.boot == "required" ? "꺼짐 · 승인 후 Runstir가 부팅" : "수동 준비 필요"
     }
 
-    /// One picker row for an app-file device candidate.
+    /// One picker row for an app-file device candidate. A narrow picker cuts the end, so readiness stands first.
     public static func deviceChoice(_ device: AppFileDevice) -> String {
-        "\(device.name) / OS \(device.os) / \(deviceReadiness(device))"
+        "\(deviceReadiness(device)) / \(device.name) / OS \(device.os)"
             + (device.origin.map { " / " + $0.displayName } ?? "") + (device.avdDirectory.map { " / " + $0 } ?? "")
     }
 

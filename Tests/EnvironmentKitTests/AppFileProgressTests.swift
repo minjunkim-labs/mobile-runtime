@@ -110,8 +110,9 @@ struct AppFileProgressTests {
         let running = try ran("succeeded", installation: "installed", launch: "accepted", running: "running: pid 1")
         #expect(steps(running) == [.pass, .pass, .pass, .pass])
         #expect(headline(running).tone == .success)
-        // The finished plan is not one press from a repeat.
-        #expect(action(running) == .plan)
+        // Nothing is left, so nothing asks to be pressed; another device starts over.
+        #expect(action(running) == .done)
+        #expect(action(running, current: false) == .plan)
 
         let stopped = try ran("partially-completed", installation: "installed", launch: "accepted", running: "stopped")
         #expect(steps(stopped) == [.pass, .pass, .pass, .warning])
@@ -158,7 +159,7 @@ struct AppFileProgressTests {
     @Test("a running task is the headline whatever the last result was", arguments: [AppFileHeadline.Activity.checking, .planning, .installing])
     func running(activity: AppFileHeadline.Activity) throws {
         let headline = AppFileHeadline(activity: activity, operation: try operation("failed"), device: "U1", current: true)
-        #expect(headline.title.hasSuffix("중입니다."))
+        #expect(headline.title == activity.title)
         #expect(headline.tone == .pending)
     }
 

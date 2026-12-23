@@ -29,11 +29,11 @@ struct GUITextTests {
             AppFileDevice(id: "avd:Pixel", handle: "h", name: "Pixel", os: "35", architectures: ["arm64-v8a"],
                           ready: ready, toolIdentity: "t", boot: boot)
         }
-        #expect(GUIText.deviceChoice(device(ready: true, boot: nil)) == "Pixel / OS 35 / 준비됨")
-        #expect(GUIText.deviceChoice(device(ready: false, boot: "required")) == "Pixel / OS 35 / 꺼짐 · 승인 후 Runstir가 부팅")
+        #expect(GUIText.deviceChoice(device(ready: true, boot: nil)) == "준비됨 / Pixel / OS 35")
+        #expect(GUIText.deviceChoice(device(ready: false, boot: "required")) == "꺼짐 · 승인 후 Runstir가 부팅 / Pixel / OS 35")
         var manual = device(ready: false, boot: nil)
         manual.avdDirectory = "/avd"
-        #expect(GUIText.deviceChoice(manual) == "Pixel / OS 35 / 수동 준비 필요 / /avd")
+        #expect(GUIText.deviceChoice(manual) == "수동 준비 필요 / Pixel / OS 35 / /avd")
     }
 
     @Test("cancellation and missing input are named and classified apart from failure")

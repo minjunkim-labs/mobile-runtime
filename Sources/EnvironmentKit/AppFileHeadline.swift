@@ -2,7 +2,16 @@ import Core
 
 /// The app file window's largest line: the task that runs now, else what the latest result says about the selection.
 public struct AppFileHeadline: Equatable, Sendable {
-    public enum Activity: Equatable, Sendable { case checking, planning, installing }
+    public enum Activity: Equatable, Sendable { case checking, planning, installing
+
+        public var title: String {
+            switch self {
+            case .checking: "파일과 기기를 확인하는 중입니다."
+            case .planning: "변경 계획을 확인하는 중입니다."
+            case .installing: "앱을 설치하고 실행하는 중입니다."
+            }
+        }
+    }
 
     public let title: String
     public let detail: String?
@@ -13,7 +22,7 @@ public struct AppFileHeadline: Equatable, Sendable {
         let progress = AppFileProgress(operation, current: current)
         let name = operation?.devices.first { $0.id == device }?.name
         if let activity {
-            self.init(Self.activity(activity), nil, .pending)
+            self.init(activity.title, nil, .pending)
         } else if let operation, current || operation.artifact == nil, let ended = Self.ended(operation, progress, name) {
             self = ended
         } else if operation?.artifact == nil {
@@ -31,14 +40,6 @@ public struct AppFileHeadline: Equatable, Sendable {
 
     private init(_ title: String, _ detail: String?, _ tone: ProjectHeadline.Tone) {
         self.title = title; self.detail = detail; self.tone = tone
-    }
-
-    private static func activity(_ activity: Activity) -> String {
-        switch activity {
-        case .checking: "파일과 기기를 확인하는 중입니다."
-        case .planning: "변경 계획을 확인하는 중입니다."
-        case .installing: "앱을 설치하고 실행하는 중입니다."
-        }
     }
 
     /// A run, a failure or a cancellation. nil while the next thing to do is a choice or an approval.
@@ -86,15 +87,17 @@ public struct AppFileHeadline: Equatable, Sendable {
     }
 }
 
-/// The app file window's one filled button.
+/// What the app file window offers next. Each is its one filled button, except `done`: nothing is left, so none is filled.
 public enum AppFileMainAction: Equatable, Sendable {
-    case approve, recheck, plan
+    case approve, recheck, plan, done
 
     /// `plan` also leads to the device choice while none is selected.
     public init(operation: AppFileOperation?, device: String?, current: Bool) {
         let progress = AppFileProgress(operation, current: current)
         if progress.plan != nil {
             self = .approve
+        } else if progress.run == .pass {
+            self = .done
         } else if let operation {
             let stopped = current && device != nil && ["failed", "cancelled", "partially-completed"].contains(operation.state)
             self = stopped || operation.artifact == nil || operation.devices.isEmpty ? .recheck : .plan

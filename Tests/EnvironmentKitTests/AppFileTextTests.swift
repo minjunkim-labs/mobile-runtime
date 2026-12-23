@@ -1,0 +1,61 @@
+import Core
+import EnvironmentKit
+import Testing
+
+@Suite("the app file window's Korean for Core's sentences")
+struct AppFileTextTests {
+    @Test("a known sentence is translated with its values, and joined ones follow each other")
+    func sentences() {
+        #expect(GUIText.appFileSentences("Booting iPhone 17. Other devices are not booted or stopped.")
+            == "iPhone 17 기기를 부팅합니다. 다른 기기는 부팅하거나 종료하지 않습니다.")
+        #expect(GUIText.appFileSentences("Review the file, target, replacement and warnings. Approve exactly: DOWNGRADE:abc").hasSuffix("승인하세요: DOWNGRADE:abc"))
+        #expect(GUIText.appFileSentences("Pixel 10 is ready on emulator-5554. Runstir started it and leaves it running.").hasPrefix("Pixel 10 기기가 준비됐습니다(emulator-5554)."))
+        // An app ID holds dots, as a sentence end does.
+        #expect(GUIText.appFileSentences("Use a profile whose App ID matches dev.runstir.app. Sign and export the app again yourself in Xcode or your build system. Runstir does not re-sign. Use a build with an architecture this device supports.")
+            == "앱 ID dev.runstir.app에 맞는 프로파일을 쓰세요. Xcode나 빌드 시스템에서 직접 다시 서명해 내보내세요. Runstir는 다시 서명하지 않습니다. 이 기기가 지원하는 아키텍처의 빌드를 쓰세요.")
+    }
+
+    @Test("an unknown sentence, alone or after a known one, stays as Core wrote it")
+    func unknown() {
+        #expect(GUIText.appFileSentences("Turn the device around.") == "Turn the device around.")
+        #expect(GUIText.appFileSentences("Inspect again. Turn the device around.") == "다시 확인하세요. Turn the device around.")
+        #expect(GUIText.appFileSentences("") == "")
+    }
+
+    @Test("a progress line is named by its codes, keeps an unknown code and escapes control characters")
+    func progress() {
+        func line(_ kind: String, _ stage: String? = nil, _ state: String, _ detail: String? = nil) -> String {
+            GUIText.appFileProgress(WorkflowEvent(operationId: "op", sequence: 1, kind: kind, stageId: stage, state: state, detail: detail))
+        }
+        #expect(line("stage", "install", "running") == "설치: 진행 중")
+        #expect(line("started", nil, "inspecting") == "작업 시작: 확인 중")
+        #expect(line("stage", "inspect", "succeeded", "dev.app, sha256 abc") == "파일 확인: 완료 — dev.app, sha256 abc")
+        #expect(line("stage", "later", "paused") == "later: paused")
+        #expect(line("stage", "boot", "running", "a\u{1B}[2J") == #"기기 부팅: 진행 중 — a\u{001B}[2J"#)
+    }
+
+    @Test("a Swift error value is replaced by a sentence, and a readable cause is kept")
+    func reason() {
+        func reason(_ state: String, _ error: String?) -> String? {
+            var operation = AppFileOperation(id: "op", command: "app run")
+            operation.state = state
+            operation.error = error
+            return GUIText.appFileReason(operation)
+        }
+        #expect(reason("cancelled", "CancellationError()") == "취소 요청을 받아 작업을 멈췄습니다.")
+        for raw in ["CancellationError()", "timedOut", "Kit.Failure.spawn(code: 2)", "Error Domain=NSCocoaErrorDomain Code=640 \"No space\"\nUserInfo={}"] {
+            #expect(reason("failed", raw)?.hasPrefix("예상하지 못한 오류") == true)
+        }
+        for readable in ["The app architecture or minimum OS is incompatible with the selected device.", "simctl refused the app installation: IXError (code 1)"] {
+            #expect(reason("failed", readable) == readable)
+            #expect(reason("cancelled", readable) == readable)
+        }
+        #expect(reason("succeeded", nil) == nil)
+    }
+
+    @Test("only the build-order warnings are the risk to confirm")
+    func risk() {
+        #expect(GUIText.isAppFileRisk("OLDER BUILD: x") && GUIText.isAppFileRisk("UNKNOWN BUILD ORDER: x"))
+        #expect(!GUIText.isAppFileRisk("BOOT: x") && !GUIText.isAppFileRisk(GUIText.unknownProducer))
+    }
+}

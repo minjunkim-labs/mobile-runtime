@@ -991,6 +991,8 @@ struct AppFileExecutionTests {
         let boot = try #require(result.operation.deviceBoot)
         #expect(boot.state == "unconfirmed")
         #expect(boot.detail.contains("Re-observed: not running."), Comment(rawValue: boot.detail))
+        let next = try #require(result.operation.nextAction)
+        #expect(GUIText.appFileSentences(next) != next, "the app file window shows an untranslated next step")
         if platform == .android { #expect(boot.launcherPID == 4242) }
         #expect(result.operation.installation == "not-requested")
         #expect(!fixture.runner.commands.contains(where: mutation))
