@@ -29,8 +29,10 @@ struct ShellView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Runstir").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                .padding(.bottom, RunstirMetrics.spacing)
+            HStack(spacing: 8) {
+                RunstirMark(size: 26)
+                Text("Runstir").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
+            }.padding(.bottom, RunstirMetrics.spacing)
             ForEach(SidebarItem.available, id: \.self) { item in
                 Button { choose(item) } label: { row(item) }
                     .buttonStyle(.plain).focused($focus, equals: item)

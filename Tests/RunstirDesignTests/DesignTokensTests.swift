@@ -78,3 +78,44 @@ struct ShellModelTests {
         for item in SidebarItem.allCases { #expect((item.tag != nil) == !item.isAvailable) }
     }
 }
+
+@Suite("Step track")
+struct StepTrackTests {
+    @Test("a new track starts at its first step, and both flows end with running the app", arguments: StepTrack.Flow.allCases)
+    func startsAtFirstStep(flow: StepTrack.Flow) {
+        let items = StepTrack(flow).items
+        #expect(items.map(\.state) == [.current, .upcoming, .upcoming, .upcoming])
+        #expect(items.map(\.mark) == [.number(1), .number(2), .number(3), .play])
+        #expect(items.last?.step == .run)
+    }
+
+    @Test("success moves the track on, and running last leaves every step done")
+    func successMovesOn() {
+        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded])
+        #expect(ready.items.map(\.state) == [.done, .done, .done, .current])
+        #expect(ready.items.map(\.mark) == [.check, .check, .check, .play])
+        let running = StepTrack(.appFile, results: [.checkFile: .succeeded, .chooseDevice: .succeeded, .install: .succeeded, .run: .succeeded])
+        #expect(running.items.allSatisfy { $0.state == .done && $0.mark == .check })
+    }
+
+    @Test("a warning, unknown or failed step is never done, and nothing after it is either",
+          arguments: StepTrack.Flow.allCases, StepResult.allCases.filter { $0 != .succeeded })
+    func onlySuccessIsDone(flow: StepTrack.Flow, result: StepResult) {
+        for (stopped, step) in flow.steps.enumerated() {
+            var results = Dictionary(uniqueKeysWithValues: flow.steps.map { ($0, StepResult.succeeded) })
+            results[step] = result
+            for (index, item) in StepTrack(flow, results: results).items.enumerated() {
+                #expect(item.state == (index < stopped ? .done : index == stopped ? .current : .upcoming))
+                #expect((item.mark == .check) == (index < stopped))
+            }
+        }
+    }
+
+    @Test("VoiceOver hears each step's place, name and state")
+    func spoken() {
+        let track = StepTrack(.project, results: [.checkEnvironment: .succeeded])
+        #expect(track.items.map(\.spoken) == [
+            "1단계, 환경 확인, 완료", "2단계, 도구 설치, 지금 단계", "3단계, 직접 할 일, 남은 단계", "4단계, 실행, 남은 단계",
+        ])
+    }
+}
