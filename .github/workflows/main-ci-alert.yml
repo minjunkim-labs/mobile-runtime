@@ -1,0 +1,73 @@
+name: Main CI alert
+
+# The merge queue skips the macOS jobs, so the main push run is the first macOS test of the merged tree. That run
+# belongs to github-merge-queue[bot], so no person gets GitHub's failure mail. This workflow keeps one open Issue
+# while main's CI is not green and closes it when a later run passes.
+# It is a separate workflow because release evidence accepts only a CI run in which every job succeeded: an alert job
+# inside ci.yml would be skipped in each passing run.
+on:
+  # Runs main's copy of this file and never checks out code.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+# One group per commit: a late run of an older commit must not push main's own result out of the pending slot.
+concurrency:
+  group: main-ci-alert-${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  alert:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read         # read the failed jobs of the run
+      issues: write         # open, comment on and close the Issue
+      pull-requests: read   # find the author of the merged PR
+    steps:
+      - name: Open, update or close the Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          title="main의 CI가 통과하지 못했다"
+          # Runs can finish out of order: an older commit's result says nothing about main now.
+          # Assign first: a failed read inside `[ ]` or a pipe would pass as "not the head" or "no Issue".
+          main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$main_sha" != "$HEAD_SHA" ]; then
+            echo "$HEAD_SHA is no longer main's head."
+            exit 0
+          fi
+          # Not `--app github-actions`: it finds no Issue that GITHUB_TOKEN opened (checked 2026-12-23, gh 2.108.0).
+          issues=$(gh issue list --state open --author 'github-actions[bot]' --limit 100 --json number,title)
+          issue=$(jq -r --arg title "$title" '[.[] | select(.title == $title) | .number][0] // empty' <<< "$issues")
+          if [ "$CONCLUSION" = success ]; then
+            [ -z "$issue" ] || gh issue close "$issue" --comment "\`${HEAD_SHA:0:7}\`에서 CI가 통과했다: $RUN_URL"
+            exit 0
+          fi
+          {
+            echo "\`${HEAD_SHA:0:7}\`의 CI가 \`$CONCLUSION\`로 끝났다: $RUN_URL"
+            echo
+            gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]
+              | select(.conclusion != "success" and .conclusion != "skipped" and .name != "CI" and .name != "ci")
+              | "- \(.name): \(.conclusion)" + (if (.runner_name // "") == "" then " (실행기를 받지 못했다. 실패한 job만 다시 돌린다)" else "" end)' ||
+              echo "- 실패한 job 목록을 읽지 못했다."
+            echo
+            echo "큐는 macOS job을 건너뛴다. 코드 문제이면 고치는 PR이나 revert PR을 연다. 다음 통과가 이 Issue를 닫는다."
+          } > "$RUNNER_TEMP/body.md"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file "$RUNNER_TEMP/body.md"
+            exit 0
+          fi
+          url=$(gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          echo "$url"
+          # Assigning notifies the author. A bot author cannot be assigned; the Issue is enough then.
+          author=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" --jq '.[0].user.login // empty') || author=""
+          [ -z "$author" ] || gh issue edit "$url" --add-assignee "$author" || echo "could not assign $author"

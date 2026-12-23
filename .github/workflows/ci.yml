@@ -6,8 +6,8 @@ on:
       - main
   # 머지 큐는 base와 합친 결과를 여기서 검사한다. 없으면 큐에 넣은 PR이 병합되지 않는다.
   merge_group:
-  # main keeps push: the queue run skips macOS, so this is the only macOS run of the merged tree, and the mise
-  # cache this run saves on main is the one pull request runs can restore.
+  # main keeps push: the queue run skips both macOS jobs, so this is the only run that tests and packages the merged
+  # tree on macOS, and the caches this run saves on main are the ones pull request and queue runs can restore.
   push:
     branches:
       - main
@@ -38,6 +38,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # These three also run in `test`; this job runs them in the queue too, which has no macOS job.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: baseline check
+        run: python3 -I .baseline/baseline.py check
+      - name: baseline budget
+        run: python3 -I .baseline/baseline.py budget
+      - name: run check
+        run: python3 -I .baseline/baseline.py run check
       - name: Check LICENSE and SPDX declaration
         run: |
           test -f LICENSE
@@ -59,6 +67,9 @@ jobs:
   # Swift는 Apple 프레임워크가 있어 macOS에서만 테스트한다. Linux는 아래 linux-core-compile이 Core를 컴파일한다.
   test:
     name: test (macos-26)
+    # The queue skips both macOS jobs: the pull request run already passed them and the main push run repeats them.
+    # Hosted macOS runners run short, and a queue entry leaves the queue when its runner never comes.
+    if: github.event_name != 'merge_group'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -86,7 +97,7 @@ jobs:
       - name: Restore matching build outputs
         id: build-cache
         if: env.CACHE_ENABLED == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
           key: ${{ env.CACHE_VERSION }}-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.resolved') }}-${{ hashFiles('Package.swift', 'Sources/**', 'Tests/**', 'scripts/**', '.github/workflows/ci.yml') }}
@@ -107,6 +118,12 @@ jobs:
           python3 scripts/verify-workflow-input.py "$(swift build --show-bin-path)/mobile"
           python3 scripts/verify-setup-input.py "$(swift build --show-bin-path)/mobile"
           git diff --exit-code -- Package.resolved
+      - name: Save matching build outputs
+        if: env.CACHE_ENABLED == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Record cache state
         if: always()
         env:
@@ -118,6 +135,8 @@ jobs:
 
   macos-release-package:
     name: macOS release package verification
+    # Skipped in the queue for the same reason as `test`.
+    if: github.event_name != 'merge_group'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -157,7 +176,7 @@ jobs:
       - name: Restore matching Core build outputs
         id: build-cache
         if: env.CACHE_ENABLED == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build-linux
           key: ${{ env.CACHE_VERSION }}-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.resolved') }}-${{ hashFiles('Package.swift', 'Sources/Core/**', 'scripts/verify-core-linux.sh', '.github/workflows/ci.yml') }}
@@ -165,6 +184,13 @@ jobs:
         run: |
           scripts/verify-core-linux.sh --cache-path .build-linux-package-cache -Xswiftc -warnings-as-errors
           git diff --exit-code -- Package.resolved
+      # Not in the queue: its branch is deleted after the run, so no other run could restore the cache.
+      - name: Save matching build outputs
+        if: env.CACHE_ENABLED == 'true' && github.event_name != 'merge_group' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build-linux
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Record cache state
         if: always()
         env:
@@ -186,12 +212,17 @@ jobs:
           HYGIENE_RESULT: ${{ needs.repository-hygiene.result }}
           MACOS_RESULT: ${{ needs.test.result }}
           PACKAGE_RESULT: ${{ needs.macos-release-package.result }}
+          # The queue skips both macOS jobs on purpose; in every other run a skip is a failure.
+          MACOS_EXPECTED: ${{ github.event_name == 'merge_group' && 'skipped' || 'success' }}
           LINUX_RESULT: ${{ needs.linux-core-compile.result }}
         run: |
           printf 'Hygiene: %s; macOS: %s; release package: %s; Linux Core: %s\n' \
             "$HYGIENE_RESULT" "$MACOS_RESULT" "$PACKAGE_RESULT" "$LINUX_RESULT" >> "$GITHUB_STEP_SUMMARY"
-          for result in "$HYGIENE_RESULT" "$MACOS_RESULT" "$PACKAGE_RESULT" "$LINUX_RESULT"; do
+          for result in "$HYGIENE_RESULT" "$LINUX_RESULT"; do
             test "$result" = success
+          done
+          for result in "$MACOS_RESULT" "$PACKAGE_RESULT"; do
+            test "$result" = "$MACOS_EXPECTED"
           done
 
   # 필수 체크 계약(repo-baseline github/README.md): 판정 job 하나, 이름 `ci`.
@@ -199,7 +230,8 @@ jobs:
   gate:
     name: ci
     if: always()
-    needs: [repository-hygiene, test, macos-release-package, linux-core-compile, ci]
+    # `CI` above judges the macOS jobs, which the queue skips on purpose, so they are not listed here.
+    needs: [repository-hygiene, linux-core-compile, ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
