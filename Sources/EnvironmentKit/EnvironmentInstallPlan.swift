@@ -72,6 +72,20 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 }
 
 public extension GUIText {
+    /// A planned package in words. The raw id stays in the technical details; an unknown one keeps it here too.
+    static func plannedPackage(_ id: String) -> (name: String, purpose: String?) {
+        switch id {
+        case "tools.mise": ("mise", "도구 버전 관리")
+        case "tools.node": ("Node.js", "JavaScript 실행")
+        case "tools.ruby": ("Ruby", "CocoaPods 실행")
+        case "tools.java": ("JDK", "Android 빌드")
+        case "ios.runtime": ("iOS 시뮬레이터 런타임", nil)
+        case "ios.simulator": ("iOS 시뮬레이터 기기", nil)
+        case "android.avd": ("Android 에뮬레이터 기기", nil)
+        default: (id, nil)
+        }
+    }
+
     /// What the person does for each kind of human step. Runstir never accepts, grants or trusts on their behalf.
     static func humanStep(_ kind: EnvironmentInstallPlan.HumanKind) -> (title: String, guidance: String) {
         switch kind {
