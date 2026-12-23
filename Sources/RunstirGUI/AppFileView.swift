@@ -103,7 +103,8 @@ struct AppFileView: View {
                 ForEach(operation?.devices ?? [], id: \.id) { candidate in
                     Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
                 }
-            }.labelsHidden().frame(width: 240).disabled(busy || operation?.devices.isEmpty != false)
+            }.labelsHidden().frame(width: 240, alignment: .trailing).help(candidate.map(GUIText.deviceChoice) ?? "")
+                .disabled(busy || operation?.devices.isEmpty != false)
                 .focused($focus, equals: .device).accessibilityLabel("실행 기기")
             Button("다시 확인") { execute(.checking) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy)
                 .focused($focus, equals: .recheck).accessibilityIdentifier("appfile.recheck")
