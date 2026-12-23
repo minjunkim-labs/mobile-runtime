@@ -14,6 +14,8 @@ struct AppFileView: View {
     let session: GUIOperationSession
     @State private var result: AppFileResult?
     @State private var device = ""
+    /// The last devices that were read, so a chosen one keeps its name after a check that read none.
+    @State private var devices: [AppFileDevice] = []
     /// The device `result` was made for. A result for another device is not shown as the current one.
     @State private var resultDevice = ""
     @State private var activity: AppFileHeadline.Activity?
@@ -29,7 +31,7 @@ struct AppFileView: View {
     private var busy: Bool { session.task != nil || !session.acceptsNewOperations }
 
     private var operation: AppFileOperation? { result?.operation }
-    private var candidate: AppFileDevice? { operation?.devices.first { $0.id == device } }
+    private var candidate: AppFileDevice? { devices.first { $0.id == device } }
     private var selectedDevice: String? { device.isEmpty ? nil : device }
 
     /// What the window may claim now: a check that runs replaces the result it started from.
@@ -96,7 +98,7 @@ struct AppFileView: View {
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             Picker("실행 기기", selection: $device) {
                 Text("기기를 선택하세요").tag("")
-                ForEach(operation?.devices ?? [], id: \.id) { candidate in
+                ForEach(devices, id: \.id) { candidate in
                     Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
                 }
             }.labelsHidden().frame(minWidth: 160, maxWidth: 360, alignment: .trailing).layoutPriority(1)
@@ -350,8 +352,8 @@ struct AppFileView: View {
             let operation = output.operation
             if result?.operation.plan?.id != operation.plan?.id { downgradeAcknowledged = false }
             result = output
-            // A device that is gone is never replaced by another one: the person chooses again.
-            if !operation.devices.contains(where: { $0.id == device }) { device = "" }
+            device = AppFileProgress.selection(device, after: operation)
+            if device.isEmpty || !operation.devices.isEmpty { devices = operation.devices }
             resultDevice = device
             // Only a plan that waits for approval earns approval focus; a finished run must not be one key from a repeat.
             if let plan = AppFileProgress(operation, current: true).plan {

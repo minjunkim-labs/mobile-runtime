@@ -199,6 +199,25 @@ struct AppFileProgressTests {
         }
     }
 
+    @Test("a check that read no device keeps the chosen one, and a device that is gone is chosen again")
+    func selection() throws {
+        var operation = try operation("planned")
+        #expect(AppFileProgress.selection("U1", after: operation) == "U1")
+        #expect(AppFileProgress.selection("U2", after: operation) == "")
+        for state in ["failed", "cancelled"] {
+            operation.state = state
+            operation.devices = [phone]
+            #expect(AppFileProgress.selection("U2", after: operation) == "")
+            operation.devices = []
+            #expect(AppFileProgress.selection("U1", after: operation) == "U1")
+            #expect(AppFileProgress.selection("", after: operation) == "")
+            #expect(action(operation) == .recheck)
+        }
+        // A list that was read and is empty has no such device.
+        operation.state = "succeeded"
+        #expect(AppFileProgress.selection("U1", after: operation) == "")
+    }
+
     @Test("a running task is the headline whatever the last result was", arguments: [AppFileHeadline.Activity.checking, .planning, .installing])
     func running(activity: AppFileHeadline.Activity) throws {
         let headline = AppFileHeadline(activity: activity, operation: try operation("failed"), device: "U1", current: true)
