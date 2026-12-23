@@ -107,8 +107,20 @@ struct StepTrackTests {
             for (index, item) in StepTrack(flow, results: results).items.enumerated() {
                 #expect(item.state == (index < stopped ? .done : index == stopped ? .current : .upcoming))
                 #expect((item.mark == .check) == (index < stopped))
+                #expect(item.result == (index == stopped ? result : nil))
             }
         }
+    }
+
+    @Test("a current step that did not succeed has its own mark and words, on the last step too",
+          arguments: [(StepResult.warning, StepTrack.Mark.warning, "주의"), (.unknown, .unknown, "확인 불가"), (.failed, .failed, "실패")])
+    func problemsAreMarked(result: StepResult, mark: StepTrack.Mark, word: String) {
+        let first = StepTrack(.project, results: [.checkEnvironment: result]).items[0]
+        #expect(first.mark == mark)
+        #expect(first.spoken == "1단계, 환경 확인, 지금 단계, \(word)")
+        let last = StepTrack(.appFile, results: [.checkFile: .succeeded, .chooseDevice: .succeeded, .install: .succeeded, .run: result]).items[3]
+        #expect(last.mark == mark)
+        #expect(last.spoken == "4단계, 실행, 지금 단계, \(word)")
     }
 
     @Test("VoiceOver hears each step's place, name and state")
