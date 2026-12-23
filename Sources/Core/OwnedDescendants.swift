@@ -16,7 +16,7 @@ struct ProcessEntry: Sendable {
     let parent: Int32
 }
 
-/// The two questions asked of the process table and the one action taken on it. A seam so a
+/// The questions asked of the process table and the one action taken on it. A seam so a
 /// pid reuse, which no test can force on a real host, is still exercised.
 struct ProcessTable: Sendable {
     /// The live process with this pid; nil when it is gone or already a zombie.
@@ -24,6 +24,9 @@ struct ProcessTable: Sendable {
     /// Pids whose parent is `pid` right now.
     var children: @Sendable (Int32) -> [Int32]
     var signal: @Sendable (Int32, Int32) -> Void
+    /// Whether this child of ours has ended and nothing else is left in the group it led.
+    /// False when that cannot be told.
+    var endedAlone: @Sendable (Int32) -> Bool = { _ in false }
 
     #if canImport(Darwin)
     static let system = ProcessTable(
@@ -46,7 +49,23 @@ struct ProcessTable: Sendable {
                 buffer = [pid_t](repeating: 0, count: buffer.count * 2)
             }
         },
-        signal: { pid, number in _ = kill(pid, number) }
+        signal: { pid, number in _ = kill(pid, number) },
+        endedAlone: { pid in
+            // WNOWAIT leaves the status for swift-subprocess to reap. ECHILD means it already has.
+            var info = siginfo_t()
+            if waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0 {
+                guard info.si_pid == pid else { return false }
+            } else if errno != ECHILD {
+                return false
+            }
+            // An unreaped leader is still listed in its own group. Two slots are enough to see
+            // anyone else, and a failed listing returns nothing with errno set.
+            var members = [pid_t](repeating: 0, count: 2)
+            errno = 0
+            let count = Int(proc_listpgrppids(pid, &members, Int32(members.count * MemoryLayout<pid_t>.size)))
+            guard count > 0 || errno == 0 else { return false }
+            return members.prefix(max(0, count)).allSatisfy { $0 == pid }
+        }
     )
     #else
     // shortcut: no process table off Darwin, so a command's descendants outside its group stay
@@ -77,6 +96,8 @@ final class OwnedDescendants: @unchecked Sendable {
     private let table: ProcessTable
     private let lock = NSLock()
     private var root: ProcessIdentity?
+    /// Kept apart from `root`, which is nil when the process ended before it could be identified.
+    private var rootPID: Int32?
     private var owned: Set<ProcessIdentity> = []
 
     init(table: ProcessTable = .system) {
@@ -86,7 +107,17 @@ final class OwnedDescendants: @unchecked Sendable {
     /// Called once the command's own process exists. Its identity anchors every later lookup.
     func adopt(rootPID: Int32) {
         let identity = table.entry(rootPID)?.identity
-        lock.withLock { root = identity }
+        lock.withLock {
+            root = identity
+            self.rootPID = rootPID
+        }
+    }
+
+    /// Whether the command's own process has ended and left nothing running in its group. Only
+    /// means something before the group is killed: afterwards every command looks like this.
+    func endedAlone() -> Bool {
+        guard let pid = lock.withLock({ rootPID }) else { return false }
+        return table.endedAlone(pid)
     }
 
     /// Before the group is killed. A frozen process cannot fork, so the loop ends with every

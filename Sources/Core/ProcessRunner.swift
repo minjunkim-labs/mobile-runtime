@@ -272,6 +272,12 @@ public struct SystemProcessRunner: ProcessRunner {
 
         let invocation = Self.invocation(command)
         let owned = OwnedDescendants(table: table)
+        let expired = Flag()
+        // Raised with `expired` unless the command had already ended by itself. Its result can
+        // reach us long after that when the executor is busy, and the kill then changes nothing.
+        let cutShort = Flag()
+        // A descendant that left the group is not seen by that check, but what it writes is.
+        @Sendable func lateOutput() -> LateOutput { LateOutput(expired: expired, cutShort: cutShort) }
         let work = Task { () async throws -> ProcessResult in
             let executable: Subprocess.Executable = invocation.executable.hasPrefix("/")
                 ? .path(.init(invocation.executable)) : .name(invocation.executable)
@@ -304,9 +310,9 @@ public struct SystemProcessRunner: ProcessRunner {
                 ) { execution in
                     owned.adopt(rootPID: execution.processIdentifier.value)
                     async let output = Self.collect(execution.standardOutput, channel: .standardOutput,
-                        limit: Self.outputLimit, onBytes: onBytes)
+                        limit: Self.outputLimit, late: lateOutput(), onBytes: onBytes)
                     async let error = Self.collect(execution.standardError, channel: .standardError,
-                        limit: Self.errorLimit, onBytes: onBytes)
+                        limit: Self.errorLimit, late: lateOutput(), onBytes: onBytes)
                     return try await (output, error)
                 }
                 return ProcessResult(
@@ -329,8 +335,8 @@ public struct SystemProcessRunner: ProcessRunner {
                 ) { execution in
                     owned.adopt(rootPID: execution.processIdentifier.value)
                     try await withThrowingTaskGroup(of: Void.self) { group in
-                        group.addTask { try await Self.pump(execution.standardOutput, channel: .standardOutput, into: sink, onBytes: onBytes) }
-                        group.addTask { try await Self.pump(execution.standardError, channel: .standardError, into: sink, onBytes: onBytes) }
+                        group.addTask { try await Self.pump(execution.standardOutput, channel: .standardOutput, into: sink, late: lateOutput(), onBytes: onBytes) }
+                        group.addTask { try await Self.pump(execution.standardError, channel: .standardError, into: sink, late: lateOutput(), onBytes: onBytes) }
                         try await group.waitForAll()
                     }
                 }
@@ -346,7 +352,6 @@ public struct SystemProcessRunner: ProcessRunner {
         // then whatever left the group: the tree is read before the kill, while its lineage
         // still exists (see `OwnedDescendants`). The deadline still needs its own flag to
         // retain the timeout classification.
-        let expired = Flag()
         @Sendable func interrupt() {
             owned.capture()
             work.cancel()
@@ -354,6 +359,7 @@ public struct SystemProcessRunner: ProcessRunner {
         let deadline: Task<Void, any Error>? = command.timeout.map { timeout in
             Task {
                 try await Task.sleep(for: timeout)
+                if !owned.endedAlone() { cutShort.raise() }
                 expired.raise()
                 interrupt()
             }
@@ -402,9 +408,10 @@ public struct SystemProcessRunner: ProcessRunner {
         do {
             let result = try finished.get()
             try Task.checkCancellation()
-            // The deadline kills the child, so a killed process that also raced to
-            // the finish line still counts as a real result.
-            if expired.isRaised, !result.terminationStatus.isSuccess {
+            // The status alone cannot tell a command the deadline stopped from one that failed by
+            // itself, so what was seen before the kill decides. Success is always a real result:
+            // a killed process that also raced to the finish line still counts.
+            if cutShort.isRaised, !result.terminationStatus.isSuccess {
                 throw timedOut()
             }
             log("ran subprocess", ("status", "\(result.terminationStatus)"))
@@ -506,10 +513,13 @@ public struct SystemProcessRunner: ProcessRunner {
     private static func collected(_ output: String?) -> String { output ?? "" }
 
     private static func collect(_ stream: SubprocessOutputSequence, channel: ProcessOutputChannel,
-                                limit: Int, onBytes: (@Sendable (ProcessOutputChannel, Data) -> Void)?) async throws -> String {
+                                limit: Int, late: LateOutput,
+                                onBytes: (@Sendable (ProcessOutputChannel, Data) -> Void)?) async throws -> String {
+        var late = late
         var output = Data()
         for try await buffer in stream {
             let bytes = buffer.withUnsafeBytes { Data($0) }
+            late.note(bytes.count)
             guard bytes.count <= limit - output.count else { throw CocoaError(.fileReadTooLarge) }
             output.append(bytes)
             onBytes?(channel, bytes)
@@ -520,10 +530,13 @@ public struct SystemProcessRunner: ProcessRunner {
     /// Drains one of the child's streams: the bytes as they came to the file, the
     /// complete lines to the callback.
     private static func pump(_ stream: SubprocessOutputSequence, channel: ProcessOutputChannel,
-                             into sink: LogWriter, onBytes: (@Sendable (ProcessOutputChannel, Data) -> Void)?) async throws {
+                             into sink: LogWriter, late: LateOutput,
+                             onBytes: (@Sendable (ProcessOutputChannel, Data) -> Void)?) async throws {
+        var late = late
         var splitter = LineSplitter()
         for try await buffer in stream {
             let bytes = buffer.withUnsafeBytes { Array($0) }
+            late.note(bytes.count)
             sink.write(bytes, lines: splitter.take(bytes))
             onBytes?(channel, Data(bytes))
         }
@@ -605,6 +618,27 @@ public struct SystemProcessRunner: ProcessRunner {
 
         func raise() { lock.withLock { raised = true } }
         var isRaised: Bool { lock.withLock { raised } }
+    }
+
+    /// Counts one stream's bytes that arrive after the deadline. A command that has ended leaves at
+    /// most a full pipe and the chunk being delivered, 64 KiB each. More than that comes from a
+    /// process still writing, so the deadline did stop something.
+    private struct LateOutput {
+        private static let leftBehind = 128 * 1024
+        let expired: Flag
+        let cutShort: Flag
+        private var count = 0
+
+        init(expired: Flag, cutShort: Flag) {
+            self.expired = expired
+            self.cutShort = cutShort
+        }
+
+        mutating func note(_ bytes: Int) {
+            guard expired.isRaised else { return }
+            count += bytes
+            if count > Self.leftBehind { cutShort.raise() }
+        }
     }
 
     private static func translate(_ status: Subprocess.TerminationStatus) -> TerminationStatus {
