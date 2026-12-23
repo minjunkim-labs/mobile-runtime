@@ -2,9 +2,12 @@
 
 CI는 저장소 위생, macOS build·test, macOS release package, Linux Core compile을 병렬로
 실행한다. 필수 check는 결과를 모으는 `CI` 하나다. 넷 중 실패·취소·skip이 있으면
-`CI`도 실패한다. 예외는 머지 큐(`merge_group`)의 macOS job 둘(build·test, release package)이다.
-큐는 두 job을 건너뛰고, PR 실행과 `main` push 실행이 검사한다. macOS 실행기를 받지 못한 PR이
-큐에서 빠지는 일을 막기 위해서다. 합친 코드의 Swift 테스트는 `main` push에서 처음 돈다.
+`CI`도 실패한다. 예외는 `Select checks`가 건너뛰기로 정한 macOS job 둘(build·test, release package)이다.
+`Select checks`는 머지 큐(`merge_group`)와, 두 job이 읽지 않는 경로만 바꾼 PR에서 건너뛰기로 정한다.
+그 경로 목록은 `ci.yml`의 `scope` job에 있다. 목록에 없는 경로가 하나라도 바뀌거나 diff를 읽지 못하면 두 job을 돌린다.
+`docs/release-install.md`와 `.gitattributes`는 release package의 내용을 바꾸므로 바뀌면 두 job을 돌린다. `scope`가 실패하면 `CI`도 실패한다.
+`main` push 실행은 항상 두 job을 돌린다. macOS 실행기를 받지 못한 PR이 큐에서 빠지거나,
+macOS 결과와 무관한 PR이 막히는 일을 막기 위해서다. 합친 코드의 Swift 테스트는 `main` push에서 처음 돈다.
 그 실행이 통과하지 못하면 `main-ci-alert.yml`이 Issue 하나를 열고 병합한 PR의 작성자에게 맡긴다. 다음 통과가 그 Issue를 닫는다. LICENSE와 README의 SPDX 선언은 #132의 공개 문서를 기준으로 한다.
 
 ## 캐시와 무효화
@@ -14,7 +17,7 @@ debug 빌드 캐시를 사용하지 않는다. archive의 리소스 독립 검�
 2026-10-15 조사에서 실행 `38582765099`의 build·test는 149초, package는 106초였다.
 기존 순차 실행의 합을 줄이기 위해 두 검사를 분리했다.
 새 실행기의 준비 시간과 사용 분량은 추가된다. 병렬 실행 후 실제 시간을 다시 비교한다.
-패키징을 테스트 성공 뒤로 미루는 조건은 추가하지 않는다. 필수 `CI`가 두 결과를 모두 요구한다. 큐(`merge_group`)에서만 두 결과를 요구하지 않는다.
+패키징을 테스트 성공 뒤로 미루는 조건은 추가하지 않는다. 필수 `CI`가 두 결과를 모두 요구한다. `Select checks`가 건너뛰기로 정한 실행에서만 두 결과를 요구하지 않는다.
 
 SwiftPM 공유 의존성과 빌드 산출물을 따로 캐시한다. key는 `CACHE_VERSION`(`v1`),
 runner OS·arch, 툴체인 fingerprint, `Package.resolved` 해시로 만든다. 빌드 key에는
