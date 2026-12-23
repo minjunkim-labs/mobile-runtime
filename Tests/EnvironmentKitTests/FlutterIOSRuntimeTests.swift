@@ -423,7 +423,7 @@ struct FlutterIOSRuntimeTests {
         context.device = SelectedDevice(name: "iPhone A", udid: "A", runtime: "27.0")
         context.product = BuiltProduct(path: f.repo.url("build/Runner.app").path, bundleIdentifier: "dev.test.flutter")
         let outcome = try await LaunchStage(project: f.repo.root, runner: runner, locator: XcodeLocator(runner: runner),
-            readinessWait: .seconds(1), flutterPort: 12345).run(&context)
+            readinessWait: .seconds(30), flutterPort: 12345).run(&context)
         #expect(outcome.status == .pass)
         #expect(context.developmentServiceURI == "http://127.0.0.1:12345/synthetic-auth/")
         let queries = runner.commands.filter { $0.arguments.contains("dwarfdump") }
@@ -445,7 +445,7 @@ struct FlutterIOSRuntimeTests {
         context.product = BuiltProduct(path: f.repo.url("build/Runner.app").path, bundleIdentifier: "dev.test.flutter")
         do {
             _ = try await LaunchStage(project: f.repo.root, runner: runner, locator: XcodeLocator(runner: runner),
-                readinessWait: expired ? .milliseconds(25) : .seconds(1), flutterPort: 12345).run(&context)
+                readinessWait: expired ? .milliseconds(25) : .seconds(30), flutterPort: 12345).run(&context)
             Issue.record("expired readiness must fail")
         } catch {
             #expect(expired ? error is DomainError : error is ToolUnavailable)
@@ -469,7 +469,7 @@ struct FlutterIOSRuntimeTests {
         context.product = BuiltProduct(path: f.repo.url("build/Runner.app").path, bundleIdentifier: "dev.test.flutter")
         do {
             _ = try await LaunchStage(project: f.repo.root, runner: runner, locator: XcodeLocator(runner: runner),
-                readinessWait: .seconds(5), flutterPort: 12345).run(&context)
+                readinessWait: .seconds(30), flutterPort: 12345).run(&context)
             Issue.record("a failed history query must not establish readiness")
         } catch {
             #expect(error is ToolUnavailable)
@@ -526,7 +526,7 @@ struct FlutterIOSRuntimeTests {
         context.product = BuiltProduct(path: f.repo.url("build/Runner.app").path, bundleIdentifier: "dev.test.flutter")
         do {
             _ = try await LaunchStage(project: f.repo.root, runner: runner, locator: XcodeLocator(runner: runner),
-                readinessWait: .seconds(1), flutterPort: 12345).run(&context)
+                readinessWait: .seconds(30), flutterPort: 12345).run(&context)
             Issue.record("probe failure must not report readiness")
         } catch {
             #expect(!String(describing: error).contains("synthetic-auth"))

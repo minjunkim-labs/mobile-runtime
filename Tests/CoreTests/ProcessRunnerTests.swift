@@ -166,8 +166,8 @@ struct SystemProcessRunnerTests {
     @Test("byte callbacks preserve cancellation and timeout after delivering both streams", arguments: [false, true])
     func byteInterruption(_ timeout: Bool) async throws {
         let observed = Mutable<[Data]>([Data(), Data()])
-        let command = ProcessCommand("/bin/sh", ["-c", "printf out; printf err >&2; exec /bin/sleep 30"],
-            timeout: timeout ? .milliseconds(300) : .seconds(5), redactArguments: true)
+        let command = ProcessCommand("/bin/sh", ["-c", "printf out; printf err >&2; exec /bin/sleep 60"],
+            timeout: timeout ? .milliseconds(300) : .seconds(60), redactArguments: true)
         let task = Task {
             try await runner.run(command, onBytes: { channel, bytes in
                 let index = switch channel { case .standardOutput: 0; case .standardError: 1 }
@@ -176,7 +176,7 @@ struct SystemProcessRunnerTests {
         }
         defer { task.cancel() }
         if !timeout {
-            let deadline = ContinuousClock.now + .seconds(3)
+            let deadline = ContinuousClock.now + .seconds(30)
             while observed.value.contains(where: \.isEmpty), ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(10))
             }

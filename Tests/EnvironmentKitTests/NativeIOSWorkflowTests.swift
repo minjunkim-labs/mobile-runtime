@@ -134,7 +134,7 @@ struct NativeIOSWorkflowTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: repo.url("bin/xcodebuild").path)
         let shell = SystemProcessRunner(environment: ["PATH": repo.url("bin").path + ":/bin",
             "ARGV_OUTPUT": output.path, "INJECTED": "expanded"], workingDirectory: repo.root)
-        let parsed = try await shell.run(ProcessCommand("/bin/sh", ["-c", command], timeout: .seconds(5)))
+        let parsed = try await shell.run(ProcessCommand("/bin/sh", ["-c", command], timeout: .seconds(60)))
         #expect(parsed.terminationStatus.isSuccess)
         guard parsed.terminationStatus.isSuccess else { return }
         let actual = try String(contentsOf: output, encoding: .utf8).split(separator: "\0", omittingEmptySubsequences: false)

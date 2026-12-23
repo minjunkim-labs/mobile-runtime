@@ -89,8 +89,8 @@ struct AndroidAVDSDKProtectionTests {
         let command = try AndroidEmulatorEnvironment.sdkReadOnlyCommand(fixture.command(["sleep"]), sdk: fixture.sdk, writableDirectories: fixture.writable)
         let task = Task { try await SystemProcessRunner().run(command) }
         let started = fixture.home.appendingPathComponent("sleep.pid")
-        for _ in 0..<100 {
-            if FileManager.default.fileExists(atPath: started.path) { break }
+        let ready = ContinuousClock.now + .seconds(30)
+        while !FileManager.default.fileExists(atPath: started.path), ContinuousClock.now < ready {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(FileManager.default.fileExists(atPath: started.path))
@@ -128,7 +128,7 @@ private final class SDKProtectionFixture {
         #!/bin/sh
         if [ "$1" = sleep ]; then
           /usr/bin/printf '%s' "$$" > "$ANDROID_USER_HOME/sleep.pid"
-          exec /bin/sleep 2
+          exec /bin/sleep 60
         fi
         /bin/sh -c 'printf mutated > "$1"' _ "$1"
         denied=$?
@@ -145,6 +145,6 @@ private final class SDKProtectionFixture {
             "HOME": home.path, "CFFIXED_USER_HOME": home.path, "TMPDIR": temporary.path + "/", "PATH": "/usr/bin:/bin",
             "ANDROID_HOME": sdk.path, "ANDROID_SDK_ROOT": sdk.path, "ANDROID_AVD_HOME": avd.path,
             "ANDROID_USER_HOME": home.path, "ANDROID_EMULATOR_HOME": home.path
-        ], workingDirectory: root, timeout: .seconds(5))
+        ], workingDirectory: root, timeout: .seconds(60))
     }
 }

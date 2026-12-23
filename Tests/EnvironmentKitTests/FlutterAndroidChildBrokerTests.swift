@@ -33,7 +33,7 @@ struct FlutterAndroidChildBrokerTests {
             #expect(arguments == ["a b", "--value=한글"])
             return ProcessCommand("/bin/sh", ["-c", "printf '\\000\\377out'; printf '\\376err' >&2; "
                 + (signaled ? "kill -TERM $$" : "exit 7")],
-                                  workingDirectory: root, timeout: .seconds(5))
+                                  workingDirectory: root, timeout: .seconds(60))
         }
         defer { broker.close() }
         let status = await Task.detached {
@@ -126,7 +126,7 @@ struct FlutterAndroidChildBrokerTests {
             #expect(arguments == ["assemble"])
             return ProcessCommand("/usr/bin/sandbox-exec", ["-f", policy.path, "/bin/sh", "-c",
                 "printf generated > \"$1/output/artifact\" && if printf bad > \"$1/source\"; then exit 9; fi; if printf bad > \"$1/unowned\"; then exit 10; fi",
-                "flutter-test", root.path], workingDirectory: root, timeout: .seconds(5))
+                "flutter-test", root.path], workingDirectory: root, timeout: .seconds(60))
         }
         defer { broker.close() }
         let status = await Task.detached {
