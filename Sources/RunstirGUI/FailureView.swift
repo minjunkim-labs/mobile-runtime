@@ -81,7 +81,7 @@ struct FailureView: View {
     private var findingRows: some View {
         ForEach(Array(summary.findings.enumerated()), id: \.offset) { _, finding in
             VStack(alignment: .leading, spacing: 2) {
-                let status = Self.status(finding.status)
+                let status = statusMark(finding.status)
                 Label("\(status.word): \(finding.id)", systemImage: status.symbol).foregroundStyle(status.color.color)
                 if let detail = finding.detail { Text(detail) }
                 if let text = finding.remediation { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
@@ -139,7 +139,7 @@ struct FailureView: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(RunstirFont.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
             content()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -156,15 +156,6 @@ struct FailureView: View {
             ("취소됨", "취소했습니다. 실패가 아닙니다. 완료한 변경은 그대로 있습니다.", "minus.circle.fill", RunstirPalette.textSecondary)
         case .caution:
             ("주의", "\(summary.operation) 작업은 끝났지만 아래 항목은 성공으로 확인되지 않았습니다.", "exclamationmark.triangle.fill", RunstirPalette.warning)
-        }
-    }
-
-    /// Warning and unknown are never drawn like a pass: each has its own icon and word.
-    private static func status(_ value: String) -> (word: String, symbol: String, color: AdaptiveRGB) {
-        switch value {
-        case "warning": (GUIText.state(value), "exclamationmark.triangle.fill", RunstirPalette.warning)
-        case "unknown": (GUIText.state(value), "questionmark.circle.fill", RunstirPalette.textSecondary)
-        default: (GUIText.state(value), "xmark.octagon.fill", RunstirPalette.danger)
         }
     }
 }

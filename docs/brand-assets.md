@@ -36,7 +36,7 @@
 
 | 명세 | 대신 쓰는 시스템 글꼴 | `RunstirFont` |
 | --- | --- | --- |
-| Inter | SF Pro | `title`·`heading`·`body`·`caption` (`Font.system`) |
+| Inter | SF Pro | `title`·`heading`·`emphasis`·`body`·`caption` (`Font.system`) |
 | Noto Sans KR | 시스템 한국어 대체 글꼴(Apple SD Gothic Neo) | 같은 역할. 한글은 시스템이 대체 글꼴로 그린다 |
 | JetBrains Mono | SF Mono | `mono` (`Font.system(design: .monospaced)`) |
 

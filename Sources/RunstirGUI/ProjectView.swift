@@ -9,7 +9,7 @@ import SwiftUI
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
     private enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
-    private enum Region: Hashable { case readiness, plan, preparation, workflow }
+    enum Region: Hashable { case readiness, plan, preparation, workflow }
     let directory: URL
     let session: GUIOperationSession
     @State private var app = ""
@@ -79,16 +79,7 @@ struct ProjectView: View {
                                        applied: applied, workflow: workflow)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
                                                   .manualWork: progress.manual, .run: progress.run]
-        return StepTrack(.project, results: results.compactMapValues { $0.map(Self.stepResult) })
-    }
-
-    private static func stepResult(_ status: CheckStatus) -> StepResult {
-        switch status {
-        case .pass: .succeeded
-        case .warning: .warning
-        case .unknown: .unknown
-        case .error: .failed
-        }
+        return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) })
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -226,7 +217,7 @@ struct ProjectView: View {
 
     private var readinessHeadline: some View {
         let headline = headline
-        let mark = Self.mark(headline.tone)
+        let mark = headline.tone.mark
         // The section whose result the headline reports hides its own heading, so its focus lands here.
         let region: Region = switch headline.source {
         case .run: .workflow
@@ -241,17 +232,6 @@ struct ProjectView: View {
             }.font(RunstirFont.title)
             if let detail = headline.detail { Text(detail).foregroundStyle(RunstirPalette.textSecondary.color) }
         }.textSelection(.enabled)
-    }
-
-    private static func mark(_ tone: ProjectHeadline.Tone) -> (symbol: String, color: AdaptiveRGB) {
-        switch tone {
-        case .success: ("checkmark.circle.fill", RunstirPalette.success)
-        case .warning: ("exclamationmark.triangle.fill", RunstirPalette.warning)
-        case .unknown: ("questionmark.circle", RunstirPalette.textSecondary)
-        case .failed: ("xmark.octagon.fill", RunstirPalette.danger)
-        case .cancelled: ("minus.circle.fill", RunstirPalette.textSecondary)
-        case .pending: ("ellipsis.circle", RunstirPalette.textSecondary)
-        }
     }
 
     // MARK: Change plan (only when something must change)
@@ -727,17 +707,6 @@ struct ProjectView: View {
             announceAfterFocus(FailureSummary(preparation: output)?.spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
                  output.operation.error, output.operation.nextAction]))
-        }
-    }
-}
-
-private extension View {
-    /// The screen's one filled button when `filled`; a plain system button otherwise.
-    @ViewBuilder func primary(_ filled: Bool, enabled: Bool) -> some View {
-        if filled {
-            buttonStyle(RunstirPrimaryButtonStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.5)
-        } else {
-            disabled(!enabled)
         }
     }
 }

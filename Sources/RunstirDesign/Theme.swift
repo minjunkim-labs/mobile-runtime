@@ -20,6 +20,8 @@ extension AdaptiveRGB {
 public enum RunstirFont {
     public static let title = Font.system(size: 22, weight: .semibold)
     public static let heading = Font.system(size: 15, weight: .semibold)
+    /// The one line a decision needs: what an approval changes, a risk, a cause, the name of an item.
+    public static let emphasis = Font.system(size: 13, weight: .semibold)
     public static let body = Font.system(size: 13)
     public static let caption = Font.system(size: 11)
     public static let mono = Font.system(size: 12, design: .monospaced)
@@ -41,7 +43,7 @@ public struct RunstirPrimaryButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(RunstirFont.body.weight(.semibold))
+            .font(RunstirFont.emphasis)
             .foregroundStyle(RunstirPalette.onAccent.color)
             .padding(.horizontal, 14).padding(.vertical, 7)
             .background(RunstirPalette.accent.color.opacity(configuration.isPressed ? 0.8 : 1),

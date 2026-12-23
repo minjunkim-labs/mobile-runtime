@@ -68,7 +68,7 @@ struct EnvironmentInstallPlanView: View {
                 if !steps.isEmpty {
                     let text = GUIText.humanStep(kind)
                     Divider()
-                    Text(text.title).font(RunstirFont.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Text(text.title).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
                     Text(text.guidance).foregroundStyle(secondary)
                     ForEach(steps, id: \.id) { step in
                         // Trust has nothing more to say than its guidance.
@@ -100,20 +100,10 @@ struct EnvironmentInstallPlanView: View {
                 ForEach(plan.installs, id: \.id) { install in
                     Text("\(install.package) \(install.version)").font(RunstirFont.mono)
                 }
-                Text("검사 근거").font(RunstirFont.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text("검사 근거").font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
                 ForEach(source.inspectionLines, id: \.self) { Text($0).font(RunstirFont.mono) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         } label: { Text("기술 정보: plan-id, 도구 ID, 검사 근거").accessibilityIdentifier("project.plan.details") }
-    }
-
-    /// A header with an icon and words, so the group is never told apart by color alone.
-    private func group(_ title: String, symbol: String, @ViewBuilder content: () -> some View) -> some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 8) { content() }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(6)
-        } label: {
-            Label(title, systemImage: symbol).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-        }
     }
 }
 #endif
