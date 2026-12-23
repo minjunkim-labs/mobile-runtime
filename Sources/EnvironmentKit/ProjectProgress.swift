@@ -1,10 +1,11 @@
 import Core
 
 /// How each step until a project's app runs ended, read from the same results the window shows. nil means the step has
-/// not ended: nobody checked it yet, or work is left. `pass` needs a finished check that found nothing left for the step;
-/// a warning, an unknown and an error keep their own status.
+/// not ended: nobody checked it yet, or work is left. `pass` needs a finished check that found nothing left for the step,
+/// or an app that started cleanly while no plan lists work; a warning, an unknown and an error keep their own status.
 public struct ProjectProgress: Equatable, Sendable {
-    /// The read-only environment check. Once a plan lists what is left, the later steps carry its findings.
+    /// The read-only environment check, open until a plan is read too: a clean report alone cannot say what is left, and
+    /// passing it would name 도구 설치 as the step to do. Once a plan lists what is left, the later steps carry the findings.
     public let check: CheckStatus?
     /// The plan's `install` steps. Dependency `align` steps stay optional here, as in `ProjectReadiness.ready`.
     public let install: CheckStatus?
@@ -17,7 +18,8 @@ public struct ProjectProgress: Equatable, Sendable {
     /// `applied` is the last approved preparation; one that succeeded is judged by the plan made after it.
     public init(readiness: ProjectReadiness?, report: DoctorReport?, checkFailed: Bool = false,
                 applied: PreparationResult? = nil, workflow: WorkflowResult? = nil) {
-        run = Self.run(workflow)
+        let run = Self.run(workflow)
+        self.run = run
         let steps: (check: CheckStatus?, install: CheckStatus?, manual: CheckStatus?)
         if checkFailed {
             steps = (.error, nil, nil)
@@ -25,7 +27,7 @@ public struct ProjectProgress: Equatable, Sendable {
             if let applied, applied.operation.state != "succeeded" {
                 steps = Self.unfinished(applied)
             } else {
-                steps = Self.planned(readiness, report)
+                steps = Self.planned(readiness, report, ran: run == .pass)
             }
         } else {
             steps = (nil, nil, nil)
@@ -33,7 +35,7 @@ public struct ProjectProgress: Equatable, Sendable {
         (check, install, manual) = steps
     }
 
-    private static func planned(_ readiness: ProjectReadiness, _ report: DoctorReport?) -> (CheckStatus?, CheckStatus?, CheckStatus?) {
+    private static func planned(_ readiness: ProjectReadiness, _ report: DoctorReport?, ran: Bool) -> (CheckStatus?, CheckStatus?, CheckStatus?) {
         // An empty report is not a pass.
         let found = report.flatMap { $0.hasToolFailure ? .error : $0.checks.isEmpty ? nil : $0.status }
         switch readiness {
@@ -41,8 +43,10 @@ public struct ProjectProgress: Equatable, Sendable {
         case .needsChange: return (.pass, nil, nil)
         case .manual: return (.pass, .pass, nil)
         case .needsAttention(let errors, _): return (errors > 0 || found == .error ? .error : .unknown, nil, nil)
-        // The check may be clean, but only a plan can say that nothing is left to install or to do by hand.
-        case .unchecked: return (found, nil, nil)
+        // No plan was made. Findings stay on the check; a clean start proves the rest.
+        case .unchecked:
+            guard found == .pass else { return (found, nil, nil) }
+            return ran ? (.pass, .pass, .pass) : (nil, nil, nil)
         case .needsSelection: return (nil, nil, nil)
         case .failed: return (.error, nil, nil)
         }

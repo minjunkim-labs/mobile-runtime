@@ -50,12 +50,12 @@ struct ProjectProgressTests {
         #expect(steps(ProjectProgress(readiness: .ready(warnings: 0), report: report(.pass()), checkFailed: true)) == [.error, nil, nil, nil])
     }
 
-    @Test("opening a folder makes no plan, so a clean check never says that nothing is left to install or do by hand")
+    @Test("opening a folder makes no plan, so a clean check stays open instead of naming an install as the step to do")
     func opened() {
         func opened(_ report: DoctorReport) -> [CheckStatus?] {
             steps(ProjectProgress(readiness: .judge(report: report), report: report))
         }
-        #expect(opened(report(.pass())) == [.pass, nil, nil, nil])
+        #expect(opened(report(.pass())) == [nil, nil, nil, nil])
         #expect(opened(report(.pass(), warning)) == [.warning, nil, nil, nil])
         #expect(opened(report(.unknown(reason: "r"))) == [.unknown, nil, nil, nil])
         #expect(opened(report(error, .unknown(reason: "r"))) == [.error, nil, nil, nil])
@@ -101,7 +101,7 @@ struct ProjectProgressTests {
                                       applied: try preparation("succeeded", ["install"]))) == [.pass, .pass, nil, nil])
     }
 
-    @Test("only a plain up success passes the run; it proves nothing about steps nobody planned")
+    @Test("only a plain up success passes the run")
     func run() {
         func run(_ workflow: WorkflowResult) -> CheckStatus? {
             ProjectProgress(readiness: .ready(warnings: 0), report: report(.pass()), workflow: workflow).run
@@ -114,6 +114,28 @@ struct ProjectProgressTests {
         #expect(run(up("needs-selection")) == nil)
         #expect(run(up("succeeded", kind: .build)) == nil)
         #expect(run(up("succeeded", kind: .down)) == nil)
-        #expect(steps(ProjectProgress(readiness: .unchecked, report: report(.pass()), workflow: up("succeeded"))) == [.pass, nil, nil, .pass])
+    }
+
+    @Test("a clean start proves the steps before it, unless a plan or a check has findings")
+    func cleanStart() throws {
+        func after(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?, _ report: DoctorReport, applied: PreparationResult? = nil) -> [CheckStatus?] {
+            steps(ProjectProgress(readiness: readiness, report: report, applied: applied, workflow: workflow))
+        }
+        let clean = report(.pass()), started = up("succeeded", report(.pass()))
+        #expect(after(started, .judge(report: clean), clean) == [.pass, .pass, .pass, .pass])
+        // Anything but a plain success of `up` proves nothing.
+        for other in [up("succeeded", report(warning)), up("succeeded", report(.unknown(reason: "r"))), up("failed"), up("cancelled"), up("succeeded", kind: .build)] {
+            #expect(after(other, .judge(report: clean), clean).prefix(3) == [nil, nil, nil])
+        }
+        for (found, status) in [(warning, CheckStatus.warning), (.unknown(reason: "r"), .unknown), (error, .error)] {
+            #expect(after(started, .judge(report: report(found)), report(found)) == [status, nil, nil, .pass])
+        }
+        let install = try preparation("needs-approval", ["install"]), manual = try preparation("needs-approval", ["license"])
+        #expect(after(started, .judge(install, report: clean), clean) == [.pass, nil, nil, .pass])
+        #expect(after(started, .judge(manual, report: clean), clean) == [.pass, .pass, nil, .pass])
+        let failed = try preparation("failed", ["install"], error: "boom")
+        #expect(after(started, .judge(failed), clean, applied: failed) == [.pass, .error, nil, .pass])
+        // A check that is running or was cancelled leaves nothing to build on.
+        #expect(after(started, nil, clean) == [nil, nil, nil, .pass])
     }
 }

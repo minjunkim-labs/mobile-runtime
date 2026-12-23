@@ -99,7 +99,8 @@ public enum GUIText {
             : "\(fields.map(field).joined(separator: ", ")) 선택이 필요합니다.", nil)
         case .needsAttention(let errors, let unknown)?: ("환경 확인에서 오류 \(errors)개, 확인 불가 \(unknown)개가 있습니다.",
             "환경 확인 상세에서 원인을 확인하세요.")
-        case .unchecked?: ("환경 확인은 마쳤습니다.", "변경이 필요한지는 다시 확인을 눌러 계획을 확인하세요.")
+        // Also true once the app runs, and while warnings are left.
+        case .unchecked?: ("환경 확인에서 오류를 찾지 못했습니다.", "변경 계획은 아직 확인하지 않았습니다. 실행하거나, 다시 확인을 눌러 계획을 확인하세요.")
         case .failed(let reason)?: ("환경 준비를 마치지 못했습니다.", reason)
         }
     }
