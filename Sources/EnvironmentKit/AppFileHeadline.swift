@@ -56,7 +56,7 @@ public struct AppFileHeadline: Equatable, Sendable {
             }
             return progress.install == .unknown
                 ? Self("취소했습니다. 설치 결과는 확인하지 못했습니다.", "다시 확인하면 지금 상태로 새 계획을 만듭니다.", .cancelled)
-                : Self("취소했습니다. 앱은 설치하지 않았습니다.", nil, .cancelled)
+                : Self("취소했습니다. 이 작업에서는 앱을 설치하지 않았습니다.", nil, .cancelled)
         case "failed":
             let title = if progress.file == .error { "파일을 확인하지 못했습니다." }
                 else if progress.device == .error { name.map { "\($0): 지금은 설치할 수 없습니다." }

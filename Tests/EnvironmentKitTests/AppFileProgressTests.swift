@@ -177,12 +177,17 @@ struct AppFileProgressTests {
         #expect(steps(launch) == [.pass, .pass, .pass, .error])
         #expect(headline(launch).title == "앱은 설치했지만 실행하지 못했습니다.")
         #expect(AppFileProgress(launch, current: true).plan == nil)
+        // The launch was accepted and only the look at the process failed.
+        let unseen = try ran("failed", installation: "installed", launch: "accepted")
+        #expect(steps(unseen) == [.pass, .pass, .pass, .unknown])
+        #expect(headline(unseen).title == "앱은 설치했지만 실행 중인지 확인하지 못했습니다.")
+        #expect(action(unseen) == .recheck)
     }
 
     @Test("a cancelled run is never a failure and says whether the app was installed")
     func cancelled() throws {
         let cases: [(AppFileOperation, [CheckStatus?], String)] = [
-            (try operation("cancelled"), [.pass, .pass, nil, nil], "취소했습니다. 앱은 설치하지 않았습니다."),
+            (try operation("cancelled"), [.pass, .pass, nil, nil], "취소했습니다. 이 작업에서는 앱을 설치하지 않았습니다."),
             (try ran("cancelled", installation: "unconfirmed"), [.pass, .pass, .unknown, nil], "취소했습니다. 설치 결과는 확인하지 못했습니다."),
             (try ran("cancelled", installation: "installed"), [.pass, .pass, .pass, nil], "취소했습니다. 앱은 설치했습니다."),
             (try ran("cancelled", installation: "installed", launch: "requested"), [.pass, .pass, .pass, .unknown], "취소했습니다. 앱은 설치했습니다."),

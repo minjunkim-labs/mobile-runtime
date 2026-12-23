@@ -471,6 +471,7 @@ struct IOSDeviceAppFileTests {
         let result = await fixture.run(planOnly: true)
         #expect(result.exitCode == 1)
         #expect(result.operation.error?.contains("absolute, escaping or malformed") == true)
+        #expect(result.operation.nextAction.map(GUIText.appFileSentences)?.hasPrefix("Payload에 앱이 하나") == true)
         #expect(result.operation.plan == nil)
         #expect(fixture.runner.commands.isEmpty)
     }

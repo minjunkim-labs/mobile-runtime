@@ -32,7 +32,8 @@ public struct AppFileProgress: Sendable {
             return
         }
         install = .pass
-        run = if failed { .error }
+        // An accepted launch whose process could not be looked at is not a failed launch.
+        run = if failed { operation.launch == "accepted" ? .unknown : .error }
             else if operation.running.hasPrefix("running:") { .pass }
             else if operation.running == "stopped" { .warning }
             else { operation.launch == "not-requested" ? nil : .unknown }

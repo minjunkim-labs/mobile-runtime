@@ -104,6 +104,10 @@ extension GUIText {
          "완전한 APK 하나와 켜져 있는 Android 에뮬레이터 또는 승인 후 부팅할 수 있는 AVD를 쓰세요. 알려 준 문제를 고친 뒤 다시 확인하세요. SDK 설치, AVD 생성, 앱 삭제, 데이터 초기화는 하지 않았습니다."),
         ("Boot it by hand to see what the Simulator says. A device wedged in `Creating` or `Booting` is erased with `xcrun simctl erase {}`.",
          "직접 부팅해 Simulator가 알려 주는 내용을 확인하세요. `Creating`이나 `Booting` 상태에서 멈춘 기기는 `xcrun simctl erase {}`로 내용을 지워 초기화합니다."),
+        ("Choose a Development or Ad Hoc .ipa with one Payload app and a plain zip layout, or export the .app itself, then inspect again. Runstir did not change the original file.",
+         "Payload에 앱이 하나 있고 일반 zip 구조인 Development나 Ad Hoc용 .ipa를 고르거나, .app을 직접 내보낸 뒤 다시 확인하세요. 원본 파일은 바꾸지 않았습니다."),
+        ("Free space on the temporary volume, then inspect the same IPA again. Runstir did not change the original file.",
+         "임시 폴더가 있는 디스크의 공간을 확보한 뒤 같은 IPA를 다시 확인하세요. 원본 파일은 바꾸지 않았습니다."),
         // Conditions of a physical iOS device
         ("Sign with a certificate that this {} profile lists, from the same team. " + reexport.core, "이 {} 프로파일에 있는 같은 팀의 인증서로 서명하세요. " + reexport.korean),
         ("Use a profile whose App ID matches {}. " + reexport.core, "앱 ID {}에 맞는 프로파일을 쓰세요. " + reexport.korean),
