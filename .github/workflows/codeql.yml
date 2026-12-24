@@ -85,7 +85,7 @@ jobs:
           swift package --force-resolved-versions --cache-path "$RUNNER_TEMP/swiftpm" resolve
           git diff --exit-code -- Package.resolved
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -95,6 +95,6 @@ jobs:
           swift build --force-resolved-versions --cache-path "$RUNNER_TEMP/swiftpm" -Xswiftc -warnings-as-errors
           git diff --exit-code -- Package.resolved
       - name: Analyze and upload results
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           category: /language:${{ matrix.language }}
