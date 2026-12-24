@@ -623,7 +623,11 @@ struct ProjectView: View {
         checkFailed = false
         error = nil
         if applied?.stopped?.outdatesPlan == true { preparation = nil }
-        if !keepApplied { applied = nil; prebuild = prebuild?.lasting }
+        if !keepApplied {
+            applied = nil
+            // A choice checks without a plan, and the headline may have asked for it: what the prebuild changed stays readable.
+            if withPlan { prebuild = prebuild?.lasting }
+        }
         let environment = ProcessInfo.processInfo.environment
         let input = ProjectInspectionInput(directory: directory, environment: environment,
                                            app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
