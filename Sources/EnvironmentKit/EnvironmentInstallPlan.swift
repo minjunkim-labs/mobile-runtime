@@ -36,6 +36,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public let command: String?
         /// The check this one waits for. Nothing can be done for it until that one passes.
         public var waitsFor: String? { PreparationStep.waitsFor(summary) }
+        /// The reason, when the step says nothing else.
+        public var onlyReason: String? { required == nil && target == nil && command == nil ? summary : nil }
     }
 
     public let planID: String
@@ -81,7 +83,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 extension PreparationPlan {
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
     /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
-    /// of its own (`android.tools.java` beside `tools.java`), and a preparation that only repeats what a check tells the
+    /// of its own (`android.tools.java` beside `tools.java`), the SDK preparation while the check asks for the SDK's
+    /// location, and a preparation that only repeats what a check tells the
     /// person to do.
     var listedSteps: [PreparationStep] {
         let packages = steps.filter { $0.id.hasPrefix("android.sdk.") && $0.target.hasPrefix("/") }.count
@@ -89,6 +92,7 @@ extension PreparationPlan {
             if step.id == "android.android.sdk", step.required?.hasPrefix("all SDK packages required by ") == true {
                 return packages < (step.observed ?? "").components(separatedBy: ", ").count
             }
+            if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
             return step.source.origin != "iOS preparation"
                 || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
@@ -138,6 +142,17 @@ public extension GUIText {
         case .adminRights: ("관리자 권한·쓰기 권한", "아래 위치의 권한을 직접 확인하세요.")
         case .executionTrust: ("프로젝트 실행 환경 신뢰", "설정을 확인하고 직접 신뢰하세요.")
         case .manual: ("직접 준비", "Runstir가 설치하지 않습니다.")
+        }
+    }
+
+    /// Steps that give the same reason and nothing else share one row.
+    static func rows<Step>(_ steps: [Step], onlyReason: (Step) -> String?) -> [[Step]] {
+        steps.reduce(into: [[Step]]()) { rows, step in
+            if let reason = onlyReason(step), let row = rows.firstIndex(where: { onlyReason($0[0]) == reason }) {
+                rows[row].append(step)
+            } else {
+                rows.append([step])
+            }
         }
     }
 

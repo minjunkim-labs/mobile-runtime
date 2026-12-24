@@ -89,7 +89,7 @@ struct EnvironmentInstallPlanView: View {
                 } else {
                     Text(text.title).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
                     Text(text.guidance).foregroundStyle(secondary)
-                    ForEach(steps.filter { $0.kind == kind }, id: \.id) { humanRow($0) }
+                    ForEach(GUIText.rows(steps.filter { $0.kind == kind }, onlyReason: \.onlyReason), id: \.first?.id) { humanRow($0[0], names: $0.map(\.id)) }
                 }
             }
             if !kinds.isEmpty, !waiting.isEmpty { Divider() }
@@ -97,9 +97,9 @@ struct EnvironmentInstallPlanView: View {
         }
     }
 
-    private func humanRow(_ step: EnvironmentInstallPlan.HumanStep) -> some View {
+    private func humanRow(_ step: EnvironmentInstallPlan.HumanStep, names: [String]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(step.id)
+            Text(names.joined(separator: ", "))
             if let summary = step.summary { Text(summary).foregroundStyle(secondary) }
             // An empty grid still takes the stack's spacing, so the gap to the next step would differ.
             if step.required != nil || step.target != nil || step.command != nil {

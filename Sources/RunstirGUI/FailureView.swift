@@ -38,9 +38,10 @@ struct FailureView: View {
         if !summary.manualSteps.isEmpty {
             section("직접 할 일 \(summary.manualSteps.count)개") {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(summary.manualSteps, id: \.id) { step in
+                    ForEach(GUIText.rows(summary.manualSteps, onlyReason: \.onlyReason), id: \.first?.id) { row in
+                        let step = row[0]
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(step.id + (step.target.map { " → \($0)" } ?? ""))
+                            Text(row.map(\.id).joined(separator: ", ") + (step.target.map { " → \($0)" } ?? ""))
                             if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
                             if let command = step.command { FactRows([.init(name: "명령", value: command, mono: true)]) }
                         }.accessibilityElement(children: .combine)
@@ -62,8 +63,7 @@ struct FailureView: View {
         if summary.kind == .caution {
             section("성공으로 확인되지 않은 항목 \(summary.findings.count)개") { findingRows }
         } else {
-            // The next step of a cancelled preparation says it too.
-            if summary.nextAction?.contains("were preserved") != true { Text("완료한 변경은 그대로 있습니다.") }
+            if !summary.saysChangesStay { Text("완료한 변경은 그대로 있습니다.") }
             findings
         }
         nextStep

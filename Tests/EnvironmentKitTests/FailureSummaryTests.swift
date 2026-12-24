@@ -112,6 +112,10 @@ struct FailureSummaryTests {
         #expect(summary.stage == nil)
         #expect(summary.headline == "실행: 취소됨")
         #expect(summary.spoken.contains("실패가 아니라 취소입니다"))
+        // The card says once that finished changes stay.
+        #expect(!summary.saysChangesStay)
+        #expect(FailureSummary(workflow: workflow(state: "cancelled", up: up,
+            remaining: ["Completed changes remain. Inspect this project's resources before retrying or running down."]))?.saysChangesStay == true)
     }
 
     @Test("a missing choice and a success without warnings are not failures")

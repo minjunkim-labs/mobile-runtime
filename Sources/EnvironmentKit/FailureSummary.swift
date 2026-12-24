@@ -34,6 +34,7 @@ public struct FailureSummary: Equatable, Sendable {
         public let summary: String?
         public let command: String?
         public var waitsFor: String? { PreparationStep.waitsFor(summary) }
+        public var onlyReason: String? { target == nil && command == nil ? summary : nil }
     }
 
     public struct Log: Equatable, Sendable {
@@ -189,6 +190,11 @@ public struct FailureSummary: Equatable, Sendable {
     }
 
     // MARK: Words
+
+    /// The next step of a cancelled preparation and what remains after a cancelled run already say that finished changes stay.
+    public var saysChangesStay: Bool {
+        nextAction?.contains("were preserved") == true || remaining.contains { $0.hasPrefix("Completed changes remain.") }
+    }
 
     /// The line above the details. Failure, waiting for the user and caution each read differently.
     public var headline: String {

@@ -85,6 +85,18 @@ struct EnvironmentInstallPlanTests {
         #expect(EnvironmentInstallPlan(try plan([jdk, java("install")])).humanSteps.isEmpty)
         #expect(EnvironmentInstallPlan(try plan([jdk])).humanSteps.map(\.id) == ["android.tools.java"])
 
+        // The missing SDK location is one task; a preparation that lacks something else stays.
+        let location = item("android.android.sdk", "provider", target: "local.properties", observed: "no SDK root", required: "one unambiguous Android SDK root", "Set sdk.dir")
+        let root = item("android.sdk.root", "provider", target: "Android SDK", origin: "Android SDK preparation", "no SDK root; no Gradle model")
+        #expect(EnvironmentInstallPlan(try plan([location, root])).humanSteps.map(\.id) == ["android.android.sdk"])
+        #expect(EnvironmentInstallPlan(try plan([sdk, root])).humanSteps.count == 2)
+
+        // Two checks with the same reason and nothing else share a row; a requirement keeps its own.
+        let checks = ["ios.simulator.runtime", "ios.xcode.version"].map { item($0, "provider", target: "test", "no row") }
+        let other = item("ios.other", "provider", target: "test", required: "27", "no row")
+        #expect(GUIText.rows(EnvironmentInstallPlan(try plan(checks + [other])).humanSteps, onlyReason: \.onlyReason).map { $0.map(\.id) }
+            == [checks.map(\.id), ["ios.other"]])
+
         // The result card follows the same list, and what remains does not repeat it.
         var operation = PreparationOperation(id: "op")
         operation.state = "partial"
