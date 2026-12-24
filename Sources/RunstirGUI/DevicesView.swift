@@ -51,6 +51,7 @@ struct DevicesView: View {
     let model: DevicesModel
     let power: DevicePowerModel
     let session: GUIOperationSession
+    let openProject: () -> Void
     enum Focus: Hashable { case refresh, row(String), power(String) }
     @FocusState var focus: Focus?
 
@@ -58,9 +59,12 @@ struct DevicesView: View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             HStack {
                 Text("기기").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
+                if case .loaded(let list) = model.phase, list.state == .devices {
+                    Text(GUIText.deviceListHeadline(list)).foregroundStyle(RunstirPalette.textSecondary.color)
+                }
                 Spacer(minLength: 0)
                 Button { model.load() } label: { Label("새로고침", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r", modifiers: .command)
+                    .keyboardShortcut("r", modifiers: .command).primary(refreshLeads, enabled: true)
                     // Without this the button is skipped by Tab unless Full Keyboard Access is on.
                     .focusable().focused($focus, equals: .refresh)
                     .onMoveCommand { if $0 == .down, let first = orderedIDs.first { focus = .row(first) } }
@@ -68,14 +72,16 @@ struct DevicesView: View {
             }
             switch model.phase {
             case .idle, .loading:
-                Label("기기를 확인하는 중", systemImage: "hourglass").foregroundStyle(RunstirPalette.textSecondary.color)
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                    Text("기기 확인 중").foregroundStyle(RunstirPalette.textSecondary.color)
+                }
             case .failed(let message):
                 Label("기기 목록을 읽지 못했습니다", systemImage: "exclamationmark.triangle").foregroundStyle(RunstirPalette.warning.color)
                 Text(message).foregroundStyle(RunstirPalette.textSecondary.color)
             case .loaded(let list):
                 loaded(list)
             }
-            Spacer(minLength: 0)
         }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
             .task { if model.phase == .idle { model.load() } }
             // `initial`: a result that ended while another screen was shown is spoken on return.
@@ -83,29 +89,48 @@ struct DevicesView: View {
             .onDisappear { model.cancel() }
     }
 
+    /// Reading again is the only thing to do when nothing could be read.
+    private var refreshLeads: Bool {
+        switch model.phase {
+        case .failed: true
+        case .loaded(let list): list.state == .unavailable
+        case .idle, .loading: false
+        }
+    }
+
     @ViewBuilder private func loaded(_ list: DeviceList) -> some View {
-        Text(GUIText.deviceListHeadline(list)).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-        if let guidance = GUIText.deviceListGuidance(list) {
-            Text(guidance).foregroundStyle(RunstirPalette.textSecondary.color)
+        if list.state == .unavailable {
+            Text(GUIText.deviceListHeadline(list)).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
+            if let guidance = GUIText.deviceListGuidance(list) { Text(guidance) }
         }
         ForEach(GUIText.platformNotices(list), id: \.self) { notice in
             Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(RunstirPalette.warning.color)
         }
+        switch list.state {
+        case .empty:
+            emptyState(GUIText.deviceListHeadline(list), symbol: "iphone", detail: GUIText.deviceListGuidance(list) ?? "",
+                       button: "프로젝트 폴더 열기…", action: openProject)
+        case .unavailable: EmptyView()
+        case .devices: rows(list)
+        }
+    }
+
+    private func rows(_ list: DeviceList) -> some View {
         ScrollViewReader { proxy in
-          ScrollView {
-            VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-                ForEach([ProjectPlatform.ios, .android], id: \.self) { platform in
-                    let rows = list.devices.filter { $0.platform == platform }
-                    if !rows.isEmpty {
-                        Text(GUIText.platformTitle(platform)).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-                        ForEach(rows, id: \.id) { row($0) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
+                    ForEach([ProjectPlatform.ios, .android], id: \.self) { platform in
+                        let rows = list.devices.filter { $0.platform == platform }
+                        if !rows.isEmpty {
+                            Text(GUIText.platformTitle(platform)).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
+                            ForEach(rows, id: \.id) { row($0) }
+                        }
                     }
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-          }.onChange(of: focus) { _, new in
-              if case .row(let id) = new { withAnimation { proxy.scrollTo(id) } }
-              if case .power(let id) = new { withAnimation { proxy.scrollTo(id) } }
-          }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.onChange(of: focus) { _, new in
+                if case .row(let id) = new { withAnimation { proxy.scrollTo(id) } }
+                if case .power(let id) = new { withAnimation { proxy.scrollTo(id) } }
+            }
         }
     }
 
@@ -117,24 +142,27 @@ struct DevicesView: View {
 
     private func row(_ device: DeviceListEntry) -> some View {
         let text = GUIText.deviceRow(device)
-        return VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(text.title).font(RunstirFont.heading)
-                    Spacer(minLength: 0)
-                    Label(text.stateText, systemImage: text.stateSymbol)
-                }
-                Text(text.detail).foregroundStyle(RunstirPalette.textSecondary.color)
-                Text("\(text.origin) · \(text.usage)").font(RunstirFont.caption)
-                if let directory = text.directory {
-                    Text(directory).font(RunstirFont.mono).foregroundStyle(RunstirPalette.textSecondary.color)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                .accessibilityElement(children: .ignore).accessibilityLabel(text.spoken)
-                .focusable().focused($focus, equals: .row(text.id)).focusEffectDisabled()
-                .onMoveCommand { direction in move(from: text.id, direction) }
-            powerControl(device)
+        let button = GUIText.devicePowerButton(device)
+        // A free device says so to VoiceOver only; the note under the row starts with the usage of a held one.
+        let usage = device.usage.status == .free || button.note?.hasPrefix(text.usage) == true ? nil : text.usage
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: RunstirMetrics.spacing) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(text.title).font(RunstirFont.emphasis)
+                    Text([text.detail, text.origin, usage].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(RunstirPalette.textSecondary.color)
+                    if let directory = text.directory {
+                        Text(directory).font(RunstirFont.mono).foregroundStyle(RunstirPalette.textSecondary.color)
+                            .lineLimit(1).truncationMode(.middle).help(directory)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    .accessibilityElement(children: .ignore).accessibilityLabel(text.spoken)
+                    .focusable().focused($focus, equals: .row(text.id)).focusEffectDisabled()
+                    .onMoveCommand { direction in move(from: text.id, direction) }
+                // The row's own sentence says the state.
+                Label(text.stateText, systemImage: text.stateSymbol).accessibilityHidden(true)
+                powerButton(device, button)
+            }
+            powerStatus(device, button)
         }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
             .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius)

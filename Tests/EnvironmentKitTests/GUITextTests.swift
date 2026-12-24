@@ -114,7 +114,7 @@ struct GUITextTests {
             entry(id: "U4", usage: "{\"status\":\"unknown\",\"detail\":\"unreadable\"}"),
         ])
         let texts = inUse.devices.map { GUIText.deviceUsage($0.usage) }
-        #expect(texts == ["사용 중: shop (실행)", "사용 중: app (실행), 앱 com.a.b", "사용 중: 알 수 없는 프로젝트", "사용 여부를 확인하지 못함"])
+        #expect(texts == ["사용 중: shop (실행)", "사용 중: app (실행), 앱 com.a.b", "사용 중: 알 수 없는 프로젝트", "사용 여부 확인 불가"])
     }
 
     @Test("empty gets next-step guidance; unavailable says absence is not proven; partial lists the platform")
@@ -130,12 +130,12 @@ struct GUITextTests {
 
         let unavailable = try document("unavailable", platforms: "{\"platform\":\"ios\",\"status\":\"observed\"},{\"platform\":\"android\",\"status\":\"unavailable\",\"reason\":\"no SDK\"}")
         #expect(GUIText.deviceListHeadline(unavailable) == "기기를 읽지 못했습니다")
-        #expect(GUIText.deviceListGuidance(unavailable)?.hasPrefix("기기가 없는 것이 아닙니다") == true)
+        #expect(GUIText.deviceListGuidance(unavailable)?.hasPrefix("기기가 없다는 뜻은 아닙니다") == true)
         #expect(GUIText.platformNotices(unavailable) == ["Android 에뮬레이터: 읽지 못했습니다 (no SDK)"])
 
         let partial = try document("devices", platforms: "{\"platform\":\"ios\",\"status\":\"partial\",\"reason\":\"one failed\"},{\"platform\":\"android\",\"status\":\"observed\"}", devices: [entry()], warning: "x")
         #expect(GUIText.deviceListHeadline(partial) == "기기 1대")
-        #expect(GUIText.platformNotices(partial) == ["iOS 시뮬레이터: 일부 기기가 빠졌을 수 있습니다 (one failed)", "기기 출처 기록을 읽지 못해 모든 출처를 출처 불명으로 표시합니다."])
+        #expect(GUIText.platformNotices(partial) == ["iOS 시뮬레이터: 일부 기기가 빠졌을 수 있습니다 (one failed)", "출처 기록을 읽지 못해 모두 출처 불명으로 표시합니다."])
         #expect(GUIText.deviceListAnnouncement(partial).hasPrefix("기기 1대. iOS 시뮬레이터: 일부 기기가"))
     }
 }

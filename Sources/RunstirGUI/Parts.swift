@@ -65,6 +65,17 @@ struct FactRows: View {
         .frame(maxWidth: 360, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
 }
 
+/// A screen with nothing in it yet: what to do and its one filled button, which Return presses.
+@MainActor func emptyState(_ title: String, symbol: String, detail: String, button: String, action: @escaping () -> Void) -> some View {
+    ContentUnavailableView {
+        Label { Text(title) } icon: { Image(systemName: symbol).accessibilityHidden(true) }
+    } description: {
+        Text(detail).foregroundStyle(RunstirPalette.textSecondary.color)
+    } actions: {
+        Button(button, action: action).buttonStyle(RunstirPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
+    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+}
+
 extension View {
     /// The screen's one filled button when `filled`; a plain system button otherwise.
     @ViewBuilder func primary(_ filled: Bool, enabled: Bool) -> some View {

@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var sessions: [ObjectIdentifier: GUIOperationSession] = [:]
     private var terminating = false
     private var welcome: NSWindow?
+    /// Set once a project or an app file opened in a window. Until then the start window opens on 프로젝트.
+    private static let hasOpenedItemKey = "hasOpenedItem"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
@@ -33,7 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         sessions[ObjectIdentifier(window)] = session
         window.delegate = self
         window.contentView = NSHostingView(rootView: ShellView(version: runstirProductVersion,
-            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }, session: session))
+            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }, session: session,
+            state: ShellState(selection: UserDefaults.standard.bool(forKey: Self.hasOpenedItemKey) ? .devices : .projects)))
         welcome = window
         window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
@@ -58,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         app.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let file = addMenu("파일")
-        file.addItem(withTitle: "프로젝트 열기…", action: #selector(openProject), keyEquivalent: "o").target = self
+        file.addItem(withTitle: "프로젝트 폴더 열기…", action: #selector(openProject), keyEquivalent: "o").target = self
         file.addItem(withTitle: "앱 파일 열기…", action: #selector(openAppFile), keyEquivalent: "O").target = self
         file.addItem(.separator())
         // The key window receives performClose, so Cmd-W reaches the same close sheet as the title bar.
@@ -110,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.delegate = self
             window.contentView = NSHostingView(rootView: ProjectView(directory: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
             windows[identity] = window
+            UserDefaults.standard.set(true, forKey: Self.hasOpenedItemKey)
             window.makeKeyAndOrderFront(nil)
         } catch {
             let alert = NSAlert(error: error)
@@ -124,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "Simulator .app, 실기기 Development·Ad Hoc .app·.ipa 또는 단일 APK를 선택하세요. 파일 선택으로 설치하지 않습니다."
+        panel.message = "시뮬레이터 .app · 실기기 .app/.ipa(Development·Ad Hoc) · 단일 .apk — 확인만 하고, 설치하지 않습니다."
         guard panel.runModal() == .OK, let file = panel.url else { return }
         do {
             let identity = try AppFileIdentity(url: file)
@@ -139,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.delegate = self
             window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
             fileWindows[identity.path] = window
+            UserDefaults.standard.set(true, forKey: Self.hasOpenedItemKey)
             window.makeKeyAndOrderFront(nil)
         } catch {
             NSAlert(error: error).runModal()

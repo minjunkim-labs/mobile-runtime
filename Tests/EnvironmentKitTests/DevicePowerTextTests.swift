@@ -38,6 +38,8 @@ struct DevicePowerTextTests {
         let refusal = try #require(button.refusal)
         #expect(refusal.contains("shop"))
         #expect(refusal.contains("up operation op-up is running"))
+        let note = try #require(button.note)
+        #expect(note.hasPrefix("사용 중: shop (실행) · ") && note.contains("up operation op-up is running"))
     }
 
     @Test("only an observed new state reads as done; a refusal names its owner")
@@ -46,10 +48,10 @@ struct DevicePowerTextTests {
             GUIText.devicePowerResult(DevicePowerResult(action: .stop, deviceID: "id", outcome: outcome, owner: owner,
                 detail: outcome == .succeeded ? "" : "tool words"), name: "My phone")
         }
-        #expect(text(.succeeded).text == "My phone을(를) 종료했습니다.")
+        #expect(text(.succeeded).text == "My phone: 종료 완료")
         for outcome: DevicePowerResult.Outcome in [.refused, .failed, .unknown, .cancelled] {
             let result = text(outcome)
-            #expect(!result.text.contains("종료했습니다"), "\(outcome)")
+            #expect(!result.text.contains("완료") && !result.text.contains("종료했습니다"), "\(outcome)")
             #expect(result.text.contains("tool words"))
             #expect(result.symbol != text(.succeeded).symbol)
         }

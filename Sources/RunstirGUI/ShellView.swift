@@ -10,7 +10,7 @@ struct ShellView: View {
     let openAppFile: () -> Void
     /// The window's one task slot: a device start or stop shows in the close and quit sheets.
     let session: GUIOperationSession
-    @State private var state = ShellState()
+    @State var state: ShellState
     @State private var devices = DevicesModel()
     @State private var power = DevicePowerModel()
     /// Keeps keyboard focus on the chosen row; the screen change itself is announced.
@@ -38,7 +38,11 @@ struct ShellView: View {
                     .buttonStyle(.plain).focused($focus, equals: item)
                     .accessibilityAddTraits(state.selection == item ? .isSelected : [])
             }
-            Spacer().frame(height: RunstirMetrics.spacing)
+            // Text over the rows, not just their dimmed color, says they are unavailable; VoiceOver hears it with each row.
+            if let tag = SidebarItem.later.first?.tag {
+                Text(tag).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
+                    .padding(.horizontal, 10).padding(.top, RunstirMetrics.spacing)
+            }
             ForEach(SidebarItem.later, id: \.self) { item in
                 // Not a Button: nothing to click, and no handler that could change state.
                 row(item).accessibilityElement(children: .ignore)
@@ -56,8 +60,6 @@ struct ShellView: View {
             Image(systemName: item.symbol).frame(width: 18).accessibilityHidden(true)
             Text(item.title)
             Spacer(minLength: 0)
-            // Text beside the row, not just its dimmed color, says it is unavailable.
-            if let tag = item.tag { Text(tag).font(RunstirFont.caption) }
         }.font(RunstirFont.body)
             .foregroundStyle((selected ? RunstirPalette.onAccent : item.isAvailable ? RunstirPalette.text : RunstirPalette.textSecondary).color)
             .padding(.horizontal, 10).padding(.vertical, 7)
@@ -68,7 +70,7 @@ struct ShellView: View {
 
     @ViewBuilder private var content: some View {
         if state.selection == .devices {
-            DevicesView(model: devices, power: power, session: session)
+            DevicesView(model: devices, power: power, session: session, openProject: openProject)
         } else {
             otherContent
         }
@@ -81,14 +83,12 @@ struct ShellView: View {
                 EmptyView() // Drawn by `content`.
             case .projects:
                 Text("프로젝트").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                Text("프로젝트의 iOS·Android 환경을 확인하세요. 폴더를 고르는 것만으로 바뀌는 것은 없습니다.")
-                    .foregroundStyle(RunstirPalette.textSecondary.color)
-                Button("프로젝트 열기…", action: openProject).buttonStyle(RunstirPrimaryButtonStyle())
+                emptyState("프로젝트 폴더를 여세요", symbol: "folder", detail: "환경만 확인하고, 바꾸지 않습니다.",
+                           button: "프로젝트 폴더 열기…", action: openProject)
             case .appFiles:
                 Text("앱 파일").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                Text("받은 .app·.ipa·.apk 파일을 기기에 설치해 실행합니다. 파일을 고르는 것만으로 설치하지 않습니다.")
-                    .foregroundStyle(RunstirPalette.textSecondary.color)
-                Button("앱 파일 열기…", action: openAppFile).buttonStyle(RunstirPrimaryButtonStyle())
+                emptyState("앱 파일을 여세요", symbol: "shippingbox", detail: ".app · .ipa · .apk — 확인만 하고, 설치하지 않습니다.",
+                           button: "앱 파일 열기…", action: openAppFile)
             case .appCenter, .testTools, .logs:
                 EmptyView() // ShellState never selects a post-1.0 row.
             }
@@ -100,8 +100,7 @@ struct ShellView: View {
             Text("버전 \(version)")
             // Underlined: the tint alone looks like the text beside it.
             Link(destination: runstirDownloadURL) { Text("공식 다운로드").underline() }
-            Text("업데이트하려면 새 DMG의 Runstir.app으로 교체하세요. 별도 CLI는 유지됩니다.")
-                .foregroundStyle(RunstirPalette.textSecondary.color)
+                .help("새 DMG의 Runstir.app으로 교체하면 업데이트됩니다.")
             Spacer(minLength: 0)
         }.font(RunstirFont.caption).padding(.horizontal, RunstirMetrics.padding).padding(.vertical, 10)
             .background(RunstirPalette.panel.color)

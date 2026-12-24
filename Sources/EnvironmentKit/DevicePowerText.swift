@@ -10,7 +10,9 @@ extension GUIText {
         public let title: String
         public let symbol: String
         public let enabled: Bool
-        /// Why the button is disabled, in words; nil when it is enabled.
+        /// Why the button is disabled, as one line on screen that starts with who uses the device; nil when it is enabled.
+        public let note: String?
+        /// The same in full sentences, spoken with the button.
         public let refusal: String?
     }
 
@@ -21,16 +23,17 @@ extension GUIText {
         let symbol = shown == .start ? "play.fill" : "stop.fill"
         switch judgement {
         case .allowed(let action):
-            return DevicePowerButton(action: action, title: title, symbol: symbol, enabled: true, refusal: nil)
+            return DevicePowerButton(action: action, title: title, symbol: symbol, enabled: true, note: nil, refusal: nil)
         case .transitioning:
-            return DevicePowerButton(action: nil, title: title, symbol: symbol, enabled: false,
-                refusal: "켜지거나 꺼지는 중이라 지금은 실행·종료할 수 없습니다. 끝난 뒤 새로고침하세요.")
+            let changing = "전환 중입니다. 끝난 뒤 새로고침하세요."
+            return DevicePowerButton(action: nil, title: title, symbol: symbol, enabled: false, note: changing, refusal: changing)
         case .held(let usage):
             let reason = usage.detail.map { " 이유: \($0)" } ?? ""
             let refusal = usage.status == .unknown
                 ? "사용 여부를 확인하지 못해 건드리지 않습니다.\(reason)"
                 : "\(deviceUsage(usage)). 다른 작업이 쓰는 기기라 \(title)할 수 없고 Runstir는 건드리지 않습니다.\(reason)"
-            return DevicePowerButton(action: nil, title: title, symbol: symbol, enabled: false, refusal: refusal)
+            return DevicePowerButton(action: nil, title: title, symbol: symbol, enabled: false,
+                note: deviceUsage(usage) + (usage.detail.map { " · \($0)" } ?? ""), refusal: refusal)
         }
     }
 
@@ -45,19 +48,19 @@ extension GUIText {
         let detail = result.detail.isEmpty ? "" : " \(result.detail)"
         switch result.outcome {
         case .succeeded:
-            return ("\(name)을(를) \(verb)했습니다.", "checkmark.circle")
+            return ("\(name): \(verb) 완료", "checkmark.circle")
         case .refused:
             let owner = result.owner.map { owner in
                 let project = URL(fileURLWithPath: owner.project).lastPathComponent
                 return " \(project.isEmpty ? owner.project : project)의 \(owner.command) 작업이 사용 중입니다."
             } ?? ""
-            return ("\(name)을(를) \(verb)하지 않았습니다.\(owner) 이유:\(detail)", "hand.raised")
+            return ("\(name): \(verb)하지 않음.\(owner)\(detail)", "hand.raised")
         case .failed:
-            return ("\(name) \(verb)에 실패했습니다.\(detail)", "xmark.octagon")
+            return ("\(name): \(verb) 실패.\(detail)", "xmark.octagon")
         case .unknown:
-            return ("\(name) \(verb) 결과를 확인하지 못했습니다.\(detail) 새로고침해 상태를 확인하세요.", "questionmark.circle")
+            return ("\(name): \(verb) 결과 확인 불가.\(detail) 새로고침하세요.", "questionmark.circle")
         case .cancelled:
-            return ("\(name) \(verb)을(를) 취소했습니다.\(detail)", "minus.circle")
+            return ("\(name): \(verb) 취소됨.\(detail)", "minus.circle")
         }
     }
 }

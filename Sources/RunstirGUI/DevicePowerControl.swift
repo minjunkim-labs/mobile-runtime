@@ -45,36 +45,34 @@ final class DevicePowerModel {
 }
 
 extension DevicesView {
-    func powerControl(_ device: DeviceListEntry) -> some View {
-        let button = GUIText.devicePowerButton(device)
+    func powerButton(_ device: DeviceListEntry, _ button: GUIText.DevicePowerButton) -> some View {
         // A session that stopped accepting work (Runstir is quitting) would refuse the press silently.
         let busy = session.task != nil || !session.acceptsNewOperations
-        let result = power.results[device.id].map { GUIText.devicePowerResult($0, name: device.name) }
-        return VStack(alignment: .leading, spacing: 4) {
+        return Button {
+            if let action = button.action { power.run(action, device, session: session, devices: model) }
+        } label: { Label(button.title, systemImage: button.symbol) }
+            .disabled(!button.enabled || busy)
+            // Without this the button is skipped by Tab unless Full Keyboard Access is on.
+            .focusable().focused($focus, equals: .power(device.id))
+            .onMoveCommand { move(from: device.id, $0) }
+            .accessibilityLabel("\(device.name) \(button.title)")
+            .accessibilityHint(button.refusal ?? (button.action == .stop
+                ? "기기를 끕니다. 기기와 데이터는 지우지 않습니다."
+                : "기기를 켭니다. 앱은 설치하지 않습니다."))
+    }
+
+    /// Under the row: the action that runs, why the button is off, and the last result.
+    @ViewBuilder func powerStatus(_ device: DeviceListEntry, _ button: GUIText.DevicePowerButton) -> some View {
+        if let running = power.inFlight, running.id == device.id {
             HStack(spacing: 8) {
-                Button {
-                    if let action = button.action { power.run(action, device, session: session, devices: model) }
-                } label: { Label(button.title, systemImage: button.symbol) }
-                    .disabled(!button.enabled || busy)
-                    // Without this the button is skipped by Tab unless Full Keyboard Access is on.
-                    .focusable().focused($focus, equals: .power(device.id))
-                    .onMoveCommand { move(from: device.id, $0) }
-                    .accessibilityLabel("\(device.name) \(button.title)")
-                    .accessibilityHint(button.refusal ?? (button.action == .stop
-                        ? "기기를 끕니다. 기기와 데이터는 지우지 않습니다."
-                        : "기기를 켭니다. 앱은 설치하지 않습니다."))
-                if let running = power.inFlight, running.id == device.id {
-                    ProgressView().controlSize(.small).accessibilityHidden(true)
-                    Text(session.cancelling ? "취소하는 중" : GUIText.devicePowerProgress(running.action, name: device.name))
-                        .foregroundStyle(RunstirPalette.textSecondary.color)
-                }
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text(session.cancelling ? "취소하는 중" : GUIText.devicePowerProgress(running.action, name: device.name))
+                    .foregroundStyle(RunstirPalette.textSecondary.color)
             }
-            if let refusal = button.refusal {
-                Label(refusal, systemImage: "hand.raised").foregroundStyle(RunstirPalette.textSecondary.color)
-            }
-            if let result {
-                Label(result.text, systemImage: result.symbol).font(RunstirFont.caption)
-            }
+        }
+        if let note = button.note { Label(note, systemImage: "hand.raised") }
+        if let result = power.results[device.id].map({ GUIText.devicePowerResult($0, name: device.name) }) {
+            Label(result.text, systemImage: result.symbol)
         }
     }
 

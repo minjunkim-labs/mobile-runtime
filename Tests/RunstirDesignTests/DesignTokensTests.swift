@@ -52,6 +52,12 @@ struct ShellModelTests {
         #expect(ShellState().selection == .devices)
     }
 
+    @Test("a first launch can open on projects, never on a row that does nothing")
+    func startsOnSelection() {
+        #expect(ShellState(selection: .projects).selection == .projects)
+        #expect(ShellState(selection: .logs).selection == .devices)
+    }
+
     @Test("available rows can be chosen")
     func choosesAvailable() {
         var state = ShellState()
