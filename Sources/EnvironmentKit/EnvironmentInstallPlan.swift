@@ -181,7 +181,7 @@ public extension GUIText {
     static func waitingLines(_ steps: [(id: String, waitsFor: String?)]) -> [String] {
         var order: [String] = []
         for case let blocker? in steps.map(\.waitsFor) where !order.contains(blocker) { order.append(blocker) }
-        return order.map { blocker in "\(blocker) 뒤에 확인: " + steps.filter { $0.waitsFor == blocker }.map(\.id).joined(separator: ", ") }
+        return order.map { blocker in "\(projectItem(blocker)) 뒤에 확인: " + projectItems(steps.filter { $0.waitsFor == blocker }.map(\.id)) }
     }
 
     /// Exactly what one approval does. The plan-id stands under it, next to the approve button.
@@ -193,18 +193,4 @@ public extension GUIText {
     }
 
     static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 계획이 달라지면 다시 승인받습니다."
-
-    /// What Core says about one install, in Korean. A sentence this list does not know is shown as Core wrote it, never dropped.
-    static func installNote(_ note: String) -> String {
-        ["Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved.":
-            "기존 버전 옆에 설치합니다. 전역 설정과 프로젝트 선언은 그대로 둡니다.",
-         "Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed.":
-            "mise 실행 파일만 설치합니다. 전역 설정은 바꾸지 않습니다.",
-         "The selected Xcode downloads and verifies this Apple-managed runtime. Payload checksum is not exposed. Xcode/account/license/administrator actions remain manual. Existing resources are preserved.":
-            "선택한 Xcode가 내려받아 검증합니다. 체크섬은 공개되지 않습니다. 계정·라이선스·권한은 직접 처리합니다. 기존 런타임은 그대로 둡니다.",
-         "Create this exact device without booting it. Existing names and devices are never replaced.":
-            "이 기기만 만들고 켜지 않습니다. 기존 기기는 바꾸지 않습니다.",
-         "Create only this exact AVD. Existing AVDs, images and caches are preserved. Creation does not boot an Emulator or run an app.":
-            "이 AVD만 만들고 켜지 않습니다. 기존 AVD는 바꾸지 않습니다."][note] ?? note
-    }
 }

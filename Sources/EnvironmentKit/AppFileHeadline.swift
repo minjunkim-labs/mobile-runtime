@@ -140,9 +140,9 @@ extension GUIText {
 
     private static func version(_ version: String?, _ build: String?) -> String { "\(version ?? "확인 불가") (\(build ?? "확인 불가"))" }
 
-    /// What the approve button approves. A name alone does not tell two devices apart.
-    public static func appFileApproval(_ plan: AppFilePlan) -> (target: String, id: String) {
-        ("승인 대상 \(plan.device.name) · OS \(plan.device.os)", "\(plan.device.id) · plan-id \(plan.id.prefix(12))")
+    /// What the approve button approves, a line each. A name alone does not tell two devices apart, and nothing is cut.
+    public static func appFileApproval(_ plan: AppFilePlan) -> (target: String, device: String, plan: String) {
+        ("승인 대상 \(plan.device.name) · OS \(plan.device.os)", plan.device.id, "plan-id \(plan.id)")
     }
 
     public static let unknownProducer = "제작자와 안전성은 확인하지 않았습니다. 믿는 파일만 설치하세요."

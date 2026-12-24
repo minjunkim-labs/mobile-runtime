@@ -28,7 +28,7 @@ struct FailureView: View {
 
     @ViewBuilder private var failedBody: some View {
         FactRows([.init(name: "멈춘 단계", value: summary.stageText, help: summary.stage)])
-        if let reason = summary.reason { Text(reason).font(RunstirFont.emphasis).accessibilityLabel("원인, \(reason)") }
+        if let reason = summary.reason.map(GUIText.projectText) { Text(reason).font(RunstirFont.emphasis).accessibilityLabel("원인, \(reason)") }
         findings
         manualTasks
         nextStep
@@ -65,12 +65,12 @@ struct FailureView: View {
                     ForEach(GUIText.rows(summary.manualSteps, onlyReason: \.onlyReason), id: \.first?.id) { row in
                         let step = row[0]
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.map(\.id).joined(separator: ", ") + (step.target.map { " → \($0)" } ?? ""))
-                            if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
+                            Text(GUIText.projectItems(row.map(\.id)) + (step.target.map { " → \(GUIText.projectText($0))" } ?? ""))
+                            if let text = step.summary.map(GUIText.projectText) { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
                             if step.required != nil || step.command != nil {
-                                FactRows([step.required.map { .init(name: "요구", value: $0) }, step.command.map { .init(name: "명령", value: $0, mono: true) }])
+                                FactRows([step.required.map { .init(name: "요구", value: GUIText.projectText($0)) }, step.command.map { .init(name: "명령", value: $0, mono: true) }])
                             }
-                        }.accessibilityElement(children: .combine)
+                        }.help(row.map(\.id).joined(separator: ", ")).accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -88,11 +88,11 @@ struct FailureView: View {
         ForEach(Array(summary.findings.enumerated()), id: \.offset) { _, finding in
             VStack(alignment: .leading, spacing: 2) {
                 let status = statusMark(finding.status)
-                Label("\(status.word): \(finding.id)", systemImage: status.symbol).foregroundStyle(status.color.color)
-                if let detail = finding.detail { Text(detail) }
-                if let text = finding.remediation { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
-                if let command = finding.command { Text(command).font(RunstirFont.mono) }
-            }.accessibilityElement(children: .combine)
+                Label("\(status.word): \(GUIText.projectItem(finding.id))", systemImage: status.symbol).foregroundStyle(status.color.color)
+                if let detail = finding.detail.map(GUIText.projectText) { Text(detail) }
+                if let text = finding.remediation.map(GUIText.projectText) { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
+                if let command = finding.command { commandText(command) }
+            }.help(finding.id).accessibilityElement(children: .combine)
         }
     }
 
@@ -101,17 +101,21 @@ struct FailureView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "arrow.right").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    if let next = summary.nextAction { Text(next).accessibilityLabel("다음 단계, \(next)") }
-                    if let command = summary.nextCommand { Text(command).font(RunstirFont.mono) }
+                    if let next = summary.nextAction.map(GUIText.projectText) { Text(next).accessibilityLabel("다음 단계, \(next)") }
+                    if let command = summary.nextCommand { commandText(command) }
                 }
             }
         }
     }
 
+    private func commandText(_ command: String) -> Text {
+        GUIText.projectButton(command).map { Text($0) } ?? Text(command).font(RunstirFont.mono)
+    }
+
     @ViewBuilder private var progress: some View {
         if !summary.completed.isEmpty || !summary.remaining.isEmpty || !summary.changedFiles.isEmpty {
-            FactRows([summary.completed.isEmpty ? nil : .init(name: "완료", value: summary.completed.joined(separator: ", ")),
-                      summary.remaining.isEmpty ? nil : .init(name: "남음", value: summary.remaining.joined(separator: ", "))]
+            FactRows([summary.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(summary.completed), help: summary.completed.joined(separator: ", ")),
+                      summary.remaining.isEmpty ? nil : .init(name: "남음", value: GUIText.projectItems(summary.remaining), help: summary.remaining.joined(separator: ", "))]
                 + summary.changedFiles.map { .init(name: "변경 파일", value: $0) })
         }
     }

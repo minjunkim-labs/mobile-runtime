@@ -103,7 +103,7 @@ public enum GUIText {
         case .needsAttention(let errors, let unknown)?: ("환경 확인: " + problemCounts(errors: errors, unknown: unknown), nil)
         // Also true once the app runs, and while warnings are left.
         case .unchecked?: ("환경 확인: 오류 없음", "변경 계획은 아직 확인하지 않았습니다.")
-        case .failed(let reason)?: ("환경 준비를 마치지 못함", reason)
+        case .failed(let reason)?: ("환경 준비를 마치지 못함", projectText(reason))
         }
     }
 
@@ -117,6 +117,9 @@ public enum GUIText {
         let lines = readinessLines(value)
         return spoken(lines.title, [lines.detail])
     }
+
+    /// What is left after an Expo prebuild once the window checked the environment again.
+    public static let prebuildChecked = "Pods와 빌드는 실행할 때 진행합니다."
 
     /// Expo prebuild's before/after difference as names and values. Added files are counted per top-level folder; a change
     /// outside the plan is a warning. `spoken` replaces a value that only reads well on screen.
@@ -178,6 +181,9 @@ public enum GUIText {
             spoken: "\(platformTitle(device.platform)) \(device.name), \(detail), \(state.text), \(device.origin.displayName), \(usage)"
                 + (device.directory.map { ", 폴더 \($0)" } ?? ""))
     }
+
+    /// Whether reading the list again is the thing to do: only when nothing could be read. `list` is nil until one was read.
+    public static func refreshLeads(_ list: DeviceList?, failed: Bool) -> Bool { failed || list?.state == .unavailable }
 
     /// The list headline, also what is announced after a load.
     public static func deviceListHeadline(_ list: DeviceList) -> String {

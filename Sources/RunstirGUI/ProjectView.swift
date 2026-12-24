@@ -170,7 +170,7 @@ struct ProjectView: View {
         HStack(spacing: RunstirMetrics.spacing) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(directory.lastPathComponent).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-                Text(selectedCandidate.map { "\($0.framework.displayName) · \(directory.path)" } ?? directory.path)
+                Text(selectedCandidate.map { "\(GUIText.framework($0.framework)) · \(directory.path)" } ?? directory.path)
                     .font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -265,7 +265,7 @@ struct ProjectView: View {
     private func planSection(_ preparation: PreparationResult, _ plan: PreparationPlan) -> some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             if let error = preparation.operation.error {
-                Text("\(outcomeLabel(preparation.operation.state)): \(error)").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
+                Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
             EnvironmentInstallPlanView(source: plan, shown: openChecks, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
@@ -288,9 +288,10 @@ struct ProjectView: View {
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis).fixedSize(horizontal: false, vertical: true)
-                        Text("plan-id \(String(plan.id.prefix(12)))").font(RunstirFont.mono)
-                    }.textSelection(.enabled)
+                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis)
+                        // Whole: a value that is approved is never cut.
+                        Text("plan-id \(plan.id)").font(RunstirFont.mono)
+                    }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let plan {
@@ -316,12 +317,12 @@ struct ProjectView: View {
             if let failure {
                 FailureView(summary: failure)
             } else {
-                if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
-                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: preparation.operation.completed.joined(separator: ", ")),
+                if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
+                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
                           // Warnings that the check shows under the headline do not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: preparation.operation.remaining.joined(separator: ", "))]
+                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [applied.leavesOnlyWarnings ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: $0) },
+                    + [applied.leavesOnlyWarnings ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
                        preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
             }
         }.textSelection(.enabled)
@@ -370,13 +371,14 @@ struct ProjectView: View {
 
     private func workflowErrors(_ workflow: WorkflowResult) -> [String] {
         let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message
-        return (message.map { ["\(outcomeLabel(workflow.operation.state)): \($0)"] } ?? []) + (workflow.down?.toolFailures ?? []).map { "\(statusMark("error").word): \($0)" }
+        return (message.map { ["\(outcomeLabel(workflow.operation.state)): \(GUIText.projectText($0))"] } ?? [])
+            + (workflow.down?.toolFailures ?? []).map { "\(statusMark("error").word): \(GUIText.projectText($0))" }
     }
 
     private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
         var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
-            .init(name: $0.id, value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \($0)" } ?? ""))
+            .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
         }
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
         let settings = selectedCandidate == nil ? nil : targets
@@ -386,8 +388,8 @@ struct ProjectView: View {
                                          ("모듈 선택지", operation.modules, android?.modules), ("빌드 변형 선택지", operation.variants, android?.variants)]
         where !values.isEmpty && !Set(values).isSubset(of: offered ?? []) { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
         if !failed {
-            if let next = operation.nextAction { lines.append(.init(name: "다음 단계", value: next)) }
-            lines += operation.remaining.map { .init(name: "남음", value: $0) }
+            if let next = operation.nextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
+            lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
@@ -410,7 +412,7 @@ struct ProjectView: View {
                     choicePicker("빌드 구성", selection: $configuration, options: targets?.configurations ?? [], defaultValue: targets?.configuration, field: .configuration)
                 }
                 if let action = targets?.nextAction {
-                    Label("선택 항목을 확인하지 못했습니다: \(action)", systemImage: statusMark("unknown").symbol)
+                    Label("선택 항목을 확인하지 못했습니다: \(GUIText.projectText(action))", systemImage: statusMark("unknown").symbol)
                 }
             }.disabled(busy).frame(maxWidth: .infinity, alignment: .leading).padding(6)
         } label: { Text("실행 설정").font(RunstirFont.heading).accessibilityAddTraits(.isHeader) }
@@ -425,7 +427,7 @@ struct ProjectView: View {
                     Picker("앱", selection: $app) {
                         Text("자동 선택").tag("")
                         ForEach(result?.selection.candidates ?? [], id: \.id) { candidate in
-                            Text("\(candidate.id) · \(candidate.framework.displayName)").tag(candidate.id)
+                            Text("\(candidate.id) · \(GUIText.framework(candidate.framework))").tag(candidate.id)
                         }
                     }.disabled(busy).focused($focus, equals: .app).accessibilityLabel("앱")
                     Picker("플랫폼", selection: $platform) {
@@ -471,7 +473,7 @@ struct ProjectView: View {
             let left = GUIText.problemCounts(errors: count(.error), unknown: count(.unknown))
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-                    if let selectionError = result.selection.error { Text("실패: \(selectionError)").foregroundStyle(RunstirPalette.danger.color) }
+                    if let selectionError = result.selection.error { Text("실패: \(GUIText.projectText(selectionError))").foregroundStyle(RunstirPalette.danger.color) }
                     ForEach(rest, id: \.id) { checkRow($0) }
                 }.textSelection(.enabled).padding(.top, 6)
             } label: { Text(left.isEmpty ? "환경 확인 상세" : "환경 확인 상세 · \(left)").accessibilityIdentifier("project.checks") }
@@ -483,15 +485,15 @@ struct ProjectView: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Label(mark.word, systemImage: mark.symbol).foregroundStyle(mark.color.color)
-                Text(check.title).font(RunstirFont.emphasis)
+                Text(GUIText.checkTitle(check)).font(RunstirFont.emphasis)
             }
             // An unknown often gives what was observed again as the start of its reason.
-            if let observed = check.outcome.observed, check.outcome.reason?.contains(observed) != true { Text(observed) }
-            if let reason = check.outcome.reason { Text(reason) }
+            if let observed = check.outcome.observed, check.outcome.reason?.contains(observed) != true { Text(GUIText.projectText(observed)) }
+            if let reason = check.outcome.reason { Text(GUIText.projectText(reason)) }
             // The plan leaves a warning out, so what it must reach stands here.
-            if check.status != .pass, let required = check.outcome.required { FactRows([.init(name: "요구", value: required)]) }
+            if check.status != .pass, let required = check.outcome.required { FactRows([.init(name: "요구", value: GUIText.projectText(required))]) }
             if let remediation = check.outcome.remediation {
-                Text(remediation.summary)
+                Text(GUIText.projectText(remediation.summary))
                 if let command = remediation.command { Text(command).font(RunstirFont.mono) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).help(check.id).accessibilityElement(children: .combine)
@@ -586,7 +588,7 @@ struct ProjectView: View {
                     scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared) { detail in
-                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(detail)" } }
+                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
                 }
                 result = inspection
                 targets = inspection.targets
@@ -624,10 +626,11 @@ struct ProjectView: View {
                 nextFocus = .recheck
                 announceAfterFocus("환경 확인 취소됨. 변경하지 않았습니다.")
             } catch {
-                self.error = error.localizedDescription
+                let reason = GUIText.projectText(error.localizedDescription)
+                self.error = reason
                 checkFailed = true
                 nextFocus = .recheck
-                announceAfterFocus("환경 확인 실패: \(error.localizedDescription)")
+                announceAfterFocus("환경 확인 실패: \(reason)")
             }
         }
     }
@@ -680,9 +683,9 @@ struct ProjectView: View {
         activity = .workflow(kind)
         session.start {
             defer { activity = nil }
-            // Read before the run: a file changed after it started is not what it used.
+            let selected = kind == .up ? result?.selection.selected : nil
             var dependencies: DependencyInput?
-            if kind == .up, let selected = result?.selection.selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
+            if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -693,7 +696,9 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
-            if kind == .up, output.operation.state == "succeeded" { aligned = dependencies }
+            if let selected, output.operation.state == "succeeded" {
+                aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
+            }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
                 devices = targets?.devices ?? []
@@ -707,8 +712,8 @@ struct ProjectView: View {
             }
             resultFocus = .workflow
             announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
-                [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \($0)" },
-                 output.operation.nextAction]))
+                [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
+                 output.operation.nextAction.map(GUIText.projectText)]))
         }
     }
 
@@ -760,7 +765,7 @@ struct ProjectView: View {
             resultFocus = replanned ? .plan : .preparation
             announceAfterFocus(FailureSummary(preparation: output)?.spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
-                 output.operation.error, output.operation.nextAction]))
+                 output.operation.error.map(GUIText.projectText), output.operation.nextAction.map(GUIText.projectText)]))
         }
     }
 }

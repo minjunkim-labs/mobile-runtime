@@ -117,6 +117,8 @@ public struct FailureSummary: Equatable, Sendable {
         case "needs-selection", "needs-approval", "running": return nil
         default: kind = .failed
         }
+        // A conflict's command is for the project that owns the resource; the next step says it with that folder.
+        if operation.conflict != nil { command = nil }
         // The log row already gives a path that is all the next step says.
         let next = operation.nextAction.flatMap { text in
             logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text
@@ -226,15 +228,15 @@ public struct FailureSummary: Equatable, Sendable {
         case .failed:
             // A log path is not read out; the rest of the next step is. The path stays on screen.
             let next = nextAction.map { text in logs.reduce(text) { $0.replacingOccurrences(of: $1.path, with: "화면의 로그 위치") } }
-            details = [stage.map { "실패한 단계: \(GUIText.stage($0))" }, reason, next,
+            details = [stage.map { "실패한 단계: \(GUIText.stage($0))" }, reason.map(GUIText.projectText), next.map(GUIText.projectText),
                        logs.isEmpty ? nil : "로그 위치는 화면에 있습니다"]
         case .manual:
-            let names = manualSteps.prefix(3).map(\.id).joined(separator: ", ")
+            let names = manualSteps.prefix(3).map { GUIText.stage($0.id) }.joined(separator: ", ")
             details = [manualSteps.isEmpty ? nil : "직접 할 일 \(manualSteps.count)개: \(names)",
                        requiredInput.isEmpty ? nil : "\(requiredInput.map(GUIText.field).joined(separator: ", ")) 선택이 필요합니다",
                        "마친 뒤 다시 확인을 누르세요"]
         case .cancelled:
-            details = ["실패가 아니라 취소입니다", nextAction]
+            details = ["실패가 아니라 취소입니다", nextAction.map(GUIText.projectText)]
         case .caution:
             details = ["주의 \(counts.warnings)개, 확인 불가 \(counts.unknown)개가 남았습니다. 성공으로 확인되지 않았습니다"]
         }
@@ -263,12 +265,12 @@ extension GUIText {
         case "started": "작업 시작"
         case "finished": "작업 끝"
         case "cancelled": "작업 취소"
-        default: id
+        default: stepName(id) ?? id
         }
     }
 
-    /// One progress line of a project task. The names are Korean; the tool's own detail is not reworded.
+    /// One progress line of a project task. What a tool wrote itself is not reworded.
     public static func progress(_ event: WorkflowEvent) -> String {
-        AppFileHumanOutput.escape("\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \($0)" } ?? "")")
+        AppFileHumanOutput.escape("\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \(projectText($0))" } ?? "")")
     }
 }

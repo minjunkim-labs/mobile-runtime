@@ -4,16 +4,36 @@ import Foundation
 /// Korean for what Core reports about an app file, for the window only: the CLI and JSON keep Core's own sentences.
 /// Text that is not listed stays as Core wrote it, so a new sentence is shown in English instead of being lost.
 extension GUIText {
-    /// Next steps, manual actions and event details. Sentences that Core joins are translated one after another.
-    public static func appFileSentences(_ value: String) -> String {
-        var rest = Substring(value), translated: [String] = []
+    /// Next steps, manual actions and event details.
+    public static func appFileSentences(_ value: String) -> String { translated(value, appFileTable) }
+
+    /// Sentences that Core joins are translated one after another; from the first one that `table` does not list, the rest stays.
+    static func translated(_ value: String, _ table: [(core: String, korean: String)]) -> String {
+        var rest = Substring(value), result = ""
         while !rest.isEmpty {
-            guard let (korean, after) = sentences.lazy.compactMap({ match(rest, $0.core, $0.korean) }).first else { break }
-            translated.append(korean)
+            guard let (korean, after) = table.lazy.compactMap({ match(rest, $0.core, $0.korean) }).first else { break }
             rest = after.drop { $0 == " " }
+            let mark = joints.first { after.hasPrefix($0) }
+            if let mark { rest = after.dropFirst(mark.count) }
+            result += korean + (rest.isEmpty ? "" : mark ?? " ")
         }
-        return (translated + (rest.isEmpty ? [] : [String(rest)])).joined(separator: " ")
+        return result + rest
     }
+
+    /// The first row that fits wins, so a sentence stands before a template that would take it in: whole sentences, then
+    /// the template that says the most before its first value, then the longest.
+    static func mostSpecificFirst(_ table: [(core: String, korean: String)]) -> [(core: String, korean: String)] {
+        func rank(_ core: String) -> (Int, Int, Int) {
+            let parts = core.components(separatedBy: "{}")
+            return (parts.count == 1 ? 1 : 0, parts[0].count, core.count)
+        }
+        return table.map { (rank($0.core), $0) }.sorted { $0.0 > $1.0 }.map(\.1)
+    }
+
+    private static let appFileTable = mostSpecificFirst(sentences)
+
+    /// What Core puts between two findings, and between a finding and what the tool said.
+    private static let joints = ["; ", " — "]
 
     /// One progress line. The step and its state come from Core's stable codes; an unknown code is shown as it is.
     public static func appFileProgress(_ event: WorkflowEvent) -> String {
@@ -42,25 +62,38 @@ extension GUIText {
     }
 
     /// `{}` stands for a value Core filled in; it is copied over in the same order. When the words between two values
-    /// come again, where the first value ends is a guess, so the sentence is not translated.
+    /// come again, where the first value ends is a guess, so the sentence is not translated. Neither is one that goes on
+    /// with other words, nor one whose first value would take in another sentence.
     private static func match(_ text: Substring, _ core: String, _ korean: String) -> (String, Substring)? {
+        guard text.hasPrefix(core.prefix { $0 != "{" }) else { return nil }
         let parts = core.components(separatedBy: "{}"), translated = korean.components(separatedBy: "{}")
-        guard text.hasPrefix(parts[0]), parts.count == translated.count else { return nil }
+        guard parts.count == translated.count else { return nil }
         var rest = text.dropFirst(parts[0].count), result = translated[0]
         for index in parts.indices.dropFirst() {
             let part = parts[index]
-            guard let next = part.isEmpty ? rest.endIndex..<rest.endIndex : rest.range(of: part),
-                  index == parts.count - 1 || rest[next.upperBound...].range(of: part) == nil else { return nil }
-            result += rest[..<next.lowerBound] + translated[index]
+            let last = index == parts.count - 1
+            var next = part.isEmpty ? rest.endIndex..<rest.endIndex : rest.range(of: part)
+            // A path may hold the full stop that ends the sentence.
+            while last, let found = next, !ends(core, before: rest[found.upperBound...]) {
+                next = rest.range(of: part, range: found.upperBound..<rest.endIndex)
+            }
+            guard let next, last || rest[next.upperBound...].range(of: part) == nil else { return nil }
+            let value = rest[..<next.lowerBound]
+            if index == 1, parts[0].isEmpty, (joints + [". ", ": ", "\n"]).contains(where: value.contains) { return nil }
+            result += value + translated[index]
             rest = rest[next.upperBound...]
         }
-        return (result, rest)
+        return ends(core, before: rest) ? (result, rest) : nil
+    }
+
+    private static func ends(_ core: String, before rest: Substring) -> Bool {
+        rest.isEmpty || joints.contains { rest.hasPrefix($0) } || (core.hasSuffix(".") && rest.hasPrefix(" "))
     }
 
     private static let reexport = (core: "Sign and export the app again yourself in Xcode or your build system. Runstir does not re-sign.",
                                    korean: "Xcode나 빌드 시스템에서 직접 다시 서명해 내보내세요.")
 
-    private static let sentences: [(core: String, korean: String)] = [
+    static let sentences: [(core: String, korean: String)] = [
         // AppFileExecution
         ("Select a listed device: a booted virtual device, a shut-down Simulator or installed AVD that Runstir boots after approval, or a connected, trusted iOS device with Developer Mode. No device was booted and no installation was requested.",
          "실행 기기를 선택하세요. 꺼진 기기는 승인한 뒤 부팅합니다. 아직 설치하지 않았습니다."),

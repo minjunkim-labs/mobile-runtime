@@ -90,12 +90,11 @@ struct DevicesView: View {
             .onDisappear { model.cancel() }
     }
 
-    /// Reading again is the only thing to do when nothing could be read.
     private var refreshLeads: Bool {
         switch model.phase {
-        case .failed: true
-        case .loaded(let list): list.state == .unavailable
-        case .idle, .loading: false
+        case .failed: GUIText.refreshLeads(nil, failed: true)
+        case .loaded(let list): GUIText.refreshLeads(list, failed: false)
+        case .idle, .loading: GUIText.refreshLeads(nil, failed: false)
         }
     }
 
