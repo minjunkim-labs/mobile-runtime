@@ -7,14 +7,20 @@ extension GUIText {
     /// Causes, observations, manual actions and next steps.
     public static func projectText(_ value: String) -> String { translated(value, projectSentences + sentences) }
 
-    /// A step or a check in words with its raw id beside it, also in front of what was found (`metro: …`). A sentence is translated.
+    /// A step or a check in words, also in front of what was found (`metro: …`). The raw id stands in the help and the
+    /// technical details. An unknown one keeps its id, and a sentence is translated.
     public static func projectItem(_ value: String) -> String {
         let parts = value.components(separatedBy: ": "), name = stage(parts[0])
         guard name != parts[0] else { return projectText(value) }
-        guard parts.count > 1 else { return "\(name) (\(parts[0]))" }
+        guard parts.count > 1 else { return name }
         // Core gives the bare state when it has nothing else to say.
         let found = parts.dropFirst().joined(separator: ": "), word = state(found)
-        return "\(name) (\(parts[0])): " + (word == found ? projectText(found) : word)
+        return "\(name): " + (word == found ? projectText(found) : word)
+    }
+
+    /// Steps on one line. The same check of two platforms is named once.
+    public static func projectItems(_ values: [String]) -> String {
+        values.map(projectItem).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
     }
 
     /// The heading of a check. One without a name here keeps the title Core gave it.
@@ -23,6 +29,8 @@ extension GUIText {
     /// A check or a change-plan step in words. A plan names the check of one platform `ios.<id>` or `android.<id>`.
     static func stepName(_ id: String) -> String? {
         if let name = stepNames[id] { return name }
+        // The package's own name tells it from the others.
+        if id.hasPrefix("android.sdk.package.") { return String(id.dropFirst(20)) }
         if id.hasPrefix("android.sdk.") { return "Android SDK" }
         for prefix in ["ios.", "android."] where id.hasPrefix(prefix) {
             let rest = id.dropFirst(prefix.count)
@@ -183,6 +191,9 @@ extension GUIText {
          "파일마다 Ruby 버전이 다릅니다({}). 하나로 맞추고 그 버전으로 바꾸세요."),
         ("node is not on PATH", "PATH에 node가 없습니다"),
         ("Install Node, then re-run mobile doctor.", "Node를 설치하고 다시 확인하세요."),
+        ("`{}` did not report a version, and this project declares no Node version — mobile cannot tell whether the one here would do",
+         "`{}` 명령이 버전을 알려 주지 않았습니다. 이 프로젝트가 Node 버전을 정하지 않아, 맞는지 알 수 없습니다"),
+        ("`{}` did not report a version", "`{}` 명령이 버전을 알려 주지 않았습니다"),
         ("{}, and this project declares no Node version — mobile cannot tell whether the one here would do",
          "{}. 이 프로젝트가 Node 버전을 정하지 않아, 맞는지 알 수 없습니다"),
         ("Switch to a Node version that satisfies `engines.node` — the project declares it as a contract, so the build is entitled to refuse.",
@@ -362,7 +373,7 @@ extension GUIText {
         ("Point cmake.dir to the declared CMake version, then inspect again.", "cmake.dir이 선언한 CMake 버전을 가리키게 하고 다시 확인하세요."),
         ("missing {}", "없음: {}"),
         ("Review mobile setup --plan for approved SDK package installation. Runtime provisioning and license acceptance remain manual.",
-         "변경 계획에서 SDK 패키지 설치를 확인하고 승인하세요. 런타임 준비와 라이선스 동의는 직접 합니다."),
+         "SDK 패키지가 빠져 있습니다. 런타임 준비와 라이선스 동의는 직접 합니다."),
         ("SDK root {}; license acceptance missing: {}", "SDK 위치: {}. 동의하지 않은 라이선스: {}"),
         ("Review and accept the selected SDK's licenses in Android Studio or run the shown SDK Manager command. mobile never accepts licenses for you.",
          "Android Studio나 아래 SDK Manager 명령으로 라이선스를 직접 읽고 동의하세요. 대신 동의하지 않습니다."),
@@ -567,7 +578,7 @@ extension GUIText {
         ("The device was created, but its origin could not be recorded: {}", "기기를 만들었지만 만든 기록을 남기지 못했습니다: {}"),
         ("Preserve the created device and origin record. Inspect the record manually; Runstir did not delete the device or repair the record.",
          "만든 기기와 기록을 그대로 두고 기록을 직접 확인하세요. 자동으로 지우거나 고치지 않았습니다."),
-        ("Locked Flutter preparation command failed", "Flutter 의존성을 맞추지 못했습니다"),
+        ("Locked Flutter preparation command failed", "Flutter 의존성 정렬에 실패했습니다"),
         ("Preserve completed resources and inspect the locked dependency command before re-planning.", "의존성 명령을 살펴보고 다시 확인하세요. 완료한 것은 그대로 둡니다."),
         ("Preserve completed resources. Correct the Android module or variant, then inspect again.",
          "Android 모듈이나 빌드 변형을 고치고 다시 확인하세요. 완료한 것은 그대로 둡니다."),
@@ -598,7 +609,7 @@ extension GUIText {
         ("Known executable in the selected project toolchain", "프로젝트 도구에서 확인된 실행 파일"),
         ("unknown {} executable", "{} 실행 파일을 찾지 못함"),
         ("Prepare the declared tool and inspect its executable path before approval.", "선언한 도구를 준비하고 실행 파일 위치를 확인한 뒤 승인하세요."),
-        ("Locked alignment is unavailable", "잠금 파일에 맞출 수 없습니다"),
+        ("Locked alignment is unavailable", "의존성을 정렬할 수 없습니다"),
         ("existing lockfile and usable Node/package manager", "잠금 파일과 쓸 수 있는 Node·패키지 관리자"),
         ("Use the declared locked package manager. Prepare missing tools separately; do not generate a lockfile in setup.",
          "선언한 패키지 관리자를 쓰세요. 없는 도구는 직접 준비하세요. 잠금 파일은 여기서 만들지 않습니다."),
@@ -774,6 +785,8 @@ extension GUIText {
         ("no existing AVDs", "있는 AVD가 없습니다"),
         ("no existing AVD is compatible with the built APK", "빌드한 APK에 맞는 AVD가 없습니다"),
         ("android.avd names {}, but it is not compatible", "android.avd 값 {}: 맞지 않습니다"),
+        ("multiple compatible installed AVDs: {}", "맞는 AVD가 여러 개입니다: {}"),
+        ("multiple compatible running AVDs: {}", "실행 중인 맞는 AVD가 여러 개입니다: {}"),
         ("multiple compatible {} AVDs: {}", "맞는 AVD가 여러 개입니다({}): {}"),
         ("Select or create a compatible AVD explicitly; mobile will not provision one.", "맞는 AVD를 직접 고르거나 만드세요. 자동으로 만들지 않습니다."),
         ("Android Emulator {} did not become ready within {}", "Android 에뮬레이터 {} 기기가 제한 시간 안에 준비되지 않았습니다: {}"),
@@ -827,5 +840,65 @@ extension GUIText {
         ("Source or lockfile changed during preparation", "준비하는 동안 소스나 잠금 파일이 바뀌었습니다"),
         ("Inspect the changed files. No files were automatically restored. Handle migrations manually and re-plan.",
          "바뀐 파일을 직접 정리하고 다시 확인하세요. 자동으로 되돌린 파일은 없습니다."),
+        // What a check or a manual step asks for
+        ("accessible working and cache directories", "읽고 쓸 수 있는 작업 폴더와 캐시 폴더"),
+        ("10 GiB free recommended; actual project requirements vary", "여유 공간 10 GiB 권장(프로젝트마다 다름)"),
+        ("a project selected from its authoritative declaration", "선언 파일로 찾은 프로젝트"),
+        ("the project's dependencies installed", "프로젝트 의존성 설치"),
+        ("the exact prepared project tool path", "준비한 프로젝트 도구의 위치"),
+        ("readable Git tracking state before selecting the project PATH", "읽을 수 있는 Git 추적 상태"),
+        ("mise for {}", "mise(선언한 곳: {})"),
+        ("usable tools from {}", "쓸 수 있는 도구(선언한 곳: {})"),
+        ("tools from {}", "도구(선언한 곳: {})"),
+        ("preserve declared constraints and exact manager pin", "선언한 조건과 고정한 버전 유지"),
+        ("bundled Dart locked alignment; preserve source and lockfiles", "내장 Dart로 의존성 정렬(소스와 잠금 파일 유지)"),
+        ("existing matching native generated inputs; no source migration", "프로젝트와 맞는 네이티브 생성 파일"),
+        ("Compatible existing iOS resource", "맞는 기존 iOS 런타임이나 시뮬레이터"),
+        ("Pinned Flutter SDK and locked dependencies", "고정한 Flutter SDK와 잠근 의존성"),
+        ("Resolved Dart workspace and lock", "확인된 Dart 작업공간과 잠금 파일"),
+        ("Existing Gemfile.lock and manually verified Bundle destination", "Gemfile.lock과 직접 확인한 Bundle 위치"),
+        ("existing Podfile.lock; declared installation", "Podfile.lock과 선언한 설치 명령"),
+        ("Prepared workspace inputs, an existing exact JDK and a supported SDK capability", "준비한 작업공간, 정확한 JDK, 지원하는 SDK"),
+        ("the prepared CocoaPods workspace with matching installed dependencies", "설치한 의존성과 맞는 CocoaPods 작업공간"),
+        ("simctl responds to `simctl list runtimes -j`", "`simctl list runtimes -j`에 응답하는 simctl"),
+        ("a full Xcode install reachable through the developer directory", "선택한 개발자 폴더의 전체 Xcode"),
+        ("Xcode license approval and first-launch tasks completed", "Xcode 라이선스 동의와 첫 실행 설정"),
+        ("{} at the selected app root", "앱 폴더의 {}"),
+        ("a simulator name", "시뮬레이터 이름"),
+        ("a simulator installed on this machine", "이 Mac에 있는 시뮬레이터"),
+        ("a scheme this project defines", "이 프로젝트에 있는 scheme"),
+        ("checked-in android/ Gradle settings and application source", "저장소에 있는 android/의 Gradle 설정과 앱 소스"),
+        ("a checked-in React Native Android project", "저장소에 있는 React Native Android 프로젝트"),
+        ("exact react-native and @react-native/gradle-plugin declarations", "react-native와 @react-native/gradle-plugin의 정확한 버전"),
+        ("locally materialized project dependencies before Gradle model evaluation", "설치를 마친 프로젝트 의존성"),
+        ("an exact react-native version from node_modules, lockfile, or an exact pin", "node_modules나 잠금 파일, 고정 선언으로 확인한 정확한 react-native 버전"),
+        ("an exact React Native Gradle Plugin version", "정확한 React Native Gradle Plugin 버전"),
+        ("exact React Native and RNGP inputs", "정확한 React Native와 RNGP 버전"),
+        ("executable gradlew, wrapper JAR/properties, and an exact distributionUrl", "실행할 수 있는 gradlew, wrapper 파일, 정확한 distributionUrl"),
+        ("the declared distribution available locally for an offline model query", "이 Mac에 받아 둔 Gradle 배포판"),
+        ("exact, locally available wrapper distribution", "이 Mac에 받아 둔 정확한 Gradle 배포판"),
+        ("a usable JDK in the activated project environment", "프로젝트에서 쓸 수 있는 JDK"),
+        ("JDK {} selected by {}", "JDK {} (고른 곳: {})"),
+        ("the JDK selected by org.gradle.java.home", "org.gradle.java.home이 고른 JDK"),
+        ("separately observable Gradle client and daemon JDK selections", "확인할 수 있는 Gradle 클라이언트와 데몬의 JDK"),
+        ("an evaluated com.android.application module", "읽을 수 있는 com.android.application 모듈"),
+        ("one runnable Android application module", "실행할 Android 앱 모듈 하나"),
+        ("android.module in mobile.yml", "mobile.yml의 android.module"),
+        ("an evaluated debuggable variant with assemble/install tasks", "빌드하고 설치할 수 있는 디버그 빌드 변형"),
+        ("one runnable debuggable Android variant", "실행할 디버그 빌드 변형 하나"),
+        ("android.variant in mobile.yml", "mobile.yml의 android.variant"),
+        ("an offline evaluated application model", "오프라인으로 읽은 앱 정보"),
+        ("a Gradle build that can be evaluated offline without running build tasks", "빌드하지 않고 오프라인으로 읽을 수 있는 Gradle 설정"),
+        ("one evaluated application module and runnable debuggable variant", "앱 모듈 하나와 실행할 디버그 빌드 변형"),
+        ("one unambiguous Android SDK root", "하나로 정해진 Android SDK 위치"),
+        ("CMake {} declared by {}", "CMake {} (선언한 곳: {})"),
+        ("all SDK packages required by {}", "{}에 필요한 모든 SDK 패키지"),
+        ("variant SDK inventory and matching license acceptance records", "빌드 변형의 SDK 목록과 라이선스 동의 기록"),
+        ("readable existing AVD inventory", "읽을 수 있는 AVD 목록"),
+        ("an existing compatible AVD; Phase 4A does not create one", "이미 만든 맞는 AVD"),
+        ("a compatible AVD selector", "맞는 AVD 이름"),
+        ("android.avd in mobile.yml", "mobile.yml의 android.avd"),
+        ("acceleration when available; absence is not a compatibility failure", "에뮬레이터 가속(없어도 실행 가능)"),
+        ("accepted licenses for the selected SDK packages", "선택한 SDK 패키지의 라이선스 동의"),
     ]
 }

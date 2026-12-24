@@ -42,17 +42,33 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("Select iPhone. Then wait.") == "고르세요: iPhone. Then wait.")
     }
 
-    @Test("a step is named with its raw id beside it, for one platform too, and an unknown one keeps its id")
+    @Test("a step is named without its raw id, for one platform too, and an unknown one keeps its id")
     func items() {
-        #expect(GUIText.projectItem("host.storage") == "남은 저장 공간 (host.storage)")
-        #expect(GUIText.projectItem("android.host.storage") == "남은 저장 공간 (android.host.storage)")
-        #expect(GUIText.projectItem("android.sdk.package.platforms;android-35") == "Android SDK (android.sdk.package.platforms;android-35)")
-        #expect(GUIText.projectItem("ios.tool.node.path") == "node 위치 (ios.tool.node.path)")
-        #expect(GUIText.projectItem("validate") == "환경 검증 (validate)")
+        #expect(GUIText.projectItem("host.storage") == "남은 저장 공간")
+        #expect(GUIText.projectItem("android.host.storage") == "남은 저장 공간")
+        #expect(GUIText.projectItem("ios.tool.node.path") == "node 위치")
+        #expect(GUIText.projectItem("validate") == "환경 검증")
         #expect(GUIText.projectItem("metro: this project's Metro is still on 8081 after SIGTERM")
-            == "Metro 개발 서버 (metro): 종료를 요청했지만 이 프로젝트의 Metro가 아직 실행 중입니다. 포트: 8081")
-        #expect(GUIText.projectItem("android.claim: unknown") == "앱 사용 기록 (android.claim): 확인 불가")
+            == "Metro 개발 서버: 종료를 요청했지만 이 프로젝트의 Metro가 아직 실행 중입니다. 포트: 8081")
+        #expect(GUIText.projectItem("android.claim: unknown") == "앱 사용 기록: 확인 불가")
         #expect(GUIText.projectItem("later.step") == "later.step")
+        // Two packages stay apart; the same check of two platforms is one line.
+        #expect(GUIText.projectItems(["android.sdk.package.platforms;android-36", "android.sdk.package.build-tools;36.0.0", "ios.host.storage", "android.host.storage"])
+            == "platforms;android-36, build-tools;36.0.0, 남은 저장 공간")
+    }
+
+    @Test("what a manual step asks for, and a Node that gave no version, are in Korean")
+    func requirements() {
+        #expect(GUIText.projectText("an existing compatible AVD; Phase 4A does not create one") == "이미 만든 맞는 AVD")
+        #expect(GUIText.projectText("all SDK packages required by :app") == ":app에 필요한 모든 SDK 패키지")
+        #expect(GUIText.projectText("10 GiB free recommended; actual project requirements vary") == "여유 공간 10 GiB 권장(프로젝트마다 다름)")
+        #expect(GUIText.projectText("existing Podfile.lock; declared installation") == "Podfile.lock과 선언한 설치 명령")
+        #expect(GUIText.projectText("multiple compatible installed AVDs: A, B") == "맞는 AVD가 여러 개입니다: A, B")
+        #expect(GUIText.projectText("`node --version` did not report a version") == "`node --version` 명령이 버전을 알려 주지 않았습니다")
+        #expect(GUIText.projectText("`node --version` did not report a version, and this project declares no Node version — mobile cannot tell whether the one here would do")
+            == "`node --version` 명령이 버전을 알려 주지 않았습니다. 이 프로젝트가 Node 버전을 정하지 않아, 맞는지 알 수 없습니다")
+        // The same step stands on a screen with nothing to approve, so it does not ask for an approval.
+        #expect(!GUIText.projectText("Review mobile setup --plan for approved SDK package installation. Runtime provisioning and license acceptance remain manual.").contains("승인"))
     }
 
     @Test("a check without a name keeps Core's title")

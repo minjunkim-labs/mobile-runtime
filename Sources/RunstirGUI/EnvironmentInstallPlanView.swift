@@ -107,7 +107,7 @@ struct EnvironmentInstallPlanView: View {
                           step.target.map { .init(name: "대상", value: GUIText.projectText($0), mono: true) },
                           step.command.map { .init(name: "명령", value: $0, mono: true) }])
             }
-        }.accessibilityElement(children: .combine)
+        }.help(step.id).accessibilityElement(children: .combine)
     }
 
     private func technicalDetails(_ plan: EnvironmentInstallPlan) -> some View {

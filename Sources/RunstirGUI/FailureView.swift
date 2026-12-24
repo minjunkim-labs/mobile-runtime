@@ -70,7 +70,7 @@ struct FailureView: View {
                             if step.required != nil || step.command != nil {
                                 FactRows([step.required.map { .init(name: "요구", value: GUIText.projectText($0)) }, step.command.map { .init(name: "명령", value: $0, mono: true) }])
                             }
-                        }.accessibilityElement(children: .combine)
+                        }.help(step.id).accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -92,7 +92,7 @@ struct FailureView: View {
                 if let detail = finding.detail.map(GUIText.projectText) { Text(detail) }
                 if let text = finding.remediation.map(GUIText.projectText) { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
                 if let command = finding.command { Text(command).font(RunstirFont.mono) }
-            }.accessibilityElement(children: .combine)
+            }.help(finding.id).accessibilityElement(children: .combine)
         }
     }
 
@@ -110,8 +110,8 @@ struct FailureView: View {
 
     @ViewBuilder private var progress: some View {
         if !summary.completed.isEmpty || !summary.remaining.isEmpty || !summary.changedFiles.isEmpty {
-            FactRows([summary.completed.isEmpty ? nil : .init(name: "완료", value: summary.completed.map(GUIText.projectItem).joined(separator: ", ")),
-                      summary.remaining.isEmpty ? nil : .init(name: "남음", value: summary.remaining.map(GUIText.projectItem).joined(separator: ", "))]
+            FactRows([summary.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(summary.completed), help: summary.completed.joined(separator: ", ")),
+                      summary.remaining.isEmpty ? nil : .init(name: "남음", value: GUIText.projectItems(summary.remaining), help: summary.remaining.joined(separator: ", "))]
                 + summary.changedFiles.map { .init(name: "변경 파일", value: $0) })
         }
     }

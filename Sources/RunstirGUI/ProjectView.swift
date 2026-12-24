@@ -317,9 +317,9 @@ struct ProjectView: View {
                 FailureView(summary: failure)
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
-                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: preparation.operation.completed.map(GUIText.projectItem).joined(separator: ", ")),
+                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
                           // Warnings that the check shows under the headline do not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: preparation.operation.remaining.map(GUIText.projectItem).joined(separator: ", "))]
+                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
                     + [applied.leavesOnlyWarnings ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
                        preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
