@@ -98,12 +98,9 @@ struct FailureView: View {
 
     @ViewBuilder private var nextStep: some View {
         if summary.nextAction != nil || summary.nextCommand != nil {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "arrow.right").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    if let next = summary.nextAction.map(GUIText.projectText) { Text(next).accessibilityLabel("다음 단계, \(next)") }
-                    if let command = summary.nextCommand { commandText(command) }
-                }
+            section("다음 단계") {
+                if let next = summary.nextAction.map(GUIText.projectText) { Text(next) }
+                if let command = summary.nextCommand { commandText(command) }
             }
         }
     }

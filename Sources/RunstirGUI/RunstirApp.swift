@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "시뮬레이터 .app · 실기기 .app/.ipa(Development·Ad Hoc) · 단일 .apk — 확인만 하고, 설치하지 않습니다."
+        panel.message = "시뮬레이터 .app · 실기기 .app/.ipa(Development·Ad Hoc) · 단일 .apk — 승인하기 전에는 설치하지 않습니다."
         guard panel.runModal() == .OK, let file = panel.url else { return }
         do {
             let identity = try AppFileIdentity(url: file)
