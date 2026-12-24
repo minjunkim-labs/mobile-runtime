@@ -160,11 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return false
         }
         let alert = NSAlert()
-        alert.messageText = "이 창에서 작업이 진행 중입니다."
+        alert.messageText = "작업을 취소하고 닫을까요?"
         alert.informativeText = """
-            현재 상태: \(session.statusText)
-            작업 계속은 창과 작업을 그대로 둡니다. 취소 후 닫기는 새 단계를 막고 실행 중인 도구가 반환된 뒤 창을 닫습니다.
-            완료한 설치, 실행한 모바일 앱과 기기는 창을 닫아도 종료하지 않습니다. 프로젝트 앱은 프로젝트 창의 종료(down)로만 종료합니다.
+            \(session.statusText)
+            실행 중인 도구가 끝나야 닫힙니다. 완료한 설치와 실행한 앱·기기는 그대로 둡니다.
             """
         alert.addButton(withTitle: "작업 계속")
         alert.addButton(withTitle: "취소 후 닫기")
@@ -181,12 +180,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let active = sessions.values.filter { $0.task != nil }
         guard !active.isEmpty else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "\(active.count)개 작업이 진행 중입니다."
+        alert.messageText = "작업 \(active.count)개를 취소하고 종료할까요?"
         let lines = sender.windows.compactMap { window in
             sessions[ObjectIdentifier(window)].flatMap { $0.task == nil ? nil : "\(window.title) — \($0.statusText)" }
         }
         alert.informativeText = lines.joined(separator: "\n")
-            + "\n작업 계속은 Runstir와 모든 작업을 유지합니다. 모두 취소 후 종료는 새 단계를 막고 모든 도구가 반환될 때까지 창을 유지한 뒤 종료합니다. 실행을 마친 모바일 앱과 기기는 종료하지 않습니다."
+            + "\n실행 중인 도구가 모두 끝나야 종료됩니다. 완료한 설치와 실행한 앱·기기는 그대로 둡니다."
         alert.addButton(withTitle: "작업 계속")
         alert.addButton(withTitle: "모두 취소 후 종료")
         guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
@@ -217,8 +216,7 @@ extension GUIOperationSession {
     /// Cancellation names the step still returning instead of claiming a stop it cannot force.
     var statusText: String {
         guard cancelling else { return progress }
-        return "취소하는 중입니다. 실행 중인 도구가 끝날 때까지 기다려 주세요."
-            + (progress.isEmpty ? "" : " 현재 단계: \(progress)")
+        return "취소하는 중 · 실행 중인 도구가 끝나길 기다립니다" + (progress.isEmpty ? "" : ": \(progress)")
     }
 }
 
