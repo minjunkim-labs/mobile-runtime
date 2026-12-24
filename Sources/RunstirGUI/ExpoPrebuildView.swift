@@ -12,6 +12,8 @@ struct ExpoPrebuildSection: View {
     let app: String?
     let session: GUIOperationSession
     let busy: Bool
+    /// The native folders are missing, as the last check saw it.
+    let offered: Bool
     /// This section holds the window's filled button.
     let leads: Bool
     /// What the window's headline says while this section works.
@@ -36,7 +38,8 @@ struct ExpoPrebuildSection: View {
             }
             if waits, let plan = result?.plan { planView(plan) }
             if let result { resultView(result) }
-            if !waits { planButton }
+            // Once the folders are made, the window's own check is next.
+            if !waits, offered || result?.operation.state != "succeeded" { planButton }
         }.onChange(of: busy) { _, busy in
             guard !busy, let next = nextFocus else { return }
             nextFocus = nil
@@ -45,9 +48,8 @@ struct ExpoPrebuildSection: View {
     }
 
     private var planButton: some View {
-        Button(result?.plan == nil ? "prebuild 계획 확인" : "다시 확인") { plan() }
+        Button("prebuild 계획 확인") { plan() }
             .primary(leads && !waits, enabled: !busy).focused($focus, equals: .plan).accessibilityIdentifier("prebuild.plan")
-            .accessibilityLabel(result?.plan == nil ? "prebuild 계획 확인" : "prebuild 계획 다시 확인")
             .accessibilityHint("만들 폴더와 실행할 명령을 확인합니다. 변경하지 않습니다.")
     }
 
@@ -131,6 +133,7 @@ struct ExpoPrebuildSection: View {
             switch output.operation.state {
             case "waiting-manual" where output.operation.requiredInput.contains("--trust-repository"): nextFocus = .trust
             case "needs-approval" where output.plan != nil: nextFocus = .approve
+            case "succeeded": nextFocus = nil // The window checks again and moves the focus to 다시 확인.
             default: nextFocus = .plan
             }
             region = .preparation

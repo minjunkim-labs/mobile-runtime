@@ -9,10 +9,6 @@ import SwiftUI
 /// draws it with the shell tokens. The heading above it names the kind with an icon and a word.
 struct FailureView: View {
     let summary: FailureSummary
-    /// The window is busy with another task.
-    let recheckDisabled: Bool
-    /// nil when the plan on screen already has the button for its manual steps.
-    let recheck: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
@@ -22,7 +18,6 @@ struct FailureView: View {
             case .cancelled, .caution: neutralBody
             }
             logSection
-            if summary.kind == .manual, let recheck { recheckButton(recheck) }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(RunstirMetrics.padding)
             .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius).stroke(RunstirPalette.border.color))
@@ -44,7 +39,7 @@ struct FailureView: View {
             section("직접 할 일 \(summary.manualSteps.count)개") {
                 ForEach(summary.manualSteps, id: \.id) { step in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(step.id) → \(step.target)")
+                        Text(step.id + (step.target.map { " → \($0)" } ?? ""))
                         if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
                         if let command = step.command { FactRows([.init(name: "명령", value: command, mono: true)]) }
                     }.accessibilityElement(children: .combine)
@@ -123,12 +118,6 @@ struct FailureView: View {
                 }
             }
         }
-    }
-
-    private func recheckButton(_ recheck: @escaping () -> Void) -> some View {
-        Button("마친 뒤 다시 확인", action: recheck)
-            .disabled(recheckDisabled).accessibilityIdentifier("failure.recheck")
-            .accessibilityHint("직접 할 일을 마친 뒤 누릅니다. 환경과 변경 계획을 다시 확인하고, 변경하지 않습니다.")
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

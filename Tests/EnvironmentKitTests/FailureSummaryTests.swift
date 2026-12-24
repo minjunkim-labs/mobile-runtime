@@ -223,6 +223,17 @@ struct FailureSummaryTests {
         #expect(summary.beside(try plan([license])) == summary)
         #expect(summary.beside(try plan([license, step("folder", kind: "permission", remediation: Remediation(summary: "Other", command: "x"))])) == summary)
         #expect(summary.beside(nil) == summary)
+        // A step for a check on screen stands with that check, in the plan and in the result.
+        let shown = [CheckResult(id: "xcode", category: "t", title: "t", outcome: .warning(remediation: Remediation(summary: "x")))]
+        #expect(summary.beside(nil, shown: shown).manualSteps.map(\.id) == ["folder"])
+        #expect(summary.beside(try plan([access]), shown: shown).manualSteps.isEmpty)
+        // What a check read is no place to act; a path is.
+        func place(_ target: String) -> String? {
+            PreparationStep(id: "a", platform: nil, kind: "provider", target: target, observed: nil, required: nil,
+                            source: CheckSource(tier: 1, origin: target), command: nil, remediation: nil).place
+        }
+        #expect(place("host") == nil && place("/tmp/a") == "/tmp/a")
+        #expect(access.place == "/tmp/folder")
     }
 
     @Test("a partly done preparation with only manual steps left is manual; with an error it is a failure; with only approval left it is neither")

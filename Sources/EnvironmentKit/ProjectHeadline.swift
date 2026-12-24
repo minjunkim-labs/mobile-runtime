@@ -137,15 +137,21 @@ extension FailureSummary {
 
 extension DoctorReport {
     /// The checks that did not pass and that nothing else on screen explains, worst first. `plan` is the change plan on
-    /// screen: a step that settles an error or an unknown already names it. A warning stays, because the headline counts it.
+    /// screen: a step that settles an error or an unknown already names it. A warning stays, because the headline counts it,
+    /// and the plan's own list leaves it out.
     /// `run` is the result on screen that lists its own checks.
     public func openChecks(plan: PreparationPlan?, run: FailureSummary?) -> [CheckResult] {
         [CheckStatus.error, .warning, .unknown].flatMap { status in
             checks.filter { check in
                 check.status == status
-                    && (status == .warning || plan?.steps.contains { $0.id == check.id || $0.id.hasSuffix("." + check.id) } != true)
+                    && (status == .warning || plan?.steps.contains { check.isNamed(by: $0.id) } != true)
                     && run?.findings.contains { $0.id == check.id && $0.status == status.rawValue } != true
             }
         }
     }
+}
+
+extension CheckResult {
+    /// The plan names the check of one platform `ios.<id>` or `android.<id>`.
+    func isNamed(by step: String) -> Bool { step == id || step.hasSuffix("." + id) }
 }

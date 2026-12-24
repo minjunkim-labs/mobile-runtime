@@ -1,4 +1,5 @@
 #if os(macOS)
+import Core
 import EnvironmentKit
 import RunstirDesign
 import SwiftUI
@@ -7,16 +8,17 @@ import SwiftUI
 /// Approval stays in `ProjectView`, which owns the session and the focus regions.
 struct EnvironmentInstallPlanView: View {
     let source: PreparationPlan
+    /// Checks that stand under the window's headline.
+    let shown: [CheckResult]
     /// The window is busy with another task.
     let busy: Bool
     /// Consent to run the repository's scripts. The approval never turns it on.
     @Binding var trusted: Bool
     let trustFocus: FocusState<ProjectView.Field?>.Binding
     let headingFocus: AccessibilityFocusState<ProjectView.Region?>.Binding
-    let recheck: () -> Void
 
     var body: some View {
-        let plan = EnvironmentInstallPlan(source)
+        let plan = EnvironmentInstallPlan(source, shown: shown)
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             if !plan.installs.isEmpty { installGroup(plan.installs) }
             if !plan.alignments.isEmpty {
@@ -87,11 +89,6 @@ struct EnvironmentInstallPlanView: View {
                     Text(text.guidance).foregroundStyle(secondary)
                     ForEach(plan.humanSteps.filter { $0.kind == kind }, id: \.id) { humanRow($0) }
                 }
-            }
-            if count > 0 {
-                Button("마친 뒤 다시 확인", action: recheck).disabled(busy)
-                    .accessibilityIdentifier("project.plan.recheck")
-                    .accessibilityHint("직접 할 일을 마친 뒤 누르세요. 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
             }
         }
     }

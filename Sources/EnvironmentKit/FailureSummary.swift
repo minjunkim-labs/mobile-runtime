@@ -30,7 +30,7 @@ public struct FailureSummary: Equatable, Sendable {
     /// A step only the user can do; the next run of the plan asks again.
     public struct ManualStep: Equatable, Sendable {
         public let id: String
-        public let target: String
+        public let target: String?
         public let summary: String?
         public let command: String?
     }
@@ -141,7 +141,7 @@ public struct FailureSummary: Equatable, Sendable {
         }
         let manual = operation.state == "waiting-manual" || kind == .manual
         let steps = manual ? operation.manual.map {
-            ManualStep(id: $0.id, target: $0.target, summary: $0.remediation?.summary ?? $0.observed,
+            ManualStep(id: $0.id, target: $0.place, summary: $0.remediation?.summary ?? $0.observed,
                        command: $0.remediation?.command ?? $0.command)
         } : []
         self.init(kind: kind, operation: "환경 준비", stage: operation.failedStep, reason: operation.error, findings: [],
@@ -152,12 +152,16 @@ public struct FailureSummary: Equatable, Sendable {
     }
 
     /// The same result beside a plan on screen that lists every manual step of it with the same words: only the rest is left.
-    public func beside(_ plan: EnvironmentInstallPlan?) -> Self {
-        guard let plan, manualSteps.allSatisfy({ step in
-            plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command }
-        }) else { return self }
+    /// A step for a check in `shown` stands with that check.
+    public func beside(_ plan: EnvironmentInstallPlan?, shown: [CheckResult] = []) -> Self {
+        let left = manualSteps.filter { step in !shown.contains { $0.isNamed(by: step.id) } }
+        let listed = plan.map { plan in
+            left.allSatisfy { step in
+                plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command }
+            }
+        } ?? false
         return Self(kind: kind, operation: operation, stage: stage, reason: reason, findings: findings, nextAction: nextAction,
-                    nextCommand: nextCommand, manualSteps: [], requiredInput: requiredInput, logs: logs, completed: completed,
+                    nextCommand: nextCommand, manualSteps: listed ? [] : left, requiredInput: requiredInput, logs: logs, completed: completed,
                     remaining: remaining, changedFiles: changedFiles, state: state)
     }
 

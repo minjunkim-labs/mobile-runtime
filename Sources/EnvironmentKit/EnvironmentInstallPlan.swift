@@ -47,7 +47,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     /// Steps done by hand. Repository trust is a consent given in the window, not one of them.
     public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust }.count }
 
-    public init(_ plan: PreparationPlan) {
+    /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
+    public init(_ plan: PreparationPlan, shown: [CheckResult] = []) {
         planID = plan.id
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
         installs = plan.steps.filter { $0.kind == "install" }.map { step in
@@ -55,9 +56,11 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
                     destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
         }
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
-        let manual = plan.steps.filter { !["install", "align"].contains($0.kind) }.map { step in
+        let manual = plan.steps.filter { step in
+            !["install", "align"].contains(step.kind) && !shown.contains { $0.isNamed(by: step.id) }
+        }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
-                      target: step.target, required: step.required, command: step.remediation?.command ?? step.command)
+                      target: step.place, required: step.required, command: step.remediation?.command ?? step.command)
         }
         let trust = alignments.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
         humanSteps = trust + manual
@@ -71,6 +74,12 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         default: .manual
         }
     }
+}
+
+extension PreparationStep {
+    /// Where the person acts. A step made from a check only repeats what the check read (`host`, a build file), which the
+    /// technical details carry.
+    var place: String? { target == source.origin && !target.hasPrefix("/") ? nil : target }
 }
 
 public extension GUIText {

@@ -127,6 +127,8 @@ struct ProjectHeadlineTests {
                                    projectKind: "react-native", platforms: [], steps: steps, files: [:], installed: [:])
         // The headline counts the warning, so its cause stays with it.
         #expect(report.openChecks(plan: plan, run: nil).map(\.id) == ["warned", "unknown"])
+        // The plan's list leaves out what stands there, and keeps the rest.
+        #expect(EnvironmentInstallPlan(plan, shown: report.openChecks(plan: plan, run: nil)).humanSteps.map(\.id) == ["ios.node"])
         // The run's own card lists c0; the same check with another result is news.
         let run = FailureSummary(workflow: workflow("succeeded", warning))
         #expect(DoctorReport(checks: [check("c0", warning)]).openChecks(plan: nil, run: run).isEmpty)

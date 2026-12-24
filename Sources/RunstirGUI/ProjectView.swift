@@ -104,7 +104,7 @@ struct ProjectView: View {
                     workflowResult
                     if let applied { preparationResult(applied) }
                     if prebuild != nil || prebuildIsOffered {
-                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, leads: prebuildLeads, activity: $activity,
+                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: prebuildLeads, activity: $activity,
                                             trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                     }
                     if let preparation, let plan = shownPlan {
@@ -265,7 +265,7 @@ struct ProjectView: View {
                 Text("\(outcomeLabel(preparation.operation.state)): \(error)").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
             if planIsOptional, !planIsApproved { Text(GUIText.alignmentNote) }
-            EnvironmentInstallPlanView(source: plan, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus) { inspect(withPlan: true) }
+            EnvironmentInstallPlanView(source: plan, shown: openChecks, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
 
@@ -300,10 +300,9 @@ struct ProjectView: View {
     }
 
     private func preparationResult(_ preparation: PreparationResult) -> some View {
-        // The plan below keeps the manual steps and their button, so they stand on screen once.
-        let plan = planIsOptional ? nil : shownPlan.map(EnvironmentInstallPlan.init)
-        let failure = FailureSummary(preparation: preparation)?.beside(plan)
-        let planRechecks = failure?.manualSteps.isEmpty == true && plan?.manualCount ?? 0 > 0
+        // The plan below keeps the manual steps, so they stand on screen once.
+        let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks) }
+        let failure = FailureSummary(preparation: preparation)?.beside(plan, shown: openChecks)
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
                 resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
@@ -311,7 +310,7 @@ struct ProjectView: View {
             }
             // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
             if let failure {
-                FailureView(summary: failure, recheckDisabled: busy, recheck: planRechecks ? nil : { inspect(withPlan: true) })
+                FailureView(summary: failure)
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
                 FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: preparation.operation.completed.joined(separator: ", ")),
@@ -354,7 +353,7 @@ struct ProjectView: View {
                         resultHeading(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))",
                                       failure?.tone ?? Self.tone(workflow.operation.state), exitCode: workflow.exitCode, region: .workflow)
                     }
-                    if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
+                    if let failure { FailureView(summary: failure) }
                     ForEach(Array(errors.enumerated()), id: \.offset) {
                         Label($0.element, systemImage: statusMark("error").symbol).foregroundStyle(RunstirPalette.danger.color)
                     }
@@ -475,7 +474,8 @@ struct ProjectView: View {
                 Label(mark.word, systemImage: mark.symbol).foregroundStyle(mark.color.color)
                 Text(check.title).font(RunstirFont.emphasis)
             }
-            if let observed = check.outcome.observed { Text(observed) }
+            // An unknown often gives what was observed again as the start of its reason.
+            if let observed = check.outcome.observed, check.outcome.reason?.contains(observed) != true { Text(observed) }
             if let reason = check.outcome.reason { Text(reason) }
             if let remediation = check.outcome.remediation {
                 Text(remediation.summary)
