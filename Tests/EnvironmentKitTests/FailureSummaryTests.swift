@@ -90,7 +90,7 @@ struct FailureSummaryTests {
         #expect(summary.stage == "metro")
         #expect(summary.logs.map(\.label) == ["빌드 로그", "Metro 로그"])
         // The next step is still read out; only the path in it is not.
-        #expect(summary.spoken.contains("Run the project start command"))
+        #expect(summary.spoken.contains("프로젝트의 시작 명령을 직접 실행"))
         #expect(!summary.spoken.contains("/tmp"))
     }
 
@@ -187,8 +187,7 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(preparation: result))
         #expect(summary.kind == .failed)
         #expect(summary.stage == "dependencies.pods")
-        // A step without a word of its own is named once.
-        #expect(summary.stageText == "dependencies.pods")
+        #expect(summary.stageText == "CocoaPods 의존성")
         #expect(summary.logs == [.init(label: "설치 로그", path: "/tmp/setup.log")])
         #expect(summary.completed == ["dependencies.node"])
         #expect(summary.manualSteps.isEmpty)
@@ -274,6 +273,7 @@ struct FailureSummaryTests {
         }
         #expect(line("build", "running", "xcodebuild -scheme App") == "빌드: 진행 중 — xcodebuild -scheme App")
         #expect(line(nil, "later") == "작업 시작: later")
-        #expect(GUIText.stage("dependencies.pods") == "dependencies.pods")
+        // A step without a word of its own is named once.
+        #expect(GUIText.stage("dependencies.other") == "dependencies.other")
     }
 }

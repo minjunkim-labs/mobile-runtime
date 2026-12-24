@@ -103,7 +103,7 @@ public enum GUIText {
         case .needsAttention(let errors, let unknown)?: ("환경 확인: " + problemCounts(errors: errors, unknown: unknown), nil)
         // Also true once the app runs, and while warnings are left.
         case .unchecked?: ("환경 확인: 오류 없음", "변경 계획은 아직 확인하지 않았습니다.")
-        case .failed(let reason)?: ("환경 준비를 마치지 못함", reason)
+        case .failed(let reason)?: ("환경 준비를 마치지 못함", projectText(reason))
         }
     }
 

@@ -79,12 +79,12 @@ struct ExpoPrebuildSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
                     .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
-                if let error = result.operation.error {
+                if let error = result.operation.error.map(GUIText.projectText) {
                     Text("\(outcomeLabel(result.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color)
                 }
                 FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-                } + [result.operation.nextAction.map { .init(name: "다음 단계", value: $0) },
+                } + [result.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
                      result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
             }
         }
@@ -110,7 +110,7 @@ struct ExpoPrebuildSection: View {
             nextFocus = output.plan == nil ? .plan : .approve
             region = output.plan == nil ? .preparation : .plan
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
-                [output.operation.error, output.plan == nil ? output.operation.nextAction : nil]))
+                [output.operation.error, output.plan == nil ? output.operation.nextAction : nil].map { $0.map(GUIText.projectText) }))
         }
     }
 
@@ -138,7 +138,7 @@ struct ExpoPrebuildSection: View {
             }
             region = .preparation
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
-                [output.operation.error, output.operation.nextAction]))
+                [output.operation.error, output.operation.nextAction].map { $0.map(GUIText.projectText) }))
             if output.operation.changes != nil { onFinished() }
         }
     }

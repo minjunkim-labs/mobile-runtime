@@ -48,7 +48,7 @@ struct EnvironmentInstallPlanView: View {
             if !notes.isEmpty { Divider() }
             ForEach(notes.keys.sorted(), id: \.self) { note in
                 let names = notes[note]!.count == installs.count ? "" : notes[note]!.map { GUIText.plannedPackage($0.package).name }.joined(separator: ", ") + ": "
-                Text(names + GUIText.installNote(note))
+                Text(names + GUIText.projectText(note))
             }
         }
     }
@@ -67,7 +67,7 @@ struct EnvironmentInstallPlanView: View {
                 Text(install.destinations.joined(separator: ", ")).font(RunstirFont.mono).fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("설치 위치, \(install.destinations.joined(separator: ", "))")
             }
-            if let note { Text(GUIText.installNote(note)).fixedSize(horizontal: false, vertical: true) }
+            if let note { Text(GUIText.projectText(note)).fixedSize(horizontal: false, vertical: true) }
         }.accessibilityElement(children: .combine)
     }
 
@@ -99,11 +99,12 @@ struct EnvironmentInstallPlanView: View {
 
     private func humanRow(_ step: EnvironmentInstallPlan.HumanStep, names: [String]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(names.joined(separator: ", "))
-            if let summary = step.summary { Text(summary).foregroundStyle(secondary) }
+            Text(names.map(GUIText.projectItem).joined(separator: ", "))
+            if let summary = step.summary.map(GUIText.projectText) { Text(summary).foregroundStyle(secondary) }
             // An empty grid still takes the stack's spacing, so the gap to the next step would differ.
             if step.required != nil || step.target != nil || step.command != nil {
-                FactRows([step.required.map { .init(name: "요구", value: $0) }, step.target.map { .init(name: "대상", value: $0, mono: true) },
+                FactRows([step.required.map { .init(name: "요구", value: GUIText.projectText($0)) },
+                          step.target.map { .init(name: "대상", value: GUIText.projectText($0), mono: true) },
                           step.command.map { .init(name: "명령", value: $0, mono: true) }])
             }
         }.accessibilityElement(children: .combine)
