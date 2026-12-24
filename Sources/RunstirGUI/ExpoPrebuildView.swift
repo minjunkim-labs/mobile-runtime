@@ -8,7 +8,6 @@ import SwiftUI
 /// difference. The same `ExpoPrebuildExecution` as `mobile prebuild`; nothing runs before approval.
 struct ExpoPrebuildSection: View {
     private enum Field: Hashable { case plan, trust, approve }
-    private enum Region: Hashable { case plan, result }
     let directory: URL
     let app: String?
     let session: GUIOperationSession
@@ -24,29 +23,32 @@ struct ExpoPrebuildSection: View {
     @State private var generation: UUID?
     @State private var nextFocus: Field?
     @FocusState private var focus: Field?
-    @AccessibilityFocusState private var region: Region?
+    /// The window's regions, but this section's own focus: `.plan` is its heading and `.preparation` its result.
+    @AccessibilityFocusState private var region: ProjectView.Region?
 
     private var waits: Bool { result?.waitsForApproval == true }
     private var secondary: Color { RunstirPalette.textSecondary.color }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Expo prebuild").font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .plan)
+        group("Expo prebuild", symbol: "folder.badge.plus", focus: $region) {
             if result?.plan == nil, result?.operation.changes == nil {
                 Text("ios·android 폴더가 없어 아직 실행할 수 없습니다.").foregroundStyle(secondary)
             }
-            Button(result?.plan == nil ? "prebuild 계획 확인" : "다시 확인") { plan() }
-                .primary(leads && !waits, enabled: !busy).focused($focus, equals: .plan).accessibilityIdentifier("prebuild.plan")
-                .accessibilityLabel(result?.plan == nil ? "prebuild 계획 확인" : "prebuild 계획 다시 확인")
-                .accessibilityHint("만들 폴더와 실행할 명령을 확인합니다. 변경하지 않습니다.")
             if waits, let plan = result?.plan { planView(plan) }
             if let result { resultView(result) }
-        }.textSelection(.enabled)
-            .onChange(of: busy) { _, busy in
-                guard !busy, let next = nextFocus else { return }
-                nextFocus = nil
-                focus = next
-            }
+            if !waits { planButton }
+        }.onChange(of: busy) { _, busy in
+            guard !busy, let next = nextFocus else { return }
+            nextFocus = nil
+            focus = next
+        }
+    }
+
+    private var planButton: some View {
+        Button(result?.plan == nil ? "prebuild 계획 확인" : "다시 확인") { plan() }
+            .primary(leads && !waits, enabled: !busy).focused($focus, equals: .plan).accessibilityIdentifier("prebuild.plan")
+            .accessibilityLabel(result?.plan == nil ? "prebuild 계획 확인" : "prebuild 계획 다시 확인")
+            .accessibilityHint("만들 폴더와 실행할 명령을 확인합니다. 변경하지 않습니다.")
     }
 
     private func planView(_ plan: ExpoPrebuildPlan) -> some View {
@@ -63,6 +65,7 @@ struct ExpoPrebuildSection: View {
                 Button("계획 승인하고 prebuild 실행") { execute(approvedPlanID: plan.id) }
                     .primary(leads, enabled: !busy).focused($focus, equals: .approve).accessibilityIdentifier("prebuild.approve")
                     .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.")
+                planButton
                 Text("plan-id \(String(plan.id.prefix(12)))").font(RunstirFont.mono).help(plan.id)
             }
         }
@@ -73,7 +76,7 @@ struct ExpoPrebuildSection: View {
         if result.operation.changes != nil || result.plan == nil || result.operation.error != nil || !result.operation.requiredInput.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
-                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .result)
+                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
                 if let error = result.operation.error {
                     Text("\(outcomeLabel(result.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color)
                 }
@@ -103,7 +106,7 @@ struct ExpoPrebuildSection: View {
             guard generation == id else { return }
             result = output
             nextFocus = output.plan == nil ? .plan : .approve
-            region = output.plan == nil ? .result : .plan
+            region = output.plan == nil ? .preparation : .plan
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.plan == nil ? output.operation.nextAction : nil]))
         }
@@ -130,7 +133,7 @@ struct ExpoPrebuildSection: View {
             case "needs-approval" where output.plan != nil: nextFocus = .approve
             default: nextFocus = .plan
             }
-            region = .result
+            region = .preparation
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.operation.nextAction]))
             if output.operation.changes != nil { onFinished() }
