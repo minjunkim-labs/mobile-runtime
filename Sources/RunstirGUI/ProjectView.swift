@@ -357,7 +357,7 @@ struct ProjectView: View {
                     ForEach(Array(errors.enumerated()), id: \.offset) {
                         Label($0.element, systemImage: statusMark("error").symbol).foregroundStyle(RunstirPalette.danger.color)
                     }
-                    FactRows(lines)
+                    if !lines.isEmpty { FactRows(lines).padding(.top, failure == nil ? 0 : 8) }
                 }.textSelection(.enabled)
             }
         }
