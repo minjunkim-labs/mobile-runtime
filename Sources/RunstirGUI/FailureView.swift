@@ -37,12 +37,14 @@ struct FailureView: View {
     @ViewBuilder private var manualBody: some View {
         if !summary.manualSteps.isEmpty {
             section("직접 할 일 \(summary.manualSteps.count)개") {
-                ForEach(summary.manualSteps, id: \.id) { step in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(step.id + (step.target.map { " → \($0)" } ?? ""))
-                        if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
-                        if let command = step.command { FactRows([.init(name: "명령", value: command, mono: true)]) }
-                    }.accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(summary.manualSteps, id: \.id) { step in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(step.id + (step.target.map { " → \($0)" } ?? ""))
+                            if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
+                            if let command = step.command { FactRows([.init(name: "명령", value: command, mono: true)]) }
+                        }.accessibilityElement(children: .combine)
+                    }
                 }
             }
         }

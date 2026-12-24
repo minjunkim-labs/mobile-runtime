@@ -97,8 +97,11 @@ struct EnvironmentInstallPlanView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(step.id)
             if let summary = step.summary { Text(summary).foregroundStyle(secondary) }
-            FactRows([step.required.map { .init(name: "요구", value: $0) }, step.target.map { .init(name: "대상", value: $0, mono: true) },
-                      step.command.map { .init(name: "명령", value: $0, mono: true) }])
+            // An empty grid still takes the stack's spacing, so the gap to the next step would differ.
+            if step.required != nil || step.target != nil || step.command != nil {
+                FactRows([step.required.map { .init(name: "요구", value: $0) }, step.target.map { .init(name: "대상", value: $0, mono: true) },
+                          step.command.map { .init(name: "명령", value: $0, mono: true) }])
+            }
         }.accessibilityElement(children: .combine)
     }
 
