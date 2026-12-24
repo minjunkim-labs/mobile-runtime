@@ -1,23 +1,21 @@
 # CI 캐시 재현성 검증
 
-CI는 저장소 위생, macOS build·test, macOS release package, Linux Core compile을 병렬로
-실행한다. 필수 check는 `ci` 하나고, 그 앞의 `All jobs`가 결과를 모은다. 넷 중 실패·취소·skip이 있으면
-`All jobs`와 `ci`도 실패한다. 예외는 `Select checks`가 건너뛰기로 정한 macOS job 둘(build·test, release package)이다.
-`Select checks`는 머지 큐(`merge_group`)와, 두 job이 읽지 않는 경로만 바꾼 PR에서 건너뛰기로 정한다.
-그 경로 목록은 `ci.yml`의 `scope` job에 있다. 목록에 없는 경로가 하나라도 바뀌거나 diff를 읽지 못하면 두 job을 돌린다.
-`docs/release-install.md`와 `.gitattributes`는 release package의 내용을 바꾸므로 바뀌면 두 job을 돌린다. `scope`가 실패하면 `ci`도 실패한다.
-`main` push 실행은 항상 두 job을 돌린다. macOS 실행기를 받지 못한 PR이 큐에서 빠지거나,
+CI는 저장소 위생, macOS job(release package와 build·test), Linux Core compile을 병렬로
+실행한다. 필수 check는 `ci` 하나고, 그 앞의 `All jobs`가 결과를 모은다. 셋 중 실패·취소·skip이 있으면
+`All jobs`와 `ci`도 실패한다. 예외는 `Select checks`가 건너뛰기로 정한 macOS job이다.
+`Select checks`는 머지 큐(`merge_group`)와, macOS job이 읽지 않는 경로만 바꾼 PR에서 건너뛰기로 정한다.
+그 경로 목록은 `ci.yml`의 `scope` job에 있다. 목록에 없는 경로가 하나라도 바뀌거나 diff를 읽지 못하면 macOS job을 돌린다.
+`docs/release-install.md`와 `.gitattributes`는 release package의 내용을 바꾸므로 바뀌면 macOS job을 돌린다. `scope`가 실패하면 `ci`도 실패한다.
+`main` push 실행은 항상 macOS job을 돌린다. macOS 실행기를 받지 못한 PR이 큐에서 빠지거나,
 macOS 결과와 무관한 PR이 막히는 일을 막기 위해서다. 합친 코드의 Swift 테스트는 `main` push에서 처음 돈다.
 그 실행이 통과하지 못하면 `main-ci-alert.yml`이 Issue 하나를 열고 병합한 PR의 작성자에게 맡긴다. 다음 통과가 그 Issue를 닫는다. LICENSE와 README의 SPDX 선언은 #132의 공개 문서를 기준으로 한다.
 
 ## 캐시와 무효화
 
-release package는 별도 macOS 실행기에서 disposable build를 수행한다.
+release package는 build·test와 같은 macOS 실행기에서, mise 설치와 캐시 복원보다 먼저 disposable build를 수행한다.
 debug 빌드 캐시를 사용하지 않는다. archive의 리소스 독립 검증을 그대로 실행한다.
-2026-10-15 조사에서 실행 `38582765099`의 build·test는 149초, package는 106초였다.
-기존 순차 실행의 합을 줄이기 위해 두 검사를 분리했다.
-새 실행기의 준비 시간과 사용 분량은 추가된다. 병렬 실행 후 실제 시간을 다시 비교한다.
-패키징을 테스트 성공 뒤로 미루는 조건은 추가하지 않는다. 필수 `ci`가 두 결과를 모두 요구한다. `Select checks`가 건너뛰기로 정한 실행에서만 두 결과를 요구하지 않는다.
+한 job에서 차례로 돌려 필요한 macOS 실행기를 하나로 줄인다. 실행기를 받지 못해 기다리는 시간이 병렬 실행으로 줄인 시간보다 길었다.
+패키징이 실패해도 테스트를 돌려 두 결과를 함께 본다. 둘 중 하나라도 실패하면 job이 실패한다. 필수 `ci`가 두 결과를 모두 요구한다. `Select checks`가 건너뛰기로 정한 실행에서만 두 결과를 요구하지 않는다.
 
 SwiftPM 공유 의존성과 빌드 산출물을 따로 캐시한다. key는 `CACHE_VERSION`(`v1`),
 runner OS·arch, 툴체인 fingerprint, `Package.resolved` 해시로 만든다. 빌드 key에는
@@ -29,7 +27,7 @@ Xcode·Swift·SDK 버전이며, Linux는 고정 Swift 이미지 digest와 컨테
 
 모든 build·test는 `--force-resolved-versions`로 lockfile만 사용한다. 캐시 없이
 실행할 때는 `workflow_dispatch`의 `use-cache=false`를 지정한다. 이 경우 캐시 복원과
-저장을 모두 건너뛴다. 머지 큐 실행은 빌드 산출물을 복원만 하고 저장하지 않는다.
+저장을 모두 건너뛴다. 이때도 build·test는 같은 job의 패키지 검사가 방금 받은 SwiftPM 의존성을 쓴다. 의존성을 처음부터 받는 것은 패키지 검사가 확인한다. 머지 큐 실행은 빌드 산출물을 복원만 하고 저장하지 않는다.
 큐 브랜치의 캐시는 다른 실행이 복원할 수 없기 때문이다. 툴체인 버전과 캐시 hit 여부는 각 job의 step summary에 남는다.
 
 ## 공개 전환 후 같은 SHA로 검증한다

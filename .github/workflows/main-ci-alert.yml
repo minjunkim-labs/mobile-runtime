@@ -1,6 +1,6 @@
 name: Main CI alert
 
-# The merge queue skips the macOS jobs, so the main push run is the first macOS test of the merged tree. That run
+# The merge queue skips the macOS job, so the main push run is the first macOS test of the merged tree. That run
 # belongs to github-merge-queue[bot], so no person gets GitHub's failure mail. This workflow keeps one open Issue
 # while main's CI is not green and closes it when a later run passes.
 # It is a separate workflow because release evidence accepts only a CI run in which every job succeeded: an alert job
