@@ -96,7 +96,10 @@ struct ProjectView: View {
                         readinessHeadline
                         ForEach(openChecks, id: \.id) { checkRow($0) }
                     }
-                    if let error { Text(error).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
+                    if let error {
+                        Label("\(statusMark("error").word): \(error)", systemImage: statusMark("error").symbol)
+                            .foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled)
+                    }
                     workflowResult
                     if let applied { preparationResult(applied) }
                     if prebuild != nil || prebuildIsOffered {
@@ -347,7 +350,9 @@ struct ProjectView: View {
                                       failure?.tone ?? Self.tone(workflow.operation.state), exitCode: workflow.exitCode, region: .workflow)
                     }
                     if let failure { FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) } }
-                    ForEach(Array(errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(RunstirPalette.danger.color) }
+                    ForEach(Array(errors.enumerated()), id: \.offset) {
+                        Label($0.element, systemImage: statusMark("error").symbol).foregroundStyle(RunstirPalette.danger.color)
+                    }
                     FactRows(lines)
                 }.textSelection(.enabled)
             }
@@ -356,7 +361,7 @@ struct ProjectView: View {
 
     private func workflowErrors(_ workflow: WorkflowResult) -> [String] {
         let message = workflow.up?.failure?.message ?? workflow.down?.failure?.message
-        return (message.map { ["\(outcomeLabel(workflow.operation.state)): \($0)"] } ?? []) + (workflow.down?.toolFailures ?? [])
+        return (message.map { ["\(outcomeLabel(workflow.operation.state)): \($0)"] } ?? []) + (workflow.down?.toolFailures ?? []).map { "\(statusMark("error").word): \($0)" }
     }
 
     private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [FactRows.Fact] {
@@ -389,7 +394,9 @@ struct ProjectView: View {
                     choicePicker("Scheme", selection: $scheme, options: targets?.schemes ?? [], defaultValue: targets?.scheme, field: .scheme)
                     choicePicker("빌드 구성", selection: $configuration, options: targets?.configurations ?? [], defaultValue: targets?.configuration, field: .configuration)
                 }
-                if let action = targets?.nextAction { Text("선택 항목을 확인하지 못했습니다: \(action)").foregroundStyle(RunstirPalette.textSecondary.color) }
+                if let action = targets?.nextAction {
+                    Label("선택 항목을 확인하지 못했습니다: \(action)", systemImage: statusMark("unknown").symbol)
+                }
             }.disabled(busy).frame(maxWidth: .infinity, alignment: .leading).padding(6)
         } label: { Text("실행 설정").font(RunstirFont.heading).accessibilityAddTraits(.isHeader) }
     }
@@ -428,7 +435,6 @@ struct ProjectView: View {
                         .accessibilityIdentifier("project.prepared-dependencies")
                         .accessibilityHint("RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 잠금 파일 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
                     Text("재설치와 정합성 검증을 생략합니다. 직접 확인한 경우에만 켜세요.")
-                        .font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                 }
                 Button("빌드만 하기") { execute(.build) }.disabled(busy).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
