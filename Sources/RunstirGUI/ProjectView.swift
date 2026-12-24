@@ -76,10 +76,11 @@ struct ProjectView: View {
     private var track: StepTrack {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
-                                       applied: applied, workflow: workflow)
+                                       applied: applied, workflow: workflow, runIsLatest: runIsLatest)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
                                                   .manualWork: progress.manual, .run: progress.run]
-        return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) })
+        return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
+                         left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:])
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.

@@ -13,12 +13,15 @@ public struct ProjectProgress: Equatable, Sendable {
     public let manual: CheckStatus?
     /// The latest `up`. A build or a stop says nothing about a running app.
     public let run: CheckStatus?
+    /// What the check found although it passed here because a plan carries it. Shown instead of a check mark.
+    public let left: CheckStatus?
 
     /// `readiness` and `report` must describe the current selection: pass nil while a check runs or after it was cancelled.
     /// `applied` is the last approved preparation; one that succeeded is judged by the plan made after it.
+    /// `runIsLatest`: no check or preparation started after `workflow`. An older run only tells that the app started.
     public init(readiness: ProjectReadiness?, report: DoctorReport?, checkFailed: Bool = false,
-                applied: PreparationResult? = nil, workflow: WorkflowResult? = nil) {
-        let run = Self.run(workflow)
+                applied: PreparationResult? = nil, workflow: WorkflowResult? = nil, runIsLatest: Bool = true) {
+        let latest = Self.run(workflow), run = runIsLatest || latest == .pass ? latest : nil
         self.run = run
         let steps: (check: CheckStatus?, install: CheckStatus?, manual: CheckStatus?)
         if checkFailed {
@@ -33,11 +36,17 @@ public struct ProjectProgress: Equatable, Sendable {
             steps = (nil, nil, nil)
         }
         (check, install, manual) = steps
+        let found = Self.found(report)
+        left = steps.check == .pass && found != .pass ? found : nil
+    }
+
+    /// An empty report is not a pass.
+    private static func found(_ report: DoctorReport?) -> CheckStatus? {
+        report.flatMap { $0.hasToolFailure ? .error : $0.checks.isEmpty ? nil : $0.status }
     }
 
     private static func planned(_ readiness: ProjectReadiness, _ report: DoctorReport?, ran: Bool) -> (CheckStatus?, CheckStatus?, CheckStatus?) {
-        // An empty report is not a pass.
-        let found = report.flatMap { $0.hasToolFailure ? .error : $0.checks.isEmpty ? nil : $0.status }
+        let found = found(report)
         switch readiness {
         case .ready(let warnings): return (warnings > 0 ? .warning : found, .pass, .pass)
         case .needsChange: return (.pass, nil, nil)

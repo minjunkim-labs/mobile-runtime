@@ -126,10 +126,34 @@ struct StepTrackTests {
         #expect(warned.map(\.state) == [.behind, .done, .done, .current])
         #expect(warned.map(\.mark) == [mark, .check, .check, .warning])
         #expect(StepTrack(.project, results: [.checkEnvironment: result, .run: .failed]).items[3].mark == .failed)
-        // An open or failed step still holds the track.
+        // An open or failed step still holds the track, unless the run did not succeed either.
         for held in [[TrackStep.checkEnvironment: StepResult.failed, .run: .succeeded], [.checkEnvironment: .succeeded, .run: .succeeded]] {
             #expect(StepTrack(.project, results: held).items.last?.state == .upcoming)
         }
+    }
+
+    @Test("a run that did not succeed is marked on its step, whatever step was open",
+          arguments: [StepResult.failed, .warning, .unknown])
+    func runThatStopped(result: StepResult) {
+        let opened = StepTrack(.project, results: [.run: result]).items
+        #expect(opened.map(\.state) == [.behind, .upcoming, .upcoming, .current])
+        #expect(opened[0].mark == .number(1))
+        #expect(opened[3].result == result)
+        let manual = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .run: result]).items
+        #expect(manual.map(\.state) == [.done, .done, .behind, .current])
+        #expect(manual[3].result == result)
+        let failed = StepTrack(.project, results: [.checkEnvironment: .failed, .run: result]).items
+        #expect(failed.map(\.result) == [.failed, nil, nil, result])
+    }
+
+    @Test("a step that let the track move on keeps what it found instead of a check mark",
+          arguments: [(StepResult.warning, StepTrack.Mark.warning), (.unknown, .unknown), (.failed, .failed)])
+    func foundBehind(result: StepResult, mark: StepTrack.Mark) {
+        let items = StepTrack(.project, results: [.checkEnvironment: .succeeded], left: [.checkEnvironment: result]).items
+        #expect(items.map(\.state) == [.behind, .current, .upcoming, .upcoming])
+        #expect(items[0].mark == mark)
+        // A step that did not pass shows its own result.
+        #expect(StepTrack(.project, left: [.checkEnvironment: result]).items[0].mark == .number(1))
     }
 
     @Test("a current step that did not succeed has its own mark and words, on the last step too",

@@ -105,6 +105,31 @@ struct ProjectProgressTests {
                                       applied: try preparation("succeeded", ["install"]))) == [.pass, .pass, nil, nil])
     }
 
+    @Test("a finding that a plan carries is not shown as a clean check")
+    func left() throws {
+        func left(_ kinds: [String], _ report: DoctorReport) throws -> CheckStatus? { try planned(kinds, report).left }
+        for kinds in [["install"], ["license"]] {
+            #expect(try left(kinds, report(error, warning)) == .error)
+            #expect(try left(kinds, report(.pass(), warning)) == .warning)
+            #expect(try left(kinds, report(.unknown(reason: "r"))) == .unknown)
+            #expect(try left(kinds, report(.pass())) == nil)
+        }
+        // Without such a plan the step has the finding itself.
+        #expect(try left([], report(warning)) == nil)
+        let partial = try preparation("partial", ["license"], completed: ["install"])
+        #expect(ProjectProgress(readiness: .judge(partial), report: report(error), applied: partial).left == .error)
+    }
+
+    @Test("a run older than the last check only tells that the app started")
+    func olderRun() {
+        func run(_ workflow: WorkflowResult) -> CheckStatus? {
+            ProjectProgress(readiness: .needsChange(steps: 1), report: report(.pass()), workflow: workflow, runIsLatest: false).run
+        }
+        #expect(run(up("failed")) == nil)
+        #expect(run(up("succeeded", report(warning))) == nil)
+        #expect(run(up("succeeded", report(.pass()))) == .pass)
+    }
+
     @Test("only a plain up success passes the run")
     func run() {
         func run(_ workflow: WorkflowResult) -> CheckStatus? {
