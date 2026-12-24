@@ -172,6 +172,23 @@ struct FailureSummaryTests {
         #expect(summary.stage == "metro")
         #expect(summary.reason == "port 8081 is held")
         #expect(summary.operation == "종료")
+        // The reason stands once; what to do about it stays with the item.
+        #expect(summary.findings.map(\.id) == ["metro"])
+        #expect(summary.findings.first?.detail == nil)
+        #expect(summary.findings.first?.remediation == "Stop it")
+        #expect(summary.spoken.contains("port 8081 is held"))
+    }
+
+    @Test("a stop that a tool failure ended says it once, and another failure stays")
+    func downToolFailures() throws {
+        func findings(_ failures: String...) throws -> [String?] {
+            let down = TeardownReport(items: [.unknown("android.claim", "could not observe")], toolFailures: failures)
+            let summary = try #require(FailureSummary(workflow: workflow(.down, state: "failed", down: down)))
+            #expect(summary.reason == failures.first)
+            return summary.findings.map(\.detail)
+        }
+        #expect(try findings("adb exited 1") == ["could not observe"])
+        #expect(try findings("adb exited 1", "simctl exited 1") == ["could not observe", "simctl exited 1"])
     }
 
     // MARK: Preparation
