@@ -31,7 +31,7 @@ public enum GUIText {
 
     /// How ready an app-file target is, in words (a status is never conveyed by color alone).
     public static func deviceReadiness(_ device: AppFileDevice) -> String {
-        device.ready ? "준비됨" : device.boot == "required" ? "꺼짐 · 승인 후 Runstir가 부팅" : "수동 준비 필요"
+        device.ready ? "준비됨" : device.boot == "required" ? "꺼짐(승인하면 켬)" : "직접 준비 필요"
     }
 
     /// One picker row for an app-file device candidate. A narrow picker cuts the end, so readiness stands first.
@@ -146,7 +146,7 @@ public enum GUIText {
     public static func deviceUsage(_ usage: DeviceUsage) -> String {
         switch usage.status {
         case .free: return "사용하는 프로젝트 없음"
-        case .unknown: return "사용 여부를 확인하지 못함"
+        case .unknown: return "사용 여부 확인 불가"
         case .inUse:
             let project = usage.project.map { URL(fileURLWithPath: $0).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? "알 수 없는 프로젝트"
             let command = usage.command.map { ["build": "빌드", "up": "실행", "down": "종료", "device start": "기기 홈 실행", "device stop": "기기 홈 종료"][$0] ?? $0 }
@@ -183,8 +183,8 @@ public enum GUIText {
     public static func deviceListHeadline(_ list: DeviceList) -> String {
         switch list.state {
         case .devices: "기기 \(list.devices.count)대"
-        case .empty: "가상 기기가 없습니다"
-        case .unavailable: "기기를 읽지 못했습니다"
+        case .empty: "가상 기기 없음"
+        case .unavailable: "기기를 읽지 못함"
         }
     }
 
@@ -192,8 +192,8 @@ public enum GUIText {
     public static func deviceListGuidance(_ list: DeviceList) -> String? {
         switch list.state {
         case .devices: nil
-        case .empty: "이 Mac에는 가상 기기가 없습니다. 프로젝트를 열어 환경을 확인하고 준비하면 실행할 기기를 만들 수 있습니다."
-        case .unavailable: "기기가 없는 것이 아닙니다. 아래 플랫폼을 읽지 못해 목록이 비어 있습니다. 도구를 확인한 뒤 새로고침하세요."
+        case .empty: "프로젝트를 열어 환경을 준비하면 만들 수 있습니다."
+        case .unavailable: "기기가 없다는 뜻은 아닙니다. 도구를 확인하고 새로고침하세요."
         }
     }
 
@@ -206,7 +206,7 @@ public enum GUIText {
             case .partial: return "\(platformTitle(observation.platform)): 일부 기기가 빠졌을 수 있습니다\(reason)"
             case .unavailable: return "\(platformTitle(observation.platform)): 읽지 못했습니다\(reason)"
             }
-        } + (list.warning != nil ? ["기기 출처 기록을 읽지 못해 모든 출처를 출처 불명으로 표시합니다."] : [])
+        } + (list.warning != nil ? ["출처 기록을 읽지 못해 모두 출처 불명으로 표시합니다."] : [])
     }
 
     public static func deviceListAnnouncement(_ list: DeviceList) -> String {

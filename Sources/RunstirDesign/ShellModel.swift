@@ -27,7 +27,7 @@ public enum SidebarItem: String, CaseIterable, Sendable {
         }
     }
 
-    /// Text shown next to a row that does nothing yet, so the state never rests on color alone.
+    /// Text shown with the rows that do nothing yet, so the state never rests on color alone.
     public var tag: String? { isAvailable ? nil : "1.0 이후" }
     public var isAvailable: Bool { Self.available.contains(self) }
 
@@ -40,6 +40,9 @@ public struct ShellState: Equatable, Sendable {
     public private(set) var selection: SidebarItem = .devices
 
     public init() {}
+
+    /// Opens on `selection`; on 기기 when that row does nothing yet.
+    public init(selection: SidebarItem) { select(selection) }
 
     @discardableResult
     public mutating func select(_ item: SidebarItem) -> Bool {

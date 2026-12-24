@@ -42,9 +42,9 @@ struct ProjectView: View {
     /// The latest plan-only result: what the environment still needs.
     @State private var preparation: PreparationResult?
     /// The last approved preparation, kept so its outcome stays readable after the plan is checked again.
-    @State private var applied: PreparationResult?
-    /// An approval or a run already settled the dependencies of this selection.
-    @State private var aligned = false
+    @State private var applied: AppliedPreparation?
+    /// The dependency input an approval or a run already settled for this selection.
+    @State private var aligned: DependencyInput?
     @State private var repositoryTrusted = false
     @State private var detailsOpen = false
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
@@ -60,7 +60,7 @@ struct ProjectView: View {
 
     /// An approval that did not succeed describes the state better than the plan it started from.
     private var readiness: ProjectReadiness? {
-        let source = applied.flatMap { $0.operation.state == "succeeded" ? nil : $0 } ?? preparation
+        let source = applied?.stopped ?? preparation
         if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report, aligned: aligned) }
         // Opening a folder runs the environment check; the plan waits for 다시 확인.
         return result.map { opened($0) }
@@ -81,7 +81,7 @@ struct ProjectView: View {
     private var track: StepTrack {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
-                                       applied: applied, workflow: workflow, runIsLatest: runIsLatest)
+                                       applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
                                                   .manualWork: progress.manual, .run: progress.run]
         return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
@@ -109,7 +109,7 @@ struct ProjectView: View {
                     workflowResult
                     if let applied { preparationResult(applied) }
                     if prebuild != nil || prebuildIsOffered {
-                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: prebuildLeads, activity: $activity,
+                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, activity: $activity,
                                             trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                     }
                     if let preparation, let plan = shownPlan {
@@ -132,7 +132,7 @@ struct ProjectView: View {
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; aligned = false; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = nil; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
@@ -142,7 +142,7 @@ struct ProjectView: View {
                 platform = ""
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; aligned = false; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = nil; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
@@ -204,27 +204,19 @@ struct ProjectView: View {
 
     private var canRun: Bool { readiness?.allowsRun ?? true }
 
-    /// The header's or the bottom bar's filled button; nil while the Expo section holds it.
-    private var mainAction: ProjectMainAction? { prebuildLeads ? nil : projectAction }
-    private var projectAction: ProjectMainAction { needsCheck ? .recheck : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
+    /// The one filled button of the header, the bottom bar and the Expo section.
+    private var mainAction: ProjectMainAction {
+        ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil)
+    }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
-
-    /// A prebuild plan waits, or the run cannot start until the native folders exist. The change plan lists those folders as
-    /// manual steps and the check as errors, and prebuild is how they are made, so it also leads there.
-    private var prebuildLeads: Bool {
-        let missing = switch readiness {
-        case .manual?, .needsAttention?: true
-        default: false
-        }
-        return prebuild?.waitsForApproval == true || (!needsCheck && prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || missing))
-    }
 
     // MARK: Readiness
 
     private var headline: ProjectHeadline {
         ProjectHeadline(activity: checking ? .checking : activity, readiness: shownReadiness, report: checked ? result?.report : nil,
-                        applied: applied, latestRun: runIsLatest ? workflow : nil)
+                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil)
     }
 
     private var readinessHeadline: some View {
@@ -253,7 +245,7 @@ struct ProjectView: View {
     /// Not a plan that a stopped preparation outdated: its installs may be done, and approving it would only be refused.
     /// Nor one from before a check that failed or was cancelled, nor one that only lists warnings, which stand under the headline.
     private var shownPlan: PreparationPlan? {
-        guard !needsCheck, applied?.outdatesPlan != true, let plan = pendingPlan else { return nil }
+        guard !needsCheck, applied?.stopped?.outdatesPlan != true, let plan = pendingPlan else { return nil }
         return planIsOptional && !EnvironmentInstallPlan(plan).isApprovable ? nil : plan
     }
 
@@ -268,7 +260,7 @@ struct ProjectView: View {
     }
 
     /// The plan on screen is the one being applied, until the check after it makes a new one.
-    private var planIsApproved: Bool { activity == .preparing || (checking && applied?.operation.state == "succeeded") }
+    private var planIsApproved: Bool { activity == .preparing || (checking && applied?.isDone == true) }
 
     private func planSection(_ preparation: PreparationResult, _ plan: PreparationPlan) -> some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
@@ -310,10 +302,11 @@ struct ProjectView: View {
         }
     }
 
-    private func preparationResult(_ preparation: PreparationResult) -> some View {
+    private func preparationResult(_ applied: AppliedPreparation) -> some View {
+        let preparation = applied.result
         // The plan below keeps the manual steps, so they stand on screen once.
         let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks) }
-        let failure = FailureSummary(preparation: preparation)?.beside(plan, shown: openChecks)
+        let failure = applied.summary?.beside(plan, shown: openChecks)
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
                 resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
@@ -325,9 +318,10 @@ struct ProjectView: View {
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
                 FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: preparation.operation.completed.joined(separator: ", ")),
-                          preparation.operation.remaining.isEmpty ? nil : .init(name: "남음", value: preparation.operation.remaining.joined(separator: ", "))]
+                          // Warnings that the check shows under the headline do not stand here again.
+                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [preparation.operation.nextAction.map { .init(name: "다음 단계", value: $0) },
+                    + [applied.leavesOnlyWarnings ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: $0) },
                        preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
             }
         }.textSelection(.enabled)
@@ -572,7 +566,7 @@ struct ProjectView: View {
         checked = false
         checkFailed = false
         error = nil
-        if applied?.outdatesPlan == true { preparation = nil }
+        if applied?.stopped?.outdatesPlan == true { preparation = nil }
         if !keepApplied { applied = nil }
         let environment = ProcessInfo.processInfo.environment
         let input = ProjectInspectionInput(directory: directory, environment: environment,
@@ -686,6 +680,9 @@ struct ProjectView: View {
         activity = .workflow(kind)
         session.start {
             defer { activity = nil }
+            // Read before the run: a file changed after it started is not what it used.
+            var dependencies: DependencyInput?
+            if kind == .up, let selected = result?.selection.selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -696,7 +693,7 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
-            if kind == .up, output.operation.state == "succeeded" { aligned = true }
+            if kind == .up, output.operation.state == "succeeded" { aligned = dependencies }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
                 devices = targets?.devices ?? []
@@ -742,17 +739,18 @@ struct ProjectView: View {
                 }
             }
             guard executionID == generation else { return }
-            let onlyWarnings = ProjectReadiness.leavesOnlyWarnings(output, report: result?.report)
-            if onlyWarnings || output.operation.state == "succeeded" { aligned = true }
+            let outcome = AppliedPreparation(output, report: result?.report)
+            if outcome.isDone { aligned = output.plan?.dependencyInput }
             // Only the warnings the window already shows are left, so it checks again as after a success.
-            if onlyWarnings {
+            if outcome.leavesOnlyWarnings {
+                applied = outcome
                 refreshAfterIdle = true
                 announceAfterFocus("환경 준비: \(GUIText.state(output.operation.state))")
                 return
             }
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.
             let replanned = output.operation.state == "needs-approval" && output.plan != nil
-            if replanned { preparation = output; planOpen = true } else { applied = output }
+            if replanned { preparation = output; planOpen = true } else { applied = outcome }
             switch output.operation.state {
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "waiting-manual": nextFocus = field(for: output.operation.requiredInput) ?? .recheck

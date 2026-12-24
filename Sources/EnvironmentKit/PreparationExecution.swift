@@ -821,7 +821,7 @@ public enum PreparationExecution {
     }
 
     private static func approvalFiles(_ root: URL, excluding: [URL] = []) throws -> [String: String] {
-        let names: Set<String> = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Podfile", "Podfile.lock", "Manifest.lock", "Gemfile", "Gemfile.lock", "pubspec.yaml", "pubspec.lock", "pubspec_overrides.yaml", ".fvmrc", ".flutter-version", "mobile.yml", ".nvmrc", ".node-version", ".ruby-version", ".java-version", ".tool-versions", ".xcode-version", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "gradle-wrapper.properties", "project.pbxproj"]
+        let names = DependencyInput.names.union(["Manifest.lock", ".fvmrc", ".flutter-version", "mobile.yml", ".nvmrc", ".node-version", ".ruby-version", ".java-version", ".tool-versions", ".xcode-version", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "gradle-wrapper.properties", "project.pbxproj"])
         var result = try sourceFiles(root, excluding: excluding).filter { names.contains(URL(fileURLWithPath: $0.key).lastPathComponent) }
         for name in [".mise.toml", "mise.toml"] {
             let url = root.appendingPathComponent(name)
@@ -838,8 +838,15 @@ public enum PreparationExecution {
         return result
     }
 
+    /// What a plan made now would call `dependencyInput`, for a run, which has no plan. nil when it cannot be read.
+    public static func dependencyInput(of candidate: ProjectCandidate) async -> DependencyInput? {
+        let root = URL(fileURLWithPath: candidate.workspace?.path ?? candidate.app.path)
+        return (try? sourceFiles(root, named: DependencyInput.names)).map(DependencyInput.init)
+    }
+
     /// Private source/lock observation. Digests never enter the public plan or its identity.
-    static func sourceFiles(_ root: URL, excluding destinations: [URL] = [], packageRoots: [URL]? = nil) throws -> [String: String] {
+    /// `named` reads only files of those names.
+    static func sourceFiles(_ root: URL, excluding destinations: [URL] = [], packageRoots: [URL]? = nil, named: Set<String>? = nil) throws -> [String: String] {
         let excluded: Set<String> = [".git", "node_modules", "Pods", "vendor", "build", ".build", ".gradle", ".dart_tool", ".mobile", "graft"]
         // Setup keeps its existing dependency snapshot policy. Protected Flutter execution
         // supplies verified package roots and excludes only their exact generated paths.
@@ -887,7 +894,7 @@ public enum PreparationExecution {
             if attributes.isSymbolicLink == true {
                 files.skipDescendants()
                 result[url.path] = "symlink:" + (try FileManager.default.destinationOfSymbolicLink(atPath: url.path))
-            } else if attributes.isDirectory != true {
+            } else if attributes.isDirectory != true, named?.contains(url.lastPathComponent) != false {
                 result[url.path] = digest(try Data(contentsOf: url))
             }
         }

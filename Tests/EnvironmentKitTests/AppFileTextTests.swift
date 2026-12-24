@@ -7,13 +7,13 @@ struct AppFileTextTests {
     @Test("a known sentence is translated with its values, and joined ones follow each other")
     func sentences() {
         #expect(GUIText.appFileSentences("Booting iPhone 17. Other devices are not booted or stopped.")
-            == "iPhone 17 기기를 부팅합니다. 다른 기기는 부팅하거나 종료하지 않습니다.")
+            == "iPhone 17 기기를 부팅합니다. 다른 기기는 그대로 둡니다.")
         #expect(GUIText.appFileSentences("Review the file, target, replacement and warnings. Approve exactly: DOWNGRADE:abc").hasSuffix("승인하세요: DOWNGRADE:abc"))
         #expect(GUIText.appFileSentences("Pixel 10 is ready on emulator-5554. Runstir started it and leaves it running.").hasPrefix("Pixel 10 기기가 준비됐습니다(emulator-5554)."))
         #expect(GUIText.appFileSentences("Free space on the temporary volume, then inspect the same IPA again. Runstir did not change the original file.").hasPrefix("임시 폴더가 있는 디스크"))
         // An app ID holds dots, as a sentence end does.
         #expect(GUIText.appFileSentences("Use a profile whose App ID matches dev.runstir.app. Sign and export the app again yourself in Xcode or your build system. Runstir does not re-sign. Use a build with an architecture this device supports.")
-            == "앱 ID dev.runstir.app에 맞는 프로파일을 쓰세요. Xcode나 빌드 시스템에서 직접 다시 서명해 내보내세요. Runstir는 다시 서명하지 않습니다. 이 기기가 지원하는 아키텍처의 빌드를 쓰세요.")
+            == "앱 ID dev.runstir.app에 맞는 프로파일을 쓰세요. Xcode나 빌드 시스템에서 직접 다시 서명해 내보내세요. 이 기기가 지원하는 아키텍처의 빌드를 쓰세요.")
     }
 
     @Test("conditions that fail together are all translated, though they end with the same words")
@@ -78,9 +78,20 @@ struct AppFileTextTests {
         #expect(reason("succeeded", nil) == nil)
     }
 
+    @Test("a step after a failed install or launch does not say the installed app is unchanged",
+          arguments: ["Choose a supported iOS Simulator .app and a booted Simulator, or a shut-down one Runstir boots after approval, then inspect again. No app was deleted or re-signed.",
+                      "Use one complete APK and a booted Android Emulator, or an installed AVD that Runstir boots after approval. Inspect again after fixing the reported condition. No SDK install, AVD creation, app deletion or data reset was attempted."])
+    func replacedApp(core: String) {
+        // The providers give the same step when a launch is refused after the app was replaced.
+        let korean = GUIText.appFileSentences(core)
+        #expect(korean != core && korean.contains("삭제하거나"))
+        #expect(!korean.contains("그대로"))
+    }
+
     @Test("only the build-order warnings are the risk to confirm")
     func risk() {
-        #expect(GUIText.isAppFileRisk("OLDER BUILD: x") && GUIText.isAppFileRisk("UNKNOWN BUILD ORDER: x"))
-        #expect(!GUIText.isAppFileRisk("BOOT: x") && !GUIText.isAppFileRisk(GUIText.unknownProducer))
+        #expect(GUIText.appFileWarningKind("OLDER BUILD: x") == .risk && GUIText.appFileWarningKind("UNKNOWN BUILD ORDER: x") == .risk)
+        #expect(GUIText.appFileWarningKind("BOOT: x") == .boot && GUIText.appFileWarningKind(GUIText.unknownProducer) == .unchecked)
+        #expect(GUIText.appFileWarningKind("NEW RISK: x") == .other)
     }
 }

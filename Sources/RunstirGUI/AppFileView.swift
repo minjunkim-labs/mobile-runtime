@@ -14,6 +14,8 @@ struct AppFileView: View {
     let session: GUIOperationSession
     @State private var result: AppFileResult?
     @State private var device = ""
+    /// The last devices that were read, so a chosen one keeps its name after a check that read none.
+    @State private var devices: [AppFileDevice] = []
     /// The device `result` was made for. A result for another device is not shown as the current one.
     @State private var resultDevice = ""
     @State private var activity: AppFileHeadline.Activity?
@@ -29,7 +31,7 @@ struct AppFileView: View {
     private var busy: Bool { session.task != nil || !session.acceptsNewOperations }
 
     private var operation: AppFileOperation? { result?.operation }
-    private var candidate: AppFileDevice? { operation?.devices.first { $0.id == device } }
+    private var candidate: AppFileDevice? { devices.first { $0.id == device } }
     private var selectedDevice: String? { device.isEmpty ? nil : device }
 
     /// What the window may claim now: a check that runs replaces the result it started from.
@@ -53,16 +55,17 @@ struct AppFileView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
+                        let warnings = GUIText.appFileWarnings(progress.plan)
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             headlineLines
-                            // Right under the headline that points at it, so the smallest window shows it too.
-                            warningList(planWarnings.filter(GUIText.isAppFileRisk))
+                            // Right under the headline that leaves them out, so the smallest window shows them too.
+                            warningList(warnings.decision)
                         }.id(Region.headline)
                         outcome
                         openConditions
                         runFacts
                         appFacts
-                        if operation?.artifact != nil { warningList(planWarnings.filter { !GUIText.isAppFileRisk($0) }) }
+                        if operation?.artifact != nil { warningList(warnings.unchecked) }
                         technicalDetails
                         progressLog
                     }.padding(RunstirMetrics.padding)
@@ -93,23 +96,27 @@ struct AppFileView: View {
                     .font(RunstirFont.caption).foregroundStyle(secondary)
                     .truncationMode(.middle).help(file.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Picker("실행 기기", selection: $device) {
-                Text("기기를 선택하세요").tag("")
-                ForEach(operation?.devices ?? [], id: \.id) { candidate in
-                    Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
-                }
-            }.labelsHidden().frame(minWidth: 160, maxWidth: 360, alignment: .trailing).layoutPriority(1)
-                .help(candidate.map(GUIText.deviceChoice) ?? "")
-                .disabled(busy || operation?.devices.isEmpty != false)
-                .focused($focus, equals: .device).accessibilityLabel("실행 기기")
+            devicePicker
             Button("다시 확인") { execute(.checking) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy)
                 .focused($focus, equals: .recheck).accessibilityIdentifier("appfile.recheck")
                 .accessibilityHint("파일과 기기를 다시 확인합니다. 기기를 골랐으면 변경 계획도 다시 만듭니다. 설치하지 않습니다.")
             if [.plan, .done].contains(mainAction) {
-                Button("변경 계획 확인") { checkPlan() }.primary(mainAction == .plan, enabled: !busy)
+                Button(device.isEmpty ? "기기 선택" : "변경 계획 확인") { checkPlan() }.primary(mainAction == .plan, enabled: !busy)
                     .focused($focus, equals: .plan).accessibilityIdentifier("appfile.plan")
-                    .accessibilityHint("선택한 기기에 무엇을 설치할지 확인합니다. 설치하지 않습니다. 기기를 고르지 않았다면 기기 목록으로 이동합니다.")
+                    .accessibilityHint(device.isEmpty ? "기기 목록으로 이동합니다." : "선택한 기기에 무엇을 설치할지 확인합니다. 설치하지 않습니다.")
             }
+        }
+    }
+
+    private var devicePicker: some View {
+        fitted(candidate.map(GUIText.deviceChoice)) {
+            Picker("실행 기기", selection: $device) {
+                Text("기기를 선택하세요").tag("")
+                ForEach(devices, id: \.id) { candidate in
+                    Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
+                }
+            }.disabled(busy || operation?.devices.isEmpty != false)
+                .focused($focus, equals: .device).accessibilityLabel("실행 기기")
         }
     }
 
@@ -144,12 +151,10 @@ struct AppFileView: View {
         if let settled, settled.error != nil || settled.conflict != nil {
             let failed = GUIText.outcome(settled.state) == .failed
             group(failed ? "원인" : outcomeLabel(settled.state), symbol: failed ? "xmark.octagon" : "minus.circle") {
-                if let reason = GUIText.appFileReason(settled) { Text(reason) }
-                if let conflict = settled.conflict {
-                    Text("충돌: \(conflict.key.rawValue)")
-                    if let owner = conflict.owner { Text("소유 작업: \(owner.command) / \(owner.project)") }
-                }
-                if let next = settled.nextAction { Text("다음 단계: \(GUIText.appFileSentences(next))").foregroundStyle(secondary) }
+                if let reason = GUIText.appFileReason(settled) { Text(reason).font(RunstirFont.emphasis) }
+                FactRows([settled.conflict.map { .init(name: "충돌", value: $0.key.rawValue) },
+                          settled.conflict?.owner.map { .init(name: "소유 작업", value: "\($0.command) / \($0.project)") },
+                          settled.nextAction.map { .init(name: "다음 단계", value: GUIText.appFileSentences($0)) }])
             }
         }
     }
@@ -162,7 +167,8 @@ struct AppFileView: View {
                 ForEach(open, id: \.id) { check in
                     if check.id != open.first?.id { Divider() }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(GUIText.state(check.state)): \(check.id)")
+                        let status = statusMark(check.state)
+                        Label("\(status.word): \(check.id)", systemImage: status.symbol).foregroundStyle(status.color.color)
                         Text(check.observed).foregroundStyle(secondary)
                         if let action = check.action { Text("할 일: \(GUIText.appFileSentences(action))") }
                     }.accessibilityElement(children: .combine)
@@ -175,16 +181,12 @@ struct AppFileView: View {
     @ViewBuilder private var runFacts: some View {
         if let settled, settled.deviceBoot != nil || settled.installation != "not-requested" {
             group("설치와 실행", symbol: "arrow.down.app") {
-                FactRows([settled.deviceBoot.map { .init(name: "기기 부팅", value: GUIText.state($0.state)) },
+                FactRows([settled.deviceBoot.map { .init(name: "기기 부팅", value: $0.state == "started" ? "완료 · 계속 켜 둠" : "\(GUIText.state($0.state)) · 끄지 않음") },
                           .init(name: "설치", value: GUIText.state(settled.installation)),
                           settled.installed.map { .init(name: "지금 설치된 앱", value: GUIText.existingApp($0)) },
                           .init(name: "실행 요청", value: GUIText.state(settled.launch)),
                           .init(name: "앱 실행 상태", value: GUIText.appRunning(settled.running))])
-                if settled.deviceBoot != nil {
-                    Text("Runstir가 부팅한 기기는 끄지 않고 그대로 둡니다. 필요 없으면 직접 종료하세요.")
-                        .font(RunstirFont.caption).foregroundStyle(secondary)
-                }
-                Text("개발 서버는 자동으로 시작하거나 연결하지 않습니다. 필요하면 따로 준비하세요.")
+                Text("개발 서버는 연결하지 않습니다.")
                     .font(RunstirFont.caption).foregroundStyle(secondary)
             }
         }
@@ -194,26 +196,31 @@ struct AppFileView: View {
 
     @ViewBuilder private var appFacts: some View {
         if let metadata = operation?.artifact?.metadata {
+            let version = GUIText.appFileVersion(metadata, plan: progress.plan)
             group("앱", symbol: "shippingbox") {
                 FactRows([.init(name: "이름", value: metadata.name ?? "확인 불가"),
                           .init(name: "앱 ID", value: metadata.appID),
-                          .init(name: "버전", value: "\(metadata.version ?? "확인 불가") (\(metadata.build))"),
+                          .init(name: "버전", value: version.value, spoken: version.spoken),
+                          progress.plan.flatMap { $0.installed.state == "installed" ? nil : .init(name: "기기에 있는 앱", value: GUIText.existingApp($0.installed)) },
                           .init(name: metadata.platform == .ios ? "필요한 iOS" : "필요한 Android API", value: "\(metadata.minimumOS) 이상"),
-                          .init(name: "서명", value: GUIText.appFileSignature(metadata)),
-                          progress.plan.map { .init(name: "기기에 있는 앱", value: GUIText.existingApp($0.installed)) }])
+                          .init(name: "서명", value: GUIText.appFileSignature(metadata))])
             }
         }
     }
-
-    /// Every warning of the plan that waits for approval, or what holds for the file before there is one.
-    private var planWarnings: [String] { progress.plan?.warnings ?? [GUIText.unknownProducer] }
 
     @ViewBuilder private func warningList(_ warnings: [String]) -> some View {
         if !warnings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(warnings, id: \.self) { warning in
-                    Label { Text(GUIText.appFileWarning(warning)) } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(RunstirPalette.warning.color)
+                    let kind = GUIText.appFileWarningKind(warning)
+                    let symbol = switch kind {
+                    case .risk, .other: "exclamationmark.triangle.fill"
+                    case .boot: "power"
+                    case .replace: "arrow.triangle.2.circlepath"
+                    case .unchecked: "questionmark.circle.fill"
+                    }
+                    Label { Text(GUIText.appFileWarning(warning)).font(kind == .risk ? RunstirFont.emphasis : RunstirFont.body) } icon: {
+                        Image(systemName: symbol).foregroundStyle(RunstirPalette.warning.color)
                     }
                 }
             }.textSelection(.enabled)
@@ -242,7 +249,7 @@ struct AppFileView: View {
                         if !settled.completed.isEmpty { Text("완료 단계: \(settled.completed.joined(separator: ", "))") }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
-            } label: { Text(artifact == nil ? "기술 정보: 원본 오류" : "기술 정보: \(original == nil ? "" : "원본 오류, ")파일 해시, plan-id").accessibilityIdentifier("appfile.details") }
+            } label: { Text(original == nil ? "기술 정보" : "기술 정보 · 원본 오류").accessibilityIdentifier("appfile.details") }
         }
     }
 
@@ -286,7 +293,7 @@ struct AppFileView: View {
             VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                 // Next to the approval it unlocks, so it is on screen when it takes the focus.
                 if let plan, plan.requiresRiskApproval {
-                    Toggle("이전 또는 비교 불가 빌드의 위험을 확인했습니다. 설치 성공과 데이터 보존은 보장하지 않습니다.", isOn: $downgradeAcknowledged)
+                    Toggle("설치 성공과 데이터 보존이 보장되지 않음을 확인했습니다.", isOn: $downgradeAcknowledged)
                         .disabled(busy).focused($focus, equals: .risk).accessibilityIdentifier("appfile.risk")
                 }
                 HStack(spacing: RunstirMetrics.spacing) {
@@ -298,9 +305,11 @@ struct AppFileView: View {
                         Text(session.statusText).lineLimit(2).help(session.statusText)
                             .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                     } else if let plan {
-                        Text(GUIText.appFileApproval(plan))
-                            .font(RunstirFont.caption).foregroundStyle(secondary).textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
+                        let approval = GUIText.appFileApproval(plan)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(approval.target).font(RunstirFont.emphasis)
+                            Text(approval.id).font(RunstirFont.mono)
+                        }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     if let plan {
@@ -308,7 +317,7 @@ struct AppFileView: View {
                             execute(.installing, approval: plan.approval)
                         }.primary(true, enabled: !busy && (!plan.requiresRiskApproval || downgradeAcknowledged))
                             .focused($focus, equals: .approve).accessibilityIdentifier("appfile.approve")
-                            .accessibilityHint("\(plan.device.name)에 대한 plan-id \(plan.id.prefix(12))만 승인합니다. 기존 앱 데이터를 지우지 않습니다.")
+                            .accessibilityHint("\(plan.device.name)에 대한 plan-id \(plan.id.prefix(12))만 승인합니다. 설치 직전에 계획이 달라지면 다시 승인받습니다. 기존 앱 데이터를 지우지 않습니다.")
                     }
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
@@ -347,8 +356,8 @@ struct AppFileView: View {
             let operation = output.operation
             if result?.operation.plan?.id != operation.plan?.id { downgradeAcknowledged = false }
             result = output
-            // A device that is gone is never replaced by another one: the person chooses again.
-            if !operation.devices.contains(where: { $0.id == device }) { device = "" }
+            device = AppFileProgress.selection(device, after: operation)
+            if device.isEmpty || !operation.devices.isEmpty { devices = operation.devices }
             resultDevice = device
             // Only a plan that waits for approval earns approval focus; a finished run must not be one key from a repeat.
             if let plan = AppFileProgress(operation, current: true).plan {
@@ -358,9 +367,7 @@ struct AppFileView: View {
             }
             reveal = true
             resultFocus = .headline
-            let headline = AppFileHeadline(operation: operation, device: selectedDevice, current: true)
-            announceAfterFocus(GUIText.spoken(headline.title, [headline.detail, GUIText.appFileReason(operation),
-                                                               operation.error == nil ? nil : operation.nextAction.map(GUIText.appFileSentences)]))
+            announceAfterFocus(GUIText.appFileSpoken(operation, device: selectedDevice))
         }
     }
 }

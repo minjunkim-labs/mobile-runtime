@@ -99,15 +99,36 @@ public struct ProjectHeadline: Equatable, Sendable {
 /// The project window's one filled button. It never decides what is allowed: `ProjectReadiness.allowsRun` does.
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
+    /// Something must be chosen first. Its picker is no button, so none is filled.
+    case choose
+    /// The Expo section's button: the prebuild approval while its plan waits, its plan otherwise.
+    case prebuild
 
     /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
     /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
-    /// `approvable`: a plan that can be approved is on screen.
-    public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool) {
+    /// `approvable`: a plan that can be approved is on screen. `needsCheck`: the last check failed or was cancelled.
+    /// `prebuildWaits`: a prebuild plan waits for its approval. `prebuildOffered`: the native folders are missing and no
+    /// prebuild ran. The change plan lists those folders as manual steps and the check as errors, and prebuild is how they
+    /// are made, so it also leads there.
+    public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
+                prebuildWaits: Bool = false, prebuildOffered: Bool = false) {
+        if prebuildWaits { self = .prebuild; return }
+        if needsCheck { self = .recheck; return }
+        self.init(readiness, applied, approvable)
+        let missing = switch readiness {
+        case .manual?, .needsAttention?: true
+        default: false
+        }
+        if prebuildOffered, self == .run || missing { self = .prebuild }
+    }
+
+    private init(_ readiness: ProjectReadiness?, _ applied: PreparationResult?, _ approvable: Bool) {
         let state = applied?.operation.state ?? "succeeded"
         switch readiness {
         case .manual?, .failed?, .needsSelection([])?: self = .recheck
         case .needsAttention(let errors, _)? where errors > 0: self = .recheck
+        // Repository trust is no choice: it stands in the plan that is approved next.
+        case .needsSelection(let fields)? where fields != ["--trust-repository"]: self = .choose
         case .alignment? where approvable && state == "succeeded": self = .approve
         default:
             if ["failed", "cancelled", "partial"].contains(state) { self = .recheck; return }

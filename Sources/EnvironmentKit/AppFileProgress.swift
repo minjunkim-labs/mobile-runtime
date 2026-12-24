@@ -38,4 +38,11 @@ public struct AppFileProgress: Sendable {
             else if operation.running == "stopped" { .warning }
             else { operation.launch == "not-requested" ? nil : .unknown }
     }
+
+    /// The device that stays chosen after `operation`. A device that is gone is never replaced by another one: the person
+    /// chooses again. A cancelled or failed check without any device may never have read the list, so it changes nothing.
+    public static func selection(_ device: String, after operation: AppFileOperation) -> String {
+        let unread = operation.devices.isEmpty && ["failed", "cancelled"].contains(operation.state)
+        return unread || operation.devices.contains { $0.id == device } ? device : ""
+    }
 }

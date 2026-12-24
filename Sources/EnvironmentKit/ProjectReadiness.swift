@@ -57,8 +57,9 @@ public enum ProjectReadiness: Equatable, Sendable {
     }
 
     /// `requiredInput` is what the project check still needs chosen (app, platform, scheme ...).
-    /// `aligned`: an approval or a run already settled the dependencies. A plan lists its `align` steps every time.
-    public static func judge(_ preparation: PreparationResult, requiredInput: [String] = [], report: DoctorReport? = nil, aligned: Bool = false) -> Self {
+    /// `aligned`: the input an approval or a run already settled the dependencies from. A plan lists its `align` steps every
+    /// time, so only another input makes them work to do again.
+    public static func judge(_ preparation: PreparationResult, requiredInput: [String] = [], report: DoctorReport? = nil, aligned: DependencyInput? = nil) -> Self {
         let operation = preparation.operation
         switch operation.state {
         case "succeeded": return .ready(warnings: 0)
@@ -83,7 +84,41 @@ public enum ProjectReadiness: Equatable, Sendable {
         let count = { (status: CheckStatus) in report.checks.filter { $0.status == status }.count }
         if count(.error) + count(.unknown) > 0 { return .needsAttention(errors: count(.error), unknown: count(.unknown)) }
         let aligns = plan.steps.filter { $0.kind == "align" }.count
-        if !warnings.isEmpty, aligns > 0, !aligned { return .alignment(steps: aligns) }
+        if !warnings.isEmpty, aligns > 0, aligned != plan.dependencyInput { return .alignment(steps: aligns) }
         return .ready(warnings: warnings.count)
     }
+}
+
+/// The last approved preparation, judged once with the check it started from: a later check may find other warnings.
+public struct AppliedPreparation: Sendable {
+    public let result: PreparationResult
+    /// It did all it could, so the window goes on as after a success, but its result still reads partly done.
+    public let leavesOnlyWarnings: Bool
+
+    public init(_ result: PreparationResult, report: DoctorReport?) {
+        self.result = result
+        leavesOnlyWarnings = ProjectReadiness.leavesOnlyWarnings(result, report: report)
+    }
+
+    /// Nothing is left to approve, so the next check and its plan say what comes next.
+    public var isDone: Bool { leavesOnlyWarnings || result.operation.state == "succeeded" }
+    /// The result that describes the environment better than the plan it started from. nil once it is done.
+    public var stopped: PreparationResult? { isDone ? nil : result }
+    /// nil also when only warnings are left: they stand under the headline and are no manual step.
+    public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
+}
+
+/// The dependency declarations and lockfiles as the plan's own content digests: what an alignment is made from.
+public struct DependencyInput: Equatable, Sendable {
+    static let names: Set<String> = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+                                     "Podfile", "Podfile.lock", "Gemfile", "Gemfile.lock", "pubspec.yaml", "pubspec.lock", "pubspec_overrides.yaml"]
+    let files: [String: String]
+
+    init(files: [String: String]) {
+        self.files = files.filter { Self.names.contains(String($0.key.split(separator: "/").last ?? "")) }
+    }
+}
+
+extension PreparationPlan {
+    public var dependencyInput: DependencyInput { DependencyInput(files: files) }
 }

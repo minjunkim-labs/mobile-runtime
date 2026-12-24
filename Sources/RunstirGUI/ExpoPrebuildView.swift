@@ -58,7 +58,8 @@ struct ExpoPrebuildSection: View {
             FactRows([.init(name: "작업 폴더", value: plan.directory),
                       .init(name: "만들 폴더", value: plan.creates.joined(separator: ", "), help: ".expo/는 Expo의 로컬 캐시입니다."),
                       .init(name: "바뀔 수 있는 파일", value: plan.mayModify.isEmpty ? "없음" : plan.mayModify.joined(separator: ", ")),
-                      .init(name: "실행할 명령", value: plan.command.joined(separator: " "), mono: true)])
+                      .init(name: "실행할 명령", value: plan.command.joined(separator: " "), mono: true),
+                      .init(name: "plan-id", value: plan.id, mono: true)])
             Text("CocoaPods와 npm은 설치하지 않습니다.").foregroundStyle(secondary)
             Toggle("저장소 스크립트 실행 허용", isOn: $trusted).disabled(busy).focused($focus, equals: .trust)
                 .accessibilityIdentifier("prebuild.trust")
@@ -68,7 +69,6 @@ struct ExpoPrebuildSection: View {
                     .primary(leads, enabled: !busy).focused($focus, equals: .approve).accessibilityIdentifier("prebuild.approve")
                     .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.")
                 planButton
-                Text("plan-id \(String(plan.id.prefix(12)))").font(RunstirFont.mono).help(plan.id)
             }
         }
     }
