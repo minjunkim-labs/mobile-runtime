@@ -51,7 +51,7 @@ struct ProjectView: View {
     @State private var planOpen = false
     @State private var refreshAfterIdle = false
     /// The latest Expo prebuild plan or result; a success is kept after the folders exist so the difference stays readable.
-    /// One that stopped goes once the user does something else, so it never contradicts the headline.
+    /// One that stopped goes once the user checks again or starts something (`lasting`), unless it lists changes outside the plan.
     @State private var prebuild: ExpoPrebuildResult?
     @FocusState private var focus: Field?
     /// Controls stay disabled until the session ends, so focus moves only once the window is idle.

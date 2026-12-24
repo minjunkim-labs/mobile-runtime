@@ -325,7 +325,7 @@ struct ProjectHeadlineTests {
         #expect(ProjectHeadline(readiness: .unchecked, latestPrebuild: result("partial")).source == .readiness)
     }
 
-    @Test("a prebuild that stopped goes with the next thing the user does; a plan to approve and a success stay")
+    @Test("a prebuild that stopped goes with the next thing the user does; a plan to approve, a success and unplanned changes stay")
     func lastingPrebuild() throws {
         let folder = try FolderIdentity(directory: FileManager.default.temporaryDirectory)
         let plan = ExpoPrebuildPlan(id: "p", project: folder, app: ".", directory: "/a", command: [], creates: [], mayModify: [])
