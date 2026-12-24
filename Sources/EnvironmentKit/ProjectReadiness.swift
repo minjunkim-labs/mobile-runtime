@@ -110,7 +110,7 @@ public struct AppliedPreparation: Sendable {
 
 /// The dependency declarations and lockfiles as the plan's own content digests: what an alignment is made from.
 public struct DependencyInput: Equatable, Sendable {
-    static let names: Set<String> = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+    static let names: Set<String> = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml", "bun.lock", "bun.lockb",
                                      "Podfile", "Podfile.lock", "Gemfile", "Gemfile.lock", "pubspec.yaml", "pubspec.lock", "pubspec_overrides.yaml"]
     let files: [String: String]
 
