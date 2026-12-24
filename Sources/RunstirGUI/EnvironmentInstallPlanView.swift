@@ -83,7 +83,7 @@ struct EnvironmentInstallPlanView: View {
                 let text = GUIText.humanStep(kind)
                 if kind != kinds.first { Divider() }
                 if kind == .repositoryTrust {
-                    Toggle(text.title, isOn: $trusted).disabled(busy).focused(trustFocus, equals: .trust)
+                    Toggle(text.title, isOn: $trusted).disabled(busy).focused(trustFocus, equals: .trust).id(ProjectView.Field.trust)
                         .accessibilityIdentifier("project.plan.trust").accessibilityHint("\(text.guidance) 계획 승인과 별개입니다.")
                     Text(text.guidance)
                 } else {
