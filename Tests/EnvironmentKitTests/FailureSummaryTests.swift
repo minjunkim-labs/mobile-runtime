@@ -194,6 +194,15 @@ struct FailureSummaryTests {
         #expect(summary.manualSteps.isEmpty)
     }
 
+    @Test("a stopped preparation still says what is left to do by hand", arguments: ["failed", "cancelled"])
+    func stoppedWithManualSteps(state: String) throws {
+        let license = PreparationStep(id: "licenses", platform: nil, kind: "license", target: "/sdk", observed: nil, required: "android-sdk-license",
+                                      source: CheckSource(tier: 1, origin: "test"), command: nil, remediation: Remediation(summary: "Accept", command: "sdkmanager --licenses"))
+        let summary = try #require(FailureSummary(preparation: preparation(state, manual: [license], completed: ["tools.node"])))
+        #expect(summary.kind == (state == "failed" ? .failed : .cancelled))
+        #expect(summary.manualSteps == [.init(id: "licenses", target: "/sdk", summary: "Accept", command: "sdkmanager --licenses", required: "android-sdk-license")])
+    }
+
     @Test("waiting for the user lists their steps and is not a failure")
     func manualPreparation() throws {
         let result = preparation("waiting-manual", manual: [step("android.licenses", kind: "license", remediation: Remediation(summary: "Accept the licenses", command: "sdkmanager --licenses"))],

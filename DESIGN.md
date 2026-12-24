@@ -64,6 +64,6 @@ GUI 화면이나 화면의 글을 바꾸기 전에 읽는다. CLI 출력에는 �
 
 ## 확인
 
-- `scripts/source-only/test_design_rules.py`가 CI에서 이 문서·브랜드 자산·코드의 이름과 색 값, 직접 쓴 색·글꼴·간격 숫자를 대조한다. 배치와 글의 질은 리뷰에서 판단한다.
+- `scripts/source-only/test_design_rules.py`가 CI에서 이 문서·브랜드 자산·코드의 이름과 색 값, 직접 쓴 색·글꼴·간격 숫자를 대조한다. 변수나 조건식으로 넘긴 값과 `Sources/RunstirDesign` 안의 값은 잡지 못한다. 배치와 글의 질은 리뷰에서 판단한다.
 - `swift test`: 색 대비와 단계는 `RunstirDesignTests`, 제목·문구·채울 버튼은 `EnvironmentKitTests`가 본다. 문구를 바꾸면 테스트의 문구만 고치고 테스트가 지키는 성질은 남긴다.
 - 배치, 초점, VoiceOver는 테스트가 보지 않는다. Mac에서 `scripts/run-gui.sh`로 띄워 라이트와 다크, 가장 작은 창(840×560)에서 본다. 보지 않았으면 PR에 그렇게 쓴다.

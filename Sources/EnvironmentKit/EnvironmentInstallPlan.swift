@@ -87,10 +87,10 @@ extension PreparationPlan {
     /// location, and a preparation that only repeats what a check tells the
     /// person to do.
     var listedSteps: [PreparationStep] {
-        let packages = steps.filter { $0.id.hasPrefix("android.sdk.") && $0.target.hasPrefix("/") }.count
+        let packages = Set(steps.filter { $0.target.hasPrefix("/") }.compactMap(\.sdkPackage))
         return steps.filter { step in
             if step.id == "android.android.sdk", step.required?.hasPrefix("all SDK packages required by ") == true {
-                return packages < (step.observed ?? "").components(separatedBy: ", ").count
+                return !step.missingSDKPackages.allSatisfy { name in name.map { packages.contains($0) } == true }
             }
             if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
@@ -105,6 +105,27 @@ extension PreparationStep {
     /// technical details carry, and a preparation may only repeat its own name (`Android Emulator`).
     var place: String? {
         (target == source.origin && !target.hasPrefix("/")) || source.origin == "\(target) preparation" ? nil : target
+    }
+
+    /// The SDK package this step prepares, e.g. `platforms;android-36`.
+    var sdkPackage: String? {
+        guard id.hasPrefix("android.sdk.") else { return nil }
+        let name = id.dropFirst("android.sdk.".count)
+        return String(name.hasPrefix("package.") ? name.dropFirst("package.".count) : name)
+    }
+
+    /// The packages the SDK check names as missing. nil for a name this list does not know, so its step stays.
+    var missingSDKPackages: [String?] {
+        guard let observed, observed.hasPrefix("missing ") else { return [nil] }
+        return observed.dropFirst("missing ".count).components(separatedBy: ", ").map { label -> String? in
+            switch label {
+            case "Platform-Tools/adb": return "platform-tools"
+            case "Android Emulator": return "emulator"
+            default:
+                return [("SDK Platform ", "platforms;"), ("Build Tools ", "build-tools;"), ("NDK ", "ndk;"), ("CMake ", "cmake;")]
+                    .first { label.hasPrefix($0.0) }.map { $0.1 + label.dropFirst($0.0.count) }
+            }
+        }
     }
 
     /// The id in the sentence `DoctorEngine` gives a check whose dependency did not pass.

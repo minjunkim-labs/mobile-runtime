@@ -75,6 +75,9 @@ struct ProjectView: View {
     /// What the window may claim now. An outdated result is not shown as the current one.
     private var shownReadiness: ProjectReadiness? { checked ? readiness : nil }
 
+    /// The last check failed or was cancelled, so only a new one can say what is next.
+    private var needsCheck: Bool { !checked && !checking }
+
     private var track: StepTrack {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
@@ -203,7 +206,7 @@ struct ProjectView: View {
 
     /// The header's or the bottom bar's filled button; nil while the Expo section holds it.
     private var mainAction: ProjectMainAction? { prebuildLeads ? nil : projectAction }
-    private var projectAction: ProjectMainAction { checkFailed ? .recheck : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
+    private var projectAction: ProjectMainAction { needsCheck ? .recheck : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
 
@@ -214,7 +217,7 @@ struct ProjectView: View {
         case .manual?, .needsAttention?: true
         default: false
         }
-        return prebuild?.waitsForApproval == true || (prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || missing))
+        return prebuild?.waitsForApproval == true || (!needsCheck && prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || missing))
     }
 
     // MARK: Readiness
@@ -248,9 +251,9 @@ struct ProjectView: View {
     private var pendingPlan: PreparationPlan? { ProjectReadiness.approvalSteps(preparation) > 0 ? preparation?.plan : nil }
 
     /// Not a plan that a stopped preparation outdated: its installs may be done, and approving it would only be refused.
-    /// Nor one that only lists warnings, which stand under the headline.
+    /// Nor one from before a check that failed or was cancelled, nor one that only lists warnings, which stand under the headline.
     private var shownPlan: PreparationPlan? {
-        guard applied?.outdatesPlan != true, let plan = pendingPlan else { return nil }
+        guard !needsCheck, applied?.outdatesPlan != true, let plan = pendingPlan else { return nil }
         return planIsOptional && !EnvironmentInstallPlan(plan).isApprovable ? nil : plan
     }
 
@@ -491,6 +494,8 @@ struct ProjectView: View {
             // An unknown often gives what was observed again as the start of its reason.
             if let observed = check.outcome.observed, check.outcome.reason?.contains(observed) != true { Text(observed) }
             if let reason = check.outcome.reason { Text(reason) }
+            // The plan leaves a warning out, so what it must reach stands here.
+            if check.status != .pass, let required = check.outcome.required { FactRows([.init(name: "요구", value: required)]) }
             if let remediation = check.outcome.remediation {
                 Text(remediation.summary)
                 if let command = remediation.command { Text(command).font(RunstirFont.mono) }
@@ -742,7 +747,7 @@ struct ProjectView: View {
             // Only the warnings the window already shows are left, so it checks again as after a success.
             if onlyWarnings {
                 refreshAfterIdle = true
-                announceAfterFocus("환경 준비: \(GUIText.state("succeeded"))")
+                announceAfterFocus("환경 준비: \(GUIText.state(output.operation.state))")
                 return
             }
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.

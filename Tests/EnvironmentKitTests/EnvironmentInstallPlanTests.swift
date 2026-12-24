@@ -71,6 +71,12 @@ struct EnvironmentInstallPlanTests {
         #expect(EnvironmentInstallPlan(try plan([sdk, platform, tools("license")])).humanSteps.map(\.id) == ["android.sdk.package.build-tools;36.0.0"])
         #expect(EnvironmentInstallPlan(try plan([sdk, platform])).humanSteps.map(\.id) == ["android.android.sdk"])
 
+        // Other packages, however many, do not stand for the missing ones.
+        let others = ["emulator", "system-images;android-35;google_apis;arm64-v8a"].map {
+            item("android.sdk.package.\($0)", "install", target: "/sdk/\($0)", "Install")
+        }
+        #expect(EnvironmentInstallPlan(try plan([sdk] + others)).humanSteps.map(\.id) == ["android.android.sdk"])
+
         // Xcode's first setup is one task: the check has it with its command.
         let xcode = item("ios.xcode", "license", target: "Selected Xcode and CoreSimulator", origin: "iOS preparation", "Open Xcode")
         let ready = item("ios.xcode.ready", "license", target: "host", "Open Xcode")

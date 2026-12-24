@@ -33,8 +33,9 @@ public struct FailureSummary: Equatable, Sendable {
         public let target: String?
         public let summary: String?
         public let command: String?
+        public var required: String? = nil
         public var waitsFor: String? { PreparationStep.waitsFor(summary) }
-        public var onlyReason: String? { target == nil && command == nil ? summary : nil }
+        public var onlyReason: String? { required == nil && target == nil && command == nil ? summary : nil }
     }
 
     public struct Log: Equatable, Sendable {
@@ -143,14 +144,14 @@ public struct FailureSummary: Equatable, Sendable {
         case "failed": kind = .failed
         default: return nil
         }
-        let manual = operation.state == "waiting-manual" || kind == .manual
+        // Also after a failure or a cancellation: the plan that listed them may no longer be on screen.
         // As in the plan's own list, a step that another one stands for is left out.
         let listed = result.plan.map { Set($0.listedSteps.map(\.id)) }
         let covered = Set(result.plan?.steps.map(\.id) ?? []).subtracting(listed ?? [])
-        let steps = manual ? operation.manual.filter { !covered.contains($0.id) }.map {
+        let steps = operation.manual.filter { !covered.contains($0.id) }.map {
             ManualStep(id: $0.id, target: $0.place, summary: $0.remediation?.summary ?? $0.observed,
-                       command: $0.remediation?.command ?? $0.command)
-        } : []
+                       command: $0.remediation?.command ?? $0.command, required: $0.required)
+        }
         self.init(kind: kind, operation: "환경 준비", stage: operation.failedStep, reason: operation.error, findings: [],
                   nextAction: operation.nextAction, nextCommand: nil, manualSteps: steps.filter { $0.waitsFor == nil },
                   waitingSteps: steps.filter { $0.waitsFor != nil },
@@ -168,7 +169,7 @@ public struct FailureSummary: Equatable, Sendable {
         let manual = left(manualSteps), waiting = left(waitingSteps)
         let listed = plan.map { plan in
             (manual + waiting).allSatisfy { step in
-                plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command }
+                plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command && $0.required == step.required }
             }
         } ?? false
         return Self(kind: kind, operation: operation, stage: stage, reason: reason, findings: findings, nextAction: nextAction,

@@ -30,28 +30,13 @@ struct FailureView: View {
         FactRows([.init(name: "멈춘 단계", value: summary.stageText, help: summary.stage)])
         if let reason = summary.reason { Text(reason).font(RunstirFont.emphasis).accessibilityLabel("원인, \(reason)") }
         findings
+        manualTasks
         nextStep
         progress
     }
 
     @ViewBuilder private var manualBody: some View {
-        if !summary.manualSteps.isEmpty {
-            section("직접 할 일 \(summary.manualSteps.count)개") {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(GUIText.rows(summary.manualSteps, onlyReason: \.onlyReason), id: \.first?.id) { row in
-                        let step = row[0]
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.map(\.id).joined(separator: ", ") + (step.target.map { " → \($0)" } ?? ""))
-                            if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
-                            if let command = step.command { FactRows([.init(name: "명령", value: command, mono: true)]) }
-                        }.accessibilityElement(children: .combine)
-                    }
-                }
-            }
-        }
-        ForEach(GUIText.waitingLines(summary.waitingSteps.map { ($0.id, $0.waitsFor) }), id: \.self) {
-            Text($0).foregroundStyle(RunstirPalette.textSecondary.color)
-        }
+        manualTasks
         if !summary.requiredInput.isEmpty {
             Text(summary.requiredInput.map(GUIText.field).joined(separator: ", ") + "을 켜세요. 승인과 별개입니다.").font(RunstirFont.emphasis)
         }
@@ -65,12 +50,35 @@ struct FailureView: View {
         } else {
             if !summary.saysChangesStay { Text("완료한 변경은 그대로 있습니다.") }
             findings
+            manualTasks
         }
         nextStep
         progress
     }
 
     // MARK: Parts
+
+    @ViewBuilder private var manualTasks: some View {
+        if !summary.manualSteps.isEmpty {
+            section("직접 할 일 \(summary.manualSteps.count)개") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(GUIText.rows(summary.manualSteps, onlyReason: \.onlyReason), id: \.first?.id) { row in
+                        let step = row[0]
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.map(\.id).joined(separator: ", ") + (step.target.map { " → \($0)" } ?? ""))
+                            if let text = step.summary { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
+                            if step.required != nil || step.command != nil {
+                                FactRows([step.required.map { .init(name: "요구", value: $0) }, step.command.map { .init(name: "명령", value: $0, mono: true) }])
+                            }
+                        }.accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        ForEach(GUIText.waitingLines(summary.waitingSteps.map { ($0.id, $0.waitsFor) }), id: \.self) {
+            Text($0).foregroundStyle(RunstirPalette.textSecondary.color)
+        }
+    }
 
     @ViewBuilder private var findings: some View {
         if !summary.findings.isEmpty { section("확인 결과") { findingRows } }
