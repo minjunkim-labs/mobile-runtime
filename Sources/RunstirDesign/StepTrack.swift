@@ -34,8 +34,8 @@ public enum StepResult: CaseIterable, Sendable {
 /// The steps until the app runs, drawn above a project or an app file. It names the current step, never an overall
 /// percentage. Callers pass results, not states: only `succeeded` moves the track on, so a warning or an unknown
 /// result stays the current step, with its own mark, and cannot be shown as done. Neither blocks a run, so once the run
-/// has a result the track shows it and leaves that step `behind`, still with its own mark. A run that did not succeed is
-/// always shown.
+/// has a result the track shows it and leaves that step `behind`, still with its own mark. A run that did not succeed or
+/// was cancelled is always shown.
 public struct StepTrack: Equatable, Sendable {
     public enum Flow: CaseIterable, Sendable {
         case project, appFile
@@ -86,12 +86,13 @@ public struct StepTrack: Equatable, Sendable {
 
     /// The first step that has not succeeded is current, whatever later steps report, unless the run failed or left
     /// something, or that step ended with a warning or an unknown and the run has a result. `left` is what a step that let
-    /// the track move on still found: it takes the place of its check mark. Steps of the other flow are ignored.
-    public init(_ flow: Flow, results: [TrackStep: StepResult] = [:], left: [TrackStep: StepResult] = [:]) {
+    /// the track move on still found: it takes the place of its check mark. `runCancelled`: the run is current without a
+    /// result of its own. Steps of the other flow are ignored.
+    public init(_ flow: Flow, results: [TrackStep: StepResult] = [:], left: [TrackStep: StepResult] = [:], runCancelled: Bool = false) {
         let steps = flow.steps, run = results[.run]
         let open = steps.firstIndex { results[$0] != .succeeded } ?? steps.count
-        let shows = open < steps.count - 1 && run != nil
-            && (run != .succeeded || [.warning, .unknown].contains(results[steps[open]]))
+        let shows = open < steps.count - 1 && (runCancelled || run != nil
+            && (run != .succeeded || [.warning, .unknown].contains(results[steps[open]])))
         items = steps.enumerated().map { index, step in
             let result = results[step]
             let state: State = if shows {

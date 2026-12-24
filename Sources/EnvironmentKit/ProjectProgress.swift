@@ -13,6 +13,8 @@ public struct ProjectProgress: Equatable, Sendable {
     public let manual: CheckStatus?
     /// The latest `up`. A build or a stop says nothing about a running app.
     public let run: CheckStatus?
+    /// The latest `up` was cancelled. It has no result to mark, yet the run is where the window stands.
+    public let runCancelled: Bool
     /// What the check found although it passed here because a plan carries it. Shown instead of a check mark.
     public let left: CheckStatus?
 
@@ -23,6 +25,9 @@ public struct ProjectProgress: Equatable, Sendable {
                 applied: PreparationResult? = nil, workflow: WorkflowResult? = nil, runIsLatest: Bool = true) {
         let latest = Self.run(workflow), run = runIsLatest || latest == .pass ? latest : nil
         self.run = run
+        runCancelled = runIsLatest && workflow?.operation.kind == .up && workflow?.operation.state == "cancelled"
+        // A run that stopped later had checked the environment first.
+        let validated = (runCancelled || runIsLatest && run == .error) && workflow?.operation.completed.contains("validate") == true
         let steps: (check: CheckStatus?, install: CheckStatus?, manual: CheckStatus?)
         if checkFailed {
             steps = (.error, nil, nil)
@@ -30,7 +35,7 @@ public struct ProjectProgress: Equatable, Sendable {
             if let applied, applied.operation.state != "succeeded" {
                 steps = Self.unfinished(applied)
             } else {
-                steps = Self.planned(readiness, report, ran: run == .pass)
+                steps = Self.planned(readiness, report, ran: run == .pass, validated: validated)
             }
         } else {
             steps = (nil, nil, nil)
@@ -45,17 +50,17 @@ public struct ProjectProgress: Equatable, Sendable {
         report.flatMap { $0.hasToolFailure ? .error : $0.checks.isEmpty ? nil : $0.status }
     }
 
-    private static func planned(_ readiness: ProjectReadiness, _ report: DoctorReport?, ran: Bool) -> (CheckStatus?, CheckStatus?, CheckStatus?) {
+    private static func planned(_ readiness: ProjectReadiness, _ report: DoctorReport?, ran: Bool, validated: Bool) -> (CheckStatus?, CheckStatus?, CheckStatus?) {
         let found = found(report)
         switch readiness {
         case .ready(let warnings): return (warnings > 0 ? .warning : found, .pass, .pass)
         case .needsChange: return (.pass, nil, nil)
         case .manual: return (.pass, .pass, nil)
         case .needsAttention(let errors, _): return (errors > 0 || found == .error ? .error : .unknown, nil, nil)
-        // No plan was made. Findings stay on the check; a clean start proves the rest.
+        // No plan was made. Findings stay on the check; a clean start proves the rest, a run that stopped only the check.
         case .unchecked:
             guard found == .pass else { return (found, nil, nil) }
-            return ran ? (.pass, .pass, .pass) : (nil, nil, nil)
+            return ran ? (.pass, .pass, .pass) : (validated ? .pass : nil, nil, nil)
         case .needsSelection: return (nil, nil, nil)
         case .failed: return (.error, nil, nil)
         }

@@ -145,6 +145,31 @@ struct ProjectProgressTests {
         #expect(run(up("succeeded", kind: .down)) == nil)
     }
 
+    @Test("a run that stopped after its own check proves the check and nothing after it; a cancelled one has no result")
+    func stoppedRun() throws {
+        func after(_ state: String, _ completed: [String], kind: WorkflowKind = .up, readiness: ProjectReadiness? = nil,
+                   _ found: DoctorReport? = nil, latest: Bool = true) -> ProjectProgress {
+            var operation = WorkflowOperation(id: "op", kind: kind, state: state)
+            operation.completed = completed
+            let failure: UpFailure? = state == "failed" ? .domain(DomainError(summary: "boom", remediation: Remediation(summary: "x"))) : nil
+            let result = WorkflowResult(operation: operation, up: UpReport(stages: [], failure: failure), down: nil, devicesLoaded: false)
+            let found = found ?? report(.pass())
+            return ProjectProgress(readiness: readiness ?? .judge(report: found), report: found, workflow: result, runIsLatest: latest)
+        }
+        #expect(steps(after("cancelled", ["validate", "dependencies"])) == [.pass, nil, nil, nil])
+        #expect(steps(after("failed", ["validate", "dependencies"])) == [.pass, nil, nil, .error])
+        #expect(after("cancelled", []).runCancelled && !after("failed", ["validate"]).runCancelled)
+        // It stopped before or in its check, or a newer check started since.
+        #expect(steps(after("cancelled", [])) == [nil, nil, nil, nil])
+        #expect(steps(after("failed", [])) == [nil, nil, nil, .error])
+        #expect(steps(after("cancelled", ["validate"], latest: false)) == [nil, nil, nil, nil])
+        #expect(!after("cancelled", ["validate"], latest: false).runCancelled)
+        #expect(!after("cancelled", ["validate"], kind: .build).runCancelled)
+        // What the check found stays, and a plan that lists work keeps it open.
+        #expect(steps(after("cancelled", ["validate"], report(warning))) == [.warning, nil, nil, nil])
+        #expect(steps(after("cancelled", ["validate"], readiness: .manual(steps: 1))) == [.pass, .pass, nil, nil])
+    }
+
     @Test("a clean start proves the steps before it, unless a plan or a check has findings")
     func cleanStart() throws {
         func after(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?, _ report: DoctorReport, applied: PreparationResult? = nil) -> [CheckStatus?] {

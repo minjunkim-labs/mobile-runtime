@@ -146,6 +146,17 @@ struct StepTrackTests {
         #expect(failed.map(\.result) == [.failed, nil, nil, result])
     }
 
+    @Test("a cancelled run is the current step without a mark, and no step before it is shown as done without proof")
+    func cancelledRun() {
+        let checked = StepTrack(.project, results: [.checkEnvironment: .succeeded], runCancelled: true).items
+        #expect(checked.map(\.state) == [.done, .behind, .upcoming, .current])
+        #expect(checked.map(\.mark) == [.check, .number(2), .number(3), .play])
+        #expect(checked[3].spoken == "4단계, 실행, 지금 단계")
+        #expect(StepTrack(.project, runCancelled: true).items.map(\.mark) == [.number(1), .number(2), .number(3), .play])
+        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded], runCancelled: true).items
+        #expect(ready.map(\.state) == [.done, .done, .done, .current])
+    }
+
     @Test("a step that let the track move on keeps what it found instead of a check mark",
           arguments: [(StepResult.warning, StepTrack.Mark.warning), (.unknown, .unknown), (.failed, .failed)])
     func foundBehind(result: StepResult, mark: StepTrack.Mark) {
