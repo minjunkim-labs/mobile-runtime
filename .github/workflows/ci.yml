@@ -6,7 +6,7 @@ on:
       - main
   # 머지 큐는 base와 합친 결과를 여기서 검사한다. 없으면 큐에 넣은 PR이 병합되지 않는다.
   merge_group:
-  # main keeps push: the queue run and some pull request runs skip both macOS jobs, so this is the only run that tests and packages the merged
+  # main keeps push: the queue run and some pull request runs skip the macOS job, so this is the only run that tests and packages the merged
   # tree on macOS, and the caches this run saves on main are the ones pull request and queue runs can restore.
   push:
     branches:
@@ -30,7 +30,7 @@ env:
   CACHE_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.use-cache }}
 
 jobs:
-  # The one place that decides whether both macOS jobs run. It runs on every event: release evidence accepts only a CI run
+  # The one place that decides whether the macOS job runs. It runs on every event: release evidence accepts only a CI run
   # in which every job succeeded, so a skipped job here would reject each main push run.
   scope:
     name: Select checks
@@ -45,14 +45,14 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: select
-        name: Select macOS jobs
+        name: Select the macOS job
         run: |
           macos=true
           if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
             macos=false
           elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # Skip only when every changed file is on this list of paths that neither macOS job reads. A path that is not
-            # listed runs them. --quiet exits 1 for a change and 128 for an unreadable diff; both run them.
+            # Skip only when every changed file is on this list of paths that the macOS job does not read. A path that is
+            # not listed runs it. --quiet exits 1 for a change and 128 for an unreadable diff; both run it.
             # HEAD^1 is the main commit this run merged with. The event's base.sha can be older, and then the diff would
             # mix in changes from main. HEAD^2 exists only on a merge commit.
             # The release package ships docs/release-install.md, .gitattributes can drop files from its `git archive`, and
@@ -67,7 +67,7 @@ jobs:
             fi
           fi
           echo "macos=$macos" >> "$GITHUB_OUTPUT"
-          echo "macOS jobs selected: $macos" >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS job selected: $macos" >> "$GITHUB_STEP_SUMMARY"
 
   repository-hygiene:
     name: Repository hygiene
@@ -77,7 +77,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # These three also run in `test`; this job also runs them when both macOS jobs are skipped.
+      # These three also run in `test`; this job also runs them when the macOS job is skipped.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: baseline check
         run: python3 -I .baseline/baseline.py check
@@ -105,17 +105,25 @@ jobs:
   # repo-baseline v2 github/ci.yml의 단계다. 사람·훅·클라우드와 같은 .baseline/baseline.py 명령을 돈다.
   # Swift는 Apple 프레임워크가 있어 macOS에서만 테스트한다. Linux는 아래 linux-core-compile이 Core를 컴파일한다.
   test:
-    name: test (macos-26)
-    # The queue skips both macOS jobs, and so does a pull request that changes nothing they read (`scope`). The main push
-    # run always runs them. Hosted macOS runners run short, and a run whose runner never comes fails the required check.
+    # One job on purpose: hosted macOS runners run short, so the release package and the tests share one runner.
+    name: test and release package (macos-26)
+    # The queue skips this job, and so does a pull request that changes nothing it reads (`scope`). The main push
+    # run always runs it. A run whose runner never comes fails the required check.
     needs: scope
     if: needs.scope.outputs.macos != 'false'
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # First, so that neither the mise toolchain nor cached debug outputs can reach the disposable release build.
+      # A failure here still lets the tests run; the last step fails the job.
+      - name: Package and verify macOS arm64 pre-release
+        id: package
+        continue-on-error: true
+        timeout-minutes: 20
+        run: scripts/package-release.sh 0.1.0-alpha.1 "$RUNNER_TEMP/release"
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: Record toolchain fingerprint
         id: toolchain
@@ -172,21 +180,13 @@ jobs:
         run: |
           printf 'Cache enabled: %s; dependencies hit: %s; exact build hit: %s\n' \
             "$CACHE_ENABLED" "${PACKAGES_HIT:-false}" "${BUILD_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
-
-  macos-release-package:
-    name: macOS release package
-    # Skipped together with `test`.
-    needs: scope
-    if: needs.scope.outputs.macos != 'false'
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The disposable release build must stay independent of cached debug outputs.
-      - name: Package and verify macOS arm64 pre-release
-        run: scripts/package-release.sh 0.1.0-alpha.1 "$RUNNER_TEMP/release"
+      - name: Require the release package
+        if: always()
+        env:
+          PACKAGE_OUTCOME: ${{ steps.package.outcome }}
+        run: |
+          echo "Release package: $PACKAGE_OUTCOME" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$PACKAGE_OUTCOME" = success
 
   linux-core-compile:
     name: Linux Core compile
@@ -244,7 +244,7 @@ jobs:
   all-jobs:
     name: All jobs
     if: always()
-    needs: [scope, repository-hygiene, test, macos-release-package, linux-core-compile]
+    needs: [scope, repository-hygiene, test, linux-core-compile]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -253,26 +253,23 @@ jobs:
           SCOPE_RESULT: ${{ needs.scope.result }}
           HYGIENE_RESULT: ${{ needs.repository-hygiene.result }}
           MACOS_RESULT: ${{ needs.test.result }}
-          PACKAGE_RESULT: ${{ needs.macos-release-package.result }}
-          # Both macOS jobs may be skipped only when `scope` said exactly `false`; any other skip is a failure.
+          # The macOS job may be skipped only when `scope` said exactly `false`; any other skip is a failure.
           MACOS_EXPECTED: ${{ needs.scope.outputs.macos == 'false' && 'skipped' || 'success' }}
           LINUX_RESULT: ${{ needs.linux-core-compile.result }}
         run: |
-          printf 'Scope: %s; hygiene: %s; macOS: %s; release package: %s; Linux Core: %s\n' \
-            "$SCOPE_RESULT" "$HYGIENE_RESULT" "$MACOS_RESULT" "$PACKAGE_RESULT" "$LINUX_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Scope: %s; hygiene: %s; macOS: %s; Linux Core: %s\n' \
+            "$SCOPE_RESULT" "$HYGIENE_RESULT" "$MACOS_RESULT" "$LINUX_RESULT" >> "$GITHUB_STEP_SUMMARY"
           for result in "$SCOPE_RESULT" "$HYGIENE_RESULT" "$LINUX_RESULT"; do
             test "$result" = success
           done
-          for result in "$MACOS_RESULT" "$PACKAGE_RESULT"; do
-            test "$result" = "$MACOS_EXPECTED"
-          done
+          test "$MACOS_RESULT" = "$MACOS_EXPECTED"
 
   # 필수 체크 계약(repo-baseline github/README.md): 판정 job 하나, 이름 `ci`.
   # 위 `All jobs`는 release 근거(scripts/verify-release-evidence.py)가 이름으로 찾는다. 이름을 바꾸면 함께 바꾼다.
   gate:
     name: ci
     if: always()
-    # `All jobs` above judges `scope` and the macOS jobs it can skip on purpose, so they are not listed here.
+    # `All jobs` above judges `scope` and the macOS job it can skip on purpose, so they are not listed here.
     needs: [repository-hygiene, linux-core-compile, all-jobs]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
