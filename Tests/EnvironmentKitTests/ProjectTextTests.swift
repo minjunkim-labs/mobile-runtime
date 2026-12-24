@@ -44,6 +44,25 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("Approved installation identity is no longer available before commit") == "승인한 설치 항목이 지금 계획에 없습니다")
     }
 
+    @Test("what the SDK, the Emulator and the compatibility matrix ask for is in Korean, also behind another finding")
+    func sdkAndMatrix() {
+        let gradle = "이 Mac에서 읽은 Gradle 설정과 Gradle wrapper가 있어야 합니다. SDK 조건을 짐작하지 않습니다."
+        #expect(GUIText.projectText("An exact locally evaluated Gradle model and wrapper are required; setup does not guess SDK requirements.") == gradle)
+        #expect(GUIText.projectText("neither android/local.properties sdk.dir nor ANDROID_HOME declares the SDK root; An exact locally evaluated Gradle model and wrapper are required; setup does not guess SDK requirements.")
+            == "android/local.properties 파일의 sdk.dir에도 ANDROID_HOME에도 SDK 위치가 없습니다; " + gradle)
+        #expect(GUIText.projectText("Exact SDK root, AVD home, selected Gradle target and minSdk are required before Emulator preparation.")
+            == "Emulator를 준비하려면 SDK 위치, AVD 폴더, Gradle 대상, minSdk가 먼저 정해져야 합니다.")
+        #expect(GUIText.projectText("the compatibility matrix has no row for react-native 0.88.2 from node_modules/react-native (it covers 0.74–0.87)")
+            == "호환표에 react-native 0.88.2 버전이 없습니다. 버전을 읽은 곳: node_modules/react-native, 호환표 범위: 0.74–0.87")
+    }
+
+    @Test("a native project is named in Korean, other frameworks by their own name")
+    func frameworks() {
+        #expect([ProjectFramework.nativeIOS, .nativeAndroid, .reactNative, .flutter].map(GUIText.framework)
+            == ["iOS 네이티브", "Android 네이티브", "React Native", "Flutter"])
+        #expect(GUIText.projectText("native iOS at App/ — App.xcodeproj") == "iOS 네이티브, 폴더: App/ — App.xcodeproj")
+    }
+
     @Test("an uncertain result does not read as a certain one")
     func uncertainty() {
         #expect(GUIText.projectText("check could not run — timed out") == "확인을 실행하지 못했습니다 — timed out")
@@ -70,6 +89,9 @@ struct ProjectTextTests {
             == "Metro 개발 서버: 종료를 요청했지만 이 프로젝트의 Metro가 아직 실행 중입니다. 포트: 8081")
         #expect(GUIText.projectItem("android.claim: unknown") == "앱 사용 기록: 확인 불가")
         #expect(GUIText.projectItem("later.step") == "later.step")
+        // A package that cannot be prepared is named, a missing location or requirement is the SDK itself.
+        #expect(GUIText.projectItem("android.sdk.cmdline-tools;23.0") == "Android SDK · cmdline-tools;23.0")
+        #expect(["root", "requirements"].map { GUIText.projectItem("android.sdk.\($0)") } == ["Android SDK", "Android SDK"])
         // Two packages stay apart; the same check of two platforms is one line.
         #expect(GUIText.projectItems(["android.sdk.package.platforms;android-36", "android.sdk.package.build-tools;36.0.0", "ios.host.storage", "android.host.storage"])
             == "platforms;android-36, build-tools;36.0.0, 남은 저장 공간")

@@ -170,7 +170,7 @@ struct ProjectView: View {
         HStack(spacing: RunstirMetrics.spacing) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(directory.lastPathComponent).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-                Text(selectedCandidate.map { "\($0.framework.displayName) · \(directory.path)" } ?? directory.path)
+                Text(selectedCandidate.map { "\(GUIText.framework($0.framework)) · \(directory.path)" } ?? directory.path)
                     .font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -426,7 +426,7 @@ struct ProjectView: View {
                     Picker("앱", selection: $app) {
                         Text("자동 선택").tag("")
                         ForEach(result?.selection.candidates ?? [], id: \.id) { candidate in
-                            Text("\(candidate.id) · \(candidate.framework.displayName)").tag(candidate.id)
+                            Text("\(candidate.id) · \(GUIText.framework(candidate.framework))").tag(candidate.id)
                         }
                     }.disabled(busy).focused($focus, equals: .app).accessibilityLabel("앱")
                     Picker("플랫폼", selection: $platform) {

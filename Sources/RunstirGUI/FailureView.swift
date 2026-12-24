@@ -65,12 +65,12 @@ struct FailureView: View {
                     ForEach(GUIText.rows(summary.manualSteps, onlyReason: \.onlyReason), id: \.first?.id) { row in
                         let step = row[0]
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.map { GUIText.projectItem($0.id) }.joined(separator: ", ") + (step.target.map { " → \(GUIText.projectText($0))" } ?? ""))
+                            Text(GUIText.projectItems(row.map(\.id)) + (step.target.map { " → \(GUIText.projectText($0))" } ?? ""))
                             if let text = step.summary.map(GUIText.projectText) { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
                             if step.required != nil || step.command != nil {
                                 FactRows([step.required.map { .init(name: "요구", value: GUIText.projectText($0)) }, step.command.map { .init(name: "명령", value: $0, mono: true) }])
                             }
-                        }.help(step.id).accessibilityElement(children: .combine)
+                        }.help(row.map(\.id).joined(separator: ", ")).accessibilityElement(children: .combine)
                     }
                 }
             }

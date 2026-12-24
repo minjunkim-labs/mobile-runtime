@@ -99,7 +99,7 @@ struct EnvironmentInstallPlanView: View {
 
     private func humanRow(_ step: EnvironmentInstallPlan.HumanStep, names: [String]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(names.map(GUIText.projectItem).joined(separator: ", "))
+            Text(GUIText.projectItems(names))
             if let summary = step.summary.map(GUIText.projectText) { Text(summary).foregroundStyle(secondary) }
             // An empty grid still takes the stack's spacing, so the gap to the next step would differ.
             if step.required != nil || step.target != nil || step.command != nil {
@@ -107,7 +107,7 @@ struct EnvironmentInstallPlanView: View {
                           step.target.map { .init(name: "대상", value: GUIText.projectText($0), mono: true) },
                           step.command.map { .init(name: "명령", value: $0, mono: true) }])
             }
-        }.help(step.id).accessibilityElement(children: .combine)
+        }.help(names.joined(separator: ", ")).accessibilityElement(children: .combine)
     }
 
     private func technicalDetails(_ plan: EnvironmentInstallPlan) -> some View {

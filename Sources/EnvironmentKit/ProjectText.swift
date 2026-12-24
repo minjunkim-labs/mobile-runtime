@@ -32,6 +32,15 @@ extension GUIText {
         values.map(projectItem).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
     }
 
+    /// The kind of project, as the header and the app picker name it.
+    public static func framework(_ framework: ProjectFramework) -> String {
+        switch framework {
+        case .nativeIOS: "iOS 네이티브"
+        case .nativeAndroid: "Android 네이티브"
+        case .reactNative, .flutter: framework.displayName
+        }
+    }
+
     /// The heading of a check. One without a name here keeps the title Core gave it.
     public static func checkTitle(_ check: CheckResult) -> String { stepName(check.id) ?? check.title }
 
@@ -40,7 +49,8 @@ extension GUIText {
         if let name = stepNames[id] { return name }
         // The package's own name tells it from the others.
         if id.hasPrefix("android.sdk.package.") { return String(id.dropFirst(20)) }
-        if id.hasPrefix("android.sdk.") { return "Android SDK" }
+        if id == "android.sdk.root" || id == "android.sdk.requirements" { return "Android SDK" }
+        if id.hasPrefix("android.sdk.") { return "Android SDK · \(id.dropFirst(12))" }
         for prefix in ["ios.", "android."] where id.hasPrefix(prefix) {
             let rest = id.dropFirst(prefix.count)
             if rest.hasPrefix("tool."), rest.hasSuffix(".path") { return "\(rest.dropFirst(5).dropLast(5)) 위치" }
@@ -191,6 +201,8 @@ extension GUIText {
          "`ios/` 폴더가 없어 네이티브 확인을 할 수 없습니다. managed 프로젝트는 필요할 때 만듭니다"),
         ("node_modules is missing too", "node_modules 폴더도 없습니다"),
         ("Install the project's dependencies — doctor never installs them for you.", "프로젝트 의존성을 설치하세요. 환경 확인은 설치하지 않습니다."),
+        ("native iOS at {}/", "iOS 네이티브, 폴더: {}/"),
+        ("native Android at {}/", "Android 네이티브, 폴더: {}/"),
         // RubyVersionCheck, NodeVersionCheck, PackageManagerVersionCheck, CocoaPodsVersionCheck
         ("ruby is not on PATH", "PATH에 ruby가 없습니다"),
         ("Install the pinned Ruby, then re-run mobile doctor.", "프로젝트가 정한 버전의 Ruby를 설치하고 다시 확인하세요."),
@@ -249,6 +261,9 @@ extension GUIText {
          "npm 캐시 위치를 읽지 못했습니다: {}. 프로젝트의 도구 환경에서 npm config get cache를 실행하세요."),
         ("The exact project tool is not available", "프로젝트가 정한 버전의 도구가 없습니다"),
         ("Inspect and approve an exact setup plan before building.", "빌드하기 전에 변경 계획을 확인하고 승인하세요."),
+        // MatrixLookup
+        ("the compatibility matrix has no row for react-native {} from {} (it covers {})",
+         "호환표에 react-native {} 버전이 없습니다. 버전을 읽은 곳: {}, 호환표 범위: {}"),
         // XcodeLocator, XcodeVersionCheck, XcodeReadyCheck
         ("Could not read the Xcode version.", "Xcode 버전을 읽지 못했습니다."),
         ("Check that `xcodebuild -version` prints a version, then re-run mobile doctor.", "`xcodebuild -version`이 버전을 출력하는지 보고 다시 확인하세요."),
@@ -466,7 +481,11 @@ extension GUIText {
          "공식 저장소에서 {} 패키지를 하나로 정하지 못했습니다. 최신 버전으로 대신하지 않습니다."),
         ("exact evaluated requirements and official compatible archive metadata", "확인된 요구 버전과 공식 설치 파일 정보"),
         ("{}; existing packages are never replaced", "{}. 기존 패키지는 바꾸지 않습니다"),
+        ("An exact locally evaluated Gradle model and wrapper are required; setup does not guess SDK requirements.",
+         "이 Mac에서 읽은 Gradle 설정과 Gradle wrapper가 있어야 합니다. SDK 조건을 짐작하지 않습니다."),
         // AndroidEmulatorPreparation
+        ("Exact SDK root, AVD home, selected Gradle target and minSdk are required before Emulator preparation.",
+         "Emulator를 준비하려면 SDK 위치, AVD 폴더, Gradle 대상, minSdk가 먼저 정해져야 합니다."),
         ("Prepare the runtime tools before inspecting running AVD identities. Re-plan afterward; no AVD was selected or created.",
          "먼저 런타임 도구를 준비하고 다시 확인하세요. 아직 AVD를 고르거나 만들지 않았습니다."),
         ("The declared existing AVD is incompatible or unreadable. Preserve it; setup will not replace it.",

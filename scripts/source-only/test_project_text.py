@@ -83,14 +83,18 @@ class ProjectTextTests(unittest.TestCase):
         cls.rows = list(zip(rows[::2], rows[1::2]))
 
     def written(self, sentence):
-        """The literal itself, or one whose value is another literal of the sources (`storage{}: {}` with ` at {}`)."""
+        """The literal itself, or one whose value is another literal of the sources (`storage{}: {}` with ` at {}`), or two in a row."""
         if sentence in self.sources:
             return True
         for value, template in self.templates:
             match = template.fullmatch(sentence)
-            if match and all(not re.search("[A-Za-z]", part) or part in self.sources for part in match.groups()):
+            if match and all(not re.search("[A-Za-z]", part) or self.filled(part) for part in match.groups()):
                 return True
         return False
+
+    def filled(self, part):
+        return part in self.sources or any("{}" in part[:cut] and "{}" in part[cut:] and part[:cut] in self.sources and part[cut:] in self.sources
+                                           for cut in range(1, len(part)))
 
     def test_every_sentence_is_still_written_by_the_sources(self):
         self.assertGreater(len(self.rows), 300)
