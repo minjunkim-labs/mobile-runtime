@@ -100,7 +100,7 @@ struct FlutterAndroidWorkflow: Sendable {
 
     /// Inspection without the prepared choice cannot accept manually prepared plugin inputs; point to the run paths that can.
     static let unpreparedInspectionRemediation = Remediation(summary: failure().remediation.summary
-        + " If you prepared this app's dependencies yourself, run build/up with --prepared-dependencies, or turn on \"미리 준비한 의존성 사용\" in the GUI and inspect again.")
+        + " If you prepared this app's dependencies yourself, run build/up with --prepared-dependencies, or turn on \"직접 준비한 의존성 사용\" in the GUI and inspect again.")
 
     static func blockedStep(app: URL) -> PreparationStep {
         PreparationStep(id: "android.flutter.execution", platform: .android, kind: "provider", target: app.path,

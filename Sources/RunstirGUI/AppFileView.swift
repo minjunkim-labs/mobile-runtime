@@ -42,16 +42,7 @@ struct AppFileView: View {
         let progress = progress
         let results: [TrackStep: CheckStatus?] = [.checkFile: progress.file, .chooseDevice: progress.device,
                                                   .install: progress.install, .run: progress.run]
-        return StepTrack(.appFile, results: results.compactMapValues { $0.map(Self.stepResult) })
-    }
-
-    private static func stepResult(_ status: CheckStatus) -> StepResult {
-        switch status {
-        case .pass: .succeeded
-        case .warning: .warning
-        case .unknown: .unknown
-        case .error: .failed
-        }
+        return StepTrack(.appFile, results: results.compactMapValues { $0.map(StepResult.init) })
     }
 
     var body: some View {
@@ -132,7 +123,7 @@ struct AppFileView: View {
         let headline = headline
         // A plan that only waits for approval is an offer, not an unknown.
         let mark = headline.tone == .pending && progress.plan != nil && activity == nil
-            ? ("arrow.down.circle.fill", RunstirPalette.accentSoft) : Self.mark(headline.tone)
+            ? ("arrow.down.circle.fill", RunstirPalette.accentSoft) : headline.tone.mark
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: mark.0).foregroundStyle(mark.1.color).accessibilityHidden(true)
@@ -141,17 +132,6 @@ struct AppFileView: View {
             }.font(RunstirFont.title)
             if let detail = headline.detail { Text(detail).foregroundStyle(secondary) }
         }.textSelection(.enabled)
-    }
-
-    private static func mark(_ tone: ProjectHeadline.Tone) -> (String, AdaptiveRGB) {
-        switch tone {
-        case .success: ("checkmark.circle.fill", RunstirPalette.success)
-        case .warning: ("exclamationmark.triangle.fill", RunstirPalette.warning)
-        case .unknown: ("questionmark.circle", RunstirPalette.textSecondary)
-        case .failed: ("xmark.octagon.fill", RunstirPalette.danger)
-        case .cancelled: ("minus.circle.fill", RunstirPalette.textSecondary)
-        case .pending: ("ellipsis.circle", RunstirPalette.textSecondary)
-        }
     }
 
     // MARK: Result
@@ -195,17 +175,15 @@ struct AppFileView: View {
     @ViewBuilder private var runFacts: some View {
         if let settled, settled.deviceBoot != nil || settled.installation != "not-requested" {
             group("설치와 실행", symbol: "arrow.down.app") {
-                if let boot = settled.deviceBoot {
-                    row("기기 부팅", GUIText.state(boot.state))
+                FactRows([settled.deviceBoot.map { .init(name: "기기 부팅", value: GUIText.state($0.state)) },
+                          .init(name: "설치", value: GUIText.state(settled.installation)),
+                          settled.installed.map { .init(name: "지금 설치된 앱", value: GUIText.existingApp($0)) },
+                          .init(name: "실행 요청", value: GUIText.state(settled.launch)),
+                          .init(name: "앱 실행 상태", value: GUIText.appRunning(settled.running))])
+                if settled.deviceBoot != nil {
                     Text("Runstir가 부팅한 기기는 끄지 않고 그대로 둡니다. 필요 없으면 직접 종료하세요.")
                         .font(RunstirFont.caption).foregroundStyle(secondary)
-                    Divider()
                 }
-                row("설치", GUIText.state(settled.installation))
-                if let installed = settled.installed { row("지금 설치된 앱", GUIText.existingApp(installed)) }
-                Divider()
-                row("실행 요청", GUIText.state(settled.launch))
-                row("앱 실행 상태", GUIText.appRunning(settled.running))
                 Text("개발 서버는 자동으로 시작하거나 연결하지 않습니다. 필요하면 따로 준비하세요.")
                     .font(RunstirFont.caption).foregroundStyle(secondary)
             }
@@ -217,19 +195,12 @@ struct AppFileView: View {
     @ViewBuilder private var appFacts: some View {
         if let metadata = operation?.artifact?.metadata {
             group("앱", symbol: "shippingbox") {
-                row("이름", metadata.name ?? "확인 불가")
-                Divider()
-                row("앱 ID", metadata.appID)
-                Divider()
-                row("버전", "\(metadata.version ?? "확인 불가") (\(metadata.build))")
-                Divider()
-                row(metadata.platform == .ios ? "필요한 iOS" : "필요한 Android API", "\(metadata.minimumOS) 이상")
-                Divider()
-                row("서명", GUIText.appFileSignature(metadata))
-                if let plan = progress.plan {
-                    Divider()
-                    row("기기에 있는 앱", GUIText.existingApp(plan.installed))
-                }
+                FactRows([.init(name: "이름", value: metadata.name ?? "확인 불가"),
+                          .init(name: "앱 ID", value: metadata.appID),
+                          .init(name: "버전", value: "\(metadata.version ?? "확인 불가") (\(metadata.build))"),
+                          .init(name: metadata.platform == .ios ? "필요한 iOS" : "필요한 Android API", value: "\(metadata.minimumOS) 이상"),
+                          .init(name: "서명", value: GUIText.appFileSignature(metadata)),
+                          progress.plan.map { .init(name: "기기에 있는 앱", value: GUIText.existingApp($0.installed)) }])
             }
         }
     }
@@ -344,25 +315,6 @@ struct AppFileView: View {
         }
     }
 
-    // MARK: Parts
-
-    private func row(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-            Spacer(minLength: RunstirMetrics.spacing)
-            Text(value).foregroundStyle(secondary)
-        }.accessibilityElement(children: .combine)
-    }
-
-    private func group(_ title: String, symbol: String, @ViewBuilder content: () -> some View) -> some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 8) { content() }
-                .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(6)
-        } label: {
-            Label(title, systemImage: symbol).font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
-        }
-    }
-
     // MARK: Actions
 
     @MainActor private func checkPlan() {
@@ -409,17 +361,6 @@ struct AppFileView: View {
             let headline = AppFileHeadline(operation: operation, device: selectedDevice, current: true)
             announceAfterFocus(GUIText.spoken(headline.title, [headline.detail, GUIText.appFileReason(operation),
                                                                operation.error == nil ? nil : operation.nextAction.map(GUIText.appFileSentences)]))
-        }
-    }
-}
-
-private extension View {
-    /// The screen's one filled button when `filled`; a plain system button otherwise.
-    @ViewBuilder func primary(_ filled: Bool, enabled: Bool) -> some View {
-        if filled {
-            buttonStyle(RunstirPrimaryButtonStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.5)
-        } else {
-            disabled(!enabled)
         }
     }
 }

@@ -24,6 +24,9 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.approvalScope == ["tools.node", "dependencies.node"])
         #expect(plan.installs.map(\.destinations) == [["/store/node/22.23.2"]])
         #expect(plan.installs.map(\.version) == ["22.23.2"])
+        #expect(plan.installs.map(GUIText.plannedVersion) == ["22.23.2"])
+        #expect(GUIText.plannedVersion(.init(id: "android.sdk.package.platforms;android-36", package: "platforms;android-36", version: "2",
+                                             destinations: [], note: nil)) == "리비전 2")
         #expect(plan.humanSteps.map(\.kind) == [.repositoryTrust, .license, .adminRights, .executionTrust, .manual, .manual])
         // The person sees where to act, e.g. the folder that needs write access.
         #expect(plan.humanSteps.first { $0.kind == .adminRights }?.target == "/target/host.workspace-access")
@@ -31,14 +34,85 @@ struct EnvironmentInstallPlanTests {
         // Every kind the person must handle has its own guidance.
         #expect(Set(EnvironmentInstallPlan.HumanKind.allCases.map { GUIText.humanStep($0).title }).count == EnvironmentInstallPlan.HumanKind.allCases.count)
 
-        // While it is applied, the same scope reads as already approved.
-        #expect(GUIText.approvalScope(plan).hasPrefix("승인하면 이 계획의 도구 1개 설치, 의존성 정렬 1단계만 합니다."))
-        #expect(GUIText.approvalScope(plan, approved: true).hasPrefix("승인한 계획의 도구 1개 설치, 의존성 정렬 1단계만 합니다."))
+        // Both kinds are named and counted; nothing a person does is part of it.
+        #expect(GUIText.approvalScope(plan) == "승인하면 도구 1개 설치 · 의존성 정렬 1단계만 합니다.")
+        #expect(GUIText.installNote("Install it with care.") == "Install it with care.")
 
         let manualOnly = EnvironmentInstallPlan(PreparationPlan(id: "m", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: [step("xcode", "license")], files: [:], installed: [:]))
         #expect(!manualOnly.isApprovable)
         #expect(!manualOnly.humanSteps.contains { $0.kind == .repositoryTrust })
+    }
+
+    @Test("a manual step is listed only for what the approval does not do, and one that waits for another is no task yet")
+    func listedOnce() throws {
+        func item(_ id: String, _ kind: String, target: String, origin: String = "test", observed: String? = nil, required: String? = nil, _ summary: String) -> PreparationStep {
+            PreparationStep(id: id, platform: nil, kind: kind, target: target, observed: observed, required: required,
+                            source: CheckSource(origin: origin), command: nil, remediation: Remediation(summary: summary))
+        }
+        func plan(_ steps: [PreparationStep]) throws -> PreparationPlan {
+            PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory), app: ".",
+                            projectKind: "react-native", platforms: [], steps: steps, files: [:], installed: [:])
+        }
+        let sdk = item("android.android.sdk", "provider", target: "host", observed: "missing SDK Platform android-36, Build Tools 36.0.0",
+                       required: "all SDK packages required by :app", "Review")
+        let platform = item("android.sdk.package.platforms;android-36", "install", target: "/sdk/platforms/android-36", "Install")
+        func tools(_ kind: String) -> PreparationStep { item("android.sdk.package.build-tools;36.0.0", kind, target: "/sdk/build-tools/36.0.0", "Accept") }
+        let waiting = ["android.android.avd", "android.android.acceleration"].map {
+            item($0, "provider", target: "host", "depends on `android.sdk`, which did not pass")
+        }
+        // The approval installs every package, so nothing is left to do by hand.
+        let installed = try plan([sdk, platform, tools("install")] + waiting)
+        #expect(EnvironmentInstallPlan(installed).humanSteps.map(\.id) == waiting.map(\.id))
+        #expect(EnvironmentInstallPlan(installed).manualCount == 0)
+        #expect(GUIText.waitingLines(EnvironmentInstallPlan(installed).humanSteps.map { ($0.id, $0.waitsFor) })
+            == ["android.sdk 뒤에 확인: android.android.avd, android.android.acceleration"])
+        // A license stays with its own step only; a package without a step keeps the whole item.
+        #expect(EnvironmentInstallPlan(try plan([sdk, platform, tools("license")])).humanSteps.map(\.id) == ["android.sdk.package.build-tools;36.0.0"])
+        #expect(EnvironmentInstallPlan(try plan([sdk, platform])).humanSteps.map(\.id) == ["android.android.sdk"])
+
+        // Other packages, however many, do not stand for the missing ones.
+        let others = ["emulator", "system-images;android-35;google_apis;arm64-v8a"].map {
+            item("android.sdk.package.\($0)", "install", target: "/sdk/\($0)", "Install")
+        }
+        #expect(EnvironmentInstallPlan(try plan([sdk] + others)).humanSteps.map(\.id) == ["android.android.sdk"])
+
+        // Xcode's first setup is one task: the check has it with its command.
+        let xcode = item("ios.xcode", "license", target: "Selected Xcode and CoreSimulator", origin: "iOS preparation", "Open Xcode")
+        let ready = item("ios.xcode.ready", "license", target: "host", "Open Xcode")
+        #expect(EnvironmentInstallPlan(try plan([ready, xcode])).humanSteps.map(\.id) == ["ios.xcode.ready"])
+        #expect(EnvironmentInstallPlan(try plan([xcode])).humanSteps.map(\.id) == ["ios.xcode"])
+        #expect(item("e", "provider", target: "Android Emulator", origin: "Android Emulator preparation", "x").place == nil)
+
+        // A tool is one task: the check of each platform only repeats the tool's own step, by hand or by the approval.
+        let jdk = item("android.tools.java", "provider", target: "gradle", "Pick a JDK"), reinspect = item("android.tools.reinspect", "provider", target: ".", "Again")
+        func java(_ kind: String) -> PreparationStep { item("tools.java", kind, target: "java", "Pick a JDK") }
+        #expect(EnvironmentInstallPlan(try plan([jdk, reinspect, java("provider")])).humanSteps.map(\.id) == ["android.tools.reinspect", "tools.java"])
+        #expect(EnvironmentInstallPlan(try plan([jdk, java("install")])).humanSteps.isEmpty)
+        #expect(EnvironmentInstallPlan(try plan([jdk])).humanSteps.map(\.id) == ["android.tools.java"])
+
+        // The missing SDK location is one task; a preparation that lacks something else stays.
+        let location = item("android.android.sdk", "provider", target: "local.properties", observed: "no SDK root", required: "one unambiguous Android SDK root", "Set sdk.dir")
+        let root = item("android.sdk.root", "provider", target: "Android SDK", origin: "Android SDK preparation", "no SDK root; no Gradle model")
+        #expect(EnvironmentInstallPlan(try plan([location, root])).humanSteps.map(\.id) == ["android.android.sdk"])
+        #expect(EnvironmentInstallPlan(try plan([sdk, root])).humanSteps.count == 2)
+
+        // Two checks with the same reason and nothing else share a row; a requirement keeps its own.
+        let checks = ["ios.simulator.runtime", "ios.xcode.version"].map { item($0, "provider", target: "test", "no row") }
+        let other = item("ios.other", "provider", target: "test", required: "27", "no row")
+        #expect(GUIText.rows(EnvironmentInstallPlan(try plan(checks + [other])).humanSteps, onlyReason: \.onlyReason).map { $0.map(\.id) }
+            == [checks.map(\.id), ["ios.other"]])
+
+        // The result card follows the same list, and what remains does not repeat it.
+        var operation = PreparationOperation(id: "op")
+        operation.state = "partial"
+        operation.manual = [sdk, tools("license"), ready, xcode] + waiting
+        operation.remaining = operation.manual.map(\.id) + ["dependencies.node"]
+        let summary = try #require(FailureSummary(preparation: PreparationResult(plan: try plan([platform] + operation.manual), selection: nil, operation: operation, exitCode: 1)))
+        #expect(summary.manualSteps.map(\.id) == ["android.sdk.package.build-tools;36.0.0", "ios.xcode.ready"])
+        #expect(summary.waitingSteps.map(\.id) == waiting.map(\.id))
+        #expect(summary.remaining == ["dependencies.node"])
+        #expect(summary.headline == "환경 준비: 직접 할 일 2개")
     }
 
     @Test("the same project plans the same plan-id and steps, without downloading anything")
@@ -50,6 +124,9 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.id == second.plan?.id)
         #expect(EnvironmentInstallPlan(plan) == EnvironmentInstallPlan(try #require(second.plan)))
         #expect(EnvironmentInstallPlan(plan).approvalScope.contains("tools.node"))
+        // What the approval says about each install is known in Korean, so a reworded Core sentence shows here.
+        let notes = EnvironmentInstallPlan(plan).installs.compactMap(\.note)
+        #expect(!notes.isEmpty && notes.allSatisfy { GUIText.installNote($0) != $0 })
         #expect(fixture.runner.downloads == 0)
         #expect(!FileManager.default.fileExists(atPath: fixture.repo.url("store/installs").path))
     }

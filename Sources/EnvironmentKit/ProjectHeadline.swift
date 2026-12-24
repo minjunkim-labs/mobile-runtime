@@ -43,17 +43,17 @@ public struct ProjectHeadline: Equatable, Sendable {
 
     private static func joined(_ first: String?, _ second: String?) -> String? {
         let parts = [first, second].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
+        return parts.isEmpty ? nil : parts.joined(separator: parts[0].hasSuffix(".") ? " " : " · ")
     }
 
     private static func activity(_ activity: Activity) -> String {
         switch activity {
-        case .checking: "환경을 확인하는 중입니다."
-        case .preparing: "승인한 환경 준비를 하는 중입니다."
-        case .prebuild: "Expo prebuild 작업을 하는 중입니다."
-        case .workflow(.build): "앱을 빌드하는 중입니다."
-        case .workflow(.up): "앱을 실행하는 중입니다."
-        case .workflow(.down): "앱과 개발 서버를 종료하는 중입니다."
+        case .checking: "환경 확인 중"
+        case .preparing: "승인한 환경 준비 중"
+        case .prebuild: "Expo prebuild 진행 중"
+        case .workflow(.build): "앱 빌드 중"
+        case .workflow(.up): "앱을 실행하는 중"
+        case .workflow(.down): "앱과 개발 서버 종료 중"
         }
     }
 
@@ -62,19 +62,13 @@ public struct ProjectHeadline: Equatable, Sendable {
         guard workflow.operation.kind == .up else { return nil }
         // A run does not settle what the check found, nor that it or the plan is missing.
         let state: String? = switch readiness {
-        case .ready(warnings: 0)?: nil
+        case .ready(warnings: 0)?, .alignment?: nil
         case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
         default: GUIText.readinessLines(readiness).title
         }
         let left = joined(state, warnings(readiness, report))
         if let summary = FailureSummary(workflow: workflow) {
-            let tone: Tone = switch summary.kind {
-            case .failed: .failed
-            case .cancelled: .cancelled
-            case .manual: .warning
-            case .caution: summary.findingCounts.warnings > 0 ? .warning : .unknown
-            }
-            return Self(summary.headline, summary.kind == .caution ? left : nil, tone, .run, exitCode: workflow.exitCode)
+            return Self(summary.headline, summary.kind == .caution ? left : nil, summary.tone, .run, exitCode: workflow.exitCode)
         }
         guard workflow.operation.state == "succeeded" else { return nil }
         return Self("\(GUIText.operation(.up)): \(GUIText.state("succeeded"))", left, .success, .run, exitCode: workflow.exitCode)
@@ -94,7 +88,7 @@ public struct ProjectHeadline: Equatable, Sendable {
     private static func tone(_ readiness: ProjectReadiness?) -> Tone {
         switch readiness {
         case .ready(warnings: 0)?: .success
-        case .ready?, .needsChange?, .manual?, .needsSelection?: .warning
+        case .ready?, .needsChange?, .alignment?, .manual?, .needsSelection?: .warning
         case .unchecked?, .needsAttention(errors: 0, _)?: .unknown
         case .needsAttention?, .failed?: .failed
         case nil: .pending
@@ -106,11 +100,59 @@ public struct ProjectHeadline: Equatable, Sendable {
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
 
-    /// While installs are left or a preparation stopped, the next thing to do is not the run, even where a run is allowed.
+    /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
+    /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
     /// `approvable`: a plan that can be approved is on screen.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool) {
-        var stopped = applied.map { $0.operation.state != "succeeded" } ?? false
-        if case .failed? = readiness { stopped = true }
-        self = !stopped && readiness?.allowsRun ?? true ? .run : approvable ? .approve : .recheck
+        let state = applied?.operation.state ?? "succeeded"
+        switch readiness {
+        case .manual?, .failed?, .needsSelection([])?: self = .recheck
+        case .needsAttention(let errors, _)? where errors > 0: self = .recheck
+        case .alignment? where approvable && state == "succeeded": self = .approve
+        default:
+            if ["failed", "cancelled", "partial"].contains(state) { self = .recheck; return }
+            self = state == "succeeded" && readiness?.allowsRun ?? true ? .run : approvable ? .approve : .recheck
+        }
     }
+}
+
+extension PreparationResult {
+    /// It stopped after it changed something. The plan-id covers what is installed and the project's files, so the plan it
+    /// came from can no longer be approved.
+    public var outdatesPlan: Bool {
+        operation.state != "succeeded" && !(operation.completed.isEmpty && operation.changedFiles.isEmpty)
+    }
+}
+
+extension FailureSummary {
+    /// How the result is marked: a run that only left unknown results is not a warning.
+    public var tone: ProjectHeadline.Tone {
+        switch kind {
+        case .failed: .failed
+        case .cancelled: .cancelled
+        case .manual: .warning
+        case .caution: findingCounts.warnings > 0 ? .warning : .unknown
+        }
+    }
+}
+
+extension DoctorReport {
+    /// The checks that did not pass and that nothing else on screen explains, worst first. `plan` is the change plan on
+    /// screen: a step that settles an error or an unknown already names it. A warning stays, because the headline counts it,
+    /// and the plan's own list leaves it out.
+    /// `run` is the result on screen that lists its own checks.
+    public func openChecks(plan: PreparationPlan?, run: FailureSummary?) -> [CheckResult] {
+        [CheckStatus.error, .warning, .unknown].flatMap { status in
+            checks.filter { check in
+                check.status == status
+                    && (status == .warning || plan?.steps.contains { check.isNamed(by: $0.id) } != true)
+                    && run?.findings.contains { $0.id == check.id && $0.status == status.rawValue } != true
+            }
+        }
+    }
+}
+
+extension CheckResult {
+    /// The plan names the check of one platform `ios.<id>` or `android.<id>`.
+    func isNamed(by step: String) -> Bool { step == id || step.hasSuffix("." + id) }
 }

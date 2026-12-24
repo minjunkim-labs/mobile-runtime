@@ -7,7 +7,7 @@ public enum GUIText {
         ["ready": "선택 항목 확인됨", "planned": "계획 확인됨", "inspecting": "확인 중", "running": "진행 중",
          "succeeded": "완료", "failed": "실패", "cancelled": "취소됨",
          "needs-selection": "선택 필요", "needs-approval": "승인 필요",
-         "waiting-manual": "직접 준비가 필요합니다", "partially-completed": "일부 완료", "partial": "일부 완료",
+         "waiting-manual": "직접 준비 필요", "partially-completed": "일부 완료", "partial": "일부 완료",
          "pass": "확인됨", "error": "오류", "warning": "주의", "unknown": "확인 불가",
          "skipped": "생략됨", "stopped": "종료됨", "blocked": "진행할 수 없음",
          "not-requested": "요청하지 않음", "not-observed": "확인하지 못함",
@@ -78,32 +78,38 @@ public enum GUIText {
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
 
-    /// Shown when the plan still has dependency alignment steps. Approved alignment also needs repository trust
-    /// (`PreparationExecution`). `up` installs `node_modules` only when missing, incomplete or a workspace, Pods
-    /// only when Manifest.lock differs from Podfile.lock, and has no Flutter dependency stage (`DependenciesStage`).
-    public static func alignmentNote(steps: Int) -> String {
-        "의존성 정렬 \(steps)단계는 계획을 승인하고 저장소 스크립트 실행 허용을 켜야 잠금 파일대로 맞춥니다. 승인하지 않아도 실행할 수 있습니다. "
-            + "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, Flutter 의존성은 맞추지 않습니다."
-    }
+    /// Shown when only dependency alignment is left, so the project can already run.
+    public static let alignmentNote = "승인하지 않아도 실행할 수 있습니다. 대신 의존성이 잠금 파일과 다를 수 있습니다."
+
+    /// What `up` does without the alignment, for the details: `DependenciesStage` installs `node_modules` only when missing,
+    /// incomplete or a workspace, Pods only when Manifest.lock differs from Podfile.lock, and has no Flutter stage.
+    public static let alignmentWithoutApproval = "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, "
+        + "Flutter 의존성은 정렬하지 않습니다."
 
     /// The headline a project window shows about its environment, and the sentence under it.
     public static func readinessLines(_ value: ProjectReadiness?) -> (title: String, detail: String?) {
         switch value {
         // Also the line after a check that failed or was cancelled before any result.
-        case nil: ("환경 확인 결과가 아직 없습니다.", nil)
-        // A warning is not hidden behind the sentence a clean environment gets.
-        case .ready(let warnings)?: warnings == 0 ? ("환경이 요구 사항과 맞습니다.", nil)
-            : ("환경 확인에서 주의 \(warnings)개가 있습니다.", "실행할 수 있습니다. 주의 항목은 환경 확인 상세에서 확인하세요.")
-        case .needsChange(let steps)?: ("도구 \(steps)개가 더 필요합니다.", "변경 계획을 확인하고 승인하세요.")
-        case .manual(let steps)?: ("직접 할 일이 \(steps)개 있습니다.", "마친 뒤 다시 확인하세요.")
-        case .needsSelection(let fields)?: (fields.isEmpty ? "이 폴더에서 실행할 앱을 찾지 못했습니다."
-            : "\(fields.map(field).joined(separator: ", ")) 선택이 필요합니다.", nil)
-        case .needsAttention(let errors, let unknown)?: ("환경 확인에서 오류 \(errors)개, 확인 불가 \(unknown)개가 있습니다.",
-            "환경 확인 상세에서 원인을 확인하세요.")
+        case nil: ("환경 확인 결과 없음", nil)
+        // A warning is not hidden behind the words a clean environment gets.
+        case .ready(let warnings)?: warnings == 0 ? ("환경 준비됨", nil) : ("환경 확인: 주의 \(warnings)개", "실행할 수 있습니다.")
+        // The plan's groups right below count their steps.
+        case .needsChange?: ("도구 설치 필요", "계획을 확인하고 승인하세요.")
+        case .alignment?: ("의존성 정렬 권장", "계획을 확인하고 승인하세요.")
+        case .manual?: ("직접 준비 필요", "마친 뒤 다시 확인하세요.")
+        case .needsSelection([])?: ("실행할 앱을 찾지 못함", "앱이 있는 폴더인지 확인하세요.")
+        case .needsSelection(let fields)?: ("\(fields.map(field).joined(separator: ", ")) 선택 필요", nil)
+        // The causes stand right under it.
+        case .needsAttention(let errors, let unknown)?: ("환경 확인: " + problemCounts(errors: errors, unknown: unknown), nil)
         // Also true once the app runs, and while warnings are left.
-        case .unchecked?: ("환경 확인에서 오류를 찾지 못했습니다.", "변경 계획은 아직 확인하지 않았습니다. 실행하거나, 다시 확인을 눌러 계획을 확인하세요.")
-        case .failed(let reason)?: ("환경 준비를 마치지 못했습니다.", reason)
+        case .unchecked?: ("환경 확인: 오류 없음", "변경 계획은 아직 확인하지 않았습니다.")
+        case .failed(let reason)?: ("환경 준비를 마치지 못함", reason)
         }
+    }
+
+    /// Zero counts are left out; empty when both are.
+    public static func problemCounts(errors: Int, unknown: Int) -> String {
+        [errors > 0 ? "오류 \(errors)개" : nil, unknown > 0 ? "확인 불가 \(unknown)개" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Both lines as one announcement.
@@ -112,13 +118,14 @@ public enum GUIText {
         return spoken(lines.title, [lines.detail])
     }
 
-    /// Expo prebuild's before/after difference in words. Added files are counted per top-level folder.
-    public static func prebuildChanges(_ changes: ExpoPrebuildChanges) -> [String] {
+    /// Expo prebuild's before/after difference as names and values. Added files are counted per top-level folder; a change
+    /// outside the plan is a warning. `spoken` replaces a value that only reads well on screen.
+    public static func prebuildChanges(_ changes: ExpoPrebuildChanges) -> [(name: String, value: String, spoken: String?, warning: Bool)] {
         let list = { (paths: [String]) in paths.isEmpty ? "없음" : paths.joined(separator: ", ") }
-        return ["실행 전 파일 \(changes.filesBefore)개, 실행 후 \(changes.filesAfter)개",
-                "새 파일: " + (changes.added.isEmpty ? "없음" : changes.addedByFolder.map { "\($0.folder) \($0.count)개" }.joined(separator: ", ")),
-                "바뀐 파일: " + list(changes.modified), "지운 파일: " + list(changes.removed),
-                "계획 밖 변경: " + list(changes.unplanned)]
+        return [("파일 수", "\(changes.filesBefore) → \(changes.filesAfter)", "실행 전 파일 \(changes.filesBefore)개, 실행 후 \(changes.filesAfter)개", false),
+                ("새 파일", changes.added.isEmpty ? "없음" : changes.addedByFolder.map { "\($0.folder) \($0.count)개" }.joined(separator: ", "), nil, false),
+                ("바뀐 파일", list(changes.modified), nil, false), ("지운 파일", list(changes.removed), nil, false),
+                ("계획 밖 변경", list(changes.unplanned), nil, !changes.unplanned.isEmpty)]
     }
 
     // MARK: 기기 홈

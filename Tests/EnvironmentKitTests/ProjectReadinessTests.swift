@@ -64,6 +64,44 @@ struct ProjectReadinessTests {
         #expect(ProjectReadiness.alignSteps(align) == 2)
     }
 
+    @Test("warnings alone are no manual work: an alignment beside them leads until it is settled, and the run stays allowed")
+    func warningsOnly() throws {
+        let warned = DoctorReport(checks: ["host.storage", "android.avd"].map {
+            CheckResult(id: $0, category: "t", title: "t", outcome: .warning(remediation: Remediation(summary: "x")))
+        })
+        let named = [step("android.host.storage", "provider"), step("android.android.avd", "provider")]
+        let plan = try result(state: "needs-approval", steps: named + [step("dependencies.node", "align"), step("dependencies.pods", "align")])
+        let state = ProjectReadiness.judge(plan, report: warned)
+        #expect(state == .alignment(steps: 2))
+        #expect(state.allowsRun)
+        // Headline, step and filled button name the approval, and the warnings stay counted.
+        let headline = ProjectHeadline(readiness: state, report: warned)
+        #expect(headline.title == "의존성 정렬 권장")
+        #expect(headline.detail == "계획을 확인하고 승인하세요. 환경 확인: 주의 2개")
+        #expect(headline.tone == .warning)
+        #expect(ProjectMainAction(readiness: state, applied: nil, approvable: true) == .approve)
+        #expect(ProjectMainAction(readiness: state, applied: nil, approvable: false) == .run)
+        let progress = ProjectProgress(readiness: state, report: warned)
+        #expect(progress.check == .pass && progress.install == nil && progress.left == .warning)
+        #expect(warned.openChecks(plan: plan.plan, run: nil).count == 2)
+        // The plan lists `align` every time, so once settled the warnings are all that is left.
+        #expect(ProjectReadiness.judge(plan, report: warned, aligned: true) == .ready(warnings: 2))
+        #expect(ProjectReadiness.judge(try result(state: "needs-approval", steps: named), report: warned) == .ready(warnings: 2))
+        // Work that no warning names is still manual work.
+        let license = try result(state: "needs-approval", steps: named + [step("xcode", "license"), step("dependencies.node", "align")])
+        #expect(ProjectReadiness.judge(license, report: warned) == .manual(steps: 1))
+        // The approved alignment ends partly done because of the warnings only.
+        func done(_ remaining: [String], error: String? = nil) throws -> Bool {
+            var operation = PreparationOperation(id: "op")
+            operation.state = "partial"; operation.remaining = remaining; operation.error = error
+            return ProjectReadiness.leavesOnlyWarnings(PreparationResult(plan: nil, selection: nil, operation: operation, exitCode: 1), report: warned)
+        }
+        #expect(try done(named.map(\.id)))
+        #expect(try !done(named.map(\.id) + ["xcode"]))
+        #expect(try !done(named.map(\.id), error: "boom"))
+        #expect(try !done([]))
+    }
+
     @Test("a host-tool install blocks run and is approvable")
     func install() throws {
         let change = try result(state: "needs-approval", steps: [step("a", "install"), step("b", "provider"), step("c", "align")])
@@ -115,9 +153,9 @@ struct ProjectReadinessTests {
 
     @Test("every state has its own plain Korean sentence")
     func text() {
-        let all: [ProjectReadiness?] = [nil, .ready(warnings: 0), .needsChange(steps: 2), .manual(steps: 1),
+        let all: [ProjectReadiness?] = [nil, .ready(warnings: 0), .needsChange(steps: 2), .alignment(steps: 1), .manual(steps: 1),
             .needsSelection(["--scheme"]), .needsAttention(errors: 1, unknown: 0), .unchecked, .failed("x")]
         #expect(Set(all.map(GUIText.readiness)).count == all.count)
-        #expect(GUIText.readiness(.needsSelection(["--scheme"])) == "Scheme 선택이 필요합니다.")
+        #expect(GUIText.readiness(.needsSelection(["--scheme"])) == "Scheme 선택 필요.")
     }
 }

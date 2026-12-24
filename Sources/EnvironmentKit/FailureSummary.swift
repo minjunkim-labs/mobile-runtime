@@ -30,9 +30,12 @@ public struct FailureSummary: Equatable, Sendable {
     /// A step only the user can do; the next run of the plan asks again.
     public struct ManualStep: Equatable, Sendable {
         public let id: String
-        public let target: String
+        public let target: String?
         public let summary: String?
         public let command: String?
+        public var required: String? = nil
+        public var waitsFor: String? { PreparationStep.waitsFor(summary) }
+        public var onlyReason: String? { required == nil && target == nil && command == nil ? summary : nil }
     }
 
     public struct Log: Equatable, Sendable {
@@ -51,6 +54,8 @@ public struct FailureSummary: Equatable, Sendable {
     public let nextAction: String?
     public let nextCommand: String?
     public let manualSteps: [ManualStep]
+    /// Steps that only wait for another one: nothing to do yet, so they are not counted.
+    public let waitingSteps: [ManualStep]
     /// Flags such as `--trust-repository` the run waits for; `GUIText.field` names them.
     public let requiredInput: [String]
     public let logs: [Log]
@@ -112,10 +117,17 @@ public struct FailureSummary: Equatable, Sendable {
         case "needs-selection", "needs-approval", "running": return nil
         default: kind = .failed
         }
+        // The log row already gives a path that is all the next step says.
+        let next = operation.nextAction.flatMap { text in
+            logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text
+        }
         self.init(kind: kind, operation: names, stage: stage, reason: reason, findings: findings,
-                  nextAction: operation.nextAction, nextCommand: command, manualSteps: [], requiredInput: [],
+                  nextAction: next, nextCommand: command, manualSteps: [], requiredInput: [],
                   logs: logs, completed: operation.completed, remaining: operation.remaining, changedFiles: [], state: state)
     }
+
+    /// What the iOS and the Android build stage say when the build tool failed; `{}` is the log's path.
+    static let logSentences = ["The whole build log is at {}.", "The whole Gradle log is at {}."]
 
     // MARK: Preparation (setup)
 
@@ -132,23 +144,44 @@ public struct FailureSummary: Equatable, Sendable {
         case "failed": kind = .failed
         default: return nil
         }
-        let manual = operation.state == "waiting-manual" || kind == .manual
-        let steps = manual ? operation.manual.map {
-            ManualStep(id: $0.id, target: $0.target, summary: $0.remediation?.summary ?? $0.observed,
-                       command: $0.remediation?.command ?? $0.command)
-        } : []
+        // Also after a failure or a cancellation: the plan that listed them may no longer be on screen.
+        // As in the plan's own list, a step that another one stands for is left out.
+        let listed = result.plan.map { Set($0.listedSteps.map(\.id)) }
+        let covered = Set(result.plan?.steps.map(\.id) ?? []).subtracting(listed ?? [])
+        let steps = operation.manual.filter { !covered.contains($0.id) }.map {
+            ManualStep(id: $0.id, target: $0.place, summary: $0.remediation?.summary ?? $0.observed,
+                       command: $0.remediation?.command ?? $0.command, required: $0.required)
+        }
         self.init(kind: kind, operation: "환경 준비", stage: operation.failedStep, reason: operation.error, findings: [],
-                  nextAction: operation.nextAction, nextCommand: nil, manualSteps: steps,
+                  nextAction: operation.nextAction, nextCommand: nil, manualSteps: steps.filter { $0.waitsFor == nil },
+                  waitingSteps: steps.filter { $0.waitsFor != nil },
                   requiredInput: operation.requiredInput, logs: operation.log.map { [Log(label: "설치 로그", path: $0)] } ?? [],
-                  completed: operation.completed, remaining: operation.remaining, changedFiles: operation.changedFiles,
+                  // The manual steps are listed with what to do, so what remains names only the rest.
+                  completed: operation.completed, remaining: operation.remaining.filter { id in !covered.contains(id) && !steps.contains { $0.id == id } },
+                  changedFiles: operation.changedFiles,
                   state: operation.state)
     }
 
+    /// The same result beside a plan on screen that lists every manual step of it with the same words: only the rest is left.
+    /// A step for a check in `shown` stands with that check.
+    public func beside(_ plan: EnvironmentInstallPlan?, shown: [CheckResult] = []) -> Self {
+        func left(_ steps: [ManualStep]) -> [ManualStep] { steps.filter { step in !shown.contains { $0.isNamed(by: step.id) } } }
+        let manual = left(manualSteps), waiting = left(waitingSteps)
+        let listed = plan.map { plan in
+            (manual + waiting).allSatisfy { step in
+                plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command && $0.required == step.required }
+            }
+        } ?? false
+        return Self(kind: kind, operation: operation, stage: stage, reason: reason, findings: findings, nextAction: nextAction,
+                    nextCommand: nextCommand, manualSteps: listed ? [] : manual, waitingSteps: listed ? [] : waiting, requiredInput: requiredInput, logs: logs, completed: completed,
+                    remaining: remaining, changedFiles: changedFiles, state: state)
+    }
+
     private init(kind: Kind, operation: String, stage: String?, reason: String?, findings: [Finding], nextAction: String?,
-                 nextCommand: String?, manualSteps: [ManualStep], requiredInput: [String], logs: [Log],
+                 nextCommand: String?, manualSteps: [ManualStep], waitingSteps: [ManualStep] = [], requiredInput: [String], logs: [Log],
                  completed: [String], remaining: [String], changedFiles: [String], state: String) {
         self.kind = kind; self.operation = operation; self.stage = stage; self.reason = reason; self.findings = findings
-        self.nextAction = nextAction; self.nextCommand = nextCommand; self.manualSteps = manualSteps
+        self.nextAction = nextAction; self.nextCommand = nextCommand; self.manualSteps = manualSteps; self.waitingSteps = waitingSteps
         self.requiredInput = requiredInput; self.logs = logs; self.completed = completed; self.remaining = remaining
         self.changedFiles = changedFiles; self.state = state
     }
@@ -159,22 +192,25 @@ public struct FailureSummary: Equatable, Sendable {
 
     // MARK: Words
 
+    /// The next step of a cancelled preparation and what remains after a cancelled run already say that finished changes stay.
+    public var saysChangesStay: Bool {
+        nextAction?.contains("were preserved") == true || remaining.contains { $0.hasPrefix("Completed changes remain.") }
+    }
+
     /// The line above the details. Failure, waiting for the user and caution each read differently.
     public var headline: String {
         switch kind {
         case .failed: "\(operation): 실패"
-        case .manual: "\(operation): 직접 준비가 필요합니다"
+        case .manual: "\(operation): " + (manualSteps.isEmpty ? "직접 준비 필요" : "직접 할 일 \(manualSteps.count)개")
         case .cancelled: "\(operation): 취소됨"
-        case .caution: "\(operation): 끝났지만 확인할 것이 있습니다"
+        case .caution: "\(operation): 확인할 항목 있음"
         }
     }
 
     /// Where it stopped, in words. A stage that was not recorded is said so instead of guessed: a run can also stop
     /// after every stage passed, e.g. when recording the app claim or the installed origin fails.
     public var stageText: String {
-        guard let stage else { return "어느 단계에서 멈췄는지 기록되지 않았습니다. 원인을 확인하세요." }
-        let name = GUIText.stage(stage)
-        return name == stage ? stage : "\(name) (\(stage))"
+        stage.map(GUIText.stage) ?? "기록되지 않음"
     }
 
     public var findingCounts: (warnings: Int, unknown: Int, errors: Int) {
@@ -224,7 +260,15 @@ extension GUIText {
         case "android.reverse": "포트 연결"
         case "android.flutter.service": "Flutter 서비스 연결"
         case "down": "종료"
+        case "started": "작업 시작"
+        case "finished": "작업 끝"
+        case "cancelled": "작업 취소"
         default: id
         }
+    }
+
+    /// One progress line of a project task. The names are Korean; the tool's own detail is not reworded.
+    public static func progress(_ event: WorkflowEvent) -> String {
+        AppFileHumanOutput.escape("\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \($0)" } ?? "")")
     }
 }

@@ -34,7 +34,8 @@ public enum StepResult: CaseIterable, Sendable {
 /// The steps until the app runs, drawn above a project or an app file. It names the current step, never an overall
 /// percentage. Callers pass results, not states: only `succeeded` moves the track on, so a warning or an unknown
 /// result stays the current step, with its own mark, and cannot be shown as done. Neither blocks a run, so once the run
-/// has a result the track shows it and leaves that step `behind`, still with its own mark.
+/// has a result the track shows it and leaves that step `behind`, still with its own mark. A run that did not succeed or
+/// was cancelled is always shown.
 public struct StepTrack: Equatable, Sendable {
     public enum Flow: CaseIterable, Sendable {
         case project, appFile
@@ -65,7 +66,8 @@ public struct StepTrack: Equatable, Sendable {
 
     public struct Item: Equatable, Sendable {
         public let step: TrackStep, number: Int, state: State
-        /// Why the current step, or one left behind, has not succeeded; nil while it has no result, and on every other step.
+        /// Why the current step has not succeeded, or what one left behind still has; nil while there is nothing, and on
+        /// every other step.
         public let result: StepResult?
 
         public var mark: Mark {
@@ -82,24 +84,27 @@ public struct StepTrack: Equatable, Sendable {
 
     public let items: [Item]
 
-    /// The first step that has not succeeded is current, whatever later steps report, unless it ended with a warning or an
-    /// unknown and the run has a result. Steps of the other flow are ignored.
-    public init(_ flow: Flow, results: [TrackStep: StepResult] = [:]) {
-        let steps = flow.steps
-        let current = steps.firstIndex { results[$0] != .succeeded } ?? steps.count
-        if current < steps.count - 1, [.warning, .unknown].contains(results[steps[current]]), let run = results[.run] {
-            items = steps.enumerated().map { index, step in
-                let result = results[step]
-                // A step between them that nothing proved stays open.
-                let state: State = result == .succeeded ? .done : index == current ? .behind : step == .run ? .current : .upcoming
-                return Item(step: step, number: index + 1, state: state,
-                            result: index == current ? result : step == .run && run != .succeeded ? run : nil)
-            }
-            return
-        }
+    /// The first step that has not succeeded is current, whatever later steps report, unless the run failed or left
+    /// something, or that step ended with a warning or an unknown and the run has a result. `left` is what a step that let
+    /// the track move on still found: it takes the place of its check mark. `runCancelled`: the run is current without a
+    /// result of its own. Steps of the other flow are ignored.
+    public init(_ flow: Flow, results: [TrackStep: StepResult] = [:], left: [TrackStep: StepResult] = [:], runCancelled: Bool = false) {
+        let steps = flow.steps, run = results[.run]
+        let open = steps.firstIndex { results[$0] != .succeeded } ?? steps.count
+        let shows = open < steps.count - 1 && (runCancelled || run != nil
+            && (run != .succeeded || [.warning, .unknown].contains(results[steps[open]])))
         items = steps.enumerated().map { index, step in
-            Item(step: step, number: index + 1, state: index < current ? .done : index == current ? .current : .upcoming,
-                 result: index == current ? results[step] : nil)
+            let result = results[step]
+            let state: State = if shows {
+                // A step between them that nothing proved stays open.
+                result == .succeeded ? .done : index == open ? .behind : step == .run ? .current : .upcoming
+            } else {
+                index < open ? .done : index == open ? .current : .upcoming
+            }
+            if state == .done, let left = left[step], left != .succeeded {
+                return Item(step: step, number: index + 1, state: .behind, result: left)
+            }
+            return Item(step: step, number: index + 1, state: state, result: state == .current || state == .behind ? result : nil)
         }
     }
 }

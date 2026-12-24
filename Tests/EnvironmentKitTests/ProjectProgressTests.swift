@@ -105,6 +105,31 @@ struct ProjectProgressTests {
                                       applied: try preparation("succeeded", ["install"]))) == [.pass, .pass, nil, nil])
     }
 
+    @Test("a finding that a plan carries is not shown as a clean check")
+    func left() throws {
+        func left(_ kinds: [String], _ report: DoctorReport) throws -> CheckStatus? { try planned(kinds, report).left }
+        for kinds in [["install"], ["license"]] {
+            #expect(try left(kinds, report(error, warning)) == .error)
+            #expect(try left(kinds, report(.pass(), warning)) == .warning)
+            #expect(try left(kinds, report(.unknown(reason: "r"))) == .unknown)
+            #expect(try left(kinds, report(.pass())) == nil)
+        }
+        // Without such a plan the step has the finding itself.
+        #expect(try left([], report(warning)) == nil)
+        let partial = try preparation("partial", ["license"], completed: ["install"])
+        #expect(ProjectProgress(readiness: .judge(partial), report: report(error), applied: partial).left == .error)
+    }
+
+    @Test("a run older than the last check only tells that the app started")
+    func olderRun() {
+        func run(_ workflow: WorkflowResult) -> CheckStatus? {
+            ProjectProgress(readiness: .needsChange(steps: 1), report: report(.pass()), workflow: workflow, runIsLatest: false).run
+        }
+        #expect(run(up("failed")) == nil)
+        #expect(run(up("succeeded", report(warning))) == nil)
+        #expect(run(up("succeeded", report(.pass()))) == .pass)
+    }
+
     @Test("only a plain up success passes the run")
     func run() {
         func run(_ workflow: WorkflowResult) -> CheckStatus? {
@@ -118,6 +143,31 @@ struct ProjectProgressTests {
         #expect(run(up("needs-selection")) == nil)
         #expect(run(up("succeeded", kind: .build)) == nil)
         #expect(run(up("succeeded", kind: .down)) == nil)
+    }
+
+    @Test("a run that stopped after its own check proves the check and nothing after it; a cancelled one has no result")
+    func stoppedRun() throws {
+        func after(_ state: String, _ completed: [String], kind: WorkflowKind = .up, readiness: ProjectReadiness? = nil,
+                   _ found: DoctorReport? = nil, latest: Bool = true) -> ProjectProgress {
+            var operation = WorkflowOperation(id: "op", kind: kind, state: state)
+            operation.completed = completed
+            let failure: UpFailure? = state == "failed" ? .domain(DomainError(summary: "boom", remediation: Remediation(summary: "x"))) : nil
+            let result = WorkflowResult(operation: operation, up: UpReport(stages: [], failure: failure), down: nil, devicesLoaded: false)
+            let found = found ?? report(.pass())
+            return ProjectProgress(readiness: readiness ?? .judge(report: found), report: found, workflow: result, runIsLatest: latest)
+        }
+        #expect(steps(after("cancelled", ["validate", "dependencies"])) == [.pass, nil, nil, nil])
+        #expect(steps(after("failed", ["validate", "dependencies"])) == [.pass, nil, nil, .error])
+        #expect(after("cancelled", []).runCancelled && !after("failed", ["validate"]).runCancelled)
+        // It stopped before or in its check, or a newer check started since.
+        #expect(steps(after("cancelled", [])) == [nil, nil, nil, nil])
+        #expect(steps(after("failed", [])) == [nil, nil, nil, .error])
+        #expect(steps(after("cancelled", ["validate"], latest: false)) == [nil, nil, nil, nil])
+        #expect(!after("cancelled", ["validate"], latest: false).runCancelled)
+        #expect(!after("cancelled", ["validate"], kind: .build).runCancelled)
+        // What the check found stays, and a plan that lists work keeps it open.
+        #expect(steps(after("cancelled", ["validate"], report(warning))) == [.warning, nil, nil, nil])
+        #expect(steps(after("cancelled", ["validate"], readiness: .manual(steps: 1))) == [.pass, .pass, nil, nil])
     }
 
     @Test("a clean start proves the steps before it, unless a plan or a check has findings")

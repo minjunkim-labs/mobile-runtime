@@ -17,10 +17,10 @@ extension GUIText {
 
     /// One progress line. The step and its state come from Core's stable codes; an unknown code is shown as it is.
     public static func appFileProgress(_ event: WorkflowEvent) -> String {
-        let steps = ["started": "작업 시작", "finished": "작업 끝", "cancelled": "작업 취소", "inspect": "파일 확인", "snapshot": "승인한 파일 복사",
+        let steps = ["inspect": "파일 확인", "snapshot": "승인한 파일 복사",
                      "boot": "기기 부팅", "install": "설치", "launch": "실행 요청", "reobserve": "지금 상태 확인"]
         let code = event.stageId ?? event.kind
-        return AppFileHumanOutput.escape("\(steps[code] ?? code): \(state(event.state))"
+        return AppFileHumanOutput.escape("\(steps[code] ?? stage(code)): \(state(event.state))"
             + (event.detail.map { " — " + appFileSentences($0) } ?? ""))
     }
 

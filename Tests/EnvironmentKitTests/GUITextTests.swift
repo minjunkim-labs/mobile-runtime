@@ -51,11 +51,14 @@ struct GUITextTests {
     @Test("prebuild changes are counted per folder and every change outside the plan is named")
     func prebuildChanges() {
         var changes = ExpoPrebuildChanges(added: ["android/a", "ios/b", "ios/c"], modified: ["app.json"], filesBefore: 4, filesAfter: 7)
-        #expect(GUIText.prebuildChanges(changes) == ["실행 전 파일 4개, 실행 후 7개", "새 파일: android/ 1개, ios/ 2개",
+        #expect(GUIText.prebuildChanges(changes).map { "\($0.name): \($0.value)" } == ["파일 수: 4 → 7", "새 파일: android/ 1개, ios/ 2개",
             "바뀐 파일: app.json", "지운 파일: 없음", "계획 밖 변경: 없음"])
+        #expect(GUIText.prebuildChanges(changes).first?.spoken == "실행 전 파일 4개, 실행 후 7개")
+        #expect(!GUIText.prebuildChanges(changes).contains { $0.warning })
         changes.removed = ["App.js"]
         changes.unplanned = ["App.js"]
-        #expect(GUIText.prebuildChanges(changes).suffix(2) == ["지운 파일: App.js", "계획 밖 변경: App.js"])
+        #expect(GUIText.prebuildChanges(changes).suffix(2).map { "\($0.name): \($0.value)" } == ["지운 파일: App.js", "계획 밖 변경: App.js"])
+        #expect(GUIText.prebuildChanges(changes).filter { $0.warning }.map(\.name) == ["계획 밖 변경"])
     }
 
     // MARK: 기기 홈

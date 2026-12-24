@@ -26,6 +26,7 @@
 | 변경 영역 | 읽을 문서 |
 | --- | --- |
 | Swift·CLI·GUI·실행 | `GLOSSARY.md`, 관련 `docs/adr/`의 public contract·trust·approval·lease 결정 |
+| GUI 화면과 화면의 글 | `DESIGN.md`. 자동 검사가 보지 않는 배치와 글의 질을 본다 |
 | 검사·패키징·source-only | 해당 스크립트의 계약 문서·ADR·티켓의 실제 측정 조건 |
 | GitHub·CI·Draft | `docs/REPOSITORY_SETUP.md`, `docs/release-install.md`, 관련 workflow와 입력 계약 |
 | 문서·권리 | 바꾼 기준 문서·관련 ADR, `LICENSE`와 출처 기록 |

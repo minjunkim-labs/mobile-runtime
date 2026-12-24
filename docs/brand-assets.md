@@ -10,9 +10,8 @@
 | `accentSoft` | `accent`와 같음 | `accent`와 같음 | 글자, tint, 기기 홈에서 초점이 있는 기기 줄의 테두리 |
 | `onAccent` | `#FFFFFF` | `#16161A` | `accent` 면 위의 글자 |
 
-- 색상은 상태(`success`·`warning`·`danger`)에만 쓴다.
+- 색을 쓰는 규칙(상태색, 링크 표시)은 [DESIGN.md](../DESIGN.md#색)를 따른다.
 - 버튼·사이드바 등 나머지 초점 테두리는 macOS가 시스템 색으로 그린다. 앱이 색을 바꾸지 않는다.
-- 먹색은 본문 글자와 비슷하게 보인다. 링크와 글자 버튼은 색에만 기대지 않고 밑줄·테두리·버튼 모양으로 누를 수 있음을 알린다.
 - 브랜드 색을 바꿀 때는 `RunstirPalette`의 `Brand accent` 묶음과 앱 아이콘만 고친다.
 
 ## 앱 아이콘
@@ -36,7 +35,7 @@
 
 | 명세 | 대신 쓰는 시스템 글꼴 | `RunstirFont` |
 | --- | --- | --- |
-| Inter | SF Pro | `title`·`heading`·`body`·`caption` (`Font.system`) |
+| Inter | SF Pro | `title`·`heading`·`emphasis`·`body`·`caption` (`Font.system`) |
 | Noto Sans KR | 시스템 한국어 대체 글꼴(Apple SD Gothic Neo) | 같은 역할. 한글은 시스템이 대체 글꼴로 그린다 |
 | JetBrains Mono | SF Mono | `mono` (`Font.system(design: .monospaced)`) |
 

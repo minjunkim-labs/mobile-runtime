@@ -35,9 +35,10 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(workflow: result))
         #expect(summary.kind == .failed)
         #expect(summary.stage == "build")
-        #expect(summary.stageText == "빌드 (build)")
+        #expect(summary.stageText == "빌드")
         #expect(summary.reason == "the build failed — error: no such module 'React'")
-        #expect(summary.nextAction == "The whole build log is at /tmp/mobile/App/build.log.")
+        // The next step says only where the log is, and the log row says that.
+        #expect(summary.nextAction == nil)
         #expect(summary.nextCommand == "xcodebuild build")
         #expect(summary.logs == [.init(label: "빌드 로그", path: "/tmp/mobile/App/build.log")])
         #expect(summary.headline == "실행: 실패")
@@ -45,6 +46,10 @@ struct FailureSummaryTests {
         // The path is on screen, not read out.
         #expect(!summary.spoken.contains("/tmp"))
         #expect(summary.spoken.contains("로그 위치는 화면에 있습니다"))
+        // Another log, or anything more than that sentence, stays.
+        for next in ["The whole build log is at /tmp/other.log.", "The whole build log is at /tmp/mobile/App/build.log. Free disk space first."] {
+            #expect(try #require(FailureSummary(workflow: workflow(state: "failed", up: up, next: next))).nextAction == next)
+        }
     }
 
     @Test("a block before the first stage is the environment check, listing what is not a pass")
@@ -95,6 +100,7 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(workflow: workflow(state: "failed", up: up)))
         #expect(summary.stage == nil)
         #expect(!summary.stageText.contains("들어가기 전"))
+        #expect(summary.stageText == "기록되지 않음")
     }
 
     @Test("cancellation is neither a failure nor a success")
@@ -106,6 +112,10 @@ struct FailureSummaryTests {
         #expect(summary.stage == nil)
         #expect(summary.headline == "실행: 취소됨")
         #expect(summary.spoken.contains("실패가 아니라 취소입니다"))
+        // The card says once that finished changes stay.
+        #expect(!summary.saysChangesStay)
+        #expect(FailureSummary(workflow: workflow(state: "cancelled", up: up,
+            remaining: ["Completed changes remain. Inspect this project's resources before retrying or running down."]))?.saysChangesStay == true)
     }
 
     @Test("a missing choice and a success without warnings are not failures")
@@ -125,7 +135,7 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(workflow: workflow(state: "succeeded", up: up)))
         #expect(summary.kind == .caution)
         #expect(summary.stage == nil)
-        #expect(summary.headline == "실행: 끝났지만 확인할 것이 있습니다")
+        #expect(summary.headline == "실행: 확인할 항목 있음")
         #expect(summary.findingCounts == (warnings: 1, unknown: 1, errors: 0))
         #expect(summary.spoken.contains("성공으로 확인되지 않았습니다"))
     }
@@ -184,13 +194,22 @@ struct FailureSummaryTests {
         #expect(summary.manualSteps.isEmpty)
     }
 
+    @Test("a stopped preparation still says what is left to do by hand", arguments: ["failed", "cancelled"])
+    func stoppedWithManualSteps(state: String) throws {
+        let license = PreparationStep(id: "licenses", platform: nil, kind: "license", target: "/sdk", observed: nil, required: "android-sdk-license",
+                                      source: CheckSource(tier: 1, origin: "test"), command: nil, remediation: Remediation(summary: "Accept", command: "sdkmanager --licenses"))
+        let summary = try #require(FailureSummary(preparation: preparation(state, manual: [license], completed: ["tools.node"])))
+        #expect(summary.kind == (state == "failed" ? .failed : .cancelled))
+        #expect(summary.manualSteps == [.init(id: "licenses", target: "/sdk", summary: "Accept", command: "sdkmanager --licenses", required: "android-sdk-license")])
+    }
+
     @Test("waiting for the user lists their steps and is not a failure")
     func manualPreparation() throws {
         let result = preparation("waiting-manual", manual: [step("android.licenses", kind: "license", remediation: Remediation(summary: "Accept the licenses", command: "sdkmanager --licenses"))],
                                  input: ["--trust-repository"])
         let summary = try #require(FailureSummary(preparation: result))
         #expect(summary.kind == .manual)
-        #expect(summary.headline == "환경 준비: 직접 준비가 필요합니다")
+        #expect(summary.headline == "환경 준비: 직접 할 일 1개")
         #expect(summary.manualSteps == [.init(id: "android.licenses", target: "/tmp/android.licenses", summary: "Accept the licenses", command: "sdkmanager --licenses")])
         #expect(summary.requiredInput == ["--trust-repository"])
         #expect(summary.reason == nil)
@@ -198,6 +217,36 @@ struct FailureSummaryTests {
         #expect(summary.spoken.contains("저장소 스크립트 실행 허용 선택이 필요합니다"))
         #expect(summary.spoken.contains("마친 뒤 다시 확인을 누르세요"))
         #expect(!summary.spoken.contains("실패"))
+    }
+
+    @Test("manual steps stand once: beside a plan that lists them the result keeps only the rest")
+    func besidePlan() throws {
+        func plan(_ steps: [PreparationStep]) throws -> EnvironmentInstallPlan {
+            EnvironmentInstallPlan(PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory), app: ".",
+                                                   projectKind: "ios", platforms: [], steps: steps, files: [:], installed: [:]))
+        }
+        let license = step("xcode", kind: "license", remediation: Remediation(summary: "Accept it", command: "sudo xcodebuild -license"))
+        let access = step("folder", kind: "permission")
+        let summary = try #require(FailureSummary(preparation: preparation("partial", manual: [license, access], completed: ["tools.node"])))
+        let rest = summary.beside(try plan([license, access]))
+        #expect(rest.manualSteps.isEmpty && rest.kind == .manual)
+        #expect(rest.completed == ["tools.node"] && rest.nextAction == "Next")
+        #expect(rest.headline == "환경 준비: 직접 준비 필요")
+        // A plan that says less, or something else, does not replace them.
+        #expect(summary.beside(try plan([license])) == summary)
+        #expect(summary.beside(try plan([license, step("folder", kind: "permission", remediation: Remediation(summary: "Other", command: "x"))])) == summary)
+        #expect(summary.beside(nil) == summary)
+        // A step for a check on screen stands with that check, in the plan and in the result.
+        let shown = [CheckResult(id: "xcode", category: "t", title: "t", outcome: .warning(remediation: Remediation(summary: "x")))]
+        #expect(summary.beside(nil, shown: shown).manualSteps.map(\.id) == ["folder"])
+        #expect(summary.beside(try plan([access]), shown: shown).manualSteps.isEmpty)
+        // What a check read is no place to act; a path is.
+        func place(_ target: String) -> String? {
+            PreparationStep(id: "a", platform: nil, kind: "provider", target: target, observed: nil, required: nil,
+                            source: CheckSource(tier: 1, origin: target), command: nil, remediation: nil).place
+        }
+        #expect(place("host") == nil && place("/tmp/a") == "/tmp/a")
+        #expect(access.place == "/tmp/folder")
     }
 
     @Test("a partly done preparation with only manual steps left is manual; with an error it is a failure; with only approval left it is neither")
@@ -220,6 +269,11 @@ struct FailureSummaryTests {
     func stageNames() {
         #expect(GUIText.stage("build") == "빌드")
         #expect(GUIText.stage("android.build") == "빌드")
+        func line(_ stage: String?, _ state: String, _ detail: String? = nil) -> String {
+            GUIText.progress(WorkflowEvent(operationId: "op", sequence: 1, kind: "started", stageId: stage, state: state, detail: detail))
+        }
+        #expect(line("build", "running", "xcodebuild -scheme App") == "빌드: 진행 중 — xcodebuild -scheme App")
+        #expect(line(nil, "later") == "작업 시작: later")
         #expect(GUIText.stage("dependencies.pods") == "dependencies.pods")
     }
 }
