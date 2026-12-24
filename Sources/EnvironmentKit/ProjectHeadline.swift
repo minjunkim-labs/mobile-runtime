@@ -178,6 +178,8 @@ public enum ProjectMainAction: Equatable, Sendable {
     case prebuild
     /// After a stop that failed, a new check is the button. The steps still stand at `next`.
     indirect case recheckAfterStop(next: ProjectMainAction)
+    /// The port that was typed cannot be used. Its field is no button either, and the run stays allowed.
+    indirect case fixPort(next: ProjectMainAction)
 
     /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
     /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
@@ -185,11 +187,16 @@ public enum ProjectMainAction: Equatable, Sendable {
     /// `prebuildWaits`: a prebuild plan waits for its approval. `prebuildOffered`: the native folders are missing, also
     /// after a prebuild that failed. The change plan lists those folders as manual steps and the check as errors, and prebuild is how they
     /// are made, so it also leads there. `device`: the run is the button only once its device is chosen.
-    /// `latestRun` as in `ProjectHeadline`: after a stop that failed, the next thing is to look at what still runs.
+    /// `latestRun` and `portInvalid` as in `ProjectHeadline`: after a stop that failed, the next thing is to look at what still runs.
     /// `runnable`: false when a run would only be refused, because no app was found or a check could not be run.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
                 prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen,
-                latestRun: WorkflowResult? = nil) {
+                latestRun: WorkflowResult? = nil, portInvalid: Bool = false) {
+        if portInvalid {
+            self = .fixPort(next: Self(readiness: readiness, applied: applied, approvable: approvable, needsCheck: needsCheck, prebuildWaits: prebuildWaits,
+                                       prebuildOffered: prebuildOffered, runnable: runnable, device: device, latestRun: latestRun))
+            return
+        }
         if prebuildWaits { self = .prebuild; return }
         if needsCheck { self = .recheck; return }
         if latestRun?.stopFailed == true {
@@ -215,7 +222,12 @@ public enum ProjectMainAction: Equatable, Sendable {
     }
 
     /// What the steps stand at: the action without the result that only the headline and the button name.
-    var next: Self { if case .recheckAfterStop(let next) = self { next } else { self } }
+    var next: Self {
+        switch self {
+        case .recheckAfterStop(let next), .fixPort(let next): next.next
+        default: self
+        }
+    }
 
     private init(_ readiness: ProjectReadiness?, _ applied: PreparationResult?, _ approvable: Bool) {
         let state = applied?.operation.state ?? "succeeded"

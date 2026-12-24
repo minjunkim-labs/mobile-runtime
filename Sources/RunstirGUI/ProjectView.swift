@@ -231,7 +231,7 @@ struct ProjectView: View {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
                           prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered,
                           runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice,
-                          latestRun: runIsLatest ? workflow : nil)
+                          latestRun: runIsLatest ? workflow : nil, portInvalid: error == Self.portError)
     }
 
     private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }
@@ -699,8 +699,9 @@ struct ProjectView: View {
         let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
-            // The headline already says it while the device is all that is missing.
-            if case .device = mainAction { error = nil } else { error = runDevice.title }
+            // First, because a port error is the main action. The headline already says it while the device is all that is missing.
+            error = nil
+            switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
             announceAfterFocus(runDevice.title ?? "")
             return

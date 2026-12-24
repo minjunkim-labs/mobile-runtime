@@ -355,5 +355,16 @@ struct ProjectHeadlineTests {
         #expect(headline.tone == .warning)
         #expect(headline.source == .readiness)
         #expect(ProjectHeadline(activity: .checking, readiness: .unchecked, portInvalid: true).source == .activity)
+        // Its field is next, so no button is filled, whatever else could be. The steps stay.
+        for readiness in [.unchecked, .manual(steps: 1), .needsSelection([])] as [ProjectReadiness] {
+            for (waits, run) in [(false, nil), (true, nil), (false, workflow("succeeded", .pass()))] as [(Bool, WorkflowResult?)] {
+                func action(_ portInvalid: Bool) -> ProjectMainAction {
+                    ProjectMainAction(readiness: readiness, applied: nil, approvable: true, prebuildWaits: waits, latestRun: run, portInvalid: portInvalid)
+                }
+                #expect(!action(true).rechecks && ![.run, .approve, .prebuild].contains(action(true)))
+                #expect(ProjectProgress(readiness: readiness, report: clean, action: action(true))
+                    == ProjectProgress(readiness: readiness, report: clean, action: action(false)))
+            }
+        }
     }
 }
