@@ -18,18 +18,31 @@ public struct ProjectHeadline: Equatable, Sendable {
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
     /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
-    /// `action` is the window's main one: a run that only lacks its device names that, and a run's result stays above it.
+    /// `action` is the window's main one: a run that only lacks its device names that, and so does the prebuild; a run's
+    /// result stays above both. `prebuildWaits` as in `ProjectMainAction`. `portInvalid`: the last run was not started
+    /// because of the port that was typed.
     public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil,
-                latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run) {
+                latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run,
+                prebuildWaits: Bool = false, portInvalid: Bool = false) {
         let device: RunDevice? = if case .device(let device) = action { device } else { nil }
+        let prebuild = action == .prebuild ? (prebuildWaits ? "prebuild 승인 필요" : "prebuild 필요") : nil
+        let environment = readiness == .ready(warnings: 0) ? GUIText.readinessLines(readiness).title : Self.unsettled(readiness)
         if let activity {
             self.init(Self.activity(activity), nil, .pending, .activity)
+        } else if portInvalid {
+            self.init("포트를 다시 입력하세요", Self.joined(environment, Self.warnings(readiness, report)), .warning, .readiness)
         } else if let latestRun, let run = Self.run(latestRun, readiness, report) {
-            self.init(run.title, Self.joined(run.detail, device?.title), run.tone, run.source, exitCode: run.exitCode)
+            self.init(run.title, Self.joined(run.detail, device?.title ?? prebuild), run.tone, run.source, exitCode: run.exitCode)
+        } else if let prebuild {
+            // Its section below lists what the plan does. Manual steps and a choice stand in their own places.
+            let left: String? = switch readiness {
+            case .unchecked?, .manual?, .needsSelection?: nil
+            default: Self.unsettled(readiness)
+            }
+            self.init(prebuild, Self.joined(prebuildWaits ? "계획을 확인하고 승인하세요." : nil, Self.joined(left, Self.warnings(readiness, report))), .warning, .readiness)
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
         } else if let device, let title = device.title {
-            let environment = readiness == .ready(warnings: 0) ? GUIText.readinessLines(readiness).title : Self.unsettled(readiness)
             self.init(title, Self.joined(device.guidance, Self.joined(environment, Self.warnings(readiness, report))), device.tone, .readiness)
         } else {
             let lines = GUIText.readinessLines(readiness)
@@ -66,9 +79,10 @@ public struct ProjectHeadline: Equatable, Sendable {
         }
     }
 
-    /// nil for a build, a stop and an `up` that only waits for a choice: those keep the environment line.
+    /// nil for a build, a stop that did not fail and an `up` that only waits for a choice: those keep the environment line.
+    /// A stop that failed left something running, so no line without an error may stand above it.
     private static func run(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?, _ report: DoctorReport?) -> Self? {
-        guard workflow.operation.kind == .up else { return nil }
+        guard workflow.operation.kind == .up || workflow.stopFailed else { return nil }
         let left = joined(unsettled(readiness), warnings(readiness, report))
         if let summary = FailureSummary(workflow: workflow) {
             return Self(summary.headline, summary.kind == .caution ? left : nil, summary.tone, .run, exitCode: workflow.exitCode)
@@ -169,11 +183,13 @@ public enum ProjectMainAction: Equatable, Sendable {
     /// `prebuildWaits`: a prebuild plan waits for its approval. `prebuildOffered`: the native folders are missing and no
     /// prebuild ran. The change plan lists those folders as manual steps and the check as errors, and prebuild is how they
     /// are made, so it also leads there. `device`: the run is the button only once its device is chosen.
+    /// `latestRun` as in `ProjectHeadline`: after a stop that failed, the next thing is to look at what still runs.
     /// `runnable`: false when a run would only be refused, because no app was found or a check could not be run.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
-                prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen) {
+                prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen,
+                latestRun: WorkflowResult? = nil) {
         if prebuildWaits { self = .prebuild; return }
-        if needsCheck { self = .recheck; return }
+        if needsCheck || latestRun?.stopFailed == true { self = .recheck; return }
         self.init(readiness, applied, approvable)
         let missing = switch readiness {
         case .manual?, .needsAttention?: true

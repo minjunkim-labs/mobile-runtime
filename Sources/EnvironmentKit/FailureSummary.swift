@@ -182,9 +182,13 @@ public struct FailureSummary: Equatable, Sendable {
     }
 
     /// The same result beside a plan on screen that lists every manual step of it with the same words: only the rest is left.
-    /// A step for a check in `shown` stands with that check.
-    public func beside(_ plan: EnvironmentInstallPlan?, shown: [CheckResult] = []) -> Self {
-        func left(_ steps: [ManualStep]) -> [ManualStep] { steps.filter { step in !shown.contains { $0.isNamed(by: step.id) } } }
+    /// A step for a check in `shown` stands with that check. `prebuildOffered` as in `EnvironmentInstallPlan`.
+    public func beside(_ plan: EnvironmentInstallPlan?, shown: [CheckResult] = [], prebuildOffered: Bool = false) -> Self {
+        func left(_ steps: [ManualStep]) -> [ManualStep] {
+            steps.filter { step in
+                !shown.contains { $0.isNamed(by: step.id) } && !(prebuildOffered && EnvironmentInstallPlan.nativeFolders.contains(step.id))
+            }
+        }
         let manual = left(manualSteps), waiting = left(waitingSteps)
         let listed = plan.map { plan in
             (manual + waiting).allSatisfy { step in

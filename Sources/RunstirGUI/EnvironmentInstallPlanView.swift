@@ -10,6 +10,8 @@ struct EnvironmentInstallPlanView: View {
     let source: PreparationPlan
     /// Checks that stand under the window's headline.
     let shown: [CheckResult]
+    /// Prebuild makes the native folders, so they are not listed as steps for the person.
+    let prebuildOffered: Bool
     /// The window is busy with another task.
     let busy: Bool
     /// Consent to run the repository's scripts. The approval never turns it on.
@@ -18,7 +20,7 @@ struct EnvironmentInstallPlanView: View {
     let headingFocus: AccessibilityFocusState<ProjectView.Region?>.Binding
 
     var body: some View {
-        let plan = EnvironmentInstallPlan(source, shown: shown)
+        let plan = EnvironmentInstallPlan(source, shown: shown, prebuildOffered: prebuildOffered)
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             if !plan.installs.isEmpty { installGroup(plan.installs) }
             if !plan.alignments.isEmpty {

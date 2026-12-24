@@ -94,7 +94,9 @@ struct ProjectView: View {
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
-    private var requiredInput: [String] { ((result?.selection.requiredInput ?? []) + (result?.targets?.requiredInput ?? [])).filter { $0 != "--device" } }
+    private var requiredInput: [String] {
+        ProjectReadiness.requiredInput((result?.selection.requiredInput ?? []) + (result?.targets?.requiredInput ?? []), prebuildOffered: prebuildMakesFolders)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -158,6 +160,8 @@ struct ProjectView: View {
             }
             // The only error that choosing a device settles.
             .onChange(of: device) { _, device in if !device.isEmpty, error == RunDevice.open.title { error = nil } }
+            // Nothing says that the new port is wrong until it is used.
+            .onChange(of: port) { _, _ in if error == Self.portError { error = nil } }
             .onChange(of: scheme) { _, _ in configuration = ""; refreshTargets() }
             .onChange(of: module) { _, _ in variant = ""; refreshTargets() }
             .onChange(of: configuration) { _, _ in refreshTargets() }
@@ -225,8 +229,9 @@ struct ProjectView: View {
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
-                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil,
-                          runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice)
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildMakesFolders,
+                          runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice,
+                          latestRun: runIsLatest ? workflow : nil)
     }
 
     private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }
@@ -241,6 +246,8 @@ struct ProjectView: View {
     }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
+    /// The native folders are missing and no prebuild ran yet.
+    private var prebuildMakesFolders: Bool { prebuildIsOffered && prebuild?.operation.changes == nil }
 
     // MARK: Readiness
 
@@ -248,7 +255,8 @@ struct ProjectView: View {
 
     private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
-                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction)
+                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction,
+                        prebuildWaits: prebuild?.waitsForApproval == true, portInvalid: error == Self.portError)
     }
 
     private var readinessHeadline: some View {
@@ -300,7 +308,7 @@ struct ProjectView: View {
                 Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
-            EnvironmentInstallPlanView(source: plan, shown: openChecks, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
+            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildMakesFolders, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
 
@@ -338,8 +346,8 @@ struct ProjectView: View {
     private func preparationResult(_ applied: AppliedPreparation) -> some View {
         let preparation = applied.result
         // The plan below keeps the manual steps, so they stand on screen once.
-        let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks) }
-        let failure = applied.summary?.beside(plan, shown: openChecks)
+        let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks, prebuildOffered: prebuildMakesFolders) }
+        let failure = applied.summary?.beside(plan, shown: openChecks, prebuildOffered: prebuildMakesFolders)
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
                 resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
@@ -457,13 +465,13 @@ struct ProjectView: View {
             VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                 HStack {
                     Picker("앱", selection: $app) {
-                        Text("자동 선택").tag("")
+                        Text(GUIText.automaticChoice("--app", needed: readiness)).tag("")
                         ForEach(result?.selection.candidates ?? [], id: \.id) { candidate in
                             Text("\(candidate.id) · \(GUIText.framework(candidate.framework))").tag(candidate.id)
                         }
                     }.disabled(busy).focused($focus, equals: .app).accessibilityLabel("앱")
                     Picker("플랫폼", selection: $platform) {
-                        Text("자동 선택").tag("")
+                        Text(GUIText.automaticChoice("--platform", needed: readiness)).tag("")
                         ForEach(selectedCandidate?.platforms ?? [], id: \.rawValue) { candidate in
                             Text(candidate == .ios ? "iOS" : "Android").tag(candidate.rawValue)
                         }
@@ -488,7 +496,7 @@ struct ProjectView: View {
                 }
                 Button("빌드만 하기") { execute(.build) }.disabled(busy).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
-            }.padding(.top, 6)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         } label: { Text("세부 선택").accessibilityIdentifier("project.details") }
     }
 
@@ -558,7 +566,7 @@ struct ProjectView: View {
 
     private func choicePicker(_ title: String, selection: Binding<String>, options: [String], defaultValue: String?, field: Field) -> some View {
         Picker(title, selection: selection) {
-            Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? "환경 확인이 필요합니다" : "선택하세요")).tag("")
+            Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? GUIText.emptyChoice(checked: checked, targets: targets) : "선택하세요")).tag("")
             ForEach(options, id: \.self) { Text($0).tag($0) }
         }.disabled(options.isEmpty).focused($focus, equals: field).accessibilityLabel(title).id(field)
             .accessibilityHint("프로젝트에서 확인한 항목 중에서 선택하세요.")
@@ -805,7 +813,7 @@ struct ProjectView: View {
             }
             reveal = Region.readiness
             resultFocus = replanned ? .plan : .preparation
-            announceAfterFocus(FailureSummary(preparation: output)?.spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
+            announceAfterFocus(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildMakesFolders).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
                  output.operation.error.map(GUIText.projectText), output.operation.nextAction.map(GUIText.projectText)]))
         }

@@ -78,6 +78,18 @@ public enum GUIText {
          "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
     }
 
+    /// The first row of the app and the platform picker. `needed` is what the headline asks to choose.
+    public static func automaticChoice(_ field: String, needed: ProjectReadiness?) -> String {
+        if case .needsSelection(let fields)? = needed, fields.contains(field) { "선택하세요" } else { "자동 선택" }
+    }
+
+    /// A picker of the run settings without anything to choose. `checked`: the last check finished. A list that could not
+    /// be read is not an empty one.
+    public static func emptyChoice(checked: Bool, targets: WorkflowOperation?) -> String {
+        guard checked else { return "환경 확인이 필요합니다" }
+        return targets.map { $0.nextAction == nil } == true ? "선택할 항목 없음" : "확인 불가"
+    }
+
     /// Shown when only dependency alignment is left, so the project can already run.
     public static let alignmentNote = "승인하지 않아도 실행할 수 있습니다. 대신 의존성이 잠금 파일과 다를 수 있습니다."
 

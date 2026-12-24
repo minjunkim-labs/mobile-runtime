@@ -43,6 +43,12 @@ public enum ProjectReadiness: Equatable, Sendable {
             && operation.remaining.allSatisfy { id in warnings.contains { $0.isNamed(by: id) } }
     }
 
+    /// What the window asks to choose before the environment is ready. The device is a choice for the run, and a managed
+    /// Expo app has no platform to choose until prebuild makes its folders.
+    public static func requiredInput(_ inspected: [String], prebuildOffered: Bool) -> [String] {
+        inspected.filter { $0 != "--device" && !(prebuildOffered && $0 == "--platform") }
+    }
+
     /// Dependency alignment steps in the plan: approved setup runs them, `up` does not always.
     public static func alignSteps(_ preparation: PreparationResult?) -> Int {
         preparation?.plan?.steps.filter { $0.kind == "align" }.count ?? 0

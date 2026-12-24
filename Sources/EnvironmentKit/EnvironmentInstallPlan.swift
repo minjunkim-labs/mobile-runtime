@@ -54,7 +54,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust && $0.waitsFor == nil }.count }
 
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
-    public init(_ plan: PreparationPlan, shown: [CheckResult] = []) {
+    /// `prebuildOffered`: the window's prebuild makes the native folders, so they are no step for the person.
+    public init(_ plan: PreparationPlan, shown: [CheckResult] = [], prebuildOffered: Bool = false) {
         planID = plan.id
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
         installs = plan.steps.filter { $0.kind == "install" }.map { step in
@@ -64,6 +65,7 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
         let manual = plan.listedSteps.filter { step in
             !["install", "align"].contains(step.kind) && !shown.contains { $0.isNamed(by: step.id) }
+                && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
                       target: step.place, required: step.required, command: step.remediation?.command ?? step.command)
@@ -71,6 +73,9 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         let trust = alignments.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
         humanSteps = trust + manual
     }
+
+    /// The steps `PreparationExecution` plans for a platform folder that is missing.
+    static let nativeFolders: Set<String> = ["ios.host", "android.host"]
 
     private static func humanKind(_ kind: String) -> HumanKind {
         switch kind {
