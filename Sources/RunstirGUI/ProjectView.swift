@@ -682,9 +682,9 @@ struct ProjectView: View {
         activity = .workflow(kind)
         session.start {
             defer { activity = nil }
-            // Read before the run: a file changed after it started is not what it used.
+            let selected = kind == .up ? result?.selection.selected : nil
             var dependencies: DependencyInput?
-            if kind == .up, let selected = result?.selection.selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
+            if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -695,7 +695,9 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
-            if kind == .up, output.operation.state == "succeeded" { aligned = dependencies }
+            if let selected, output.operation.state == "succeeded" {
+                aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
+            }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
                 devices = targets?.devices ?? []

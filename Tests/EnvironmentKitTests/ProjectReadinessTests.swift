@@ -143,6 +143,19 @@ struct ProjectReadinessTests {
         #expect(try judge(["/app/yarn.lock": "1", "/app/ios/Podfile.lock": "1", "/app/ios/Gemfile.lock": "1"]) == .alignment(steps: 1))
     }
 
+    @Test("a lockfile the run created is settled; an edit during or after the run is not")
+    func settledRun() {
+        let before = DependencyInput(files: ["/app/yarn.lock": "1", "/app/ios/Podfile": "1"])
+        let left = DependencyInput(files: ["/app/yarn.lock": "1", "/app/ios/Podfile": "1", "/app/ios/Podfile.lock": "1"])
+        #expect(before.settled(leaving: left) == left)
+        // Edited after the run: the next plan differs from what the run left.
+        #expect(before.settled(leaving: left) != DependencyInput(files: ["/app/yarn.lock": "2", "/app/ios/Podfile": "1", "/app/ios/Podfile.lock": "1"]))
+        // Edited or removed during the run.
+        #expect(before.settled(leaving: DependencyInput(files: ["/app/yarn.lock": "2", "/app/ios/Podfile": "1"])) == before)
+        #expect(before.settled(leaving: DependencyInput(files: ["/app/yarn.lock": "1"])) == before)
+        #expect(before.settled(leaving: nil) == before)
+    }
+
     @Test("a host-tool install blocks run and is approvable")
     func install() throws {
         let change = try result(state: "needs-approval", steps: [step("a", "install"), step("b", "provider"), step("c", "align")])

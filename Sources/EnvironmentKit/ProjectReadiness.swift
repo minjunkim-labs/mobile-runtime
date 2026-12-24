@@ -117,6 +117,14 @@ public struct DependencyInput: Equatable, Sendable {
     init(files: [String: String]) {
         self.files = files.filter { Self.names.contains(String($0.key.split(separator: "/").last ?? "")) }
     }
+
+    /// What a successful run that started from `self` settled, when `left` was read right after it. A run may create a
+    /// lockfile, but Core fails it when an install changes one that was there (`DependenciesStage`). So a changed file is a
+    /// person's edit during the run, and only the input from before the run is settled.
+    public func settled(leaving left: DependencyInput?) -> DependencyInput {
+        guard let left, files.allSatisfy({ left.files[$0.key] == $0.value }) else { return self }
+        return left
+    }
 }
 
 extension PreparationPlan {
