@@ -185,6 +185,74 @@ struct ProjectHeadlineTests {
         #expect(action(.needsSelection([])) == .recheck)
     }
 
+    @Test("a run without a device names the device, and the run is no filled button until one is chosen")
+    func device() {
+        var listed = WorkflowOperation(id: "op", kind: .up, state: "ready")
+        #expect(RunDevice(id: "", targets: nil) == .unread)
+        #expect(RunDevice(id: "", targets: listed) == .absent)
+        listed.nextAction = "simctl exited with 1"
+        #expect(RunDevice(id: "", targets: listed) == .unread)
+        listed.devices = [RuntimeDeviceCandidate(id: "a", name: "iPhone", detail: "iOS")]
+        #expect(RunDevice(id: "", targets: listed) == .open)
+        #expect(RunDevice(id: "a", targets: listed) == .chosen)
+
+        func action(_ readiness: ProjectReadiness?, _ device: RunDevice, applied: PreparationResult? = nil, approvable: Bool = false, offered: Bool = false) -> ProjectMainAction {
+            ProjectMainAction(readiness: readiness, applied: applied, approvable: approvable, prebuildOffered: offered, device: device)
+        }
+        let runnable: [ProjectReadiness] = [.unchecked, .ready(warnings: 0), .ready(warnings: 2), .needsAttention(errors: 0, unknown: 1), .alignment(steps: 1)]
+        for readiness in runnable {
+            #expect(action(readiness, .open) == .device(.open))
+            #expect(!action(readiness, .open).rechecks)
+            // Nothing can be chosen there, so the list is read again.
+            #expect(action(readiness, .absent).rechecks && action(readiness, .unread).rechecks)
+            #expect(action(readiness, .chosen) == .run)
+        }
+        // Everything that comes before the run comes before its device too.
+        #expect(action(.alignment(steps: 1), .open, approvable: true) == .approve)
+        #expect(action(.needsChange(steps: 1), .open, approvable: true) == .approve)
+        #expect(action(.needsAttention(errors: 1, unknown: 0), .open) == .recheck)
+        #expect(action(.manual(steps: 1), .open) == .recheck)
+        #expect(action(.needsSelection(["--scheme"]), .open) == .choose)
+        #expect(action(.ready(warnings: 0), .open, offered: true) == .prebuild)
+        #expect(action(nil, .unread) == .choose)
+        let stopped = preparation("cancelled")
+        #expect(action(.judge(stopped), .open, applied: stopped) == .recheck)
+
+        func headline(_ readiness: ProjectReadiness, _ device: RunDevice, _ report: DoctorReport? = nil, run: WorkflowResult? = nil) -> ProjectHeadline {
+            ProjectHeadline(readiness: readiness, report: report, latestRun: run, action: action(readiness, device))
+        }
+        for readiness in runnable {
+            #expect(headline(readiness, .open).title == "실행할 기기를 선택하세요")
+            #expect(headline(readiness, .open).tone == .pending)
+            #expect(headline(readiness, .chosen) == ProjectHeadline(readiness: readiness))
+        }
+        let warned = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: warning)])
+        #expect(headline(.ready(warnings: 0), .open).detail == "환경 준비됨")
+        #expect(headline(.ready(warnings: 2), .open).detail == "환경 확인: 주의 2개")
+        #expect(headline(.unchecked, .open, warned).detail == "변경 계획은 아직 확인하지 않았습니다. 환경 확인: 주의 1개")
+        #expect(headline(.ready(warnings: 0), .absent).title == "실행할 기기 없음")
+        #expect(headline(.ready(warnings: 0), .absent).detail == "기기를 준비한 뒤 다시 확인하세요. 환경 준비됨")
+        #expect(headline(.ready(warnings: 0), .unread).title == "실행할 기기를 읽지 못함")
+        #expect(headline(.ready(warnings: 0), .unread).tone == .unknown)
+        // A run's result stays the headline when its device is gone.
+        let failed = headline(.ready(warnings: 0), .open, run: workflow("failed"))
+        #expect(failed.title == "실행: 실패")
+        #expect(failed.detail == "실행할 기기를 선택하세요")
+        #expect(headline(.ready(warnings: 0), .chosen, run: workflow("failed")).detail == nil)
+    }
+
+    @Test("a check without an error has the mark of what it found")
+    func checkMark() {
+        func tone(_ outcomes: CheckOutcome..., failures: [String] = []) -> ProjectHeadline.Tone {
+            let checks = outcomes.map { CheckResult(id: "c", category: "t", title: "t", outcome: $0) }
+            return ProjectHeadline(readiness: .unchecked, report: DoctorReport(checks: checks, toolFailures: failures)).tone
+        }
+        #expect(tone(.pass()) == .success)
+        #expect(tone(.pass(), warning) == .warning)
+        #expect(tone() == .unknown)
+        #expect(tone(.pass(), failures: ["spawn"]) == .unknown)
+    }
+
     @Test("the native folders an Expo app lacks come before the run, but not before a choice or a new check")
     func prebuildAction() {
         func action(_ readiness: ProjectReadiness?, needsCheck: Bool = false, waits: Bool = false, offered: Bool = true) -> ProjectMainAction {

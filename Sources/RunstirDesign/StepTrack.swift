@@ -42,7 +42,7 @@ public struct StepTrack: Equatable, Sendable {
 
         public var steps: [TrackStep] {
             switch self {
-            case .project: [.checkEnvironment, .installTools, .manualWork, .run]
+            case .project: [.checkEnvironment, .installTools, .manualWork, .chooseDevice, .run]
             case .appFile: [.checkFile, .chooseDevice, .install, .run]
             }
         }
@@ -86,18 +86,18 @@ public struct StepTrack: Equatable, Sendable {
 
     /// The first step that has not succeeded is current, whatever later steps report, unless the run failed or left
     /// something, or that step ended with a warning or an unknown and the run has a result. `left` is what a step that let
-    /// the track move on still found: it takes the place of its check mark. `runCancelled`: the run is current without a
-    /// result of its own. Steps of the other flow are ignored.
-    public init(_ flow: Flow, results: [TrackStep: StepResult] = [:], left: [TrackStep: StepResult] = [:], runCancelled: Bool = false) {
+    /// the track move on still found: it takes the place of its check mark. `stand`: the caller's step to do now, current
+    /// without a result of its own although an earlier one is open. Steps of the other flow are ignored.
+    public init(_ flow: Flow, results: [TrackStep: StepResult] = [:], left: [TrackStep: StepResult] = [:], stand: TrackStep? = nil) {
         let steps = flow.steps, run = results[.run]
         let open = steps.firstIndex { results[$0] != .succeeded } ?? steps.count
-        let shows = open < steps.count - 1 && (runCancelled || run != nil
-            && (run != .succeeded || [.warning, .unknown].contains(results[steps[open]])))
+        let ended = run != nil && (run != .succeeded || [.warning, .unknown].contains(results[steps[min(open, steps.count - 1)]]))
+        let current = ended ? steps.count - 1 : stand.flatMap { steps.firstIndex(of: $0) } ?? open
         items = steps.enumerated().map { index, step in
             let result = results[step]
-            let state: State = if shows {
+            let state: State = if open < current {
                 // A step between them that nothing proved stays open.
-                result == .succeeded ? .done : index == open ? .behind : step == .run ? .current : .upcoming
+                index > current ? .upcoming : result == .succeeded ? .done : index == open ? .behind : index == current ? .current : .upcoming
             } else {
                 index < open ? .done : index == open ? .current : .upcoming
             }

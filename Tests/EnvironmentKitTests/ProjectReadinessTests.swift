@@ -33,7 +33,7 @@ struct ProjectReadinessTests {
         #expect(ProjectReadiness.judge(empty, report: report(.pass())) == .ready(warnings: 0))
         let warned = report(.pass(), .warning(remediation: Remediation(summary: "x")))
         #expect(ProjectReadiness.judge(empty, report: warned) == .ready(warnings: 1))
-        #expect(GUIText.readiness(.ready(warnings: 1)) != GUIText.readiness(.ready(warnings: 0)))
+        #expect(ProjectHeadline(readiness: .ready(warnings: 1)).spoken != ProjectHeadline(readiness: .ready(warnings: 0)).spoken)
     }
 
     @Test("an empty plan is not ready while the environment check has errors or unknowns")
@@ -215,7 +215,7 @@ struct ProjectReadinessTests {
     func text() {
         let all: [ProjectReadiness?] = [nil, .ready(warnings: 0), .needsChange(steps: 2), .alignment(steps: 1), .manual(steps: 1),
             .needsSelection(["--scheme"]), .needsAttention(errors: 1, unknown: 0), .unchecked, .failed("x")]
-        #expect(Set(all.map(GUIText.readiness)).count == all.count)
-        #expect(GUIText.readiness(.needsSelection(["--scheme"])) == "Scheme 선택 필요.")
+        #expect(Set(all.map { ProjectHeadline(readiness: $0).spoken }).count == all.count)
+        #expect(ProjectHeadline(readiness: .needsSelection(["--scheme"])).spoken == "Scheme 선택 필요.")
     }
 }

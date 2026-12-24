@@ -112,12 +112,6 @@ public enum GUIText {
         [errors > 0 ? "오류 \(errors)개" : nil, unknown > 0 ? "확인 불가 \(unknown)개" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Both lines as one announcement.
-    public static func readiness(_ value: ProjectReadiness?) -> String {
-        let lines = readinessLines(value)
-        return spoken(lines.title, [lines.detail])
-    }
-
     /// What is left after an Expo prebuild once the window checked the environment again.
     public static let prebuildChecked = "Pods와 빌드는 실행할 때 진행합니다."
 

@@ -81,11 +81,13 @@ struct ProjectView: View {
     private var track: StepTrack {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
-                                       applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest)
+                                       applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest,
+                                       chosen: runDevice, action: mainAction)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
-                                                  .manualWork: progress.manual, .run: progress.run]
+                                                  .manualWork: progress.manual, .chooseDevice: progress.device, .run: progress.run]
         return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
-                         left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:], runCancelled: progress.runCancelled)
+                         left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:],
+                         stand: progress.stand.map { $0 == .run ? .run : .chooseDevice })
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -175,7 +177,7 @@ struct ProjectView: View {
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             devicePicker
-            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy).focused($focus, equals: .recheck)
+            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction.rechecks, enabled: !busy).focused($focus, equals: .recheck)
                 .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
             Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
                 .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
@@ -207,16 +209,29 @@ struct ProjectView: View {
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
-                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil)
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil, device: runDevice)
+    }
+
+    private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }
+
+    /// Where a run starts: its button, or the device it lacks.
+    private var runFocus: Field {
+        switch mainAction {
+        case .device(.open): .device
+        case .device: .recheck
+        default: .run
+        }
     }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
 
     // MARK: Readiness
 
-    private var headline: ProjectHeadline {
-        ProjectHeadline(activity: checking ? .checking : activity, readiness: shownReadiness, report: checked ? result?.report : nil,
-                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil)
+    private var headline: ProjectHeadline { headline(during: checking ? .checking : activity) }
+
+    private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
+        ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
+                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction)
     }
 
     private var readinessHeadline: some View {
@@ -614,13 +629,14 @@ struct ProjectView: View {
                 }
                 checked = true
                 switch state {
-                case .ready: nextFocus = .run
+                case .ready: nextFocus = runFocus
+                case .unchecked where runFocus == .device: nextFocus = .device
                 case .needsSelection(let fields): nextFocus = field(for: fields) ?? .recheck
                 // Also with a plan to approve: focus starts at the top, so the plan is passed before its approval.
                 default: nextFocus = .recheck
                 }
                 resultFocus = .readiness
-                announceAfterFocus(GUIText.readiness(state))
+                announceAfterFocus(headline(during: nil).spoken)
             } catch is CancellationError {
                 self.error = nil
                 nextFocus = .recheck
@@ -651,10 +667,10 @@ struct ProjectView: View {
         let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
-            let message = "실행할 기기를 선택하세요."
-            error = message
-            moveFocus(to: .device)
-            announceAfterFocus(message)
+            // The headline already says it while the device is all that is missing.
+            if case .device = mainAction { error = nil } else { error = runDevice.title }
+            moveFocus(to: runDevice == .open ? .device : .recheck)
+            announceAfterFocus(runDevice.title ?? "")
             return
         }
         if usesPort, !port.isEmpty, Int(port).map({ (1...65535).contains($0) }) != true {
@@ -707,7 +723,7 @@ struct ProjectView: View {
             }
             switch output.operation.state {
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
-            case "succeeded": nextFocus = kind == .up ? .down : .run
+            case "succeeded": nextFocus = kind == .up ? .down : runFocus
             default: nextFocus = .recheck
             }
             resultFocus = .workflow
@@ -759,7 +775,7 @@ struct ProjectView: View {
             switch output.operation.state {
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "waiting-manual": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
-            case "succeeded": refreshAfterIdle = true; nextFocus = .run
+            case "succeeded": refreshAfterIdle = true; nextFocus = runFocus
             default: nextFocus = .recheck
             }
             resultFocus = replanned ? .plan : .preparation

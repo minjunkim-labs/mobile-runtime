@@ -90,16 +90,16 @@ struct StepTrackTests {
     @Test("a new track starts at its first step, and both flows end with running the app", arguments: StepTrack.Flow.allCases)
     func startsAtFirstStep(flow: StepTrack.Flow) {
         let items = StepTrack(flow).items
-        #expect(items.map(\.state) == [.current, .upcoming, .upcoming, .upcoming])
-        #expect(items.map(\.mark) == [.number(1), .number(2), .number(3), .play])
+        #expect(items.map(\.state) == [.current] + flow.steps.dropFirst().map { _ in .upcoming })
+        #expect(items.map(\.mark) == (1..<flow.steps.count).map { .number($0) } + [.play])
         #expect(items.last?.step == .run)
     }
 
     @Test("success moves the track on, and running last leaves every step done")
     func successMovesOn() {
-        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded])
-        #expect(ready.items.map(\.state) == [.done, .done, .done, .current])
-        #expect(ready.items.map(\.mark) == [.check, .check, .check, .play])
+        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded, .chooseDevice: .succeeded])
+        #expect(ready.items.map(\.state) == [.done, .done, .done, .done, .current])
+        #expect(ready.items.map(\.mark) == [.check, .check, .check, .check, .play])
         let running = StepTrack(.appFile, results: [.checkFile: .succeeded, .chooseDevice: .succeeded, .install: .succeeded, .run: .succeeded])
         #expect(running.items.allSatisfy { $0.state == .done && $0.mark == .check })
     }
@@ -123,15 +123,15 @@ struct StepTrackTests {
     @Test("a run that ended after a warning or an unknown shows its own result, and the warned step keeps its mark",
           arguments: [(StepResult.warning, StepTrack.Mark.warning, "주의"), (.unknown, .unknown, "확인 불가")])
     func runAfterWarning(result: StepResult, mark: StepTrack.Mark, word: String) {
-        let ran = StepTrack(.project, results: [.checkEnvironment: result, .run: .succeeded]).items
-        #expect(ran.map(\.state) == [.behind, .upcoming, .upcoming, .done])
-        #expect(ran.map(\.mark) == [mark, .number(2), .number(3), .check])
+        let ran = StepTrack(.project, results: [.checkEnvironment: result, .chooseDevice: .succeeded, .run: .succeeded]).items
+        #expect(ran.map(\.state) == [.behind, .upcoming, .upcoming, .done, .done])
+        #expect(ran.map(\.mark) == [mark, .number(2), .number(3), .check, .check])
         #expect(ran[0].spoken == "1단계, 환경 확인, 지나온 단계, \(word)")
         // Steps a plan proved are done; a run that itself left something is where the track stands.
-        let warned = StepTrack(.project, results: [.checkEnvironment: result, .installTools: .succeeded, .manualWork: .succeeded, .run: .warning]).items
-        #expect(warned.map(\.state) == [.behind, .done, .done, .current])
-        #expect(warned.map(\.mark) == [mark, .check, .check, .warning])
-        #expect(StepTrack(.project, results: [.checkEnvironment: result, .run: .failed]).items[3].mark == .failed)
+        let warned = StepTrack(.project, results: [.checkEnvironment: result, .installTools: .succeeded, .manualWork: .succeeded, .chooseDevice: .succeeded, .run: .warning]).items
+        #expect(warned.map(\.state) == [.behind, .done, .done, .done, .current])
+        #expect(warned.map(\.mark) == [mark, .check, .check, .check, .warning])
+        #expect(StepTrack(.project, results: [.checkEnvironment: result, .run: .failed]).items[4].mark == .failed)
         // An open or failed step still holds the track, unless the run did not succeed either.
         for held in [[TrackStep.checkEnvironment: StepResult.failed, .run: .succeeded], [.checkEnvironment: .succeeded, .run: .succeeded]] {
             #expect(StepTrack(.project, results: held).items.last?.state == .upcoming)
@@ -142,32 +142,44 @@ struct StepTrackTests {
           arguments: [StepResult.failed, .warning, .unknown])
     func runThatStopped(result: StepResult) {
         let opened = StepTrack(.project, results: [.run: result]).items
-        #expect(opened.map(\.state) == [.behind, .upcoming, .upcoming, .current])
+        #expect(opened.map(\.state) == [.behind, .upcoming, .upcoming, .upcoming, .current])
         #expect(opened[0].mark == .number(1))
-        #expect(opened[3].result == result)
-        let manual = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .run: result]).items
-        #expect(manual.map(\.state) == [.done, .done, .behind, .current])
-        #expect(manual[3].result == result)
+        #expect(opened[4].result == result)
+        let manual = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .chooseDevice: .succeeded, .run: result]).items
+        #expect(manual.map(\.state) == [.done, .done, .behind, .done, .current])
+        #expect(manual[4].result == result)
         let failed = StepTrack(.project, results: [.checkEnvironment: .failed, .run: result]).items
-        #expect(failed.map(\.result) == [.failed, nil, nil, result])
+        #expect(failed.map(\.result) == [.failed, nil, nil, nil, result])
     }
 
     @Test("a cancelled run is the current step without a mark, and no step before it is shown as done without proof")
     func cancelledRun() {
-        let checked = StepTrack(.project, results: [.checkEnvironment: .succeeded], runCancelled: true).items
-        #expect(checked.map(\.state) == [.done, .behind, .upcoming, .current])
-        #expect(checked.map(\.mark) == [.check, .number(2), .number(3), .play])
-        #expect(checked[3].spoken == "4단계, 실행, 지금 단계")
-        #expect(StepTrack(.project, runCancelled: true).items.map(\.mark) == [.number(1), .number(2), .number(3), .play])
-        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded], runCancelled: true).items
-        #expect(ready.map(\.state) == [.done, .done, .done, .current])
+        let checked = StepTrack(.project, results: [.checkEnvironment: .succeeded, .chooseDevice: .succeeded], stand: .run).items
+        #expect(checked.map(\.state) == [.done, .behind, .upcoming, .done, .current])
+        #expect(checked.map(\.mark) == [.check, .number(2), .number(3), .check, .play])
+        #expect(checked[4].spoken == "5단계, 실행, 지금 단계")
+        #expect(StepTrack(.project, stand: .run).items.map(\.mark) == [.number(1), .number(2), .number(3), .number(4), .play])
+        let ready = StepTrack(.project, results: [.checkEnvironment: .succeeded, .installTools: .succeeded, .manualWork: .succeeded, .chooseDevice: .succeeded], stand: .run).items
+        #expect(ready.map(\.state) == [.done, .done, .done, .done, .current])
+    }
+
+    @Test("the device to choose is the current step after a warning, and an app that ran before does not hide it",
+          arguments: [nil, StepResult.warning, .unknown])
+    func deviceIsNext(device: StepResult?) {
+        var results: [TrackStep: StepResult] = [.checkEnvironment: .warning, .installTools: .succeeded, .manualWork: .succeeded]
+        results[.chooseDevice] = device
+        let items = StepTrack(.project, results: results, stand: .chooseDevice).items
+        #expect(items.map(\.state) == [.behind, .done, .done, .current, .upcoming])
+        #expect(items[0].mark == .warning)
+        #expect(items[3].result == device)
+        #expect(items[3].step.title == "기기 선택")
     }
 
     @Test("a step that let the track move on keeps what it found instead of a check mark",
           arguments: [(StepResult.warning, StepTrack.Mark.warning), (.unknown, .unknown), (.failed, .failed)])
     func foundBehind(result: StepResult, mark: StepTrack.Mark) {
         let items = StepTrack(.project, results: [.checkEnvironment: .succeeded], left: [.checkEnvironment: result]).items
-        #expect(items.map(\.state) == [.behind, .current, .upcoming, .upcoming])
+        #expect(items.map(\.state) == [.behind, .current, .upcoming, .upcoming, .upcoming])
         #expect(items[0].mark == mark)
         // A step that did not pass shows its own result.
         #expect(StepTrack(.project, left: [.checkEnvironment: result]).items[0].mark == .number(1))
@@ -188,7 +200,7 @@ struct StepTrackTests {
     func spoken() {
         let track = StepTrack(.project, results: [.checkEnvironment: .succeeded])
         #expect(track.items.map(\.spoken) == [
-            "1단계, 환경 확인, 완료", "2단계, 도구 설치, 지금 단계", "3단계, 직접 할 일, 남은 단계", "4단계, 실행, 남은 단계",
+            "1단계, 환경 확인, 완료", "2단계, 도구 설치, 지금 단계", "3단계, 직접 할 일, 남은 단계", "4단계, 기기 선택, 남은 단계", "5단계, 실행, 남은 단계",
         ])
     }
 }
