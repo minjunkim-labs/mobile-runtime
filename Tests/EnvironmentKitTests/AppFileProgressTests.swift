@@ -144,10 +144,13 @@ struct AppFileProgressTests {
         #expect(try ended("succeeded", "installed", running: "running: pid 1").detail == "첫 화면은 기기에서 직접 확인하세요.")
     }
 
-    @Test("the approval names the one device, also when another has the same name")
+    @Test("the approval names the one device, also when another has the same name, and the whole plan-id")
     func approvalTarget() throws {
-        let plan = try #require(try operation("planned").plan)
-        #expect(GUIText.appFileApproval(plan) == ("승인 대상 iPhone 17 · OS 27.2", "U1 · plan-id plan"))
+        let made = try #require(try operation("planned").plan)
+        let id = String(repeating: "0123456789abcdef", count: 4)
+        let plan = AppFilePlan(id: id, artifact: made.artifact, device: made.device, installed: made.installed,
+                               replacement: made.replacement, downgrade: made.downgrade, buildOrderUnknown: made.buildOrderUnknown, warnings: made.warnings)
+        #expect(GUIText.appFileApproval(plan) == ("승인 대상 iPhone 17 · OS 27.2", "U1", "plan-id \(id)"))
     }
 
     @Test("a signature the profile does not cover is not shown as confirmed",

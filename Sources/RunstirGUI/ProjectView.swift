@@ -288,9 +288,10 @@ struct ProjectView: View {
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis).fixedSize(horizontal: false, vertical: true)
-                        Text("plan-id \(String(plan.id.prefix(12)))").font(RunstirFont.mono)
-                    }.textSelection(.enabled)
+                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis)
+                        // Whole: a value that is approved is never cut.
+                        Text("plan-id \(plan.id)").font(RunstirFont.mono)
+                    }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let plan {

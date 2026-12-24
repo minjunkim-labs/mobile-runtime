@@ -254,7 +254,6 @@ struct AppFileView: View {
     }
 
     @ViewBuilder private func fileDetails(_ artifact: AppFileArtifact) -> some View {
-        if let plan = progress.plan { Text("plan-id: \(plan.id)").font(RunstirFont.mono) }
         Text("\(artifact.contentIdentityAlgorithm): \(artifact.contentIdentity)").font(RunstirFont.mono)
         Text("아키텍처: \(artifact.metadata.architectures.joined(separator: ", "))")
         Text(artifact.metadata.signatureCondition)
@@ -308,7 +307,8 @@ struct AppFileView: View {
                         let approval = GUIText.appFileApproval(plan)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(approval.target).font(RunstirFont.emphasis)
-                            Text(approval.id).font(RunstirFont.mono)
+                            Text(approval.device).font(RunstirFont.mono)
+                            Text(approval.plan).font(RunstirFont.mono)
                         }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
