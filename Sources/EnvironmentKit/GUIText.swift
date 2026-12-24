@@ -137,6 +137,13 @@ public enum GUIText {
                 ("계획 밖 변경", list(changes.unplanned), nil, !changes.unplanned.isEmpty)]
     }
 
+    /// The next step of an Expo prebuild. Core's sentence asks to look at the changed files; when the list beside it is empty
+    /// there are none. Without a list nobody knows, so that sentence stays.
+    public static func prebuildNextStep(_ operation: ExpoPrebuildOperation) -> String? {
+        guard operation.state != "succeeded", operation.changes?.isUnchanged == true else { return operation.nextAction.map(projectText) }
+        return (operation.state == "cancelled" || operation.log == nil ? "" : "로그를 확인한 뒤 ") + "계획을 다시 확인하세요. 바뀐 파일은 없습니다."
+    }
+
     // MARK: 기기 홈
 
     public static func platformTitle(_ platform: ProjectPlatform) -> String {

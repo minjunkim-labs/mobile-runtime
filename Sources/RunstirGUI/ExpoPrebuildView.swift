@@ -93,7 +93,7 @@ struct ExpoPrebuildSection: View {
                 }
                 FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-                } + [(checkedAfter ? GUIText.prebuildChecked : result.operation.nextAction.map(GUIText.projectText)).map { .init(name: "다음 단계", value: $0) },
+                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0) },
                      result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
             }
         }
@@ -147,7 +147,7 @@ struct ExpoPrebuildSection: View {
             }
             region = .preparation
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
-                [output.operation.error, output.operation.nextAction].map { $0.map(GUIText.projectText) }))
+                [output.operation.error.map(GUIText.projectText), GUIText.prebuildNextStep(output.operation)]))
             if !output.waitsForApproval { onFinished(output.operation.changes != nil) }
         }
     }
