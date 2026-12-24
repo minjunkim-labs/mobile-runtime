@@ -77,7 +77,7 @@ struct DevicesView: View {
                     Text("기기 확인 중").foregroundStyle(RunstirPalette.textSecondary.color)
                 }
             case .failed(let message):
-                Label("기기 목록을 읽지 못했습니다", systemImage: "exclamationmark.triangle").foregroundStyle(RunstirPalette.warning.color)
+                Label("기기 목록을 읽지 못함", systemImage: "exclamationmark.triangle").foregroundStyle(RunstirPalette.warning.color)
                 Text(message).foregroundStyle(RunstirPalette.textSecondary.color)
             case .loaded(let list):
                 loaded(list)

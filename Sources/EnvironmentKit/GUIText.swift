@@ -183,8 +183,8 @@ public enum GUIText {
     public static func deviceListHeadline(_ list: DeviceList) -> String {
         switch list.state {
         case .devices: "기기 \(list.devices.count)대"
-        case .empty: "가상 기기가 없습니다"
-        case .unavailable: "기기를 읽지 못했습니다"
+        case .empty: "가상 기기 없음"
+        case .unavailable: "기기를 읽지 못함"
         }
     }
 

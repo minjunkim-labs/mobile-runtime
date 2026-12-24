@@ -125,11 +125,11 @@ struct GUITextTests {
         #expect(GUIText.deviceListAnnouncement(devices) == "기기 2대.")
 
         let empty = try document("empty", platforms: readOK)
-        #expect(GUIText.deviceListHeadline(empty) == "가상 기기가 없습니다")
+        #expect(GUIText.deviceListHeadline(empty) == "가상 기기 없음")
         #expect(GUIText.deviceListGuidance(empty)?.contains("프로젝트를 열어") == true)
 
         let unavailable = try document("unavailable", platforms: "{\"platform\":\"ios\",\"status\":\"observed\"},{\"platform\":\"android\",\"status\":\"unavailable\",\"reason\":\"no SDK\"}")
-        #expect(GUIText.deviceListHeadline(unavailable) == "기기를 읽지 못했습니다")
+        #expect(GUIText.deviceListHeadline(unavailable) == "기기를 읽지 못함")
         #expect(GUIText.deviceListGuidance(unavailable)?.hasPrefix("기기가 없다는 뜻은 아닙니다") == true)
         #expect(GUIText.platformNotices(unavailable) == ["Android 에뮬레이터: 읽지 못했습니다 (no SDK)"])
 
