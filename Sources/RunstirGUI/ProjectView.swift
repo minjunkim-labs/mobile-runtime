@@ -298,7 +298,10 @@ struct ProjectView: View {
     }
 
     private func preparationResult(_ preparation: PreparationResult) -> some View {
-        let failure = FailureSummary(preparation: preparation)
+        // The plan below keeps the manual steps and their button, so they stand on screen once.
+        let plan = planIsOptional ? nil : pendingPlan.map(EnvironmentInstallPlan.init)
+        let failure = FailureSummary(preparation: preparation)?.beside(plan)
+        let planRechecks = failure?.manualSteps.isEmpty == true && plan?.manualCount ?? 0 > 0
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
                 resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
@@ -306,7 +309,7 @@ struct ProjectView: View {
             }
             // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
             if let failure {
-                FailureView(summary: failure, recheckDisabled: busy) { inspect(withPlan: true) }
+                FailureView(summary: failure, recheckDisabled: busy, recheck: planRechecks ? nil : { inspect(withPlan: true) })
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color) }
                 FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: preparation.operation.completed.joined(separator: ", ")),

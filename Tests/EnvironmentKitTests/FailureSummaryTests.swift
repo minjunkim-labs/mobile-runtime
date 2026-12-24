@@ -37,7 +37,8 @@ struct FailureSummaryTests {
         #expect(summary.stage == "build")
         #expect(summary.stageText == "빌드 (build)")
         #expect(summary.reason == "the build failed — error: no such module 'React'")
-        #expect(summary.nextAction == "The whole build log is at /tmp/mobile/App/build.log.")
+        // The next step says only where the log is, and the log row says that.
+        #expect(summary.nextAction == nil)
         #expect(summary.nextCommand == "xcodebuild build")
         #expect(summary.logs == [.init(label: "빌드 로그", path: "/tmp/mobile/App/build.log")])
         #expect(summary.headline == "실행: 실패")
@@ -45,6 +46,10 @@ struct FailureSummaryTests {
         // The path is on screen, not read out.
         #expect(!summary.spoken.contains("/tmp"))
         #expect(summary.spoken.contains("로그 위치는 화면에 있습니다"))
+        // Another log, or anything more than that sentence, stays.
+        for next in ["The whole build log is at /tmp/other.log.", "The whole build log is at /tmp/mobile/App/build.log. Free disk space first."] {
+            #expect(try #require(FailureSummary(workflow: workflow(state: "failed", up: up, next: next))).nextAction == next)
+        }
     }
 
     @Test("a block before the first stage is the environment check, listing what is not a pass")
@@ -199,6 +204,25 @@ struct FailureSummaryTests {
         #expect(summary.spoken.contains("저장소 스크립트 실행 허용 선택이 필요합니다"))
         #expect(summary.spoken.contains("마친 뒤 다시 확인을 누르세요"))
         #expect(!summary.spoken.contains("실패"))
+    }
+
+    @Test("manual steps stand once: beside a plan that lists them the result keeps only the rest")
+    func besidePlan() throws {
+        func plan(_ steps: [PreparationStep]) throws -> EnvironmentInstallPlan {
+            EnvironmentInstallPlan(PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory), app: ".",
+                                                   projectKind: "ios", platforms: [], steps: steps, files: [:], installed: [:]))
+        }
+        let license = step("xcode", kind: "license", remediation: Remediation(summary: "Accept it", command: "sudo xcodebuild -license"))
+        let access = step("folder", kind: "permission")
+        let summary = try #require(FailureSummary(preparation: preparation("partial", manual: [license, access], completed: ["tools.node"])))
+        let rest = summary.beside(try plan([license, access]))
+        #expect(rest.manualSteps.isEmpty && rest.kind == .manual)
+        #expect(rest.completed == ["tools.node"] && rest.nextAction == "Next")
+        #expect(rest.headline == "환경 준비: 직접 준비 필요")
+        // A plan that says less, or something else, does not replace them.
+        #expect(summary.beside(try plan([license])) == summary)
+        #expect(summary.beside(try plan([license, step("folder", kind: "permission", remediation: Remediation(summary: "Other", command: "x"))])) == summary)
+        #expect(summary.beside(nil) == summary)
     }
 
     @Test("a partly done preparation with only manual steps left is manual; with an error it is a failure; with only approval left it is neither")

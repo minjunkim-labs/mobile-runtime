@@ -73,7 +73,7 @@ struct EnvironmentInstallPlanView: View {
     /// given here, not a step, so the count leaves it out like the window's headline does.
     private func humanGroup(_ plan: EnvironmentInstallPlan) -> some View {
         let kinds = EnvironmentInstallPlan.HumanKind.allCases.filter { kind in plan.humanSteps.contains { $0.kind == kind } }
-        let count = plan.humanSteps.filter { $0.kind != .repositoryTrust }.count
+        let count = plan.manualCount
         return group("직접 할 일\(count > 0 ? " \(count)개" : "") · 승인과 별개", symbol: "person.fill.checkmark", focus: plan.isApprovable ? nil : headingFocus) {
             ForEach(kinds, id: \.self) { kind in
                 let text = GUIText.humanStep(kind)

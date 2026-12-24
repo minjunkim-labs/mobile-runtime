@@ -112,10 +112,17 @@ public struct FailureSummary: Equatable, Sendable {
         case "needs-selection", "needs-approval", "running": return nil
         default: kind = .failed
         }
+        // The log row already gives a path that is all the next step says.
+        let next = operation.nextAction.flatMap { text in
+            logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text
+        }
         self.init(kind: kind, operation: names, stage: stage, reason: reason, findings: findings,
-                  nextAction: operation.nextAction, nextCommand: command, manualSteps: [], requiredInput: [],
+                  nextAction: next, nextCommand: command, manualSteps: [], requiredInput: [],
                   logs: logs, completed: operation.completed, remaining: operation.remaining, changedFiles: [], state: state)
     }
+
+    /// What the iOS and the Android build stage say when the build tool failed; `{}` is the log's path.
+    static let logSentences = ["The whole build log is at {}.", "The whole Gradle log is at {}."]
 
     // MARK: Preparation (setup)
 
@@ -142,6 +149,16 @@ public struct FailureSummary: Equatable, Sendable {
                   requiredInput: operation.requiredInput, logs: operation.log.map { [Log(label: "설치 로그", path: $0)] } ?? [],
                   completed: operation.completed, remaining: operation.remaining, changedFiles: operation.changedFiles,
                   state: operation.state)
+    }
+
+    /// The same result beside a plan on screen that lists every manual step of it with the same words: only the rest is left.
+    public func beside(_ plan: EnvironmentInstallPlan?) -> Self {
+        guard let plan, manualSteps.allSatisfy({ step in
+            plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command }
+        }) else { return self }
+        return Self(kind: kind, operation: operation, stage: stage, reason: reason, findings: findings, nextAction: nextAction,
+                    nextCommand: nextCommand, manualSteps: [], requiredInput: requiredInput, logs: logs, completed: completed,
+                    remaining: remaining, changedFiles: changedFiles, state: state)
     }
 
     private init(kind: Kind, operation: String, stage: String?, reason: String?, findings: [Finding], nextAction: String?,

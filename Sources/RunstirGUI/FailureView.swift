@@ -11,7 +11,8 @@ struct FailureView: View {
     let summary: FailureSummary
     /// The window is busy with another task.
     let recheckDisabled: Bool
-    let recheck: () -> Void
+    /// nil when the plan on screen already has the button for its manual steps.
+    let recheck: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
@@ -21,7 +22,7 @@ struct FailureView: View {
             case .cancelled, .caution: neutralBody
             }
             logSection
-            if summary.kind == .manual { recheckButton }
+            if summary.kind == .manual, let recheck { recheckButton(recheck) }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(RunstirMetrics.padding)
             .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius).stroke(RunstirPalette.border.color))
@@ -124,7 +125,7 @@ struct FailureView: View {
         }
     }
 
-    private var recheckButton: some View {
+    private func recheckButton(_ recheck: @escaping () -> Void) -> some View {
         Button("마친 뒤 다시 확인", action: recheck)
             .disabled(recheckDisabled).accessibilityIdentifier("failure.recheck")
             .accessibilityHint("직접 할 일을 마친 뒤 누릅니다. 환경과 변경 계획을 다시 확인하고, 변경하지 않습니다.")

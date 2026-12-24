@@ -44,6 +44,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     /// Step ids an approval of `planID` may change. Nothing else is installed or aligned.
     public var approvalScope: Set<String> { Set(installs.map(\.id) + alignments.map(\.id)) }
     public var isApprovable: Bool { !approvalScope.isEmpty }
+    /// Steps done by hand. Repository trust is a consent given in the window, not one of them.
+    public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust }.count }
 
     public init(_ plan: PreparationPlan) {
         planID = plan.id
@@ -55,7 +57,7 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
         let manual = plan.steps.filter { !["install", "align"].contains($0.kind) }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
-                      target: step.target, required: step.required, command: step.command)
+                      target: step.target, required: step.required, command: step.remediation?.command ?? step.command)
         }
         let trust = alignments.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
         humanSteps = trust + manual
