@@ -334,7 +334,7 @@ struct ProjectHeadlineTests {
         for readiness in [.unchecked, .ready(warnings: 0)] as [ProjectReadiness] {
             for device in [RunDevice.chosen, .open] {
                 let action = ProjectMainAction(readiness: readiness, applied: nil, approvable: false, device: device, latestRun: failed)
-                #expect(action == .recheck)
+                #expect(action.rechecks)
                 let headline = ProjectHeadline(readiness: readiness, latestRun: failed, action: action)
                 #expect(headline.title == "종료: 실패")
                 #expect(headline.tone == .failed)

@@ -37,7 +37,7 @@ public struct ProjectProgress: Equatable, Sendable {
         }
         // An unknown or a warning holds no run back, and neither does a plan that was not made. An error does.
         let leads: Stand? = if checkFailed || readiness == nil || Self.found(report) == .error { nil } else {
-            switch action { case .run?: .run; case .device?: device == .pass ? .run : .device; default: nil }
+            switch action?.next { case .run?: .run; case .device?: device == .pass ? .run : .device; default: nil }
         }
         stand = runCancelled ? .run : leads
         // A run that stopped later had checked the environment first.

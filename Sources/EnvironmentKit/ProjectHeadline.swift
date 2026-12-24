@@ -176,6 +176,8 @@ public enum ProjectMainAction: Equatable, Sendable {
     case device(RunDevice)
     /// The Expo section's button: the prebuild approval while its plan waits, its plan otherwise.
     case prebuild
+    /// After a stop that failed, a new check is the button. The steps still stand at `next`.
+    indirect case recheckAfterStop(next: ProjectMainAction)
 
     /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
     /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
@@ -189,7 +191,12 @@ public enum ProjectMainAction: Equatable, Sendable {
                 prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen,
                 latestRun: WorkflowResult? = nil) {
         if prebuildWaits { self = .prebuild; return }
-        if needsCheck || latestRun?.stopFailed == true { self = .recheck; return }
+        if needsCheck { self = .recheck; return }
+        if latestRun?.stopFailed == true {
+            self = .recheckAfterStop(next: Self(readiness: readiness, applied: applied, approvable: approvable, prebuildOffered: prebuildOffered,
+                                                runnable: runnable, device: device))
+            return
+        }
         self.init(readiness, applied, approvable)
         let missing = switch readiness {
         case .manual?, .needsAttention?: true
@@ -202,7 +209,13 @@ public enum ProjectMainAction: Equatable, Sendable {
     }
 
     /// `다시 확인` is the filled button.
-    public var rechecks: Bool { [.recheck, .device(.absent), .device(.unread)].contains(self) }
+    public var rechecks: Bool {
+        if case .recheckAfterStop = self { return true }
+        return [.recheck, .device(.absent), .device(.unread)].contains(self)
+    }
+
+    /// What the steps stand at: the action without the result that only the headline and the button name.
+    var next: Self { if case .recheckAfterStop(let next) = self { next } else { self } }
 
     private init(_ readiness: ProjectReadiness?, _ applied: PreparationResult?, _ approvable: Bool) {
         let state = applied?.operation.state ?? "succeeded"

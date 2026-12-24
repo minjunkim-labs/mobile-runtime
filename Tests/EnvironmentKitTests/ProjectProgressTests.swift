@@ -229,4 +229,23 @@ struct ProjectProgressTests {
             #expect(progress(.ready(warnings: 0), clean, .open, run: run, latest: false).stand == .device)
         }
     }
+
+    @Test("a stop that failed leaves the steps as they were: only the headline and the button name it")
+    func failedStop() {
+        let clean = report(.pass())
+        let item = TeardownItem.failed("metro", DomainError(summary: "still on 8081", remediation: Remediation(summary: "x")))
+        let stop = WorkflowResult(operation: WorkflowOperation(id: "op", kind: .down, state: "failed"), up: nil,
+                                  down: TeardownReport(items: [item]), devicesLoaded: false)
+        func progress(_ readiness: ProjectReadiness, _ device: RunDevice, stopped: Bool) -> ProjectProgress {
+            let action = ProjectMainAction(readiness: readiness, applied: nil, approvable: true, device: device, latestRun: stopped ? stop : nil)
+            return ProjectProgress(readiness: readiness, report: clean, workflow: stopped ? stop : nil, chosen: device, action: action)
+        }
+        #expect(progress(.unchecked, .chosen, stopped: true).check == .pass)
+        #expect(progress(.unchecked, .chosen, stopped: true).device == .pass)
+        for readiness in [.unchecked, .ready(warnings: 0), .alignment(steps: 1), .manual(steps: 1)] as [ProjectReadiness] {
+            for device in [RunDevice.chosen, .open, .absent] {
+                #expect(progress(readiness, device, stopped: true) == progress(readiness, device, stopped: false))
+            }
+        }
+    }
 }
