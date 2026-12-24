@@ -174,7 +174,8 @@ jobs:
                 | if . == $sha then "ok" else "이 커밋은 기본 브랜치의 head가 아니다" end'
             fi
 
-            # A re-run of an older run would cancel the newer one through the CI concurrency group.
+            # A newer run of the same commit makes this one useless. A push after this check is not seen here: the concurrency
+            # of ci.yml and codeql.yml lets no re-run cancel the newer commit's running run.
             read_api runs "repos/$REPO/actions/runs" -f head_sha="$HEAD_SHA" -f event="$EVENT" -f per_page=100 --paginate
             judge runs --argjson id "$RUN_ID" --slurpfile run "$work/run" '
               if length > 0 and all(.[]; (.total_count | type) == "number" and (.workflow_runs | type) == "array")
