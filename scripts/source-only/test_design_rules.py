@@ -45,7 +45,7 @@ def at(path, text, offset, message):
 
 def section(design, title):
     """The start and the end of the section whose heading begins with `title`."""
-    found = re.search(rf"^## {re.escape(title)}(?: \(.*)?$.*?(?=^## |\Z)", design, re.M | re.S)
+    found = re.search(rf"^## {re.escape(title)}(?: \([^\n]*)?$.*?(?=^## |\Z)", design, re.M | re.S)
     return found.span() if found else (0, 0)
 
 
@@ -135,7 +135,7 @@ def style_errors(path, source, allowed):
     code = re.sub(r"(?<!:)//[^\n]*", "", source)
     errors = [at(path, code, found.start(), f"`{found.group().strip()}`: {message}") for pattern, message in RAW_STYLES for found in pattern.finditer(code)]
     for found in SPACING.finditer(code):
-        number = found.group(1) or found.group(2)
+        number = f"{float(found.group(1) or found.group(2)):g}"  # 8.0 is 8
         if number not in allowed and (Path(path).name, number) not in SPACING_EXCEPTIONS:
             errors.append(at(path, code, found.start(), f"간격 {number}은 DESIGN.md가 허락한 값({', '.join(sorted(allowed, key=int))})이 아니다. RunstirMetrics나 그 값을 쓴다"))
     return errors
@@ -190,6 +190,11 @@ class ViolationTests(unittest.TestCase):
         self.assertIn("RunstirFont.mono", role_errors(table, theme)[0])
         self.assertTrue(role_errors(table + "| `mono` | 명령 |\n| `huge` | 없음 |\n", theme)[0].startswith("DESIGN.md:5: `huge`"))
 
+    def test_a_section_ends_at_the_next_heading(self):
+        theme = "public enum RunstirFont {\n    public static let title = 1\n}\n"
+        design = "## 글자 역할 (`RunstirFont`)\n\n| `title` | 상태 |\n\n## 색\n\n| `other` | 다른 표 |\n"
+        self.assertEqual(role_errors(design, theme), [])
+
     def test_names_and_paths_that_are_gone(self):
         sources = {"Sources/A/Kit.swift": self.TOKENS + "public enum RunstirMetrics {\n    static let padding = 20.0\n}\nfunc mark() {}\nenum Tone { case success }\n"}
 
@@ -221,7 +226,7 @@ class ViolationTests(unittest.TestCase):
             return style_errors("Sources/RunstirGUI/ShellView.swift", "// Color.red\n" + line, {"0", "8"})
 
         for fine in ("Text(a).font(RunstirFont.body).foregroundStyle(RunstirPalette.text.color)", "VStack(spacing: 8) {}.padding(.top, 8).padding(8)",
-                     "Button(a).primary(true, enabled: b)", ".padding(RunstirMetrics.padding * 1.5)", ".background(on ? RunstirPalette.accent.color : .clear)", ".padding(.vertical, 7)"):
+                     "Button(a).primary(true, enabled: b)", ".padding(RunstirMetrics.padding * 1.5)", "HStack(spacing: 8.0)", ".background(on ? RunstirPalette.accent.color : .clear)", ".padding(.vertical, 7)"):
             with self.subTest(fine=fine):
                 self.assertEqual(errors(fine), [])
         for raw in ("Color(hex)", "Color.red", ".foregroundStyle(.secondary)", ".foregroundStyle(.primary)", ".tint(on ? .red : a)", "Font.system(size: 9)", ".font(.title)",
