@@ -81,6 +81,8 @@ public struct AppFileProvisioning: Codable, Sendable, Equatable {
     public let signingTeamID: String?
     public let signingCertificateInProfile: Bool
 
+    public var signatureMatchesProfile: Bool { signatureVerified && signingTeamID == teamID && signingCertificateInProfile }
+
     private enum CodingKeys: String, CodingKey {
         case kind, profileUUID, profileName, teamID, applicationIdentifierPrefixes, applicationIdentifier, expiration, provisionedDeviceCount,
              signatureVerified, signingTeamID, signingCertificateInProfile

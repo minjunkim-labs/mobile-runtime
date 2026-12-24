@@ -414,7 +414,7 @@ public enum AppFileExecution {
         let os = SemanticVersion(device.os)
         return [
             AppFilePrerequisite(id: "signature",
-                satisfied: profile.signatureVerified && profile.signingTeamID == profile.teamID && profile.signingCertificateInProfile,
+                satisfied: profile.signatureMatchesProfile,
                 observed: "codesign strict verification \(profile.signatureVerified ? "passed" : "failed"); signing team \(profile.signingTeamID ?? "unknown"), profile team \(profile.teamID); signing certificate \(profile.signingCertificateInProfile ? "is" : "is not") in the profile",
                 action: "Sign with a certificate that this \(profile.kind) profile lists, from the same team. " + reexport),
             AppFilePrerequisite(id: "profile-app-id", satisfied: appIDMatches,

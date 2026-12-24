@@ -14,7 +14,8 @@ public enum GUIText {
          "unconfirmed": "확인되지 않음", "installed": "설치됨", "accepted": "요청 전달됨",
          "requested": "요청함", "absent": "없음", "present": "있음", "required": "필요",
          "not-required": "필요 없음", "unavailable": "사용할 수 없음",
-         "started": "시작됨", "unobserved": "아직 확인하지 않음"][value] ?? value
+         "started": "시작됨", "unobserved": "아직 확인하지 않음",
+         "satisfied": "충족", "unsatisfied": "충족하지 않음"][value] ?? value
     }
 
     /// What a sighted user reads next to a result headline, once the keyboard focus has moved on.
@@ -33,9 +34,9 @@ public enum GUIText {
         device.ready ? "준비됨" : device.boot == "required" ? "꺼짐 · 승인 후 Runstir가 부팅" : "수동 준비 필요"
     }
 
-    /// One picker row for an app-file device candidate.
+    /// One picker row for an app-file device candidate. A narrow picker cuts the end, so readiness stands first.
     public static func deviceChoice(_ device: AppFileDevice) -> String {
-        "\(device.name) / OS \(device.os) / \(deviceReadiness(device))"
+        "\(deviceReadiness(device)) / \(device.name) / OS \(device.os)"
             + (device.origin.map { " / " + $0.displayName } ?? "") + (device.avdDirectory.map { " / " + $0 } ?? "")
     }
 

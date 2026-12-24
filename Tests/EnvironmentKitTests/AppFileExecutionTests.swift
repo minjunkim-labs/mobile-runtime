@@ -743,6 +743,7 @@ struct AppFileExecutionTests {
         #expect(!plan.buildOrderUnknown)
         #expect(plan.requiresRiskApproval == older)
         #expect(plan.warnings.contains { $0.hasPrefix("OLDER BUILD:") } == older)
+        #expect(plan.warnings.allSatisfy { GUIText.appFileWarning($0) != $0 }, "the app file window shows an untranslated warning")
         #expect(plan.approval.hasPrefix("DOWNGRADE:") == older)
         if older {
             let refused = await fixture.run(approval: plan.id)
@@ -763,6 +764,7 @@ struct AppFileExecutionTests {
         #expect(plan.requiresRiskApproval)
         #expect(plan.approval == "DOWNGRADE:" + plan.id)
         #expect(plan.warnings.contains { $0.hasPrefix("UNKNOWN BUILD ORDER:") })
+        #expect(plan.warnings.allSatisfy { GUIText.appFileWarning($0) != $0 }, "the app file window shows an untranslated warning")
         #expect(!plan.warnings.contains { $0.hasPrefix("OLDER BUILD:") })
         #expect(AppFileHumanOutput.lines(result).errors.contains { $0.hasPrefix("UNKNOWN BUILD ORDER:") })
         let json = try JSONSerialization.jsonObject(with: Data(result.encoded(toolVersion: "test").utf8)) as? [String: Any]
@@ -922,6 +924,7 @@ struct AppFileExecutionTests {
         #expect(plan.device.boot == "required")
         #expect(plan.installed.state == "unobserved")
         #expect(plan.warnings.contains { $0.hasPrefix("BOOT:") })
+        #expect(plan.warnings.allSatisfy { GUIText.appFileWarning($0) != $0 }, "the app file window shows an untranslated warning")
         #expect(AppFileHumanOutput.lines(proposed).output.contains { $0.contains("shut down; Runstir boots it after approval") })
         #expect(!fixture.runner.commands.contains(where: boots) && fixture.runner.spawned.isEmpty)
         let unapproved = await fixture.run()
@@ -988,6 +991,8 @@ struct AppFileExecutionTests {
         let boot = try #require(result.operation.deviceBoot)
         #expect(boot.state == "unconfirmed")
         #expect(boot.detail.contains("Re-observed: not running."), Comment(rawValue: boot.detail))
+        let next = try #require(result.operation.nextAction)
+        #expect(GUIText.appFileSentences(next) != next, "the app file window shows an untranslated next step")
         if platform == .android { #expect(boot.launcherPID == 4242) }
         #expect(result.operation.installation == "not-requested")
         #expect(!fixture.runner.commands.contains(where: mutation))

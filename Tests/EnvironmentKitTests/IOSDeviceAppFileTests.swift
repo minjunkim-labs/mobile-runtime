@@ -342,6 +342,7 @@ struct IOSDeviceAppFileTests {
         #expect(result.exitCode == 1)
         #expect(result.operation.error?.contains("rejecting upgrade") == true)
         #expect(result.operation.nextAction?.contains("could not be restored") == true)
+        #expect(result.operation.nextAction.map(GUIText.appFileSentences)?.contains("이전 기기 예약을 되돌리지 못했습니다") == true)
         #expect(throws: ResourceConflict.self) {
             try fixture.leases.ownsClaim(device: .device(.ios, DeviceFixture.udid), project: "/another-path", appID: DeviceRunner.appID)
         }
@@ -470,6 +471,7 @@ struct IOSDeviceAppFileTests {
         let result = await fixture.run(planOnly: true)
         #expect(result.exitCode == 1)
         #expect(result.operation.error?.contains("absolute, escaping or malformed") == true)
+        #expect(result.operation.nextAction.map(GUIText.appFileSentences)?.hasPrefix("Payload에 앱이 하나") == true)
         #expect(result.operation.plan == nil)
         #expect(fixture.runner.commands.isEmpty)
     }
