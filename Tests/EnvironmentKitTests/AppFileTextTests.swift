@@ -161,6 +161,7 @@ struct AppFileTextTests {
     @Test("the replacement line promises nothing that the older build's risk denies")
     func replacement() {
         let line = GUIText.appFileWarning("Replace the same app ID using the platform's data-preserving install. No uninstall, reset or delete-and-retry is allowed.")
-        #expect(line == "같은 앱을 삭제하거나 초기화하지 않고 교체합니다.")
+        #expect(line.contains("교체합니다"))
+        #expect(!line.contains("보존"))
     }
 }

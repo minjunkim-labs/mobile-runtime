@@ -126,9 +126,9 @@ public struct FailureSummary: Equatable, Sendable {
         }
         // A conflict's command is for the project that owns the resource; the next step says it with that folder.
         if operation.conflict != nil { command = nil }
-        // The log row already gives a path that is all the next step says.
+        // The log row already gives a path that is all the next step says, and a failure shows its reason above.
         let next = operation.nextAction.flatMap { text in
-            logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text
+            state == "failed" && text == reason || logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text
         }
         // What a stop left stands above with its state: as the reason or as a finding.
         let shown = (result.down?.items ?? []).filter { [.failed, .blocked, .unknown].contains($0.status) }.map { "\($0.id): \($0.detail ?? $0.status.rawValue)" }

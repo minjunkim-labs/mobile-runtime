@@ -322,6 +322,21 @@ struct FailureSummaryTests {
         #expect(summary.remaining == ["Another resource"])
     }
 
+    @Test("a failed stop whose next step is its reason says that sentence once")
+    func stopReasonOnce() throws {
+        let said = "No app selected."
+        func next(_ action: String, state: String = "failed") throws -> String? {
+            var operation = WorkflowOperation(id: "op", kind: .down, state: state)
+            operation.nextAction = action
+            let down = TeardownReport(items: [], failure: DomainError(summary: said, remediation: Remediation(summary: action)))
+            return try #require(FailureSummary(workflow: WorkflowResult(operation: operation, up: nil, down: down, devicesLoaded: false))).nextAction
+        }
+        #expect(try next(said) == nil)
+        #expect(try next("Choose an app.") == "Choose an app.")
+        // A cancelled stop does not show the reason.
+        #expect(try next(said, state: "cancelled") == said)
+    }
+
     @Test("an install log that has its own row is not named again as the next step, and anything more stays")
     func installLog() throws {
         let said = "The whole install log is at /tmp/setup.log. An installer that fails usually says why in more lines than fit here."

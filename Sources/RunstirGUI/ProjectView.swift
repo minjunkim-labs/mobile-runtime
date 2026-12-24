@@ -95,7 +95,7 @@ struct ProjectView: View {
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
     private var requiredInput: [String] {
-        ProjectReadiness.requiredInput((result?.selection.requiredInput ?? []) + (result?.targets?.requiredInput ?? []), prebuildOffered: prebuildMakesFolders)
+        ProjectReadiness.requiredInput((result?.selection.requiredInput ?? []) + (result?.targets?.requiredInput ?? []), prebuildOffered: prebuildIsOffered)
     }
 
     var body: some View {
@@ -229,7 +229,7 @@ struct ProjectView: View {
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
-                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildMakesFolders,
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered,
                           runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice,
                           latestRun: runIsLatest ? workflow : nil)
     }
@@ -245,9 +245,8 @@ struct ProjectView: View {
         }
     }
 
+    /// The native folders are missing, also after a prebuild that failed to make them.
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
-    /// The native folders are missing and no prebuild ran yet.
-    private var prebuildMakesFolders: Bool { prebuildIsOffered && prebuild?.operation.changes == nil }
 
     // MARK: Readiness
 
@@ -308,7 +307,7 @@ struct ProjectView: View {
                 Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
-            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildMakesFolders, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
+            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
 
@@ -346,8 +345,8 @@ struct ProjectView: View {
     private func preparationResult(_ applied: AppliedPreparation) -> some View {
         let preparation = applied.result
         // The plan below keeps the manual steps, so they stand on screen once.
-        let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks, prebuildOffered: prebuildMakesFolders) }
-        let failure = applied.summary?.beside(plan, shown: openChecks, prebuildOffered: prebuildMakesFolders)
+        let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks, prebuildOffered: prebuildIsOffered) }
+        let failure = applied.summary?.beside(plan, shown: openChecks, prebuildOffered: prebuildIsOffered)
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
                 resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
@@ -777,6 +776,7 @@ struct ProjectView: View {
         let variant = variant.isEmpty ? nil : variant
         let generation = UUID()
         executionID = generation
+        error = nil
         applied = nil // An earlier outcome is not this run's.
         runIsLatest = false
         activity = .preparing
@@ -813,7 +813,7 @@ struct ProjectView: View {
             }
             reveal = Region.readiness
             resultFocus = replanned ? .plan : .preparation
-            announceAfterFocus(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildMakesFolders).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
+            announceAfterFocus(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
                  output.operation.error.map(GUIText.projectText), output.operation.nextAction.map(GUIText.projectText)]))
         }
