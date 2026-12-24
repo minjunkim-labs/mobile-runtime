@@ -372,6 +372,23 @@ struct ProjectHeadlineTests {
         #expect(ProjectHeadline(readiness: .unchecked, latestRun: down("succeeded", .stopped("metro", "pid 1"))).source == .readiness)
     }
 
+    @Test("a run that waits for a choice adds nothing to a headline that asks for all of it")
+    func askedChoice() {
+        func asks(_ readiness: ProjectReadiness, _ input: [String], state: String = "needs-selection", portInvalid: Bool = false) -> Bool {
+            var operation = WorkflowOperation(id: "op", kind: .up, state: state)
+            operation.requiredInput = input
+            let run = WorkflowResult(operation: operation, up: nil, down: nil, devicesLoaded: false)
+            return ProjectHeadline(readiness: readiness, latestRun: run, portInvalid: portInvalid).asks(for: run)
+        }
+        #expect(asks(.needsSelection(["--scheme", "--configuration"]), ["--scheme"]))
+        // Anything the title does not name stays with the run.
+        #expect(!asks(.needsSelection(["--scheme"]), ["--scheme", "--device"]))
+        #expect(!asks(.unchecked, ["--scheme"]))
+        #expect(!asks(.needsSelection(["--scheme"]), ["--scheme"], portInvalid: true))
+        #expect(!asks(.needsSelection(["--scheme"]), []))
+        #expect(!asks(.needsSelection(["--scheme"]), ["--scheme"], state: "failed"))
+    }
+
     @Test("a port that cannot be used is the headline, not a clean environment")
     func invalidPort() {
         let clean = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: .pass())])

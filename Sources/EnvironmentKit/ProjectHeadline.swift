@@ -15,6 +15,8 @@ public struct ProjectHeadline: Equatable, Sendable {
     public let source: Source
     /// Of the run, the preparation or the prebuild it reports.
     public let exitCode: Int32?
+    /// What the title asks to choose.
+    private var choices: [String] = []
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
     /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
@@ -55,11 +57,18 @@ public struct ProjectHeadline: Equatable, Sendable {
         } else {
             let lines = GUIText.readinessLines(readiness)
             self.init(lines.title, Self.joined(lines.detail, Self.warnings(readiness, report)), Self.tone(readiness, report), .readiness)
+            if case .needsSelection(let fields)? = readiness { choices = fields }
         }
     }
 
     private init(_ title: String, _ detail: String?, _ tone: Tone, _ source: Source, exitCode: Int32? = nil) {
         self.title = title; self.detail = detail; self.tone = tone; self.source = source; self.exitCode = exitCode
+    }
+
+    /// The run only waits for choices that the title already asks for, so its result says nothing more.
+    public func asks(for run: WorkflowResult) -> Bool {
+        let needed = run.operation.requiredInput
+        return run.operation.state == "needs-selection" && !needed.isEmpty && needed.allSatisfy(choices.contains)
     }
 
     /// Both lines as one announcement.

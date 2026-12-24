@@ -395,13 +395,15 @@ struct ProjectView: View {
         if let workflow {
             // The failure screen carries the stopped stage, reason, next step, remaining work and logs.
             let failure = FailureSummary(workflow: workflow)
-            let errors = failure == nil ? workflowErrors(workflow) : []
-            let lines = workflowLines(workflow, failed: failure != nil)
+            // The headline names the choice the run waits for, so neither a heading nor an error says it again.
+            let asked = headline.asks(for: workflow), titled = asked || headline.source == .run
+            let errors = failure == nil && !asked ? workflowErrors(workflow) : []
+            let lines = workflowLines(workflow, failed: failure != nil, asked: asked)
             // Nothing is left to show under a headline that already gives a clean result.
-            if headline.source != .run || failure != nil || !errors.isEmpty || !lines.isEmpty {
+            if !titled || failure != nil || !errors.isEmpty || !lines.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
-                    if headline.source != .run {
+                    if !titled {
                         resultHeading(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))",
                                       failure?.tone ?? Self.tone(workflow.operation.state), exitCode: workflow.exitCode, region: .workflow)
                     }
@@ -421,7 +423,7 @@ struct ProjectView: View {
             + (workflow.down?.toolFailures ?? []).map { "\(statusMark("error").word): \(GUIText.projectText($0))" }
     }
 
-    private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [FactRows.Fact] {
+    private func workflowLines(_ workflow: WorkflowResult, failed: Bool, asked: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
         var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
             .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
@@ -429,7 +431,7 @@ struct ProjectView: View {
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
         let settings = selectedCandidate == nil ? nil : targets
         let ios = settingsAreAndroid ? nil : settings, android = settingsAreAndroid ? settings : nil
-        for (title, values, offered) in [("선택 필요", workflow.unsaidInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
+        for (title, values, offered) in [("선택 필요", asked ? [] : workflow.unsaidInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
                                          ("빌드 구성 선택지", operation.configurations, ios?.configurations),
                                          ("모듈 선택지", operation.modules, android?.modules), ("빌드 변형 선택지", operation.variants, android?.variants)]
         where !values.isEmpty && !Set(values).isSubset(of: offered ?? []) { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
@@ -767,7 +769,7 @@ struct ProjectView: View {
             default: nextFocus = .recheck
             }
             reveal = Region.readiness
-            resultFocus = .workflow
+            resultFocus = headline(during: nil).asks(for: output) ? .readiness : .workflow
             announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
                  output.unsaidNextAction.map(GUIText.projectText)]))
