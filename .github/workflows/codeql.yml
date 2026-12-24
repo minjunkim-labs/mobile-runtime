@@ -17,12 +17,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Swift analysis holds a shared macOS runner for about 25 minutes; PRs run it only for Swift build inputs.
+  # Swift analysis holds a shared macOS runner for about 25 minutes; PRs and main pushes run it only for Swift build inputs.
+  # The weekly and manual runs always analyze Swift.
   languages:
     name: Select languages
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: read   # find the last main commit whose Swift was analyzed
     outputs:
       include: ${{ steps.select.outputs.include }}
     steps:
@@ -34,10 +38,20 @@ jobs:
         id: select
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          # A main push compares with the last commit whose Swift results were uploaded, not with the previous push. A Swift run
+          # that was cancelled or got no runner leaves that commit where it was, so the next push analyzes the change. Results older than 8 days do not count: then the
+          # weekly run was cancelled or got no runner, and this push makes up for it.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            BASE_SHA=$(gh api "repos/$REPO/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" \
+              --jq '[.[] | select(.category == "/language:swift" and .error == ""
+                     and (.created_at | fromdateiso8601) > now - 8 * 86400)][0].commit_sha // ""') || BASE_SHA=""
+          fi
           include='[{"language":"actions","runner":"ubuntu-24.04","build-mode":"none"},{"language":"python","runner":"ubuntu-24.04","build-mode":"none"},{"language":"ruby","runner":"ubuntu-24.04","build-mode":"none"}'
-          # --quiet exits 1 for a change and 128 for an unreadable diff; both analyze Swift.
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] ||
+          # --quiet exits 1 for a change and 128 for an unreadable diff; both analyze Swift. An empty base is unreadable.
+          if { [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$GITHUB_EVENT_NAME" != push ]; } ||
              ! git diff --quiet --no-renames "$BASE_SHA" HEAD -- Sources Tests 'Package*.swift' Package.resolved .github/workflows/codeql.yml; then
             include+=',{"language":"swift","runner":"macos-26","build-mode":"manual"}'
           fi
