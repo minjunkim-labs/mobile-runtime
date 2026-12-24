@@ -10,10 +10,11 @@ TABLES = ["Sources/EnvironmentKit/ProjectText.swift", "Sources/EnvironmentKit/Ap
 MODULES = ["Core", "AndroidKit", "SimulatorKit", "EnvironmentKit"]
 ESCAPES = {"n": "\n", "t": "\t"}
 # Commands, flags, files and settings a translation has to keep.
-KEPT = re.compile(r"`[^`]+`|(?<![\w-])--?[a-z][\w-]+|\bmobile (?:up|down)\b|[\w.@/-]*\w\.(?:yml|yaml|lock|json|properties|md)\b"
+KEPT = re.compile(r"`[^`]+`|(?<![\w-])--?[a-z][\w-]+|[\w.@/-]*\w\.(?:yml|yaml|lock|json|properties|md)\b"
                   r"|\b[A-Z]+(?:_[A-Z]+)+\b|\b(?:android|ios)\.[a-z]\w+\b|node_modules|sdk\.dir|cmake\.dir")
-# The window has a button for these: 다시 확인 is `mobile doctor`, and the change plan is `mobile setup --plan`.
-BUTTONS = re.compile(r"mobile doctor(?: --platform android)?|mobile setup(?: --plan)?")
+# The window has a button for these, so a translation names it: 다시 확인 is `mobile doctor`, 종료 is `mobile down`, 실행 is
+# `mobile up`, and the change plan is `mobile setup --plan`.
+BUTTONS = re.compile(r"`?\bmobile (?:doctor|down|up)(?: --platform (?:android|ios))?\b`?|mobile setup(?: --plan)?")
 
 
 def literals(text):
@@ -110,6 +111,8 @@ class ProjectTextTests(unittest.TestCase):
                 lost.append((core, "{}"))
             lost += [(core, kept) for kept in KEPT.findall(BUTTONS.sub("", core)) if kept.strip("`") not in korean]
         self.assertEqual(lost, [])
+        # The command line says these; the window names its buttons.
+        self.assertEqual([korean for _, korean in self.rows if re.search(r"mobile (?:up|down)", korean)], [])
 
     def test_every_named_step_is_still_an_id_of_the_sources(self):
         names = re.findall(r'^\s+"([^"]+)":', table(TABLES[0], "stepNames"), re.M)

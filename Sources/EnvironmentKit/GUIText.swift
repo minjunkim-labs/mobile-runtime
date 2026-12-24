@@ -118,6 +118,9 @@ public enum GUIText {
         return spoken(lines.title, [lines.detail])
     }
 
+    /// What is left after an Expo prebuild once the window checked the environment again.
+    public static let prebuildChecked = "Pods와 빌드는 실행할 때 진행합니다."
+
     /// Expo prebuild's before/after difference as names and values. Added files are counted per top-level folder; a change
     /// outside the plan is a warning. `spoken` replaces a value that only reads well on screen.
     public static func prebuildChanges(_ changes: ExpoPrebuildChanges) -> [(name: String, value: String, spoken: String?, warning: Bool)] {

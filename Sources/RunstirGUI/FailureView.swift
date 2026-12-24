@@ -91,7 +91,7 @@ struct FailureView: View {
                 Label("\(status.word): \(GUIText.projectItem(finding.id))", systemImage: status.symbol).foregroundStyle(status.color.color)
                 if let detail = finding.detail.map(GUIText.projectText) { Text(detail) }
                 if let text = finding.remediation.map(GUIText.projectText) { Text(text).foregroundStyle(RunstirPalette.textSecondary.color) }
-                if let command = finding.command { Text(command).font(RunstirFont.mono) }
+                if let command = finding.command { commandText(command) }
             }.help(finding.id).accessibilityElement(children: .combine)
         }
     }
@@ -102,10 +102,14 @@ struct FailureView: View {
                 Image(systemName: "arrow.right").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     if let next = summary.nextAction.map(GUIText.projectText) { Text(next).accessibilityLabel("다음 단계, \(next)") }
-                    if let command = summary.nextCommand { Text(command).font(RunstirFont.mono) }
+                    if let command = summary.nextCommand { commandText(command) }
                 }
             }
         }
+    }
+
+    private func commandText(_ command: String) -> Text {
+        GUIText.projectButton(command).map { Text($0) } ?? Text(command).font(RunstirFont.mono)
     }
 
     @ViewBuilder private var progress: some View {

@@ -76,6 +76,8 @@ struct ExpoPrebuildSection: View {
     @ViewBuilder private func resultView(_ result: ExpoPrebuildResult) -> some View {
         // The plan above already says what to do while it waits for approval or trust.
         if result.operation.changes != nil || result.plan == nil || result.operation.error != nil || !result.operation.requiredInput.isEmpty {
+            // The window's check saw the new folders, so the next step does not ask for it again.
+            let checkedAfter = result.operation.state == "succeeded" && !offered
             VStack(alignment: .leading, spacing: 4) {
                 Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
                     .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
@@ -84,7 +86,7 @@ struct ExpoPrebuildSection: View {
                 }
                 FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-                } + [result.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
+                } + [(checkedAfter ? GUIText.prebuildChecked : result.operation.nextAction.map(GUIText.projectText)).map { .init(name: "다음 단계", value: $0) },
                      result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
             }
         }

@@ -58,7 +58,7 @@ struct EnvironmentInstallPlanTests {
                        required: "all SDK packages required by :app", "Review")
         let platform = item("android.sdk.package.platforms;android-36", "install", target: "/sdk/platforms/android-36", "Install")
         func tools(_ kind: String) -> PreparationStep { item("android.sdk.package.build-tools;36.0.0", kind, target: "/sdk/build-tools/36.0.0", "Accept") }
-        let waiting = ["android.android.avd", "android.android.acceleration"].map {
+        let waiting = ["android.android.avd", "android.android.emulator.acceleration"].map {
             item($0, "provider", target: "host", "depends on `android.sdk`, which did not pass")
         }
         // The approval installs every package, so nothing is left to do by hand.
@@ -66,7 +66,7 @@ struct EnvironmentInstallPlanTests {
         #expect(EnvironmentInstallPlan(installed).humanSteps.map(\.id) == waiting.map(\.id))
         #expect(EnvironmentInstallPlan(installed).manualCount == 0)
         #expect(GUIText.waitingLines(EnvironmentInstallPlan(installed).humanSteps.map { ($0.id, $0.waitsFor) })
-            == ["android.sdk 뒤에 확인: android.android.avd, android.android.acceleration"])
+            == ["Android SDK 뒤에 확인: Android 가상 기기(AVD), 에뮬레이터 가속"])
         // A license stays with its own step only; a package without a step keeps the whole item.
         #expect(EnvironmentInstallPlan(try plan([sdk, platform, tools("license")])).humanSteps.map(\.id) == ["android.sdk.package.build-tools;36.0.0"])
         #expect(EnvironmentInstallPlan(try plan([sdk, platform])).humanSteps.map(\.id) == ["android.android.sdk"])

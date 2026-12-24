@@ -181,7 +181,7 @@ public extension GUIText {
     static func waitingLines(_ steps: [(id: String, waitsFor: String?)]) -> [String] {
         var order: [String] = []
         for case let blocker? in steps.map(\.waitsFor) where !order.contains(blocker) { order.append(blocker) }
-        return order.map { blocker in "\(blocker) 뒤에 확인: " + steps.filter { $0.waitsFor == blocker }.map(\.id).joined(separator: ", ") }
+        return order.map { blocker in "\(projectItem(blocker)) 뒤에 확인: " + projectItems(steps.filter { $0.waitsFor == blocker }.map(\.id)) }
     }
 
     /// Exactly what one approval does. The plan-id stands under it, next to the approve button.

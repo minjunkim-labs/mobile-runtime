@@ -5,7 +5,16 @@ import Core
 /// `scripts/source-only/test_project_text.py` fails when a listed sentence or id is no longer in the sources.
 extension GUIText {
     /// Causes, observations, manual actions and next steps.
-    public static func projectText(_ value: String) -> String { translated(value, projectSentences + sentences) }
+    public static func projectText(_ value: String) -> String {
+        // The sentence holds the id of the check it waits for, which has a name here.
+        if let blocker = PreparationStep.waitsFor(value) { return "먼저 \(projectItem(blocker)) 확인을 통과해야 합니다" }
+        return translated(value, projectSentences + sentences)
+    }
+
+    /// A command that a button of the project window runs is named by the button; any other stays a command.
+    public static func projectButton(_ command: String) -> String? {
+        command.hasPrefix("mobile down") ? "종료를 누르세요." : command.hasPrefix("mobile up") ? "실행을 누르세요." : nil
+    }
 
     /// A step or a check in words, also in front of what was found (`metro: …`). The raw id stands in the help and the
     /// technical details. An unknown one keeps its id, and a sentence is translated.
@@ -119,7 +128,6 @@ extension GUIText {
         ("{} of {} checks need attention", "확인 {} / {}개를 살펴봐야 합니다"),
         ("Run doctor to see the full report.", "다시 확인해 전체 결과를 보세요."),
         ("dependencies could not be resolved", "먼저 해야 할 확인을 정하지 못했습니다"),
-        ("depends on `{}`, which did not pass", "먼저 `{}` 확인을 통과해야 합니다"),
         ("check could not run", "확인을 실행하지 못했습니다"),
         ("failed to run `{}`: {}", "`{}` 명령을 실행하지 못했습니다: {}"),
         ("`{}` timed out after {}", "`{}` 명령이 제한 시간을 넘겼습니다: {}"),
@@ -645,7 +653,7 @@ extension GUIText {
         ("Runstir did not restore or delete any file. Inspect the listed changes, then check the environment again.",
          "바뀐 파일을 살펴보고 환경을 다시 확인하세요. 자동으로 되돌리거나 지운 파일은 없습니다."),
         ("Native folders were generated. Check the environment again; Pods and the build run with `mobile up`.",
-         "네이티브 폴더를 만들었습니다. 환경을 다시 확인하세요. Pods와 빌드는 실행(`mobile up`)할 때 진행합니다."),
+         "네이티브 폴더를 만들었습니다. 환경을 다시 확인하세요. Pods와 빌드는 실행할 때 진행합니다."),
         ("Changes made before cancellation were kept. Inspect them, then plan again.", "취소하기 전에 바뀐 것은 그대로 있습니다. 살펴보고 계획을 다시 확인하세요."),
         ("Runstir did not restore or delete any file. Inspect the listed changes, then plan again.",
          "바뀐 파일을 살펴보고 계획을 다시 확인하세요. 자동으로 되돌리거나 지운 파일은 없습니다."),
@@ -669,7 +677,7 @@ extension GUIText {
         ("Confirm the current Flutter workspace declarations before down. Existing resources were preserved; no SDK was run.",
          "종료하기 전에 Flutter 작업공간 선언을 확인하세요. 기존 자원은 그대로이고 SDK를 실행하지 않았습니다."),
         ("The previously selected Metro port {} remains occupied or unconfirmed. Run mobile down for this project before selecting a different port.",
-         "앞서 고른 Metro 포트 {}번이 아직 쓰이고 있거나 확인되지 않았습니다. 다른 포트를 고르기 전에 이 프로젝트를 종료(mobile down)하세요."),
+         "앞서 고른 Metro 포트 {}번이 아직 쓰이고 있거나 확인되지 않았습니다. 다른 포트를 고르기 전에 종료를 누르세요."),
         ("Could not record the app claim: {}. The device reservation remains unconfirmed.", "앱 사용 기록을 남기지 못했습니다: {}. 기기 예약은 확인되지 않은 상태입니다."),
         ("Inspect the recorded device and retry this project. Other projects remain blocked until its ownership is confirmed.",
          "기록된 기기를 살펴보고 이 프로젝트를 다시 실행하세요. 누가 쓰는지 확인될 때까지 다른 프로젝트는 이 기기를 쓸 수 없습니다."),
@@ -679,7 +687,7 @@ extension GUIText {
          "완료한 변경은 그대로 있습니다. 다시 실행하거나 종료하기 전에 이 프로젝트의 자원을 살펴보세요."),
         ("Unexpected changed source: {}. No file was restored.", "예상하지 못한 소스 변경: {}. 되돌린 파일은 없습니다."),
         ("The recorded Flutter app may remain installed or running. Run mobile down --platform ios for this project.",
-         "기록된 Flutter 앱이 아직 설치돼 있거나 실행 중일 수 있습니다. 이 프로젝트에서 mobile down --platform ios를 실행하세요."),
+         "기록된 Flutter 앱이 아직 설치돼 있거나 실행 중일 수 있습니다. 종료를 누르세요."),
         ("The device reservation was preserved: {}", "기기 예약을 그대로 두었습니다: {}"),
         ("Unknown scheme: {}. Select a listed scheme.", "모르는 scheme입니다: {}. 목록에서 고르세요."),
         ("Unknown configuration: {}. Select a listed configuration.", "모르는 빌드 구성입니다: {}. 목록에서 고르세요."),
@@ -699,7 +707,7 @@ extension GUIText {
          "의존성 스크립트를 살펴보고, 선언한 의존성을 직접 준비한 뒤 다시 시도하세요. 바뀐 파일은 되돌리지 않았습니다."),
         ("The previously selected Metro port {} is still occupied or unconfirmed.", "앞서 고른 Metro 포트 {}번이 아직 쓰이고 있거나 확인되지 않았습니다."),
         ("Run mobile down for this project before selecting a different port. Existing servers were preserved.",
-         "다른 포트를 고르기 전에 이 프로젝트를 종료(mobile down)하세요. 켜져 있던 서버는 그대로입니다."),
+         "다른 포트를 고르기 전에 종료를 누르세요. 켜져 있던 서버는 그대로입니다."),
         ("already running on {}", "이미 실행 중입니다: {}"),
         ("Metro did not start on {}", "Metro가 시작되지 않았습니다. 포트: {}"),
         ("`{}` exited before anything listened on {}", "`{}` 명령이 포트를 열기 전에 끝났습니다. 포트: {}"),
@@ -707,10 +715,10 @@ extension GUIText {
         ("Run the project start command and inspect the log at {}.", "프로젝트의 시작 명령을 직접 실행하고 로그를 확인하세요: {}."),
         ("Inspect completed stages and run down for any remaining runtime resources.", "완료한 단계를 살펴보고, 남은 앱이나 서버가 있으면 종료하세요."),
         ("Android rollback left owned resources to retry — `mobile down --platform android` retries them.",
-         "Android에서 정리하지 못한 것이 있습니다. `mobile down --platform android`로 다시 정리합니다."),
+         "Android에서 정리하지 못한 것이 있습니다. 종료를 누르면 다시 정리합니다."),
         ("Metro startup did not confirm a listener on {} — inspect its log; `mobile down` checks this project's current endpoint.",
-         "Metro가 포트를 열었는지 확인되지 않았습니다. 포트: {}. 로그를 보세요. `mobile down`이 지금 상태를 확인합니다."),
-        ("The Metro this run started is still on {} — `mobile down` stops it.", "이번에 켠 Metro가 아직 실행 중입니다. 포트: {}. `mobile down`으로 끕니다."),
+         "Metro가 포트를 열었는지 확인되지 않았습니다. 포트: {}. 로그를 보세요. 종료를 누르면 지금 상태를 확인합니다."),
+        ("The Metro this run started is still on {} — `mobile down` stops it.", "이번에 켠 Metro가 아직 실행 중입니다. 포트: {}. 끄려면 종료를 누르세요."),
         // MetroTeardown and the other teardown items
         ("nothing on {}", "실행 중인 것이 없습니다. 포트: {}"),
         ("this project's Metro is still on {} after SIGTERM", "종료를 요청했지만 이 프로젝트의 Metro가 아직 실행 중입니다. 포트: {}"),
@@ -781,7 +789,7 @@ extension GUIText {
         ("creating adb reverse for Metro failed", "Metro용 adb reverse를 만들지 못했습니다"),
         ("Fix the reported adb reverse error; mobile will not overwrite another mapping.", "adb reverse 오류를 고치세요. 다른 연결을 덮어쓰지 않습니다."),
         ("Metro failed to bundle {} (pid {}) on {}", "Metro가 앱을 번들하지 못했습니다: {} (pid {}), 포트 {}"),
-        ("Fix the bundling error in the Metro log at {} and run mobile up again.", "Metro 로그에서 번들 오류를 찾아 고치세요: {}. 그다음 다시 실행(mobile up)하세요."),
+        ("Fix the bundling error in the Metro log at {} and run mobile up again.", "Metro 로그에서 번들 오류를 찾아 고치세요: {}. 그다음 실행을 다시 누르세요."),
         ("no existing AVDs", "있는 AVD가 없습니다"),
         ("no existing AVD is compatible with the built APK", "빌드한 APK에 맞는 AVD가 없습니다"),
         ("android.avd names {}, but it is not compatible", "android.avd 값 {}: 맞지 않습니다"),
@@ -794,11 +802,10 @@ extension GUIText {
         ("adb devices could not be observed", "adb devices 결과를 확인하지 못했습니다"),
         ("the Android active run belongs to another installed app target", "기록된 Android 실행이 다른 앱의 것입니다"),
         ("selected AVD differs from the Android active run", "선택한 AVD가 지금 실행 중인 기록과 다릅니다"),
-        ("Run mobile down --platform android for this project before selecting another AVD.",
-         "다른 AVD를 고르기 전에 이 프로젝트에서 mobile down --platform android를 실행하세요."),
+        ("Run mobile down --platform android for this project before selecting another AVD.", "다른 AVD를 고르기 전에 종료를 누르세요."),
         ("The selected Metro port differs from the Android active run.", "선택한 Metro 포트가 지금 실행 중인 기록과 다릅니다."),
-        ("Run mobile down --platform android before selecting another port.", "다른 포트를 고르기 전에 mobile down --platform android를 실행하세요."),
-        ("Preserve the active run and run mobile down --platform android.", "지금 실행 기록은 그대로 두고 mobile down --platform android를 실행하세요."),
+        ("Run mobile down --platform android before selecting another port.", "다른 포트를 고르기 전에 종료를 누르세요."),
+        ("Preserve the active run and run mobile down --platform android.", "지금 실행 기록은 그대로 두고 종료를 누르세요."),
         ("Preserve the recorded resources and retry ownership cleanup.", "기록된 자원은 그대로 두고 다시 정리하세요."),
         // Rarer findings of the same checks and preparations
         ("simctl did not list the simulators", "simctl이 시뮬레이터 목록을 주지 않았습니다"),
@@ -900,5 +907,36 @@ extension GUIText {
         ("android.avd in mobile.yml", "mobile.yml의 android.avd"),
         ("acceleration when available; absence is not a compatibility failure", "에뮬레이터 가속(없어도 실행 가능)"),
         ("accepted licenses for the selected SDK packages", "선택한 SDK 패키지의 라이선스 동의"),
+        // Launching a Flutter app on a simulator
+        ("The selected Flutter VM service port became occupied before launch.", "앱을 실행하기 전에 다른 프로그램이 Flutter VM 서비스 포트를 쓰기 시작했습니다."),
+        ("Preserve its current listener. Select another port or explicitly stop its owning app, then retry.",
+         "다른 포트를 고르거나 그 포트를 쓰는 앱을 직접 끈 뒤 다시 실행하세요."),
+        ("Could not confirm that the Flutter VM service port is free before launch.", "Flutter VM 서비스 포트가 비어 있는지 확인하지 못했습니다."),
+        ("`{}` started the app without printing a pid", "`{}` 명령이 앱을 켰지만 프로세스 번호를 알려 주지 않았습니다"),
+        ("it printed nothing", "출력이 없습니다"),
+        ("The installed Flutter app image identities are unknown.", "설치한 Flutter 앱의 실행 파일을 확인하지 못했습니다."),
+        ("Flutter reported a different or invalid development service URI.", "Flutter가 알린 개발 서비스 주소가 다르거나 올바르지 않습니다."),
+        ("Inspect this Flutter app and selected port, then retry down for this project.", "Flutter 앱과 고른 포트를 확인한 뒤 종료를 누르세요."),
+        ("Could not query the observed Flutter development service.", "Flutter 개발 서비스에 연결하지 못했습니다."),
+        ("The observed Flutter URI did not answer as a Dart VM service.", "Flutter가 알린 주소가 Dart VM 서비스로 응답하지 않았습니다."),
+        ("Inspect the selected app and service port. Run down before retrying this project.", "앱과 서비스 포트를 확인하세요. 종료를 누른 뒤 다시 실행하세요."),
+        ("The Flutter app started, but its development service URI was not observed.", "Flutter 앱은 켜졌지만 개발 서비스 주소를 찾지 못했습니다."),
+        ("Inspect the Flutter app and its development service. Run mobile down --platform ios before retrying.",
+         "Flutter 앱과 개발 서비스를 확인하세요. 종료를 누른 뒤 다시 실행하세요."),
+        ("The Flutter development service readiness deadline expired.", "Flutter 개발 서비스가 제한 시간 안에 준비되지 않았습니다."),
+        ("Inspect the selected app and its development service. Run mobile down --platform ios before retrying.",
+         "앱과 개발 서비스를 확인하세요. 종료를 누른 뒤 다시 실행하세요."),
+        ("Could not identify the installed Flutter app images for bounded log observation.", "로그를 읽을 Flutter 앱의 실행 파일을 확인하지 못했습니다."),
+        ("Could not read bounded Flutter app log history.", "Flutter 앱 로그를 읽지 못했습니다."),
+        ("The launched Flutter app PID is no longer observable for this bundle. Run down before retrying.",
+         "실행한 Flutter 앱이 더는 보이지 않습니다. 종료를 누른 뒤 다시 실행하세요."),
+        // An approved preparation that stopped
+        ("Approved installation metadata is missing", "승인한 설치 정보가 없습니다"),
+        ("Inspect the package plan again.", "다시 확인해 계획을 새로 만드세요."),
+        ("Approved installation identity is no longer available before commit", "승인한 설치 항목이 지금 계획에 없습니다"),
+        ("Dependency command is outside the approved plan", "승인한 계획에 없는 의존성 명령입니다"),
+        ("Re-plan before executing any other command.", "다시 확인해 계획을 새로 만드세요."),
+        ("Setup cannot spawn runtime processes", "환경 준비에서는 앱이나 서버를 켤 수 없습니다"),
+        ("Run build/up separately after preparation.", "준비를 마친 뒤 실행하세요."),
     ]
 }

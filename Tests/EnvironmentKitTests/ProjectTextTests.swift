@@ -10,7 +10,7 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("SDK root /sdk; license acceptance missing: /sdk/licenses/a, /sdk/licenses/b")
             == "SDK 위치: /sdk. 동의하지 않은 라이선스: /sdk/licenses/a, /sdk/licenses/b")
         #expect(GUIText.projectText("Fix the bundling error in the Metro log at /tmp/a.b/metro.log and run mobile up again.")
-            == "Metro 로그에서 번들 오류를 찾아 고치세요: /tmp/a.b/metro.log. 그다음 다시 실행(mobile up)하세요.")
+            == "Metro 로그에서 번들 오류를 찾아 고치세요: /tmp/a.b/metro.log. 그다음 실행을 다시 누르세요.")
         // The path holds the full stop that ends the sentence.
         #expect(GUIText.projectText("The whole build log is at /tmp/my. app/build.log.") == "빌드 로그에서 원인을 확인하세요: /tmp/my. app/build.log.")
         #expect(GUIText.projectText("Expected folders are missing: ios. Changes outside the approved plan: app.json, a.txt.")
@@ -24,6 +24,24 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("no `ios/` directory — a managed project generates it on demand, so the native checks have nothing to read; node_modules is missing too")
             .hasSuffix("; node_modules 폴더도 없습니다"))
         #expect(GUIText.projectText("the offline Gradle model is not locally materialized — Gradle inputs are not materialized locally").hasSuffix(" — Gradle 파일이 이 Mac에 없습니다"))
+    }
+
+    @Test("the window names its own button for a command, and the check that another one waits for")
+    func window() {
+        #expect(GUIText.projectText("The Metro this run started is still on 8081 — `mobile down` stops it.")
+            == "이번에 켠 Metro가 아직 실행 중입니다. 포트: 8081. 끄려면 종료를 누르세요.")
+        #expect(GUIText.projectButton("mobile down --platform android") == "종료를 누르세요.")
+        #expect(GUIText.projectButton("sdkmanager --licenses") == nil)
+        #expect(GUIText.projectText("depends on `android.sdk`, which did not pass") == "먼저 Android SDK 확인을 통과해야 합니다")
+        #expect(GUIText.projectText("depends on `other.check`, which did not pass") == "먼저 other.check 확인을 통과해야 합니다")
+    }
+
+    @Test("why a launch or an approved preparation stopped is in Korean, with the tool's own code after it")
+    func stopped() {
+        #expect(GUIText.projectText("Could not read bounded Flutter app log history. [query-timeout]") == "Flutter 앱 로그를 읽지 못했습니다. [query-timeout]")
+        #expect(GUIText.projectText("`xcrun simctl launch` started the app without printing a pid — it printed nothing")
+            == "`xcrun simctl launch` 명령이 앱을 켰지만 프로세스 번호를 알려 주지 않았습니다 — 출력이 없습니다")
+        #expect(GUIText.projectText("Approved installation identity is no longer available before commit") == "승인한 설치 항목이 지금 계획에 없습니다")
     }
 
     @Test("an uncertain result does not read as a certain one")
