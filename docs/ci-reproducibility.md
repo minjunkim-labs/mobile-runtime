@@ -27,7 +27,7 @@ Xcode·Swift·SDK 버전이며, Linux는 고정 Swift 이미지 digest와 컨테
 
 모든 build·test는 `--force-resolved-versions`로 lockfile만 사용한다. 캐시 없이
 실행할 때는 `workflow_dispatch`의 `use-cache=false`를 지정한다. 이 경우 캐시 복원과
-저장을 모두 건너뛴다. 머지 큐 실행은 빌드 산출물을 복원만 하고 저장하지 않는다.
+저장을 모두 건너뛴다. 이때도 build·test는 같은 job의 패키지 검사가 방금 받은 SwiftPM 의존성을 쓴다. 의존성을 처음부터 받는 것은 패키지 검사가 확인한다. 머지 큐 실행은 빌드 산출물을 복원만 하고 저장하지 않는다.
 큐 브랜치의 캐시는 다른 실행이 복원할 수 없기 때문이다. 툴체인 버전과 캐시 hit 여부는 각 job의 step summary에 남는다.
 
 ## 공개 전환 후 같은 SHA로 검증한다
