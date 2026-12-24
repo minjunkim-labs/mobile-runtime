@@ -85,7 +85,7 @@ public enum GUIText {
 
     /// A picker of the run settings without anything to choose. `checked`: the last check finished. A list that could not
     /// be read is not an empty one, and without a platform nobody tried to read it.
-    public static func emptyChoice(checked: Bool, targets: WorkflowOperation?, platformKnown: Bool = true) -> String {
+    public static func emptyChoice(checked: Bool, targets: WorkflowOperation?, platformKnown: Bool) -> String {
         guard checked else { return "환경 확인이 필요합니다" }
         if targets == nil, !platformKnown { return state("unobserved") }
         return targets.map { $0.nextAction == nil } == true ? "선택할 항목 없음" : "확인 불가"

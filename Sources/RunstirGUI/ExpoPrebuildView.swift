@@ -22,7 +22,7 @@ struct ExpoPrebuildSection: View {
     @Binding var activity: ProjectHeadline.Activity?
     @Binding var trusted: Bool
     @Binding var result: ExpoPrebuildResult?
-    /// Called once a prebuild ended. True: it may have changed files, so the window checks its environment again.
+    /// Called once a prebuild or its plan ended without waiting for approval. True: it may have changed files, so the window checks its environment again.
     let onFinished: @MainActor (Bool) -> Void
     @State private var generation: UUID?
     @State private var nextFocus: Field?
@@ -120,6 +120,7 @@ struct ExpoPrebuildSection: View {
             region = output.plan == nil ? .preparation : .plan
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.plan == nil ? output.operation.nextAction : nil].map { $0.map(GUIText.projectText) }))
+            if !output.waitsForApproval { onFinished(false) }
         }
     }
 
@@ -151,10 +152,5 @@ struct ExpoPrebuildSection: View {
             if !output.waitsForApproval { onFinished(output.operation.changes != nil) }
         }
     }
-}
-
-extension ExpoPrebuildResult {
-    /// The plan is on screen and only the user can go on: approve it, or allow the repository's scripts first.
-    var waitsForApproval: Bool { plan != nil && ["needs-approval", "waiting-manual"].contains(operation.state) }
 }
 #endif

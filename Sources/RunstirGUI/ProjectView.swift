@@ -35,7 +35,7 @@ struct ProjectView: View {
     private var cancelling: Bool { session.cancelling }
     /// The build, run, stop, approved preparation or prebuild that runs now.
     @State private var activity: ProjectHeadline.Activity?
-    /// No check or preparation started after `workflow`.
+    /// No check or preparation started and no prebuild ended after `workflow`.
     @State private var runIsLatest = false
     @State private var executionID: UUID?
     @State private var devices: [RuntimeDeviceCandidate] = []
@@ -50,10 +50,9 @@ struct ProjectView: View {
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
     @State private var planOpen = false
     @State private var refreshAfterIdle = false
-    /// The latest Expo prebuild plan or result; kept after the folders exist so the difference stays readable.
+    /// The latest Expo prebuild plan or result; a success is kept after the folders exist so the difference stays readable.
+    /// One that stopped goes once the user does something else, so it never contradicts the headline.
     @State private var prebuild: ExpoPrebuildResult?
-    /// `prebuild` ran, and since then only the check that follows it by itself did.
-    @State private var prebuildIsLatest = false
     @FocusState private var focus: Field?
     /// Controls stay disabled until the session ends, so focus moves only once the window is idle.
     @State private var nextFocus: Field?
@@ -118,7 +117,6 @@ struct ProjectView: View {
                         if prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
                                                 trusted: $repositoryTrusted, result: $prebuild) { checks in
-                                prebuildIsLatest = true
                                 runIsLatest = false
                                 refreshAfterIdle = checks
                             }
@@ -262,7 +260,7 @@ struct ProjectView: View {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
                         applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction,
                         prebuildWaits: prebuild?.waitsForApproval == true, portInvalid: error == Self.portError,
-                        latestPrebuild: prebuildIsLatest ? prebuild : nil)
+                        latestPrebuild: prebuild)
     }
 
     private var readinessHeadline: some View {
@@ -625,7 +623,7 @@ struct ProjectView: View {
         checkFailed = false
         error = nil
         if applied?.stopped?.outdatesPlan == true { preparation = nil }
-        if !keepApplied { applied = nil; prebuildIsLatest = false }
+        if !keepApplied { applied = nil; prebuild = prebuild?.lasting }
         let environment = ProcessInfo.processInfo.environment
         let input = ProjectInspectionInput(directory: directory, environment: environment,
                                            app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
@@ -723,7 +721,7 @@ struct ProjectView: View {
         }
         error = nil
         workflow = nil
-        prebuildIsLatest = false
+        prebuild = prebuild?.lasting
         events = []
         session.progress = "선택과 환경 확인"
         let generation = UUID()
@@ -790,7 +788,7 @@ struct ProjectView: View {
         error = nil
         applied = nil // An earlier outcome is not this run's.
         runIsLatest = false
-        prebuildIsLatest = false
+        prebuild = prebuild?.lasting
         activity = .preparing
         events = []; session.progress = "준비 조건 확인"
         session.start {

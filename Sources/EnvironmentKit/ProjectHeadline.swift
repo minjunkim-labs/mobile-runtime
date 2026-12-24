@@ -19,11 +19,10 @@ public struct ProjectHeadline: Equatable, Sendable {
     private var choices: [String] = []
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
-    /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
+    /// started after it or a prebuild ended. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
     /// `action` is the window's main one: a run that only lacks its device names that, and so does the prebuild; a run's
     /// result stays above both. `prebuildWaits` as in `ProjectMainAction`. `portInvalid`: the last run was not started
-    /// because of the port that was typed. `latestPrebuild` is the last approved prebuild, nil once the user checked again or
-    /// started a run or a preparation; the check that follows it by itself keeps it.
+    /// because of the port that was typed. `latestPrebuild` is what the prebuild section shows.
     public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil,
                 latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run,
                 prebuildWaits: Bool = false, portInvalid: Bool = false, latestPrebuild: ExpoPrebuildResult? = nil) {
@@ -271,6 +270,14 @@ extension WorkflowResult {
     public var unsaidInput: [String] {
         operation.requiredInput.allSatisfy { message?.contains($0) == true } ? [] : operation.requiredInput
     }
+}
+
+extension ExpoPrebuildResult {
+    /// The plan is on screen and only the user can go on: approve it, or allow the repository's scripts first.
+    /// Any other result has ended, planned or run, and is newer than the run before it.
+    public var waitsForApproval: Bool { plan != nil && ["needs-approval", "waiting-manual"].contains(operation.state) }
+    /// What stays once the user checks again or starts a run or a preparation: a plan to approve, and what a prebuild made.
+    public var lasting: Self? { waitsForApproval || operation.state == "succeeded" ? self : nil }
 }
 
 extension PreparationResult {

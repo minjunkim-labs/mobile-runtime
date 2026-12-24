@@ -325,6 +325,22 @@ struct ProjectHeadlineTests {
         #expect(ProjectHeadline(readiness: .unchecked, latestPrebuild: result("partial")).source == .readiness)
     }
 
+    @Test("a prebuild that stopped goes with the next thing the user does; a plan to approve and a success stay")
+    func lastingPrebuild() throws {
+        let folder = try FolderIdentity(directory: FileManager.default.temporaryDirectory)
+        let plan = ExpoPrebuildPlan(id: "p", project: folder, app: ".", directory: "/a", command: [], creates: [], mayModify: [])
+        func result(_ state: String, _ plan: ExpoPrebuildPlan?) -> ExpoPrebuildResult {
+            ExpoPrebuildResult(plan: plan, selection: nil, operation: ExpoPrebuildOperation(id: "op", state: state), exitCode: 1)
+        }
+        for state in ["failed", "partial", "cancelled"] {
+            for plan in [nil, plan] { #expect(!result(state, plan).waitsForApproval && result(state, plan).lasting == nil) }
+        }
+        #expect(result("needs-approval", plan).waitsForApproval && result("needs-approval", plan).lasting != nil)
+        // Without a plan there is nothing to approve.
+        #expect(!result("waiting-manual", nil).waitsForApproval)
+        #expect(result("succeeded", plan).lasting != nil)
+    }
+
     @Test("a managed Expo app is not asked for a platform it does not have yet")
     func prebuildInput() {
         let input = ["--platform", "--device", "--scheme"]
@@ -359,6 +375,7 @@ struct ProjectHeadlineTests {
         for readiness in [.unchecked, .ready(warnings: 0)] as [ProjectReadiness] {
             for device in [RunDevice.chosen, .open] {
                 let action = ProjectMainAction(readiness: readiness, applied: nil, approvable: false, device: device, latestRun: failed)
+                #expect(action == .recheckAfterStop(next: device == .open ? .device(.open) : .run))
                 #expect(action.rechecks)
                 let headline = ProjectHeadline(readiness: readiness, latestRun: failed, action: action)
                 #expect(headline.title == "종료: 실패")
