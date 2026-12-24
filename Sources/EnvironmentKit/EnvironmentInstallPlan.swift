@@ -80,14 +80,16 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 
 extension PreparationPlan {
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
-    /// of its own (installed by the approval, or left to the person with its reason), and a preparation that only repeats
-    /// what a check tells the person to do.
+    /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
+    /// of its own (`android.tools.java` beside `tools.java`), and a preparation that only repeats what a check tells the
+    /// person to do.
     var listedSteps: [PreparationStep] {
         let packages = steps.filter { $0.id.hasPrefix("android.sdk.") && $0.target.hasPrefix("/") }.count
         return steps.filter { step in
             if step.id == "android.android.sdk", step.required?.hasPrefix("all SDK packages required by ") == true {
                 return packages < (step.observed ?? "").components(separatedBy: ", ").count
             }
+            if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
             return step.source.origin != "iOS preparation"
                 || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
         }

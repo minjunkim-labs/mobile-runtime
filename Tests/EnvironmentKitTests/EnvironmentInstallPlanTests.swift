@@ -78,6 +78,13 @@ struct EnvironmentInstallPlanTests {
         #expect(EnvironmentInstallPlan(try plan([xcode])).humanSteps.map(\.id) == ["ios.xcode"])
         #expect(item("e", "provider", target: "Android Emulator", origin: "Android Emulator preparation", "x").place == nil)
 
+        // A tool is one task: the check of each platform only repeats the tool's own step, by hand or by the approval.
+        let jdk = item("android.tools.java", "provider", target: "gradle", "Pick a JDK"), reinspect = item("android.tools.reinspect", "provider", target: ".", "Again")
+        func java(_ kind: String) -> PreparationStep { item("tools.java", kind, target: "java", "Pick a JDK") }
+        #expect(EnvironmentInstallPlan(try plan([jdk, reinspect, java("provider")])).humanSteps.map(\.id) == ["android.tools.reinspect", "tools.java"])
+        #expect(EnvironmentInstallPlan(try plan([jdk, java("install")])).humanSteps.isEmpty)
+        #expect(EnvironmentInstallPlan(try plan([jdk])).humanSteps.map(\.id) == ["android.tools.java"])
+
         // The result card follows the same list, and what remains does not repeat it.
         var operation = PreparationOperation(id: "op")
         operation.state = "partial"
