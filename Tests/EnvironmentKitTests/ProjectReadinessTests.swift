@@ -102,6 +102,32 @@ struct ProjectReadinessTests {
         #expect(try !done([]))
     }
 
+    @Test("a preparation that leaves only warnings keeps its result and hands the window to the next check")
+    func appliedWithWarnings() throws {
+        let warned = DoctorReport(checks: [CheckResult(id: "host.storage", category: "t", title: "t", outcome: .warning(remediation: Remediation(summary: "x")))])
+        let storage = step("ios.host.storage", "provider"), align = step("dependencies.node", "align")
+        var partial = try result(state: "partial", steps: [storage, align])
+        partial.operation.completed = [align.id]; partial.operation.remaining = [storage.id]; partial.operation.manual = [storage]
+        partial.operation.log = "/log"
+        let done = AppliedPreparation(partial, report: warned)
+        // The result stays readable, still as partly done and not as manual work.
+        #expect(done.isDone && done.stopped == nil && done.summary == nil)
+        #expect(done.result.operation.state == "partial" && done.result.operation.completed == [align.id] && done.result.operation.log == "/log")
+        // The next plan leads: neither the title, the step nor the button stays on the stopped preparation.
+        let plan = try result(state: "needs-approval", steps: [storage, align])
+        let next = ProjectReadiness.judge(done.stopped ?? plan, report: warned, aligned: partial.plan?.dependencyInput)
+        #expect(next == .ready(warnings: 1))
+        #expect(ProjectHeadline(readiness: next, applied: done.stopped).source == .readiness)
+        #expect(ProjectProgress(readiness: next, report: warned, applied: done.stopped).install == .pass)
+        #expect(ProjectMainAction(readiness: next, applied: done.stopped, approvable: false) == .run)
+        // A check after it that failed or was cancelled leaves nothing to approve.
+        #expect(ProjectMainAction(readiness: next, applied: done.stopped, approvable: true, needsCheck: true) == .recheck)
+        // Judged with the check it started from; without one, or with other work left, it is a stopped preparation.
+        let stopped = AppliedPreparation(partial, report: nil)
+        #expect(!stopped.isDone && stopped.stopped?.outdatesPlan == true && stopped.summary?.kind == .manual)
+        #expect(AppliedPreparation(try result(state: "succeeded"), report: nil).isDone)
+    }
+
     @Test("a settled alignment stays settled for the same dependency input only")
     func alignedInput() throws {
         let warned = report(.warning(remediation: Remediation(summary: "x")))

@@ -89,6 +89,25 @@ public enum ProjectReadiness: Equatable, Sendable {
     }
 }
 
+/// The last approved preparation, judged once with the check it started from: a later check may find other warnings.
+public struct AppliedPreparation: Sendable {
+    public let result: PreparationResult
+    /// It did all it could, so the window goes on as after a success, but its result still reads partly done.
+    public let leavesOnlyWarnings: Bool
+
+    public init(_ result: PreparationResult, report: DoctorReport?) {
+        self.result = result
+        leavesOnlyWarnings = ProjectReadiness.leavesOnlyWarnings(result, report: report)
+    }
+
+    /// Nothing is left to approve, so the next check and its plan say what comes next.
+    public var isDone: Bool { leavesOnlyWarnings || result.operation.state == "succeeded" }
+    /// The result that describes the environment better than the plan it started from. nil once it is done.
+    public var stopped: PreparationResult? { isDone ? nil : result }
+    /// nil also when only warnings are left: they stand under the headline and are no manual step.
+    public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
+}
+
 /// The dependency declarations and lockfiles as the plan's own content digests: what an alignment is made from.
 public struct DependencyInput: Equatable, Sendable {
     static let names: Set<String> = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml",
