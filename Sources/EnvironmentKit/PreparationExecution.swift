@@ -821,7 +821,7 @@ public enum PreparationExecution {
     }
 
     private static func approvalFiles(_ root: URL, excluding: [URL] = []) throws -> [String: String] {
-        let names: Set<String> = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Podfile", "Podfile.lock", "Manifest.lock", "Gemfile", "Gemfile.lock", "pubspec.yaml", "pubspec.lock", "pubspec_overrides.yaml", ".fvmrc", ".flutter-version", "mobile.yml", ".nvmrc", ".node-version", ".ruby-version", ".java-version", ".tool-versions", ".xcode-version", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "gradle-wrapper.properties", "project.pbxproj"]
+        let names = DependencyInput.names.union(["Manifest.lock", ".fvmrc", ".flutter-version", "mobile.yml", ".nvmrc", ".node-version", ".ruby-version", ".java-version", ".tool-versions", ".xcode-version", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "gradle-wrapper.properties", "project.pbxproj"])
         var result = try sourceFiles(root, excluding: excluding).filter { names.contains(URL(fileURLWithPath: $0.key).lastPathComponent) }
         for name in [".mise.toml", "mise.toml"] {
             let url = root.appendingPathComponent(name)

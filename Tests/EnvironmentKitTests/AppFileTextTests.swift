@@ -78,6 +78,16 @@ struct AppFileTextTests {
         #expect(reason("succeeded", nil) == nil)
     }
 
+    @Test("a step after a failed install or launch does not say the installed app is unchanged",
+          arguments: ["Choose a supported iOS Simulator .app and a booted Simulator, or a shut-down one Runstir boots after approval, then inspect again. No app was deleted or re-signed.",
+                      "Use one complete APK and a booted Android Emulator, or an installed AVD that Runstir boots after approval. Inspect again after fixing the reported condition. No SDK install, AVD creation, app deletion or data reset was attempted."])
+    func replacedApp(core: String) {
+        // The providers give the same step when a launch is refused after the app was replaced.
+        let korean = GUIText.appFileSentences(core)
+        #expect(korean != core && korean.contains("삭제하거나"))
+        #expect(!korean.contains("그대로"))
+    }
+
     @Test("only the build-order warnings are the risk to confirm")
     func risk() {
         #expect(GUIText.appFileWarningKind("OLDER BUILD: x") == .risk && GUIText.appFileWarningKind("UNKNOWN BUILD ORDER: x") == .risk)
