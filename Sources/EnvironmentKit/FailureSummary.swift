@@ -117,6 +117,8 @@ public struct FailureSummary: Equatable, Sendable {
         case "needs-selection", "needs-approval", "running": return nil
         default: kind = .failed
         }
+        // A conflict's command is for the project that owns the resource; the next step says it with that folder.
+        if operation.conflict != nil { command = nil }
         // The log row already gives a path that is all the next step says.
         let next = operation.nextAction.flatMap { text in
             logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text

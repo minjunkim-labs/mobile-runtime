@@ -1,5 +1,6 @@
 import Core
-import EnvironmentKit
+@testable import EnvironmentKit
+import Foundation
 import Testing
 
 @Suite("the project window's Korean for Core's sentences")
@@ -15,6 +16,25 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("The whole build log is at /tmp/my. app/build.log.") == "빌드 로그에서 원인을 확인하세요: /tmp/my. app/build.log.")
         #expect(GUIText.projectText("Expected folders are missing: ios. Changes outside the approved plan: app.json, a.txt.")
             == "있어야 할 폴더가 없습니다: ios. 승인한 계획 밖에서 바뀐 파일이 있습니다: app.json, a.txt.")
+    }
+
+    @Test("every listed sentence gets its own Korean, not that of a wider template")
+    func everyRow() {
+        for (table, translate) in [(GUIText.projectSentences + GUIText.sentences, GUIText.projectText), (GUIText.sentences, GUIText.appFileSentences)] {
+            for row in table {
+                // A different value for each place; the same ones are expected in the Korean.
+                func filled(_ text: String) -> String {
+                    let parts = text.components(separatedBy: "{}")
+                    return parts.indices.dropFirst().reduce(parts[0]) { "\($0)v\($1)\(parts[$1])" }
+                }
+                #expect(translate(filled(row.core)) == filled(row.korean), "\(row.core)")
+            }
+        }
+    }
+
+    @Test("what has to be chosen is named, one or several")
+    func selection() {
+        #expect(GUIText.projectText("Select device, platform.") == "고르세요: device, platform.")
     }
 
     @Test("findings that Core joins are all translated, and what a tool said stays")
@@ -73,10 +93,11 @@ struct ProjectTextTests {
     @Test("unknown text, and a tool's line that only resembles a sentence, stays as it was written")
     func unknown() {
         for text in ["", "error: linker command failed", "the build failed because of a script", "node is not on PATH yet",
-                     "error: missing file; foo is not on PATH", "첫 줄 — bar is not on PATH"] {
+                     "error: missing file; foo is not on PATH", "error: Info.plist could not be read", "unknown option: --foo",
+                     "Select a different way.", "첫 줄 — bar is not on PATH"] {
             #expect(GUIText.projectText(text) == text)
         }
-        #expect(GUIText.projectText("Select iPhone. Then wait.") == "고르세요: iPhone. Then wait.")
+        #expect(GUIText.projectText("Set ios.scheme to one of them. Then wait.") == "ios.scheme에 그중 하나를 쓰세요. Then wait.")
     }
 
     @Test("a step is named without its raw id, for one platform too, and an unknown one keeps its id")

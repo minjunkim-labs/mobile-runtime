@@ -8,7 +8,14 @@ extension GUIText {
     public static func projectText(_ value: String) -> String {
         // The sentence holds the id of the check it waits for, which has a name here.
         if let blocker = PreparationStep.waitsFor(value) { return "먼저 \(projectItem(blocker)) 확인을 통과해야 합니다" }
-        return translated(value, projectSentences + sentences)
+        return selection(value) ?? translated(value, projectTable)
+    }
+
+    /// What has to be chosen is a list of ids; any other sentence that starts with "Select" is not this one.
+    private static func selection(_ value: String) -> String? {
+        guard value.hasPrefix("Select "), value.hasSuffix(".") else { return nil }
+        let ids = value.dropFirst(7).dropLast()
+        return ids.split(separator: ", ").allSatisfy { !$0.contains(" ") } ? "고르세요: \(ids)." : nil
     }
 
     /// A command that a button of the project window runs is named by the button; any other stays a command.
@@ -131,7 +138,9 @@ extension GUIText {
         "android.adb.reverse": "포트 연결",
     ]
 
-    private static let projectSentences: [(core: String, korean: String)] = [
+    private static let projectTable = mostSpecificFirst(projectSentences + sentences)
+
+    static let projectSentences: [(core: String, korean: String)] = [
         // Joined parts and general causes
         ("operation cancelled", "작업을 취소했습니다"),
         ("{} environment checks failed", "환경 확인 오류 {}개"),
@@ -166,7 +175,8 @@ extension GUIText {
         // ConfigSyntaxCheck, ConfigValuesCheck, ConfigContext
         ("Fix the YAML in {} — mobile does not fall back to inference while a file it cannot read might be overriding one.",
          "{} 파일의 YAML을 고치세요. 읽지 못하면 값을 추측하지 않습니다."),
-        ("unknown {}: {}", "모르는 {}: {}"),
+        ("unknown key: {}", "모르는 항목: {}"),
+        ("unknown keys: {}", "모르는 항목: {}"),
         ("Correct or remove them in {} — mobile.yml declares exactly {} fields: {}.", "{} 파일에서 고치거나 지우세요. mobile.yml에 쓸 수 있는 항목은 {}개입니다: {}."),
         ("{} found, and mobile only reads {}", "{} 파일이 있지만 {} 파일만 읽습니다"),
         ("Rename it — a file mobile never reads is the worst kind of silence.", "파일 이름을 바꾸세요. 지금 이름으로는 읽지 않습니다."),
@@ -233,7 +243,9 @@ extension GUIText {
         ("Prepare the declared package manager, then re-run mobile doctor. mobile keeps Corepack offline.",
          "선언한 패키지 관리자를 준비하고 다시 확인하세요. Corepack으로 내려받지 않습니다."),
         ("Use bun {}, then re-run mobile doctor.", "bun {} 버전을 쓰고 다시 확인하세요."),
-        ("Use {} {}, then re-run mobile doctor.", "{} {} 버전을 쓰고 다시 확인하세요."),
+        ("Use npm {}, then re-run mobile doctor.", "npm {} 버전을 쓰고 다시 확인하세요."),
+        ("Use pnpm {}, then re-run mobile doctor.", "pnpm {} 버전을 쓰고 다시 확인하세요."),
+        ("Use yarn {}, then re-run mobile doctor.", "yarn {} 버전을 쓰고 다시 확인하세요."),
         ("Install Corepack, then prepare the package manager declared by this project.", "Corepack을 설치하고 이 프로젝트가 선언한 패키지 관리자를 준비하세요."),
         ("CocoaPods installed ({} declares the gem)", "CocoaPods가 설치돼 있습니다({} 파일이 gem을 선언)"),
         ("nothing — `{}` asks for no CocoaPods", "필요 없음 — `{}` 파일이 CocoaPods를 요구하지 않습니다"),
@@ -396,7 +408,7 @@ extension GUIText {
         ("Point cmake.dir to the declared CMake version, then inspect again.", "cmake.dir이 선언한 CMake 버전을 가리키게 하고 다시 확인하세요."),
         ("missing {}", "없음: {}"),
         ("Review mobile setup --plan for approved SDK package installation. Runtime provisioning and license acceptance remain manual.",
-         "SDK 패키지가 빠져 있습니다. 런타임 준비와 라이선스 동의는 직접 합니다."),
+         "변경 계획에서 설치할 SDK 패키지를 확인하세요. 런타임 준비와 라이선스 동의는 직접 합니다."),
         ("SDK root {}; license acceptance missing: {}", "SDK 위치: {}. 동의하지 않은 라이선스: {}"),
         ("Review and accept the selected SDK's licenses in Android Studio or run the shown SDK Manager command. mobile never accepts licenses for you.",
          "Android Studio나 아래 SDK Manager 명령으로 라이선스를 직접 읽고 동의하세요. 대신 동의하지 않습니다."),
@@ -634,7 +646,7 @@ extension GUIText {
         ("Usable {} selected by existing lockfile", "잠금 파일이 고른 {} 사용 가능"),
         ("Prepare the existing package manager separately, then inspect again.", "쓰던 패키지 관리자를 준비하고 다시 확인하세요."),
         ("Known executable in the selected project toolchain", "프로젝트 도구에서 확인된 실행 파일"),
-        ("unknown {} executable", "{} 실행 파일을 찾지 못함"),
+        ("unknown {} executable", "{} 실행 파일을 확인하지 못함"),
         ("Prepare the declared tool and inspect its executable path before approval.", "선언한 도구를 준비하고 실행 파일 위치를 확인한 뒤 승인하세요."),
         ("Locked alignment is unavailable", "의존성을 정렬할 수 없습니다"),
         ("existing lockfile and usable Node/package manager", "잠금 파일과 쓸 수 있는 Node·패키지 관리자"),
@@ -683,7 +695,6 @@ extension GUIText {
          "프로젝트 의존성을 먼저 설치하고({}) 계획을 다시 확인하세요. 생성 도구를 내려받지 않습니다."),
         // WorkflowExecution, ProjectInspection, EnvironmentInspection
         ("Select {} before starting changes.", "바꾸기 전에 고르세요: {}."),
-        ("Select {}.", "고르세요: {}."),
         ("No app selected. Choose a reported project candidate.", "고른 앱이 없습니다. 찾은 앱 가운데 하나를 고르세요."),
         ("Invalid --app. Choose a reported candidate id.", "--app 값이 맞지 않습니다. 찾은 앱 가운데 하나를 고르세요."),
         ("The selected app has no {} host directory.", "선택한 앱에 {} 폴더가 없습니다."),

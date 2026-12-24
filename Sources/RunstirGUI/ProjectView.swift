@@ -378,7 +378,7 @@ struct ProjectView: View {
     private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
         var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
-            .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""))
+            .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
         }
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
         let settings = selectedCandidate == nil ? nil : targets
@@ -389,7 +389,7 @@ struct ProjectView: View {
         where !values.isEmpty && !Set(values).isSubset(of: offered ?? []) { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
         if !failed {
             if let next = operation.nextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
-            lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0)) }
+            lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }

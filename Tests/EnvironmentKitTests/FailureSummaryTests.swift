@@ -79,6 +79,20 @@ struct FailureSummaryTests {
         #expect(!summary.stageText.isEmpty)
     }
 
+    @Test("a command for the project that holds the device is not offered as this window's next command")
+    func conflictOfAnotherProject() throws {
+        let next = Remediation(summary: "Run it in /other.", command: "mobile down --platform android")
+        let conflict = ResourceConflict(key: .device(.android, "avd:A"), owner: nil, reason: "held", next: next)
+        let up = UpReport(stages: [], failure: .domain(conflict.domainError))
+        let own = workflow(state: "failed", up: up, next: next.summary)
+        #expect(try #require(FailureSummary(workflow: own)).nextCommand == next.command)
+        var operation = own.operation
+        operation.conflict = conflict
+        let summary = try #require(FailureSummary(workflow: WorkflowResult(operation: operation, up: up, down: nil, devicesLoaded: false)))
+        #expect(summary.nextCommand == nil)
+        #expect(summary.nextAction == next.summary)
+    }
+
     @Test("a Metro log counts as a log, beside the build log")
     func metroLog() throws {
         var context = UpContext()

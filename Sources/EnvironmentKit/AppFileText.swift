@@ -5,7 +5,7 @@ import Foundation
 /// Text that is not listed stays as Core wrote it, so a new sentence is shown in English instead of being lost.
 extension GUIText {
     /// Next steps, manual actions and event details.
-    public static func appFileSentences(_ value: String) -> String { translated(value, sentences) }
+    public static func appFileSentences(_ value: String) -> String { translated(value, appFileTable) }
 
     /// Sentences that Core joins are translated one after another; from the first one that `table` does not list, the rest stays.
     static func translated(_ value: String, _ table: [(core: String, korean: String)]) -> String {
@@ -19,6 +19,18 @@ extension GUIText {
         }
         return result + rest
     }
+
+    /// The first row that fits wins, so a sentence stands before a template that would take it in: whole sentences, then
+    /// the template that says the most before its first value, then the longest.
+    static func mostSpecificFirst(_ table: [(core: String, korean: String)]) -> [(core: String, korean: String)] {
+        func rank(_ core: String) -> (Int, Int, Int) {
+            let parts = core.components(separatedBy: "{}")
+            return (parts.count == 1 ? 1 : 0, parts[0].count, core.count)
+        }
+        return table.map { (rank($0.core), $0) }.sorted { $0.0 > $1.0 }.map(\.1)
+    }
+
+    private static let appFileTable = mostSpecificFirst(sentences)
 
     /// What Core puts between two findings, and between a finding and what the tool said.
     private static let joints = ["; ", " — "]
@@ -67,7 +79,7 @@ extension GUIText {
             }
             guard let next, last || rest[next.upperBound...].range(of: part) == nil else { return nil }
             let value = rest[..<next.lowerBound]
-            if index == 1, parts[0].isEmpty, (joints + [". ", "\n"]).contains(where: value.contains) { return nil }
+            if index == 1, parts[0].isEmpty, (joints + [". ", ": ", "\n"]).contains(where: value.contains) { return nil }
             result += value + translated[index]
             rest = rest[next.upperBound...]
         }
