@@ -171,6 +171,11 @@ class ProjectTextTests(unittest.TestCase):
         self.assertFalse(self.written("the build stopped"))
         self.assertFalse(self.written("least free storage near {}: {}"))
 
+    def test_the_sentence_that_several_rows_end_with_is_still_written(self):
+        shared = re.search(r'reexport = \(core: "([^"]+)"', (ROOT / TABLES[1]).read_text(encoding="utf-8"))
+        self.assertIsNotNone(shared)
+        self.assertTrue(self.written(shared.group(1)))
+
     def test_no_other_sentence_stands_in_for_one_that_is_gone(self):
         for row in ["{}, node_modules missing", "ruby is not on PATH", "tools from {}", "free storage could not be measured for {}: {}",
                     "missing Build Tools {}", "The IPA is truncated.", "unknown key: {}"]:

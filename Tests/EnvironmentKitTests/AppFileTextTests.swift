@@ -82,6 +82,8 @@ struct AppFileTextTests {
             == "사용 중입니다: app-file:/tmp/My App.ipa — 진행 중인 작업이 쓰고 있습니다. 명령: app run /tmp/My App.ipa, 작업: op-1, 프로젝트: app-file:/tmp/My App.ipa:app:dev.app (pid 42)")
         #expect(reason("failed", "device:ios:U1 is in use: dev.app from /tmp/app (up operation op-1) is still running on this device after its run finished: pid 42")
             == "사용 중입니다: device:ios:U1 — 끝난 실행이 남긴 앱이 이 기기에서 아직 실행 중입니다: dev.app. 프로젝트: /tmp/app (명령: up, 작업: op-1) — pid 42")
+        // A device's own name is no key.
+        #expect(GUIText.appFileSentences("Booting Phone is in use: test. Other devices are not booted or stopped.").contains("Phone is in use: test"))
         #expect(reason("succeeded", nil) == nil)
     }
 

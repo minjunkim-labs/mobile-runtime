@@ -9,8 +9,9 @@ extension GUIText {
 
     /// Sentences that Core joins are translated one after another; from the first one that `table` does not list, the rest stays.
     static func translated(_ value: String, _ table: [(core: String, korean: String)]) -> String {
-        // Core puts the reason a resource is held behind its key.
-        if let held = value.range(of: " is in use: "), !value[..<held.lowerBound].contains(": ") {
+        // Core puts the reason a resource is held behind its key, which starts with its kind (`device:…`). A name may hold these words too.
+        if let held = value.range(of: " is in use: "), !value[..<held.lowerBound].contains(": "),
+           value[..<held.lowerBound].range(of: "^[a-z-]+:", options: .regularExpression) != nil {
             return "사용 중입니다: \(value[..<held.lowerBound]) — " + translated(String(value[held.upperBound...]), table)
         }
         var rest = Substring(value), result = ""
