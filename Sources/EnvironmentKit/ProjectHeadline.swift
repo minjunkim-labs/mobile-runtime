@@ -203,6 +203,18 @@ public enum ProjectMainAction: Equatable, Sendable {
     }
 }
 
+extension WorkflowResult {
+    var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
+
+    private var message: String? { up?.failure?.message ?? down?.failure?.message }
+    /// The next step, unless the message above it is the same sentence.
+    public var unsaidNextAction: String? { operation.nextAction == message ? nil : operation.nextAction }
+    /// What has to be chosen, unless the message names all of it.
+    public var unsaidInput: [String] {
+        operation.requiredInput.allSatisfy { message?.contains($0) == true } ? [] : operation.requiredInput
+    }
+}
+
 extension PreparationResult {
     /// It stopped after it changed something. The plan-id covers what is installed and the project's files, so the plan it
     /// came from can no longer be approved.

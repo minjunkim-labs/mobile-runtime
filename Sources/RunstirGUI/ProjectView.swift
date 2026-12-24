@@ -415,12 +415,12 @@ struct ProjectView: View {
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
         let settings = selectedCandidate == nil ? nil : targets
         let ios = settingsAreAndroid ? nil : settings, android = settingsAreAndroid ? settings : nil
-        for (title, values, offered) in [("선택 필요", operation.requiredInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
+        for (title, values, offered) in [("선택 필요", workflow.unsaidInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
                                          ("빌드 구성 선택지", operation.configurations, ios?.configurations),
                                          ("모듈 선택지", operation.modules, android?.modules), ("빌드 변형 선택지", operation.variants, android?.variants)]
         where !values.isEmpty && !Set(values).isSubset(of: offered ?? []) { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
         if !failed {
-            if let next = operation.nextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
+            if let next = workflow.unsaidNextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
             lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
@@ -513,6 +513,11 @@ struct ProjectView: View {
         }
     }
 
+    private func planShows(_ command: String) -> Bool {
+        guard let plan = shownPlan, !planIsOptional || planOpen else { return false }
+        return EnvironmentInstallPlan(plan).aligns(with: command)
+    }
+
     private func checkRow(_ check: CheckResult) -> some View {
         let mark = statusMark(check.status.rawValue)
         return VStack(alignment: .leading, spacing: 4) {
@@ -527,7 +532,8 @@ struct ProjectView: View {
             if check.status != .pass, let required = check.outcome.required { FactRows([.init(name: "요구", value: GUIText.projectText(required))]) }
             if let remediation = check.outcome.remediation {
                 Text(GUIText.projectText(remediation.summary))
-                if let command = remediation.command { Text(command).font(RunstirFont.mono) }
+                // The plan on screen shows the command that its approval runs.
+                if let command = remediation.command, !planShows(command) { Text(command).font(RunstirFont.mono) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).help(check.id).accessibilityElement(children: .combine)
     }
@@ -748,7 +754,7 @@ struct ProjectView: View {
             resultFocus = .workflow
             announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
-                 output.operation.nextAction.map(GUIText.projectText)]))
+                 output.unsaidNextAction.map(GUIText.projectText)]))
         }
     }
 

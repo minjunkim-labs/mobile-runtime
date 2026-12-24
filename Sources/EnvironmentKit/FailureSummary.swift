@@ -130,13 +130,23 @@ public struct FailureSummary: Equatable, Sendable {
         let next = operation.nextAction.flatMap { text in
             logs.contains { log in Self.logSentences.contains { $0.replacingOccurrences(of: "{}", with: log.path) == text } } ? nil : text
         }
+        // What a stop left stands above with its state: as the reason or as a finding.
+        let shown = (result.down?.items ?? []).filter { [.failed, .blocked, .unknown].contains($0.status) }.map { "\($0.id): \($0.detail ?? $0.status.rawValue)" }
         self.init(kind: kind, operation: names, stage: stage, reason: reason, findings: findings,
                   nextAction: next, nextCommand: command, manualSteps: [], requiredInput: [],
-                  logs: logs, completed: operation.completed, remaining: operation.remaining, changedFiles: [], state: state)
+                  logs: logs, completed: operation.completed, remaining: operation.remaining.filter { !shown.contains($0) }, changedFiles: [], state: state)
     }
 
     /// What the iOS and the Android build stage say when the build tool failed; `{}` is the log's path.
     static let logSentences = ["The whole build log is at {}.", "The whole Gradle log is at {}."]
+
+    /// The next step of a failed install only says where its log is, and what picked a command that a preparation does not
+    /// show. The sentence comes from the table, so `test_project_text.py` notices when Core changes it.
+    private static func onlyNames(_ log: String?, _ text: String) -> Bool {
+        guard let log, let row = GUIText.projectSentences.first(where: { $0.core.hasPrefix("The whole install log is at") }) else { return false }
+        let said = row.core.replacingOccurrences(of: "{}", with: log)
+        return text == said || text.hasPrefix(said + " `") && text.hasSuffix(" is what picks it.")
+    }
 
     // MARK: Preparation (setup)
 
@@ -162,7 +172,7 @@ public struct FailureSummary: Equatable, Sendable {
                        command: $0.remediation?.command ?? $0.command, required: $0.required)
         }
         self.init(kind: kind, operation: "환경 준비", stage: operation.failedStep, reason: operation.error, findings: [],
-                  nextAction: operation.nextAction, nextCommand: nil, manualSteps: steps.filter { $0.waitsFor == nil },
+                  nextAction: operation.nextAction.flatMap { Self.onlyNames(operation.log, $0) ? nil : $0 }, nextCommand: nil, manualSteps: steps.filter { $0.waitsFor == nil },
                   waitingSteps: steps.filter { $0.waitsFor != nil },
                   requiredInput: operation.requiredInput, logs: operation.log.map { [Log(label: "설치 로그", path: $0)] } ?? [],
                   // The manual steps are listed with what to do, so what remains names only the rest.

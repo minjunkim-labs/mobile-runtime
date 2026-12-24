@@ -310,4 +310,45 @@ struct FailureSummaryTests {
         // A step without a word of its own is named once.
         #expect(GUIText.stage("dependencies.other") == "dependencies.other")
     }
+
+    @Test("what a stop left is not said again as what remains")
+    func downRemaining() throws {
+        let down = TeardownReport(items: [.failed("metro", DomainError(summary: "still on 8081", remediation: Remediation(summary: "Look"))),
+                                          .unknown("android.claim", "could not observe")])
+        let left = down.items.map { "\($0.id): \($0.detail ?? $0.status.rawValue)" }
+        let summary = try #require(FailureSummary(workflow: workflow(.down, state: "failed", down: down, remaining: left + ["Another resource"])))
+        #expect(summary.reason == down.items[0].detail)
+        #expect(summary.findings.last?.detail == "could not observe")
+        #expect(summary.remaining == ["Another resource"])
+    }
+
+    @Test("an install log that has its own row is not named again as the next step, and anything more stays")
+    func installLog() throws {
+        let said = "The whole install log is at /tmp/setup.log. An installer that fails usually says why in more lines than fit here."
+        func next(_ text: String, log: String? = "/tmp/setup.log") throws -> String? {
+            var result = preparation("failed", error: "installing node_modules failed", log: log)
+            result.operation.nextAction = text
+            return try #require(FailureSummary(preparation: result)).nextAction
+        }
+        #expect(try next(said) == nil)
+        #expect(try next(said + " `Gemfile` is what picks it.") == nil)
+        for (text, log) in [(said, nil), (said, "/tmp/other.log"), (said + " Free disk space first.", "/tmp/setup.log")] as [(String, String?)] {
+            #expect(try next(text, log: log) == text)
+        }
+    }
+
+    @Test("a run that waits for a choice says once what to choose")
+    func choiceSaidOnce() {
+        func run(_ message: String, next: String?) -> WorkflowResult {
+            var operation = WorkflowOperation(id: "op", kind: .up, state: "needs-selection")
+            operation.requiredInput = ["--scheme"]
+            operation.nextAction = next
+            return WorkflowResult(operation: operation, up: UpReport(stages: [], failure: .tool(message)), down: nil, devicesLoaded: false)
+        }
+        let said = "Select --scheme before starting changes."
+        #expect(run(said, next: said).unsaidNextAction == nil)
+        #expect(run(said, next: said).unsaidInput.isEmpty)
+        #expect(run("Other", next: said).unsaidNextAction == said)
+        #expect(run("Other", next: said).unsaidInput == ["--scheme"])
+    }
 }

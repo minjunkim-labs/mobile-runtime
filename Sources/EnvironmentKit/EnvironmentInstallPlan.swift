@@ -47,6 +47,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 
     /// Step ids an approval of `planID` may change. Nothing else is installed or aligned.
     public var approvalScope: Set<String> { Set(installs.map(\.id) + alignments.map(\.id)) }
+    /// The approval runs this command and the plan shows it.
+    public func aligns(with command: String) -> Bool { alignments.contains { $0.command == command } }
     public var isApprovable: Bool { !approvalScope.isEmpty }
     /// Steps done by hand. Repository trust is a consent given in the window, and a step that waits has nothing to do yet.
     public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust && $0.waitsFor == nil }.count }
