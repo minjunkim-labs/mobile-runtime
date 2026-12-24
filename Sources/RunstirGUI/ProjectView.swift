@@ -183,20 +183,13 @@ struct ProjectView: View {
         }
     }
 
-    /// As wide as the chosen name, from 160 to 360 points. A pop-up button fills any width it is offered, so a hidden text
-    /// sets the size; its side padding stands for the button's edge and arrows.
     private var devicePicker: some View {
-        let chosen = devices.first { $0.id == device }.map(Self.deviceTitle)
-        return Text(chosen ?? "기기를 선택하세요").lineLimit(1).padding(.horizontal, 22).padding(.vertical, 4).hidden()
-            .frame(minWidth: 160)
-            .overlay(alignment: .center) {
-                Picker("기기", selection: $device) {
-                    Text("기기를 선택하세요").tag("")
-                    ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
-                }.labelsHidden().disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
-                    .help(chosen ?? "")
-            }
-            .frame(maxWidth: 360, alignment: .trailing)
+        fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
+            Picker("기기", selection: $device) {
+                Text("기기를 선택하세요").tag("")
+                ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
+            }.disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
+        }
     }
 
     private static func deviceTitle(_ candidate: RuntimeDeviceCandidate) -> String {

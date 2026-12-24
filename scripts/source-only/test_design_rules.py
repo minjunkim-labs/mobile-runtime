@@ -18,7 +18,7 @@ SECTION_TYPES = {"색": "RunstirPalette", "간격": "RunstirMetrics"}
 # (file, number): why it may stay outside the values DESIGN.md allows.
 SPACING_EXCEPTIONS = {
     ("ShellView.swift", "7"): "사이드바 줄의 높이. RunstirPrimaryButtonStyle의 위아래 여백과 같다",
-    ("ProjectView.swift", "22"): "기기 목록의 폭을 재는 숨긴 글. 버튼 테두리와 화살표 자리다",
+    ("Parts.swift", "22"): "기기 목록의 폭을 재는 숨긴 글. 버튼 테두리와 화살표 자리다",
 }
 
 HUES = "red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|white|black|secondary|tertiary"

@@ -56,6 +56,15 @@ struct FactRows: View {
     }
 }
 
+/// A header's device picker, as wide as the chosen name, from 160 to 360 points: the path beside it gets the rest. A pop-up
+/// button fills any width it is offered, so a hidden text sets the size; its side padding stands for the button's edge and arrows.
+@MainActor func fitted(_ chosen: String?, @ViewBuilder picker: () -> some View) -> some View {
+    Text(chosen ?? "기기를 선택하세요").lineLimit(1).padding(.horizontal, 22).padding(.vertical, 4).hidden()
+        .frame(minWidth: 160)
+        .overlay(alignment: .center) { picker().labelsHidden().help(chosen ?? "") }
+        .frame(maxWidth: 360, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
+}
+
 extension View {
     /// The screen's one filled button when `filled`; a plain system button otherwise.
     @ViewBuilder func primary(_ filled: Bool, enabled: Bool) -> some View {
