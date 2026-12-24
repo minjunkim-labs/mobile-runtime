@@ -52,6 +52,8 @@ COMPOSED = {
     "packager-status:running, with no project root header": ("{}, with no project root header", "packager-status:running"),
     "{} from {} ({} operation {}) is still running on this device after its run finished: {}":
         ("{} is still running on this device after its run finished: {}", "{} from {} ({} operation {})"),
+    "{} from {} ({} operation {}) is still running on this device after its run finished: {} pid {} on {}":
+        ("{} is still running on this device after its run finished: {}", "{} from {} ({} operation {})", "{} pid {} on {}"),
     "{} from {} ({} operation {}) may still be running; it could not be observed: {}. The claim stays at {}":
         ("{} may still be running; it could not be observed: {}. The claim stays at {}", "{} from {} ({} operation {})"),
     "codesign strict verification passed": ("codesign strict verification {}", "passed"),

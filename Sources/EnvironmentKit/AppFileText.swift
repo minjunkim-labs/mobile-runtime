@@ -65,6 +65,22 @@ extension GUIText {
         return projectText(error)
     }
 
+    /// What to do after an app file task. Android's one remediation speaks of the APK and the AVD, which does not fit an APK
+    /// signed with another key; whatever Core added behind it stays.
+    public static func appFileNextStep(_ operation: AppFileOperation) -> String? {
+        guard let next = operation.nextAction else { return nil }
+        guard let error = operation.error, error.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"), error.contains("signatures do not match"),
+              let general = sentences.first(where: { $0.core.hasPrefix("Use one complete APK") })?.core, next.hasPrefix(general) else {
+            return appFileSentences(next)
+        }
+        let rest = next.dropFirst(general.count).drop { $0 == " " }
+        return "설치된 앱과 서명이 다릅니다. 같은 키로 서명한 APK를 쓰세요. 기존 앱을 직접 삭제하면 설치할 수 있지만, 그 앱의 데이터도 모두 지워집니다."
+            + (rest.isEmpty ? "" : " " + appFileSentences(String(rest)))
+    }
+
+    /// The app that runs, as each platform names it. Anything else stays.
+    static func runningApp(_ value: String) -> String { translated(value, conditionTable) }
+
     /// One condition of a physical device: its name and what was observed. An unknown id keeps its own name.
     public static func appFileCondition(_ check: AppFilePrerequisite) -> (name: String, observed: String) {
         let names = ["signature": "서명", "profile-app-id": "프로파일의 앱 ID", "profile-expiration": "프로파일 만료일",
@@ -194,6 +210,7 @@ extension GUIText {
         ("the app claim directory is redirected", "앱 사용 기록 폴더가 다른 곳을 가리킵니다"),
         ("the result of {} operation {} for {} is unconfirmed; its device reservation stays at {}",
          "결과가 확인되지 않은 작업이 있습니다. 명령: {}, 작업: {}, 프로젝트: {}. 기기 예약은 그대로 뒀습니다: {}"),
+        ("{} from {} ({} operation {}) is still running on this device after its run finished: {} pid {} on {}", "끝난 실행이 남긴 앱이 이 기기에서 아직 실행 중입니다: {}. 프로젝트: {} (명령: {}, 작업: {}). 앱: {}, pid {}, 기기 {}"),
         ("{} from {} ({} operation {}) is still running on this device after its run finished: {}", "끝난 실행이 남긴 앱이 이 기기에서 아직 실행 중입니다: {}. 프로젝트: {} (명령: {}, 작업: {}) — {}"),
         ("{} from {} ({} operation {}) may still be running; it could not be observed: {}. The claim stays at {}",
          "앱이 아직 실행 중일 수 있지만 확인하지 못했습니다: {}. 프로젝트: {} (명령: {}, 작업: {}) — {}. 사용 기록은 그대로 뒀습니다: {}"),
@@ -389,5 +406,7 @@ extension GUIText {
         ("connection not contacted: the device is not paired with this Mac", "이 Mac을 신뢰하지 않아 연결하지 않았습니다"),
         ("connection unreachable: {}", "연결하지 못했습니다: {}"),
         ("connection {}", "연결 상태: {}"),
+        // What runs after a launch
+        ("{} pid {} on {}", "{}, pid {}, 기기 {}"),
     ]
 }

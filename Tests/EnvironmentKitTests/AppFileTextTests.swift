@@ -130,4 +130,37 @@ struct AppFileTextTests {
         #expect(GUIText.appFileWarningKind("BOOT: x") == .boot && GUIText.appFileWarningKind(GUIText.unknownProducer) == .unchecked)
         #expect(GUIText.appFileWarningKind("NEW RISK: x") == .other)
     }
+
+    @Test("an APK signed with another key gets its own next step, which says that deleting the app deletes its data")
+    func signatureMismatch() {
+        let general = "Use one complete APK and a booted Android Emulator, or an installed AVD that Runstir boots after approval. Inspect again after fixing the reported condition. No SDK install, AVD creation, app deletion or data reset was attempted."
+        func next(_ error: String, _ action: String) -> String? {
+            var operation = AppFileOperation(id: "op", command: "run")
+            operation.state = "failed"
+            operation.error = error
+            operation.nextAction = action
+            return GUIText.appFileNextStep(operation)
+        }
+        let refused = "adb refused the data-preserving installation: adb: failed to install /a.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.a signatures do not match newer version; ignoring!]"
+        let own = next(refused, general)
+        #expect(own?.contains("같은 키로 서명한 APK") == true)
+        #expect(own?.contains("데이터도 모두 지워집니다") == true)
+        #expect(next(refused, general + " Inspect again.") == own.map { $0 + " 다시 확인하세요." })
+        // Any other refusal or step keeps its own words.
+        #expect(next("adb: device offline", general) == GUIText.appFileSentences(general))
+        #expect(next(refused, "Inspect again.") == "다시 확인하세요.")
+    }
+
+    @Test("the app that runs and its device are named in Korean")
+    func runningApp() {
+        #expect(GUIText.appRunning("running: com.a pid 48213 on 5A1B") == "실행 중: com.a, pid 48213, 기기 5A1B")
+        #expect(GUIText.projectText("com.a from /p (up operation 1) is still running on this device after its run finished: com.a pid 7 on 5A1B")
+            .hasSuffix("앱: com.a, pid 7, 기기 5A1B"))
+    }
+
+    @Test("the replacement line promises nothing that the older build's risk denies")
+    func replacement() {
+        let line = GUIText.appFileWarning("Replace the same app ID using the platform's data-preserving install. No uninstall, reset or delete-and-retry is allowed.")
+        #expect(line == "같은 앱을 삭제하거나 초기화하지 않고 교체합니다.")
+    }
 }

@@ -169,7 +169,7 @@ extension GUIText {
         let headline = AppFileHeadline(operation: operation, device: device, current: true)
         let plan = AppFileProgress(operation, current: true).plan
         return spoken(headline.title, [headline.detail] + appFileWarnings(plan).decision.map(appFileWarning)
-            + [appFileReason(operation), operation.error == nil ? nil : operation.nextAction.map(appFileSentences)])
+            + [appFileReason(operation), operation.error == nil ? nil : appFileNextStep(operation)])
     }
 
     private static func knownWarning(_ warning: String) -> (kind: AppFileWarningKind, korean: String)? {
@@ -178,7 +178,7 @@ extension GUIText {
             ("File identity does not prove", .unchecked, unknownProducer),
             ("Installation, launch request", .unchecked, "앱의 첫 화면은 확인하지 않습니다."),
             ("BOOT:", .boot, "이 기기만 부팅하고 켜 둡니다. 같은 앱이 있으면 다시 승인받고, 설치 상태를 확인하지 못하면 설치하지 않고 멈춥니다."),
-            ("Replace the same app ID", .replace, "같은 앱을 데이터 보존 방식으로 교체합니다. 삭제·초기화하지 않습니다."),
+            ("Replace the same app ID", .replace, "같은 앱을 삭제하거나 초기화하지 않고 교체합니다."),
             ("OLDER BUILD:", .risk, "이전 빌드: 설치가 거부될 수 있습니다. 데이터 보존과 되돌리기를 보장하지 않습니다."),
             ("UNKNOWN BUILD ORDER:", .risk, "이전 빌드일 수 있음: 설치 성공과 데이터 보존을 보장하지 않습니다."),
         ]

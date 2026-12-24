@@ -67,7 +67,7 @@ public enum GUIText {
 
     public static func appRunning(_ value: String) -> String {
         if value == "running" { return "실행 중" }
-        if value.hasPrefix("running: ") { return "실행 중: " + value.dropFirst("running: ".count) }
+        if value.hasPrefix("running: ") { return "실행 중: " + runningApp(String(value.dropFirst("running: ".count))) }
         if value.hasPrefix("unknown: ") { return "확인 불가: " + projectText(String(value.dropFirst("unknown: ".count))) }
         return state(value)
     }
