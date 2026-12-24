@@ -27,7 +27,7 @@ struct FailureView: View {
     // MARK: Kinds
 
     @ViewBuilder private var failedBody: some View {
-        FactRows([.init(name: "멈춘 단계", value: summary.stageText)])
+        FactRows([.init(name: "멈춘 단계", value: summary.stageText, help: summary.stage)])
         if let reason = summary.reason { Text(reason).font(RunstirFont.emphasis).accessibilityLabel("원인, \(reason)") }
         findings
         nextStep

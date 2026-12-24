@@ -22,7 +22,7 @@ struct EnvironmentInstallPlanView: View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             if !plan.installs.isEmpty { installGroup(plan.installs) }
             if !plan.alignments.isEmpty {
-                group("맞출 의존성 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath", focus: plan.installs.isEmpty ? headingFocus : nil) {
+                group("의존성 정렬 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath", focus: plan.installs.isEmpty ? headingFocus : nil) {
                     ForEach(plan.alignments, id: \.id) { alignment in
                         if alignment.id != plan.alignments.first?.id { Divider() }
                         FactRows([alignment.command.map { .init(name: "명령", value: $0, mono: true) },
@@ -58,7 +58,7 @@ struct EnvironmentInstallPlanView: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(package.name).font(RunstirFont.emphasis)
-                Text(install.version).font(RunstirFont.mono)
+                Text(GUIText.plannedVersion(install)).font(RunstirFont.mono)
                 if let purpose = package.purpose { Text(purpose).foregroundStyle(secondary) }
             }
             // The approval rests on these too, so they wrap instead of being cut.

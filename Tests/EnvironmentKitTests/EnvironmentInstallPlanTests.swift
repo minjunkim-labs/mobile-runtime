@@ -24,6 +24,9 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.approvalScope == ["tools.node", "dependencies.node"])
         #expect(plan.installs.map(\.destinations) == [["/store/node/22.23.2"]])
         #expect(plan.installs.map(\.version) == ["22.23.2"])
+        #expect(plan.installs.map(GUIText.plannedVersion) == ["22.23.2"])
+        #expect(GUIText.plannedVersion(.init(id: "android.sdk.package.platforms;android-36", package: "platforms;android-36", version: "2",
+                                             destinations: [], note: nil)) == "리비전 2")
         #expect(plan.humanSteps.map(\.kind) == [.repositoryTrust, .license, .adminRights, .executionTrust, .manual, .manual])
         // The person sees where to act, e.g. the folder that needs write access.
         #expect(plan.humanSteps.first { $0.kind == .adminRights }?.target == "/target/host.workspace-access")

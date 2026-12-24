@@ -84,7 +84,7 @@ public enum GUIText {
     /// What `up` does without the alignment, for the details: `DependenciesStage` installs `node_modules` only when missing,
     /// incomplete or a workspace, Pods only when Manifest.lock differs from Podfile.lock, and has no Flutter stage.
     public static let alignmentWithoutApproval = "실행은 node_modules가 없거나 설치가 끝나지 않았을 때(작업공간은 매번)와 Pods가 Podfile.lock과 다를 때만 설치하고, "
-        + "Flutter 의존성은 맞추지 않습니다."
+        + "Flutter 의존성은 정렬하지 않습니다."
 
     /// The headline a project window shows about its environment, and the sentence under it.
     public static func readinessLines(_ value: ProjectReadiness?) -> (title: String, detail: String?) {

@@ -35,7 +35,7 @@ struct FailureSummaryTests {
         let summary = try #require(FailureSummary(workflow: result))
         #expect(summary.kind == .failed)
         #expect(summary.stage == "build")
-        #expect(summary.stageText == "빌드 (build)")
+        #expect(summary.stageText == "빌드")
         #expect(summary.reason == "the build failed — error: no such module 'React'")
         // The next step says only where the log is, and the log row says that.
         #expect(summary.nextAction == nil)

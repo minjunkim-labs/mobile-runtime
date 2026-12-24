@@ -97,6 +97,11 @@ public extension GUIText {
         }
     }
 
+    /// An SDK package has a revision of its own beside the version in its name (`platforms;android-36`, revision 2).
+    static func plannedVersion(_ install: EnvironmentInstallPlan.Install) -> String {
+        install.id.hasPrefix("android.sdk.package.") ? "리비전 \(install.version)" : install.version
+    }
+
     /// What the person does for each kind of human step. Runstir never accepts, grants or trusts on their behalf.
     static func humanStep(_ kind: EnvironmentInstallPlan.HumanKind) -> (title: String, guidance: String) {
         switch kind {

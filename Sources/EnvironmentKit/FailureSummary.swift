@@ -193,9 +193,7 @@ public struct FailureSummary: Equatable, Sendable {
     /// Where it stopped, in words. A stage that was not recorded is said so instead of guessed: a run can also stop
     /// after every stage passed, e.g. when recording the app claim or the installed origin fails.
     public var stageText: String {
-        guard let stage else { return "기록되지 않음" }
-        let name = GUIText.stage(stage)
-        return name == stage ? stage : "\(name) (\(stage))"
+        stage.map(GUIText.stage) ?? "기록되지 않음"
     }
 
     public var findingCounts: (warnings: Int, unknown: Int, errors: Int) {
