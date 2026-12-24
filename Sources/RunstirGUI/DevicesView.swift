@@ -10,6 +10,8 @@ import SwiftUI
 final class DevicesModel {
     enum Phase: Equatable { case idle, loading, loaded(DeviceList), failed(String) }
     private(set) var phase: Phase = .idle
+    /// A list is being read, also while the last one stays on screen.
+    private(set) var reading = false
     private var task: Task<Void, Never>?
     private var generation = 0
 
@@ -19,12 +21,14 @@ final class DevicesModel {
         task?.cancel()
         generation += 1
         let mine = generation
+        reading = true
         if case .loaded = phase {} else { phase = .loading }
         let environment = ProcessInfo.processInfo.environment
         let loading = Task {
             let result: Result<DeviceList, any Error>
             do { result = .success(try await DeviceListing.run(environment: environment)) } catch { result = .failure(error) }
             guard mine == generation, !Task.isCancelled else { return }
+            reading = false
             switch result {
             case .success(let list):
                 phase = .loaded(list)
@@ -41,7 +45,7 @@ final class DevicesModel {
 
     /// A load cut off before its first result goes back to idle, so the next appearance reads again.
     func cancel() {
-        task?.cancel(); generation += 1; task = nil
+        task?.cancel(); generation += 1; task = nil; reading = false
         if phase == .loading { phase = .idle }
     }
 }
@@ -63,6 +67,7 @@ struct DevicesView: View {
                     Text("\(list.devices.count)대").foregroundStyle(RunstirPalette.textSecondary.color)
                         .accessibilityLabel(GUIText.deviceListHeadline(list))
                 }
+                if model.reading, model.phase != .loading { readingLabel }
                 Spacer(minLength: 0)
                 Button { model.load() } label: { Label("새로고침", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command).primary(refreshLeads, enabled: true)
@@ -72,11 +77,7 @@ struct DevicesView: View {
                     .accessibilityHint("기기 목록을 다시 읽습니다. 기기는 바꾸지 않습니다.")
             }
             switch model.phase {
-            case .idle, .loading:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small).accessibilityHidden(true)
-                    Text("기기 확인 중").foregroundStyle(RunstirPalette.textSecondary.color)
-                }
+            case .idle, .loading: readingLabel
             case .failed(let message):
                 Label("기기 목록을 읽지 못함", systemImage: "exclamationmark.triangle").foregroundStyle(RunstirPalette.warning.color)
                 Text(message).foregroundStyle(RunstirPalette.textSecondary.color)
@@ -88,6 +89,13 @@ struct DevicesView: View {
             // `initial`: a result that ended while another screen was shown is spoken on return.
             .onChange(of: power.finishCount, initial: true) { _, _ in returnFocusAfterPower() }
             .onDisappear { model.cancel() }
+    }
+
+    private var readingLabel: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).accessibilityHidden(true)
+            Text("기기 확인 중").foregroundStyle(RunstirPalette.textSecondary.color)
+        }
     }
 
     private var refreshLeads: Bool {
