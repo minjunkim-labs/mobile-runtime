@@ -117,7 +117,7 @@ struct FailureView: View {
                 ForEach(summary.logs, id: \.path) { log in
                     HStack(alignment: .firstTextBaseline) {
                         FactRows([.init(name: log.label, value: log.path, mono: true, oneLine: true)])
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 8)
                         Button("Finder에서 보기") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: log.path)]) }
                             .accessibilityLabel("\(log.label) 파일을 Finder에서 보기")
                     }
