@@ -73,5 +73,13 @@ struct DevicePowerTextTests {
             #expect(result.symbol != text(.succeeded).symbol)
         }
         #expect(text(.refused, owner: owner).text.contains("shop의 up 작업이 사용 중입니다"))
+        // What Core says is in Korean, and what a tool said behind it stays.
+        for (detail, korean) in [("My phone did not shut down — No devices are booted.", "꺼지지 않았습니다: My phone — No devices are booted."),
+                                 ("The action returned, but the device was observed as running.", "명령은 끝났지만 기기가 아직 실행 중입니다."),
+                                 ("`adb -s emulator-5554 emu kill` failed: KO: unknown command", "`adb -s emulator-5554 emu kill` 명령이 실패했습니다: KO: unknown command"),
+                                 ("the device claim belongs to another project and was preserved", "다른 프로젝트의 기기 사용 기록이라 그대로 뒀습니다")] {
+            let result = DevicePowerResult(action: .stop, deviceID: "id", outcome: .failed, owner: nil, detail: detail)
+            #expect(GUIText.devicePowerResult(result, name: "My phone").text == "My phone: 종료 실패. \(korean)")
+        }
     }
 }

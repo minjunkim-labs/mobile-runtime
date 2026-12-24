@@ -9,6 +9,10 @@ extension GUIText {
 
     /// Sentences that Core joins are translated one after another; from the first one that `table` does not list, the rest stays.
     static func translated(_ value: String, _ table: [(core: String, korean: String)]) -> String {
+        // Core puts the reason a resource is held behind its key.
+        if let held = value.range(of: " is in use: "), !value[..<held.lowerBound].contains(": ") {
+            return "사용 중입니다: \(value[..<held.lowerBound]) — " + translated(String(value[held.upperBound...]), table)
+        }
         var rest = Substring(value), result = ""
         while !rest.isEmpty {
             guard let (korean, after) = table.lazy.compactMap({ match(rest, $0.core, $0.korean) }).first else { break }
@@ -31,6 +35,7 @@ extension GUIText {
     }
 
     private static let appFileTable = mostSpecificFirst(sentences)
+    private static let conditionTable = mostSpecificFirst(conditions)
 
     /// What Core puts between two findings, and between a finding and what the tool said.
     private static let joints = ["; ", " — "]
@@ -46,9 +51,27 @@ extension GUIText {
 
     /// Why an app file task stopped. A Swift value printed as text is no reason a person can read, so a sentence stands in.
     public static func appFileReason(_ operation: AppFileOperation) -> String? {
-        guard let error = operation.error, isSwiftValue(error) else { return operation.error }
-        return operation.state == "cancelled" ? "취소 요청을 받아 작업을 멈췄습니다."
-            : "예상하지 못한 오류입니다. 원본은 기술 정보에 있습니다."
+        guard let error = operation.error else { return nil }
+        guard !isSwiftValue(error) else {
+            return operation.state == "cancelled" ? "취소 요청을 받아 작업을 멈췄습니다."
+                : "예상하지 못한 오류입니다. 원본은 기술 정보에 있습니다."
+        }
+        // Core lists each condition with what it observed, as the window's own card does.
+        let open = (operation.prerequisites ?? []).filter { $0.state != "satisfied" }
+        if !open.isEmpty, error.hasPrefix("Physical iOS installation conditions are not met: ") {
+            return "실제 기기에 설치할 조건이 맞지 않습니다: " + open.map { appFileCondition($0).name }.joined(separator: ", ")
+        }
+        return projectText(error)
+    }
+
+    /// One condition of a physical device: its name and what was observed. An unknown id keeps its own name.
+    public static func appFileCondition(_ check: AppFilePrerequisite) -> (name: String, observed: String) {
+        let names = ["signature": "서명", "profile-app-id": "프로파일의 앱 ID", "profile-expiration": "프로파일 만료일",
+                     "profile-device": "프로파일의 기기", "os": "iOS 버전", "architecture": "아키텍처", "trust": "컴퓨터 신뢰",
+                     "developer-mode": "개발자 모드", "connection": "기기 연결"]
+        // Three findings about the signature stand in one line.
+        let parts = check.id == "signature" ? check.observed.components(separatedBy: "; ") : [check.observed]
+        return (names[check.id] ?? check.id, parts.map { translated($0, conditionTable) }.joined(separator: ", "))
     }
 
     /// The value `appFileReason` replaced, for the details. A cancellation has no cause to look up.
@@ -159,5 +182,211 @@ extension GUIText {
          "다음 명령을 실행해 결과를 기록하세요: {} (폴더: {}). 그다음 같은 폴더에서 mobile down --platform android를 실행하고 다시 확인하세요. 자동으로 바꾼 것은 없습니다."),
         ("Start this AVD if it is off, run mobile down --platform android in {} to stop {} and release its claim, then check again. Nothing was switched, stopped, queued or removed.",
          "이 AVD가 꺼져 있으면 켜고, {} 폴더에서 mobile down --platform android를 실행해 {} 앱을 종료한 뒤 다시 확인하세요. 자동으로 바꾼 것은 없습니다."),
+        ("held by {} operation {} for {} (pid {})", "진행 중인 작업이 쓰고 있습니다. 명령: {}, 작업: {}, 프로젝트: {} (pid {})"),
+        ("a running process holds it and its owner record is missing or unreadable", "실행 중인 작업이 쓰고 있지만 그 기록을 읽을 수 없습니다"),
+        ("the previous app claim is redirected or unreadable", "이전 앱 사용 기록이 다른 곳을 가리키거나 읽을 수 없습니다"),
+        ("another project's reservation was preserved", "다른 프로젝트의 예약은 그대로 뒀습니다"),
+        ("the reservation belongs to a different store", "예약 기록이 다른 저장소의 것입니다"),
+        ("the installation reservation changed and was preserved", "설치 예약이 바뀌어 그대로 뒀습니다"),
+        ("the device claim belongs to another project and was preserved", "다른 프로젝트의 기기 사용 기록이라 그대로 뒀습니다"),
+        ("a previous run's claim on this device is unreadable or inconsistent: {}", "이전 실행이 남긴 기기 사용 기록을 읽을 수 없거나 내용이 맞지 않습니다: {}"),
+        ("the app claim directory is redirected", "앱 사용 기록 폴더가 다른 곳을 가리킵니다"),
+        ("the result of {} operation {} for {} is unconfirmed; its device reservation stays at {}",
+         "결과가 확인되지 않은 작업이 있습니다. 명령: {}, 작업: {}, 프로젝트: {}. 기기 예약은 그대로 뒀습니다: {}"),
+        ("{} from {} ({} operation {}) is still running on this device after its run finished: {}", "끝난 실행이 남긴 앱이 이 기기에서 아직 실행 중입니다: {}. 프로젝트: {} (명령: {}, 작업: {}) — {}"),
+        ("{} from {} ({} operation {}) may still be running; it could not be observed: {}. The claim stays at {}",
+         "앱이 아직 실행 중일 수 있지만 확인하지 못했습니다: {}. 프로젝트: {} (명령: {}, 작업: {}) — {}. 사용 기록은 그대로 뒀습니다: {}"),
+        // DevicePower
+        ("The device lease could not be taken: {}", "기기를 쓴다는 기록을 남기지 못했습니다: {}"),
+        ("The device is no longer listed. Nothing was run.", "기기가 더는 목록에 없습니다. 아무것도 하지 않았습니다."),
+        ("The device is running now. Nothing was run.", "지금 실행 중입니다. 아무것도 하지 않았습니다."),
+        ("The device is stopped now. Nothing was run.", "지금 꺼져 있습니다. 아무것도 하지 않았습니다."),
+        ("The device is transitioning now. Nothing was run.", "지금 전환 중입니다. 아무것도 하지 않았습니다."),
+        ("The action returned, but the device was observed as running.", "명령은 끝났지만 기기가 아직 실행 중입니다."),
+        ("The action returned, but the device was observed as stopped.", "명령은 끝났지만 기기가 꺼져 있습니다."),
+        ("The action returned, but the device was observed as transitioning.", "명령은 끝났지만 기기가 아직 전환 중입니다."),
+        ("The action returned, but the device was observed as absent.", "명령은 끝났지만 기기가 목록에 없습니다."),
+        ("Cancelled. The device may still be changing state; refresh to see it.", "기기 상태가 아직 바뀌는 중일 수 있습니다. 새로고침해 확인하세요."),
+        ("{} did not shut down", "꺼지지 않았습니다: {}"),
+        ("The SDK has no emulator/emulator, so {} cannot be started.", "SDK에 emulator/emulator가 없어 {} 기기를 켤 수 없습니다."),
+        ("An Emulator for {} is already running. Nothing was started.", "{} 기기의 Emulator가 이미 실행 중입니다. 새로 켜지 않았습니다."),
+        ("The Emulator launcher Runstir started (pid {}) exited before {} became ready. See {}.", "켠 Emulator(pid {})가 {} 기기를 준비하기 전에 끝났습니다. 로그: {}."),
+        ("Whether the Emulator launcher Runstir started (pid {}) is alive could not be confirmed.", "켠 Emulator(pid {})가 살아 있는지 확인하지 못했습니다."),
+        ("{} did not become ready within {}. Runstir left it running.", "{} 기기가 제한 시간 안에 준비되지 않았습니다: {}. 계속 켜 둡니다."),
+        ("No running Emulator reports {}. Nothing was stopped.", "실행 중인 Emulator 가운데 {} 기기가 없습니다. 아무것도 끄지 않았습니다."),
+        ("More than one Emulator reports {}. Nothing was stopped.", "{} 기기라고 알리는 Emulator가 여러 개입니다. 아무것도 끄지 않았습니다."),
+        ("`adb -s {} emu kill` failed: {}", "`adb -s {} emu kill` 명령이 실패했습니다: {}"),
+        ("{} is still listed by adb {} after the stop request.", "종료를 요청했지만 {} 기기가 아직 adb 목록에 있습니다. 기다린 시간: {}."),
+        // SimulatorInventory, AndroidInventory
+        ("`xcrun simctl list devices` did not return a device list.", "`xcrun simctl list devices` 명령이 기기 목록을 주지 않았습니다."),
+        ("Some Simulators may be missing: runtime {} is not understood.", "알 수 없는 런타임: {}."),
+        ("The Simulator tools could not be run: {}", "Simulator 도구를 실행하지 못했습니다: {}"),
+        ("ANDROID_HOME must name the installed Android SDK.", "ANDROID_HOME이 설치된 Android SDK를 가리켜야 합니다."),
+        ("ANDROID_SDK_ROOT disagrees with ANDROID_HOME.", "ANDROID_SDK_ROOT와 ANDROID_HOME이 다릅니다."),
+        ("The SDK has no platform-tools/adb, so running Emulators cannot be read.", "SDK에 platform-tools/adb가 없어 실행 중인 Emulator를 읽을 수 없습니다."),
+        ("adb could not list connected Emulators.", "adb가 연결된 Emulator를 알려 주지 않았습니다."),
+        ("{} did not report its AVD name", "AVD 이름을 알려 주지 않은 기기: {}"),
+        ("installed AVDs could not be listed", "설치된 AVD 목록을 읽지 못했습니다"),
+        ("The Android tools could not be run: {}", "Android 도구를 실행하지 못했습니다: {}"),
+        // AppFileExecution: why a task stopped
+        ("The selected device is absent or disconnected. Select a current candidate; Runstir will not switch targets.", "선택한 기기가 없거나 연결이 끊겼습니다. 기기를 다시 고르세요."),
+        ("The copied app bytes or metadata differ from the approved file.", "복사한 앱이 승인한 파일과 다릅니다."),
+        ("The approved device disconnected before installation.", "설치하기 전에 승인한 기기의 연결이 끊겼습니다."),
+        ("The approved device is no longer shut down. Nothing was booted; inspect and approve again.", "승인한 기기가 더는 꺼져 있지 않습니다. 부팅하지 않았습니다. 다시 확인하고 승인하세요."),
+        ("The booted device's identity differs from the approved plan. Inspect and approve again.", "부팅한 기기가 승인한 기기와 다릅니다. 다시 확인하고 승인하세요."),
+        ("The installer returned, but the selected app and build were not observed as installed. No launch was requested.",
+         "설치 명령은 끝났지만 선택한 빌드가 설치됐는지 확인되지 않았습니다. 실행은 요청하지 않았습니다."),
+        ("The file changed while its metadata was inspected.", "확인하는 동안 파일이 바뀌었습니다."),
+        ("The selected platform {} does not match the inspected file's platform {}. Select a matching file or platform, then inspect again.",
+         "선택한 플랫폼({})과 파일의 플랫폼({})이 다릅니다. 맞는 파일이나 플랫폼을 고르고 다시 확인하세요."),
+        ("The selected virtual device is not ready and Runstir cannot boot it. Runstir boots only a shut-down Simulator on an installed runtime or an installed AVD with its system image that no Emulator runs. Prepare it manually, then inspect again. No runtime, image or device was created or downloaded.",
+         "선택한 가상 기기가 준비되지 않았고 여기서 부팅할 수 없습니다. 직접 준비한 뒤 다시 확인하세요. 새로 만들거나 내려받은 것은 없습니다."),
+        ("Native arm64 Simulator compatibility is unknown. Confirm the selected runtime's identity, build and architecture capabilities on native macOS arm64, then inspect again.",
+         "이 Simulator가 arm64 앱을 실행할 수 있는지 확인하지 못했습니다. 런타임을 확인한 뒤 다시 확인하세요."),
+        ("Native arm64 Simulator compatibility is unknown for this app and runtime. x86-only or Rosetta-dependent execution is not confirmed.",
+         "이 앱이 선택한 런타임에서 arm64로 실행되는지 확인하지 못했습니다. x86 전용이거나 Rosetta가 필요한 앱은 확인하지 않습니다."),
+        ("The app architecture or minimum OS is incompatible with the selected device.", "앱의 아키텍처나 최소 OS가 선택한 기기와 맞지 않습니다."),
+        ("The current installed app or its build is unknown. Confirm the device state before approval.", "지금 설치된 앱이나 빌드를 확인하지 못했습니다. 승인하기 전에 기기 상태를 확인하세요."),
+        ("Runstir does not boot physical devices.", "실제 기기는 부팅하지 않습니다."),
+        // AppFileSnapshot
+        ("Choose an iOS Simulator .app, a Development/Ad Hoc device .app or .ipa, or one Android .apk file. AAB, split bundles and other archives are excluded here.",
+         "iOS 시뮬레이터용 .app, Development·Ad Hoc용 .app이나 .ipa, Android .apk 가운데 하나를 고르세요. AAB, 나뉜 APK, 다른 압축 파일은 지원하지 않습니다."),
+        ("The .app directory cannot be read completely.", ".app 폴더를 끝까지 읽지 못했습니다."),
+        ("The .app exceeds the inspection member limit.", ".app 안의 파일 수가 확인할 수 있는 한도를 넘습니다."),
+        ("The .app member is outside its inspected root.", ".app 안의 파일이 .app 폴더 밖을 가리킵니다."),
+        ("The .app contains an escaping or dangling symbolic link: {}", ".app에 폴더 밖을 가리키거나 끊어진 심볼릭 링크가 있습니다: {}"),
+        ("The .app contains an absolute symbolic link: {}", ".app에 절대 경로 심볼릭 링크가 있습니다: {}"),
+        ("The app input contains an unsupported special file: {}", "앱에 지원하지 않는 특수 파일이 있습니다: {}"),
+        ("The app file changed during inspection. Inspect it again.", "확인하는 동안 앱 파일이 바뀌었습니다. 다시 확인하세요."),
+        // IPAArchive
+        ("The IPA expands to {} bytes, above the {}-byte extraction limit.", "IPA를 풀면 {}바이트로, 한도 {}바이트를 넘습니다."),
+        ("The IPA needs {} bytes but the temporary volume has {} available.", "IPA를 푸는 데 {}바이트가 필요하지만 임시 폴더의 디스크에 {}바이트만 남았습니다."),
+        ("The IPA entry cannot be created: {}", "IPA의 파일을 만들지 못했습니다: {}"),
+        ("The IPA entry mode cannot be applied.", "IPA 파일의 권한을 적용하지 못했습니다."),
+        ("The IPA contains an absolute or escaping symbolic link: {}", "IPA에 절대 경로이거나 폴더 밖을 가리키는 심볼릭 링크가 있습니다: {}"),
+        ("The IPA symbolic link collides with an extracted entry: {}", "IPA의 심볼릭 링크가 이미 푼 파일과 겹칩니다: {}"),
+        ("The IPA entry collides with an extracted file or link: {}", "IPA의 파일이 이미 푼 파일이나 링크와 겹칩니다: {}"),
+        ("The IPA directory cannot be created: {}", "IPA의 폴더를 만들지 못했습니다: {}"),
+        ("The IPA directory mode cannot be applied: {}", "IPA 폴더의 권한을 적용하지 못했습니다: {}"),
+        ("The IPA is not a complete zip archive.", "IPA가 온전한 zip 파일이 아닙니다."),
+        ("The IPA uses a multi-part or ZIP64 layout, which this extraction does not accept.", "나뉜 zip이거나 ZIP64인 IPA는 지원하지 않습니다."),
+        ("The IPA has more entries or directory data than the extraction limit ({} entries).", "IPA의 항목이나 목록이 한도({}개)를 넘습니다."),
+        ("The IPA central directory does not end at its end record.", "IPA의 zip 목록이 끝나는 위치가 맞지 않습니다."),
+        ("The IPA central directory is malformed.", "IPA의 zip 목록이 손상됐습니다."),
+        ("The IPA entry is encrypted: {}", "IPA에 암호화된 파일이 있습니다: {}"),
+        ("The IPA entry uses unsupported compression {}: {}", "IPA에 지원하지 않는 압축 방식({})을 쓴 파일이 있습니다: {}"),
+        ("The IPA stored entry sizes disagree: {}", "압축하지 않은 IPA 파일의 크기가 서로 다릅니다: {}"),
+        ("The IPA entry name is not exact UTF-8 (invalid bytes or a leading byte-order mark): {}", "IPA의 파일 이름이 올바른 UTF-8이 아닙니다: {}"),
+        ("The IPA entry path is absolute, escaping or malformed: {}", "IPA의 파일 경로가 절대 경로이거나 폴더 밖을 가리키거나 잘못됐습니다: {}"),
+        ("The IPA contains a special or contradictory entry type: {}", "IPA에 특수 파일이거나 종류가 맞지 않는 항목이 있습니다: {}"),
+        ("The IPA symbolic link target is too long: {}", "IPA의 심볼릭 링크 경로가 너무 깁니다: {}"),
+        ("The IPA central directory has trailing data.", "IPA의 zip 목록 뒤에 남는 데이터가 있습니다."),
+        ("The IPA has duplicate or case/normalization-colliding entries: {}", "IPA에 이름이 같거나 대소문자·유니코드 표기만 다른 파일이 있습니다: {}"),
+        ("The IPA places an entry below a file or link: {}", "IPA에 파일이나 링크 아래에 놓인 항목이 있습니다: {}"),
+        ("The IPA has an ambiguous payload folder: {}", "IPA의 Payload 폴더가 분명하지 않습니다: {}"),
+        ("The IPA has no Payload/*.app application.", "IPA에 Payload/*.app이 없습니다."),
+        ("The IPA Payload must hold exactly one .app and nothing else; found: {}.", "IPA의 Payload에는 .app 하나만 있어야 합니다. 찾은 것: {}."),
+        ("The IPA Payload app {} is not a directory with contents.", "IPA의 앱 {} 항목이 내용이 있는 폴더가 아닙니다."),
+        ("The IPA local header disagrees with its central directory: {}", "IPA의 파일 정보가 zip 목록과 다릅니다: {}"),
+        ("The IPA entries overlap or run past the archive: {}", "IPA의 파일이 서로 겹치거나 압축 파일의 끝을 넘습니다: {}"),
+        ("The IPA entry expands past its declared size: {}", "IPA의 파일을 풀면 적힌 크기를 넘습니다: {}"),
+        ("The IPA entry data is truncated: {}", "IPA의 파일 데이터가 잘렸습니다: {}"),
+        ("The IPA entry size or CRC does not match its declaration: {}", "IPA 파일의 크기나 CRC가 적힌 값과 다릅니다: {}"),
+        ("The IPA is truncated.", "IPA가 잘렸습니다."),
+        // SimulatorAppFile
+        ("The available Simulator identities could not be read.", "쓸 수 있는 Simulator를 읽지 못했습니다."),
+        ("The Simulator runtime capability inventory could not be read.", "Simulator 런타임 정보를 읽지 못했습니다."),
+        ("A Simulator identity appears on more than one runtime. Its target is unknown.", "같은 Simulator가 여러 런타임에 있어 어느 것인지 알 수 없습니다."),
+        ("The selected Simulator cannot be booted by Runstir.", "선택한 Simulator는 여기서 부팅할 수 없습니다."),
+        ("The Simulator was booted but is not observed as Booted.", "Simulator를 부팅했지만 켜진 것이 확인되지 않았습니다."),
+        ("simctl listapps could not confirm the installed state", "simctl listapps로 설치 상태를 확인하지 못했습니다"),
+        ("simctl refused the app installation: {}", "simctl이 앱 설치를 거부했습니다: {}"),
+        ("simctl refused the launch request: {}", "simctl이 실행 요청을 거부했습니다: {}"),
+        ("the recorded claim does not identify this Simulator platform and device", "앱 사용 기록이 이 Simulator의 것이 아닙니다"),
+        ("The .app lacks required {} platform, app ID, build, executable or OS metadata.", ".app에 필요한 정보가 없습니다. 플랫폼({}), 앱 ID, 빌드, 실행 파일, OS를 확인하세요."),
+        ("The app executable must be a regular file inside the .app.", "앱의 실행 파일은 .app 안에 있는 일반 파일이어야 합니다."),
+        ("The app has unknown or unsupported executable architectures.", "앱의 아키텍처를 알 수 없거나 지원하지 않습니다."),
+        ("The executable's {} platform or minimum OS is unknown or disagrees with Info.plist.", "실행 파일의 플랫폼({})이나 최소 OS를 알 수 없거나 Info.plist와 다릅니다."),
+        // IOSDeviceAppFile
+        ("The device .app has no embedded provisioning profile. Only Development and Ad Hoc builds are supported.",
+         "실기기용 .app에 프로파일이 없습니다. Development와 Ad Hoc 빌드만 지원합니다."),
+        ("The embedded provisioning profile could not be read completely.", "앱에 든 프로파일을 끝까지 읽지 못했습니다."),
+        ("Enterprise profiles that provision all devices are excluded from direct installation. Use a Development or Ad Hoc build.",
+         "모든 기기를 허용하는 Enterprise 프로파일은 지원하지 않습니다. Development나 Ad Hoc 빌드를 쓰세요."),
+        ("The profile lists no devices. App Store distribution builds are excluded; use a Development or Ad Hoc build.",
+         "프로파일에 기기가 없습니다. App Store 배포용 빌드는 지원하지 않습니다. Development나 Ad Hoc 빌드를 쓰세요."),
+        ("The physical device list could not be read: {}", "실제 기기 목록을 읽지 못했습니다: {}"),
+        ("A physical device UDID appears more than once. Its target is unknown.", "같은 UDID의 기기가 여러 번 나와 어느 것인지 알 수 없습니다."),
+        ("devicectl refused the app installation: {}", "devicectl이 앱 설치를 거부했습니다: {}"),
+        ("devicectl refused the launch request: {}", "devicectl이 실행 요청을 거부했습니다: {}"),
+        ("the recorded claim does not identify this physical iOS device", "앱 사용 기록이 이 기기의 것이 아닙니다"),
+        ("the installed app location is unknown", "설치된 앱의 위치를 알 수 없습니다"),
+        ("devicectl could not list processes: {}", "devicectl로 실행 중인 앱을 확인하지 못했습니다: {}"),
+        ("the installed app location could not be compared", "설치된 앱의 위치를 비교하지 못했습니다"),
+        ("devicectl reported a process location that could not be compared", "devicectl이 알린 앱의 위치를 비교하지 못했습니다"),
+        ("the app's process has no identifier", "앱의 프로세스 번호가 없습니다"),
+        // AndroidAppFile
+        ("ANDROID_HOME must identify the installed SDK for source-free APK inspection.", "APK를 확인하려면 ANDROID_HOME이 설치된 SDK를 가리켜야 합니다."),
+        ("JAVA_HOME must identify an installed JDK for APK signature inspection. Runstir does not invoke project-aware Java shims or install a JDK.",
+         "APK 서명을 확인하려면 JAVA_HOME이 설치된 JDK를 가리켜야 합니다."),
+        ("JAVA_HOME has no installed bin/java. Prepare it manually and inspect again.", "JAVA_HOME에 bin/java가 없습니다. 직접 준비한 뒤 다시 확인하세요."),
+        ("The installed SDK build-tools inventory is missing or unreadable. Prepare it manually, then inspect again.",
+         "SDK의 build-tools가 없거나 읽을 수 없습니다. 직접 준비한 뒤 다시 확인하세요."),
+        ("Installed aapt2/apksigner build-tools and platform-tools/adb are required. No download was started.",
+         "SDK의 aapt2, apksigner(build-tools), adb(platform-tools)가 필요합니다. 내려받지 않았습니다."),
+        ("The APK lacks required package/build/OS/launcher metadata or is a split APK. AAB and split bundles are excluded.",
+         "APK에 필요한 정보(패키지, 빌드, OS, 실행 화면)가 없거나 나뉜 APK입니다. AAB와 나뉜 APK는 지원하지 않습니다."),
+        ("The APK's native ABI metadata is unknown or unsupported.", "APK의 ABI를 알 수 없거나 지원하지 않습니다."),
+        ("The APK major version code is invalid.", "APK의 버전 코드가 올바르지 않습니다."),
+        ("The APK's compiled manifest cannot confirm that this is a complete standalone app.", "APK의 manifest로 온전한 단일 앱인지 확인하지 못했습니다."),
+        ("The APK requires split installation or has unknown split requirements.", "나눠 설치해야 하는 APK이거나 그런지 알 수 없습니다."),
+        ("A split APK is not a standalone app input.", "나뉜 APK 하나로는 설치할 수 없습니다."),
+        ("The APK signature or signer identity could not be verified. Configure the installed SDK's Java requirements manually if needed; no tool installation or re-signing was attempted.",
+         "APK의 서명이나 서명한 사람을 확인하지 못했습니다. SDK에 맞는 Java가 있는지 확인하세요."),
+        ("More than one Emulator reports the same AVD identity. Resolve the ambiguity before choosing a target.", "같은 AVD라고 알리는 Emulator가 여러 개입니다. 하나만 남기고 다시 고르세요."),
+        ("The selected AVD cannot be booted by Runstir.", "선택한 AVD는 여기서 부팅할 수 없습니다."),
+        ("The started Emulator launcher is unknown.", "켠 Emulator의 프로세스를 알 수 없습니다."),
+        ("The Emulator launcher Runstir started (pid {}) exited before {} became ready. See {}. Another Emulator may hold this AVD; Runstir did not stop or replace it.",
+         "켠 Emulator(pid {})가 {} 기기를 준비하기 전에 끝났습니다. 로그: {}. 다른 Emulator가 이 AVD를 쓰고 있을 수 있습니다."),
+        ("Android Emulator {} did not become ready within {}. Runstir left it running and did not replace or recreate it.", "{} 기기가 제한 시간 안에 준비되지 않았습니다: {}. 계속 켜 둡니다."),
+        ("adb could not list connected Emulator identities.", "adb가 연결된 Emulator를 알려 주지 않았습니다."),
+        ("adb refused the data-preserving installation: {}", "adb가 설치를 거부했습니다: {}"),
+        ("The APK launcher is unknown.", "APK에서 실행할 화면을 찾지 못했습니다."),
+        ("Android refused the launch request: {}", "Android가 실행 요청을 거부했습니다: {}"),
+        ("the recorded claim belongs to another platform", "앱 사용 기록이 다른 플랫폼의 것입니다"),
+        ("the recorded serial no longer confirms the selected AVD", "기록한 serial이 더는 선택한 AVD가 아닙니다"),
+        ("the app's running state could not be confirmed: {}", "앱이 실행 중인지 확인하지 못했습니다: {}"),
+        ("The selected serial no longer identifies the approved Emulator. Inspect and approve the target again.", "선택한 serial이 더는 승인한 Emulator가 아닙니다. 다시 확인하고 승인하세요."),
+    ]
+
+    /// What `AppFilePrerequisite` observed. Short words that a tool's output may also hold, so only that card reads them.
+    static let conditions: [(core: String, korean: String)] = [
+        ("codesign strict verification passed", "codesign 검증 통과"),
+        ("codesign strict verification failed", "codesign 검증 실패"),
+        ("signing team unknown, profile team {}", "서명한 팀: 확인 불가, 프로파일의 팀: {}"),
+        ("signing team {}, profile team {}", "서명한 팀: {}, 프로파일의 팀: {}"),
+        ("signing certificate is in the profile", "서명한 인증서가 프로파일에 있음"),
+        ("signing certificate is not in the profile", "서명한 인증서가 프로파일에 없음"),
+        ("profile application identifier {}; app ID {}", "프로파일의 앱 ID: {}, 파일의 앱 ID: {}"),
+        ("{} profile {} expires {}", "{} 프로파일 {}, 만료: {}"),
+        ("UDID {} is among the profile's {} devices", "UDID {}: 프로파일의 기기 {}대에 있음"),
+        ("UDID {} is not among the profile's {} devices", "UDID {}: 프로파일의 기기 {}대에 없음"),
+        ("app minimum iOS {}; device iOS {}", "앱의 최소 iOS: {}, 기기의 iOS: {}"),
+        ("app {}; device unknown", "앱: {}, 기기: 확인 불가"),
+        ("app {}; device {}", "앱: {}, 기기: {}"),
+        ("pairing paired", "신뢰함"),
+        ("pairing unpaired", "신뢰하지 않음"),
+        ("pairing unknown", "확인 불가"),
+        ("pairing {}", "페어링 상태: {}"),
+        ("Developer Mode enabled", "켜짐"),
+        ("Developer Mode disabled", "꺼짐"),
+        ("Developer Mode unknown", "확인 불가"),
+        ("Developer Mode {}", "개발자 모드 상태: {}"),
+        ("connection connected", "연결됨"),
+        ("connection disconnected", "연결 안 됨"),
+        ("connection unknown", "확인 불가"),
+        ("connection not contacted: the device is not paired with this Mac", "이 Mac을 신뢰하지 않아 연결하지 않았습니다"),
+        ("connection unreachable: {}", "연결하지 못했습니다: {}"),
+        ("connection {}", "연결 상태: {}"),
     ]
 }

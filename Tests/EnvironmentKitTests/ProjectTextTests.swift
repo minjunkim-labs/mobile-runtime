@@ -8,6 +8,9 @@ struct ProjectTextTests {
     @Test("a known sentence keeps its values, commands and paths")
     func sentences() {
         #expect(GUIText.projectText("least free storage at /Volumes/Data: 4.2 GB") == "남은 공간이 가장 적은 곳: /Volumes/Data: 4.2 GB")
+        #expect(GUIText.projectText("missing SDK Platform android-36, Build Tools 36.0.0, NDK 27.1") == "없음: SDK Platform android-36, Build Tools 36.0.0, NDK 27.1")
+        #expect(GUIText.projectText("missing Android Emulator, NDK 27.1") == "없음: Android Emulator, NDK 27.1")
+        #expect(GUIText.projectText("missing executable android/gradlew, android/gradle/wrapper/gradle-wrapper.jar") == "없음: 실행할 수 있는 android/gradlew, android/gradle/wrapper/gradle-wrapper.jar")
         #expect(GUIText.projectText("SDK root /sdk; license acceptance missing: /sdk/licenses/a, /sdk/licenses/b")
             == "SDK 위치: /sdk. 동의하지 않은 라이선스: /sdk/licenses/a, /sdk/licenses/b")
         #expect(GUIText.projectText("Fix the bundling error in the Metro log at /tmp/a.b/metro.log and run mobile up again.")
@@ -20,7 +23,8 @@ struct ProjectTextTests {
 
     @Test("every listed sentence gets its own Korean, not that of a wider template")
     func everyRow() {
-        for (table, translate) in [(GUIText.projectSentences + GUIText.sentences, GUIText.projectText), (GUIText.sentences, GUIText.appFileSentences)] {
+        for (table, translate) in [(GUIText.projectSentences + GUIText.sentences, GUIText.projectText), (GUIText.sentences, GUIText.appFileSentences),
+                                   (GUIText.conditions, { GUIText.appFileCondition(AppFilePrerequisite(id: "x", satisfied: false, observed: $0, action: "x")).observed })] {
             for row in table {
                 // A different value for each place; the same ones are expected in the Korean.
                 func filled(_ text: String) -> String {
@@ -44,6 +48,18 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("no `ios/` directory — a managed project generates it on demand, so the native checks have nothing to read; node_modules is missing too")
             .hasSuffix("; node_modules 폴더도 없습니다"))
         #expect(GUIText.projectText("the offline Gradle model is not locally materialized — Gradle inputs are not materialized locally").hasSuffix(" — Gradle 파일이 이 Mac에 없습니다"))
+    }
+
+    @Test("who holds the Metro port is in Korean, and what the port answered stays")
+    func metroPort() {
+        #expect(GUIText.projectText("port 8081 is held by another project's Metro — it is serving /tmp/other app") == "다른 프로젝트의 Metro가 8081번 포트를 쓰고 있습니다 — 그 프로젝트: /tmp/other app")
+        #expect(GUIText.projectText("port 8081 is held by something that is not Metro — <html>hello</html>") == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — <html>hello</html>")
+        #expect(GUIText.projectText("port 8081 is held by something that is not Metro — curl exited 28 — the port answered but Metro did not")
+            == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — 포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 28)")
+        #expect(GUIText.projectText("port 8081 answered, but which project's Metro is there could not be confirmed — packager-status:running, with no project root header")
+            == "8081번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다 — Metro가 프로젝트 위치를 알려 주지 않았습니다")
+        #expect(GUIText.projectText("port:8081 is in use: a running process holds it and its owner record is missing or unreadable")
+            == "사용 중입니다: port:8081 — 실행 중인 작업이 쓰고 있지만 그 기록을 읽을 수 없습니다")
     }
 
     @Test("the window names its own button for a command, and the check that another one waits for")
@@ -94,6 +110,7 @@ struct ProjectTextTests {
     func unknown() {
         for text in ["", "error: linker command failed", "the build failed because of a script", "node is not on PATH yet",
                      "error: missing file; foo is not on PATH", "error: Info.plist could not be read", "unknown option: --foo",
+                     "missing return in a function expected to return 'Int'", "missing required module 'React'", "missing executable foo",
                      "Select a different way.", "첫 줄 — bar is not on PATH"] {
             #expect(GUIText.projectText(text) == text)
         }

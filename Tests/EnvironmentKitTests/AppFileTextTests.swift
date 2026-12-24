@@ -70,12 +70,46 @@ struct AppFileTextTests {
             #expect(reason("failed", raw)?.contains("기술 정보") == true)
             #expect(original("failed", raw) == raw)
         }
-        for readable in ["The app architecture or minimum OS is incompatible with the selected device.", "simctl refused the app installation: IXError (code 1)"] {
-            #expect(reason("failed", readable) == readable)
+        for (readable, korean) in [("The app architecture or minimum OS is incompatible with the selected device.", "앱의 아키텍처나 최소 OS가 선택한 기기와 맞지 않습니다."),
+                                   ("simctl refused the app installation: IXError (code 1)", "simctl이 앱 설치를 거부했습니다: IXError (code 1)"),
+                                   ("The device is on fire.", "The device is on fire.")] {
+            #expect(reason("failed", readable) == korean)
             #expect(original("failed", readable) == nil)
-            #expect(reason("cancelled", readable) == readable)
+            #expect(reason("cancelled", readable) == korean)
         }
+        // Who holds the resource stands behind its key.
+        #expect(reason("failed", "app-file:/tmp/My App.ipa is in use: held by app run /tmp/My App.ipa operation op-1 for app-file:/tmp/My App.ipa:app:dev.app (pid 42)")
+            == "사용 중입니다: app-file:/tmp/My App.ipa — 진행 중인 작업이 쓰고 있습니다. 명령: app run /tmp/My App.ipa, 작업: op-1, 프로젝트: app-file:/tmp/My App.ipa:app:dev.app (pid 42)")
+        #expect(reason("failed", "device:ios:U1 is in use: dev.app from /tmp/app (up operation op-1) is still running on this device after its run finished: pid 42")
+            == "사용 중입니다: device:ios:U1 — 끝난 실행이 남긴 앱이 이 기기에서 아직 실행 중입니다: dev.app. 프로젝트: /tmp/app (명령: up, 작업: op-1) — pid 42")
         #expect(reason("succeeded", nil) == nil)
+    }
+
+    @Test("a condition of a physical device is named, and what was observed is in Korean")
+    func conditions() {
+        func condition(_ id: String, _ observed: String) -> String {
+            let text = GUIText.appFileCondition(AppFilePrerequisite(id: id, satisfied: false, observed: observed, action: "x"))
+            return "\(text.name): \(text.observed)"
+        }
+        #expect(condition("developer-mode", "Developer Mode disabled") == "개발자 모드: 꺼짐")
+        #expect(condition("trust", "pairing unpaired") == "컴퓨터 신뢰: 신뢰하지 않음")
+        #expect(condition("connection", "connection unreachable: ERROR: timed out") == "기기 연결: 연결하지 못했습니다: ERROR: timed out")
+        #expect(condition("os", "app minimum iOS 18.0; device iOS 17.2") == "iOS 버전: 앱의 최소 iOS: 18.0, 기기의 iOS: 17.2")
+        #expect(condition("architecture", "app x86_64; device unknown") == "아키텍처: 앱: x86_64, 기기: 확인 불가")
+        #expect(condition("signature", "codesign strict verification failed; signing team unknown, profile team T1; signing certificate is not in the profile")
+            == "서명: codesign 검증 실패, 서명한 팀: 확인 불가, 프로파일의 팀: T1, 서명한 인증서가 프로파일에 없음")
+        #expect(condition("profile-device", "UDID U1 is not among the profile's 3 devices") == "프로파일의 기기: UDID U1: 프로파일의 기기 3대에 없음")
+        #expect(condition("later", "later value") == "later: later value")
+
+        var operation = AppFileOperation(id: "op", command: "app run")
+        operation.state = "failed"
+        operation.prerequisites = [AppFilePrerequisite(id: "trust", satisfied: true, observed: "pairing paired", action: "x"),
+                                   AppFilePrerequisite(id: "developer-mode", satisfied: false, observed: "Developer Mode disabled", action: "x"),
+                                   AppFilePrerequisite(id: "connection", satisfied: nil, observed: "connection unknown", action: "x")]
+        operation.error = "Physical iOS installation conditions are not met: developer-mode unsatisfied (Developer Mode disabled); connection unknown (connection unknown)"
+        #expect(GUIText.appFileReason(operation) == "실제 기기에 설치할 조건이 맞지 않습니다: 개발자 모드, 기기 연결")
+        #expect(GUIText.appRunning("unknown: the installed app location is unknown") == "확인 불가: 설치된 앱의 위치를 알 수 없습니다")
+        #expect(GUIText.appRunning("unknown: adb said no") == "확인 불가: adb said no")
     }
 
     @Test("a step after a failed install or launch does not say the installed app is unchanged",

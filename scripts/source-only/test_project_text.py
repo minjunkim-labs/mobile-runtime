@@ -1,4 +1,4 @@
-"""Fail when a sentence or an id the project window translates is gone from the sources. Run with python3 -B; reads files only."""
+"""Fail when a sentence or an id the windows translate is gone from the sources. Run with python3 -B; reads files only."""
 
 from pathlib import Path
 import re
@@ -10,11 +10,76 @@ TABLES = ["Sources/EnvironmentKit/ProjectText.swift", "Sources/EnvironmentKit/Ap
 MODULES = ["Core", "AndroidKit", "SimulatorKit", "EnvironmentKit"]
 ESCAPES = {"n": "\n", "t": "\t"}
 # Commands, flags, files and settings a translation has to keep.
-KEPT = re.compile(r"`[^`]+`|(?<![\w-])--?[a-z][\w-]+|[\w.@/-]*\w\.(?:yml|yaml|lock|json|properties|md)\b"
+KEPT = re.compile(r"`[^`]+`|(?<![\w}-])--?[a-z][\w-]+|[\w.@/-]*\w\.(?:yml|yaml|lock|json|properties|md)\b"
                   r"|\b[A-Z]+(?:_[A-Z]+)+\b|\b(?:android|ios)\.[a-z]\w+\b|node_modules|sdk\.dir|cmake\.dir")
 # The window has a button for these, so a translation names it: 다시 확인 is `mobile doctor`, 종료 is `mobile down`, 실행 is
 # `mobile up`, and the change plan is `mobile setup --plan`.
 BUTTONS = re.compile(r"`?\bmobile (?:doctor|down|up)(?: --platform (?:android|ios))?\b`?|mobile setup(?: --plan)?")
+
+
+# A sentence that no literal says on its own: the literal it starts from, then what stands in each of its values, in order.
+# What is left over follows it.
+COMPOSED = {
+    "least free storage at {}: {}": ("least free storage{}: {}", " at {}"),
+    "least free storage: {}": ("least free storage{}: {}", ""),
+    "unknown key: {}": ("unknown {}: {}", "key"),
+    "unknown keys: {}": ("unknown {}: {}", "keys"),
+    "native iOS at {}/": ("{} at {}/", "native iOS"),
+    "native Android at {}/": ("{} at {}/", "native Android"),
+    "`{}` did not report a version, and this project declares no Node version — mobile cannot tell whether the one here would do":
+        ("{}, and this project declares no Node version — mobile cannot tell whether the one here would do", "`{}` did not report a version"),
+    "Use npm {}, then re-run mobile doctor.": ("Use {} {}, then re-run mobile doctor.", "npm"),
+    "Use pnpm {}, then re-run mobile doctor.": ("Use {} {}, then re-run mobile doctor.", "pnpm"),
+    "Use yarn {}, then re-run mobile doctor.": ("Use {} {}, then re-run mobile doctor.", "yarn"),
+    "the compatibility matrix has no row for react-native {} from {} (it covers {})":
+        ("the compatibility matrix has no row for react-native {}{}", "{} from {}", " (it covers {})"),
+    "expo prebuild failed ({}): {}": ("expo prebuild failed ({})", "{}", ": {}"),
+    "multiple compatible installed AVDs: {}": ("multiple compatible {} AVDs: {}", "installed"),
+    "multiple compatible running AVDs: {}": ("multiple compatible {} AVDs: {}", "running"),
+    "missing SDK Platform android-{}": ("missing {}", "SDK Platform android-{}"),
+    "missing Build Tools {}": ("missing {}", "Build Tools {}"),
+    "missing NDK {}": ("missing {}", "NDK {}"),
+    "missing CMake {}": ("missing {}", "CMake {}"),
+    "missing Platform-Tools/adb": ("missing {}", "Platform-Tools/adb"),
+    "missing Platform-Tools/adb, {}": ("missing {}", "Platform-Tools/adb", ", ", "{}"),
+    "missing Android Emulator": ("missing {}", "Android Emulator"),
+    "missing Android Emulator, {}": ("missing {}", "Android Emulator", ", ", "{}"),
+    "missing executable {}gradlew": ("missing {}", "executable ", "{}gradlew"),
+    "missing executable {}gradlew, {}": ("missing {}", "executable ", "{}gradlew", ", ", "{}"),
+    "missing {}gradle/wrapper/gradle-wrapper.jar": ("missing {}", "{}gradle/wrapper/gradle-wrapper.jar"),
+    "missing {}gradle/wrapper/gradle-wrapper.jar, {}": ("missing {}", "{}gradle/wrapper/gradle-wrapper.jar", ", ", "{}"),
+    "missing {}gradle/wrapper/gradle-wrapper.properties": ("missing {}", "{}gradle/wrapper/gradle-wrapper.properties"),
+    "packager-status:running, with no project root header": ("{}, with no project root header", "packager-status:running"),
+    "{} from {} ({} operation {}) is still running on this device after its run finished: {}":
+        ("{} is still running on this device after its run finished: {}", "{} from {} ({} operation {})"),
+    "{} from {} ({} operation {}) may still be running; it could not be observed: {}. The claim stays at {}":
+        ("{} may still be running; it could not be observed: {}. The claim stays at {}", "{} from {} ({} operation {})"),
+    "codesign strict verification passed": ("codesign strict verification {}", "passed"),
+    "codesign strict verification failed": ("codesign strict verification {}", "failed"),
+    "signing team unknown, profile team {}": ("signing team {}, profile team {}", "unknown"),
+    "signing certificate is in the profile": ("signing certificate {} in the profile", "is"),
+    "signing certificate is not in the profile": ("signing certificate {} in the profile", "is not"),
+    "UDID {} is among the profile's {} devices": ("UDID {} is {}among the profile's {} devices", "{}", ""),
+    "UDID {} is not among the profile's {} devices": ("UDID {} is {}among the profile's {} devices", "{}", "not "),
+    "app {}; device unknown": ("app {}; device {}", "{}", "unknown"),
+    "connection not contacted: the device is not paired with this Mac": ("connection {}", "not contacted: the device is not paired with this Mac"),
+    "connection unreachable: {}": ("connection {}", "unreachable: ", "{}"),
+}
+COMPOSED |= {f"The device is {state} now. Nothing was run.": ("The device is {} now. Nothing was run.", state) for state in ("running", "stopped", "transitioning")}
+COMPOSED |= {f"The action returned, but the device was observed as {state}.": ("The action returned, but the device was observed as {}.", state)
+             for state in ("running", "stopped", "transitioning", "absent")}
+COMPOSED |= {f"{subject} {state}": (subject + " {}", state) for subject, states in
+             (("pairing", ("paired", "unpaired", "unknown")), ("Developer Mode", ("enabled", "disabled", "unknown")), ("connection", ("connected", "disconnected", "unknown")))
+             for state in states}
+# Swift's name of a case, and what devicectl says.
+OUTSIDE = {"transitioning", "unpaired", "disabled", "disconnected"}
+
+
+def composed(template, *values):
+    said, *parts = template.split("{}")
+    for index, part in enumerate(parts):
+        said += (values[index] if index < len(values) else "{}") + part
+    return said + "".join(values[len(parts):])
 
 
 def literals(text):
@@ -68,33 +133,35 @@ def table(path, name):
     return text[text.index("= [\n", start):text.index("\n    ]\n", start)]
 
 
+def forms(value):
+    """What a literal says once it is on screen: a value may stand in front of or behind it, and another finding beside it."""
+    said = {value, *value.split("; ")}
+    said |= {"{}" + part for part in said if part.startswith(" ")}
+    said |= {part + "{}" for part in said if part.endswith(": ")}
+    return said | {part.removesuffix("{}").removesuffix(" — ") for part in said} | {part.strip() for part in said}
+
+
 class ProjectTextTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sources = {value for module in MODULES for path in (ROOT / "Sources" / module).rglob("*.swift")
-                       if path.relative_to(ROOT).as_posix() not in TABLES
-                       for value in literals(path.read_text(encoding="utf-8"))}
-        # A value may stand in front of a literal, and another finding before or after it.
-        cls.sources |= {"{}" + value for value in cls.sources if value.startswith(" ")}
-        cls.sources |= {value.removeprefix("; ").removesuffix("{}").removesuffix(" — ") for value in cls.sources}
-        cls.templates = [(value, re.compile("(.*)".join(map(re.escape, value.strip().split("{}"))) + "(.*)", re.S))
-                         for value in cls.sources if " " in value.strip()]
-        rows = literals(table(TABLES[0], "projectSentences"))
-        cls.rows = list(zip(rows[::2], rows[1::2]))
+        cls.literals = {value for module in MODULES for path in (ROOT / "Sources" / module).rglob("*.swift")
+                        if path.relative_to(ROOT).as_posix() not in TABLES
+                        for value in literals(path.read_text(encoding="utf-8"))}
+        cls.sources = set().union(*map(forms, cls.literals))
+        cls.rows = []
+        for path, name in ((TABLES[0], "projectSentences"), (TABLES[1], "sentences"), (TABLES[1], "conditions")):
+            found = literals(table(path, name))
+            cls.rows += zip(found[::2], found[1::2])
 
-    def written(self, sentence):
-        """The literal itself, or one whose value is another literal of the sources (`storage{}: {}` with ` at {}`), or two in a row."""
-        if sentence in self.sources:
+    def written(self, sentence, without=()):
+        """A literal says it, or the one that `COMPOSED` names does with other literals as its values. No other literal counts:
+        one like `{}: {}` fits every sentence, also one whose source is gone. `without`: literals to leave out."""
+        sources = set().union(*map(forms, self.literals - set(without))) if without else self.sources
+        if sentence in sources:
             return True
-        for value, template in self.templates:
-            match = template.fullmatch(sentence)
-            if match and all(not re.search("[A-Za-z]", part) or self.filled(part) for part in match.groups()):
-                return True
-        return False
-
-    def filled(self, part):
-        return part in self.sources or any("{}" in part[:cut] and "{}" in part[cut:] and part[:cut] in self.sources and part[cut:] in self.sources
-                                           for cut in range(1, len(part)))
+        parts = COMPOSED.get(sentence)
+        return parts is not None and parts[0] in sources and composed(*parts) == sentence and all(
+            value in sources or value in OUTSIDE or value.strip("{}") in sources for value in parts[1:] if re.search("[A-Za-z]", value))
 
     def test_every_sentence_is_still_written_by_the_sources(self):
         self.assertGreater(len(self.rows), 300)
@@ -103,6 +170,14 @@ class ProjectTextTests(unittest.TestCase):
     def test_a_changed_sentence_is_noticed(self):
         self.assertFalse(self.written("the build stopped"))
         self.assertFalse(self.written("least free storage near {}: {}"))
+
+    def test_no_other_sentence_stands_in_for_one_that_is_gone(self):
+        for row in ["{}, node_modules missing", "ruby is not on PATH", "tools from {}", "free storage could not be measured for {}: {}",
+                    "missing Build Tools {}", "The IPA is truncated.", "unknown key: {}"]:
+            said = {value for value in self.literals if row in forms(value) or COMPOSED.get(row, (None,))[0] in forms(value)}
+            self.assertTrue(said and self.written(row))
+            self.assertFalse(self.written(row, said), row)
+        self.assertEqual([row for row in COMPOSED if row not in dict(self.rows)], [])
 
     def test_every_sentence_is_listed_once(self):
         cores = [core for core, _ in self.rows]
@@ -115,8 +190,9 @@ class ProjectTextTests(unittest.TestCase):
                 lost.append((core, "{}"))
             lost += [(core, kept) for kept in KEPT.findall(BUTTONS.sub("", core)) if kept.strip("`") not in korean]
         self.assertEqual(lost, [])
-        # The command line says these; the window names its buttons.
-        self.assertEqual([korean for _, korean in self.rows if re.search(r"mobile (?:up|down)", korean)], [])
+        # The command line says these; the project window names its buttons. The app file window has none for them.
+        project = literals(table(TABLES[0], "projectSentences"))[1::2]
+        self.assertEqual([korean for korean in project if re.search(r"mobile (?:up|down)", korean)], [])
 
     def test_every_named_step_is_still_an_id_of_the_sources(self):
         names = re.findall(r'^\s+"([^"]+)":', table(TABLES[0], "stepNames"), re.M)
