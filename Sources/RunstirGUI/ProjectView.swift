@@ -109,7 +109,7 @@ struct ProjectView: View {
                     workflowResult
                     if let applied { preparationResult(applied) }
                     if prebuild != nil || prebuildIsOffered {
-                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: prebuildLeads, activity: $activity,
+                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, activity: $activity,
                                             trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                     }
                     if let preparation, let plan = shownPlan {
@@ -204,21 +204,13 @@ struct ProjectView: View {
 
     private var canRun: Bool { readiness?.allowsRun ?? true }
 
-    /// The header's or the bottom bar's filled button; nil while the Expo section holds it.
-    private var mainAction: ProjectMainAction? { prebuildLeads ? nil : projectAction }
-    private var projectAction: ProjectMainAction { needsCheck ? .recheck : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
+    /// The one filled button of the header, the bottom bar and the Expo section.
+    private var mainAction: ProjectMainAction {
+        ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil, needsCheck: needsCheck,
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil)
+    }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
-
-    /// A prebuild plan waits, or the run cannot start until the native folders exist. The change plan lists those folders as
-    /// manual steps and the check as errors, and prebuild is how they are made, so it also leads there.
-    private var prebuildLeads: Bool {
-        let missing = switch readiness {
-        case .manual?, .needsAttention?: true
-        default: false
-        }
-        return prebuild?.waitsForApproval == true || (!needsCheck && prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || missing))
-    }
 
     // MARK: Readiness
 

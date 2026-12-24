@@ -184,4 +184,20 @@ struct ProjectHeadlineTests {
         }
         #expect(action(.needsSelection([])) == .recheck)
     }
+
+    @Test("the native folders an Expo app lacks come before the run, but not before a choice or a new check")
+    func prebuildAction() {
+        func action(_ readiness: ProjectReadiness?, needsCheck: Bool = false, waits: Bool = false, offered: Bool = true) -> ProjectMainAction {
+            ProjectMainAction(readiness: readiness, applied: nil, approvable: false, needsCheck: needsCheck, prebuildWaits: waits, prebuildOffered: offered)
+        }
+        for readiness in [.ready(warnings: 0), .unchecked, .manual(steps: 1), .needsAttention(errors: 1, unknown: 0)] as [ProjectReadiness] {
+            #expect(action(readiness) == .prebuild)
+            #expect(action(readiness, needsCheck: true) == .recheck)
+            #expect(action(readiness, offered: false) != .prebuild)
+        }
+        #expect(action(.needsSelection(["--platform"])) == .choose)
+        #expect(action(.needsChange(steps: 1)) == .recheck)
+        // Its plan is on screen, so its approval is next whatever else is left.
+        #expect(action(.needsChange(steps: 1), needsCheck: true, waits: true, offered: false) == .prebuild)
+    }
 }
