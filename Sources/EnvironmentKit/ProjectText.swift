@@ -779,7 +779,7 @@ extension GUIText {
         ("the port could not be asked again after SIGTERM", "종료를 요청한 뒤 포트를 다시 확인하지 못했습니다"),
         ("pid {} was asked to stop", "종료를 요청한 프로세스: pid {}"),
         ("Something is on the port and it is no longer answering as this project's Metro. This says what is there now.",
-         "이 프로젝트의 Metro가 아닌 프로그램이 포트를 쓰고 있습니다. 아래 명령으로 확인하세요."),
+         "포트를 쓰는 프로그램이 더는 이 프로젝트의 Metro로 응답하지 않습니다. 아래 명령으로 확인하세요."),
         ("{} answers as this project's Metro, but `{}` found no process listening on it", "{}번 포트가 이 프로젝트의 Metro라고 응답하지만 `{}` 명령으로는 그 프로세스를 찾지 못했습니다"),
         // MetroTeardown and the other teardown items
         ("nothing on {}", "실행 중인 것이 없습니다. 포트: {}"),

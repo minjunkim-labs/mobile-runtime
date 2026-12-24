@@ -173,6 +173,14 @@ struct StepTrackTests {
         #expect(items[0].mark == .warning)
         #expect(items[3].result == device)
         #expect(items[3].step.title == "기기 선택")
+        // The app started before the latest check.
+        for check in [StepResult.warning, .succeeded] {
+            results[.checkEnvironment] = check
+            results[.run] = .succeeded
+            let ran = StepTrack(.project, results: results, stand: .chooseDevice).items
+            #expect(ran.map(\.state) == [check == .warning ? .behind : .done, .done, .done, .current, .upcoming])
+            #expect(ran[3].result == device)
+        }
     }
 
     @Test("a step that let the track move on keeps what it found instead of a check mark",

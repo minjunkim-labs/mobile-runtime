@@ -648,7 +648,7 @@ struct ProjectView: View {
                 checked = true
                 switch state {
                 case .ready: nextFocus = runFocus
-                case .unchecked where runFocus == .device: nextFocus = .device
+                case _ where runFocus == .device: nextFocus = .device
                 case .needsSelection(let fields): nextFocus = field(for: fields) ?? .recheck
                 // Also with a plan to approve: focus starts at the top, so the plan is passed before its approval.
                 default: nextFocus = .recheck
