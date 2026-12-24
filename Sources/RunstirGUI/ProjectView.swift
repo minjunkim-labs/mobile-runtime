@@ -108,7 +108,7 @@ struct ProjectView: View {
                             readinessHeadline.id(Region.readiness)
                             ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
-                        if let error, error != Self.portError { errorLabel(error) }
+                        if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
                         workflowResult
                         if let applied { preparationResult(applied) }
                         if prebuild != nil || prebuildIsOffered {
@@ -202,7 +202,7 @@ struct ProjectView: View {
                 Button { execute(.up) } label: { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) }
                     .primary(mainAction == .run, enabled: !busy)
                     .focused($focus, equals: .run).accessibilityIdentifier("project.run")
-                    .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 기기 목록으로 이동합니다.")
+                    .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 실행하지 않고 무엇이 필요한지 알립니다.")
             }
         }
     }
@@ -225,7 +225,8 @@ struct ProjectView: View {
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
-                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil, device: runDevice)
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil,
+                          runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice)
     }
 
     private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }

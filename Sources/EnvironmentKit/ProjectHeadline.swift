@@ -169,8 +169,9 @@ public enum ProjectMainAction: Equatable, Sendable {
     /// `prebuildWaits`: a prebuild plan waits for its approval. `prebuildOffered`: the native folders are missing and no
     /// prebuild ran. The change plan lists those folders as manual steps and the check as errors, and prebuild is how they
     /// are made, so it also leads there. `device`: the run is the button only once its device is chosen.
+    /// `runnable`: false when a run would only be refused, because no app was found or a check could not be run.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
-                prebuildWaits: Bool = false, prebuildOffered: Bool = false, device: RunDevice = .chosen) {
+                prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen) {
         if prebuildWaits { self = .prebuild; return }
         if needsCheck { self = .recheck; return }
         self.init(readiness, applied, approvable)
@@ -179,6 +180,7 @@ public enum ProjectMainAction: Equatable, Sendable {
         default: false
         }
         if prebuildOffered, self == .run || missing { self = .prebuild }
+        if self == .run, !runnable { self = .recheck }
         // Without a result there is nothing to choose from yet.
         if self == .run, device != .chosen { self = readiness == nil ? .choose : .device(device) }
     }

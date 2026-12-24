@@ -97,8 +97,8 @@ public struct StepTrack: Equatable, Sendable {
         items = steps.enumerated().map { index, step in
             let result = results[step]
             let state: State = if open < current {
-                // A step between them that nothing proved stays open.
-                index > current ? .upcoming : result == .succeeded ? .done : index == open ? .behind : index == current ? .current : .upcoming
+                // A step between them that nothing proved stays open; only a run that ended shows that the first one was passed.
+                index > current ? .upcoming : result == .succeeded ? .done : index == open && (result != nil || run != nil) ? .behind : index == current ? .current : .upcoming
             } else {
                 index < open ? .done : index == open ? .current : .upcoming
             }

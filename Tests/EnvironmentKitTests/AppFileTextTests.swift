@@ -107,7 +107,7 @@ struct AppFileTextTests {
                                    AppFilePrerequisite(id: "developer-mode", satisfied: false, observed: "Developer Mode disabled", action: "x"),
                                    AppFilePrerequisite(id: "connection", satisfied: nil, observed: "connection unknown", action: "x")]
         operation.error = "Physical iOS installation conditions are not met: developer-mode unsatisfied (Developer Mode disabled); connection unknown (connection unknown)"
-        #expect(GUIText.appFileReason(operation) == "실제 기기에 설치할 조건이 맞지 않습니다: 개발자 모드, 기기 연결")
+        #expect(GUIText.appFileReason(operation) == "실제 기기에 설치할 조건이 맞지 않습니다: 개발자 모드, 기기 연결(확인 불가)")
         #expect(GUIText.appRunning("unknown: the installed app location is unknown") == "확인 불가: 설치된 앱의 위치를 알 수 없습니다")
         #expect(GUIText.appRunning("unknown: adb said no") == "확인 불가: adb said no")
     }

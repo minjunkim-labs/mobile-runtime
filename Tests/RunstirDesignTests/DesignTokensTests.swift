@@ -155,7 +155,7 @@ struct StepTrackTests {
     @Test("a cancelled run is the current step without a mark, and no step before it is shown as done without proof")
     func cancelledRun() {
         let checked = StepTrack(.project, results: [.checkEnvironment: .succeeded, .chooseDevice: .succeeded], stand: .run).items
-        #expect(checked.map(\.state) == [.done, .behind, .upcoming, .done, .current])
+        #expect(checked.map(\.state) == [.done, .upcoming, .upcoming, .done, .current])
         #expect(checked.map(\.mark) == [.check, .number(2), .number(3), .check, .play])
         #expect(checked[4].spoken == "5단계, 실행, 지금 단계")
         #expect(StepTrack(.project, stand: .run).items.map(\.mark) == [.number(1), .number(2), .number(3), .number(4), .play])

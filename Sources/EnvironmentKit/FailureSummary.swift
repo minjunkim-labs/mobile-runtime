@@ -107,8 +107,9 @@ public struct FailureSummary: Equatable, Sendable {
             command = report.failure?.remediation.command
             stage = flagged.first(where: { $0.status != .unknown })?.id ?? (report.failure != nil || !report.toolFailures.isEmpty ? "down" : nil)
             // The stage and the reason above already say what stopped, so its finding keeps only what they do not.
+            // Only a failure shows them; a cancelled stop shows its findings alone.
             findings = findings.compactMap {
-                guard $0.id == stage, $0.detail == reason else { return $0 }
+                guard state == "failed", $0.id == stage, $0.detail == reason else { return $0 }
                 return $0.remediation == nil && $0.command == nil ? nil
                     : Finding(id: $0.id, status: $0.status, detail: nil, remediation: $0.remediation, command: $0.command)
             }

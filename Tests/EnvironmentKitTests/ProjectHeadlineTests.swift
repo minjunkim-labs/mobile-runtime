@@ -217,6 +217,12 @@ struct ProjectHeadlineTests {
         #expect(action(nil, .unread) == .choose)
         let stopped = preparation("cancelled")
         #expect(action(.judge(stopped), .open, applied: stopped) == .recheck)
+        // A run that would only be refused asks for no device: no app was found, or a check could not be run.
+        for device in [RunDevice.open, .unread, .chosen] {
+            let refused = ProjectMainAction(readiness: .unchecked, applied: nil, approvable: false, runnable: false, device: device)
+            #expect(refused == .recheck)
+            #expect(ProjectHeadline(readiness: .unchecked, action: refused) == ProjectHeadline(readiness: .unchecked))
+        }
 
         func headline(_ readiness: ProjectReadiness, _ device: RunDevice, _ report: DoctorReport? = nil, run: WorkflowResult? = nil) -> ProjectHeadline {
             ProjectHeadline(readiness: readiness, report: report, latestRun: run, action: action(readiness, device))

@@ -188,6 +188,9 @@ struct FailureSummaryTests {
             return summary.findings.map(\.detail)
         }
         #expect(try findings("adb exited 1") == ["could not observe"])
+        // A cancelled stop shows no reason, so the finding is the only place that says it.
+        let cut = TeardownReport(items: [.unknown("metro", "could not observe")], toolFailures: ["metro: boom"])
+        #expect(FailureSummary(workflow: workflow(.down, state: "cancelled", down: cut))?.findings.map(\.detail) == ["could not observe", "metro: boom"])
         #expect(try findings("adb exited 1", "simctl exited 1") == ["could not observe", "simctl exited 1"])
     }
 

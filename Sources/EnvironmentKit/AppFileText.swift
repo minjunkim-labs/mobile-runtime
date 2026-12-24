@@ -59,7 +59,7 @@ extension GUIText {
         // Core lists each condition with what it observed, as the window's own card does.
         let open = (operation.prerequisites ?? []).filter { $0.state != "satisfied" }
         if !open.isEmpty, error.hasPrefix("Physical iOS installation conditions are not met: ") {
-            return "실제 기기에 설치할 조건이 맞지 않습니다: " + open.map { appFileCondition($0).name }.joined(separator: ", ")
+            return "실제 기기에 설치할 조건이 맞지 않습니다: " + open.map { appFileCondition($0).name + ($0.state == "unknown" ? "(확인 불가)" : "") }.joined(separator: ", ")
         }
         return projectText(error)
     }

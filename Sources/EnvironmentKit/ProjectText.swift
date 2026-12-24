@@ -768,7 +768,7 @@ extension GUIText {
         ("port {} answered, but which project's Metro is there could not be confirmed", "{}번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다"),
         ("packager-status:running, with no project root header", "Metro가 프로젝트 위치를 알려 주지 않았습니다"),
         ("A React Native project without `@react-native-community/cli-server-api` serves no `/status`, and neither does anything that is not Metro — from here the two look alike. This says which process is listening on {}.",
-         "`@react-native-community/cli-server-api`가 없는 프로젝트의 Metro이거나 다른 프로그램입니다(`/status` 응답 없음). 아래 명령으로 {}번 포트를 쓰는 프로세스를 확인하세요."),
+         "`@react-native-community/cli-server-api`가 없는 프로젝트의 Metro는 `/status`에 응답하지 않아 다른 프로그램과 구분되지 않습니다. 아래 명령으로 {}번 포트를 쓰는 프로세스를 확인하세요."),
         ("port {} is held by something that is not Metro", "Metro가 아닌 프로그램이 {}번 포트를 쓰고 있습니다"),
         ("Select a different development server port or inspect the existing listener.", "다른 포트를 고르거나 그 프로그램을 확인하세요."),
         ("curl exited {} — the port answered but Metro did not", "포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 {})"),
