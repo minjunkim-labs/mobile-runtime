@@ -182,6 +182,9 @@ public enum GUIText {
                 + (device.directory.map { ", 폴더 \($0)" } ?? ""))
     }
 
+    /// Whether reading the list again is the thing to do: only when nothing could be read. `list` is nil until one was read.
+    public static func refreshLeads(_ list: DeviceList?, failed: Bool) -> Bool { failed || list?.state == .unavailable }
+
     /// The list headline, also what is announced after a load.
     public static func deviceListHeadline(_ list: DeviceList) -> String {
         switch list.state {

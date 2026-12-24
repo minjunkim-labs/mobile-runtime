@@ -117,6 +117,16 @@ struct GUITextTests {
         #expect(texts == ["사용 중: shop (실행)", "사용 중: app (실행), 앱 com.a.b", "사용 중: 알 수 없는 프로젝트", "사용 여부 확인 불가"])
     }
 
+    @Test("reading the list again leads only when nothing could be read")
+    func refreshLeads() throws {
+        #expect(GUIText.refreshLeads(nil, failed: true))
+        #expect(!GUIText.refreshLeads(nil, failed: false))
+        for (state, leads) in [("unavailable", true), ("empty", false)] {
+            #expect(GUIText.refreshLeads(try document(state, platforms: readOK), failed: false) == leads)
+        }
+        #expect(!GUIText.refreshLeads(try document("devices", platforms: readOK, devices: [entry()]), failed: false))
+    }
+
     @Test("empty gets next-step guidance; unavailable says absence is not proven; partial lists the platform")
     func listStates() throws {
         let devices = try document("devices", platforms: readOK, devices: [entry(), entry(id: "U2")])
