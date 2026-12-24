@@ -32,8 +32,8 @@ CodeQL workflow는 경로와 active 상태만 본다. 분석 job이 빠져도 �
 [advanced workflow](../.github/workflows/codeql.yml)는 Actions·Python·Ruby·Swift를 분석한다.
 default setup은 `not-configured`로 둔다. 필수 체크 `ci`는 바꾸지 않는다. CodeQL은 검증 전 필수 체크에 추가하지 않는다.
 같은 저장소 PR·main push·주간·수동 이벤트를 사용한다. fork PR 분석 job은 제외한다.
-PR의 Swift 분석은 `Sources/`·`Tests/`·`Package*.swift`·`Package.resolved`·CodeQL workflow가 바뀐 경우만 실행한다.
-Swift 분석은 공유 macOS runner를 약 25분 점유한다. PR diff를 읽지 못하면 Swift도 분석한다. main push·주간·수동 실행은 항상 Swift를 분석한다.
+PR과 main push의 Swift 분석은 `Sources/`·`Tests/`·`Package*.swift`·`Package.resolved`·CodeQL workflow가 바뀐 경우만 실행한다.
+Swift 분석은 공유 macOS runner를 약 25분 점유한다. diff를 읽지 못하면 Swift도 분석한다. 주간·수동 실행은 항상 Swift를 분석한다. main 실행은 뒤에 온 실행이 취소하지 않는다.
 Swift를 건너뛴 PR의 code scanning은 main의 Swift 구성을 찾지 못했다는 안내를 보일 수 있다. 이 안내는 정상이다. Swift 경고는 main 분석에서 확인한다.
 기본 권한은 `contents: read`다. 분석 job만 `security-events: write`를 사용한다. credential persistence는 Off다.
 
