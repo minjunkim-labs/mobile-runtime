@@ -527,7 +527,10 @@ struct WorkflowExecutionTests {
         #expect(summary.reason?.hasPrefix("the build failed") == true)
         #expect(summary.logs.first?.label == "빌드 로그")
         #expect(summary.logs.first?.path.hasSuffix("/build.log") == true)
-        #expect(summary.nextAction?.contains(summary.logs.first?.path ?? "?") == true)
+        // The log row gives the path, so the summary does not repeat it; the operation keeps the whole sentence.
+        #expect(summary.nextAction == nil)
+        let log = try #require(summary.logs.first?.path)
+        #expect(result.operation.nextAction?.contains(log) == true)
     }
 
     @Test("a final claim write failure preserves stages, app evidence and cancellation", arguments: [0, 1, 130])
