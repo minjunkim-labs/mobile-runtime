@@ -75,11 +75,11 @@ struct ProjectHeadlineTests {
         func detail(_ readiness: ProjectReadiness?, _ report: DoctorReport? = nil) -> String? {
             ProjectHeadline(readiness: readiness, report: report, latestRun: workflow("succeeded", .pass())).detail
         }
-        #expect(detail(.manual(steps: 1)) == "직접 할 일 1개")
+        #expect(detail(.manual(steps: 1)) == "직접 준비 필요")
         #expect(detail(.failed("boom")) == "환경 준비를 마치지 못함")
         #expect(detail(nil) == "환경 확인 결과 없음")
         #expect(detail(.unchecked, warned) == "변경 계획은 아직 확인하지 않았습니다. 환경 확인: 주의 1개")
-        #expect(detail(.manual(steps: 1), warned) == "직접 할 일 1개 · 환경 확인: 주의 1개")
+        #expect(detail(.manual(steps: 1), warned) == "직접 준비 필요 · 환경 확인: 주의 1개")
         // Already counted in the readiness.
         #expect(detail(.ready(warnings: 1), warned) == "환경 확인: 주의 1개")
         // Before a run the plan's line does not hide it either.
@@ -147,6 +147,12 @@ struct ProjectHeadlineTests {
             #expect(action(.judge(stopped), stopped) == .recheck)
         }
         #expect(action(.failed("boom")) == .recheck)
+        // Manual steps: the check after them is next, though a run is allowed and an alignment could be approved.
+        #expect(ProjectReadiness.manual(steps: 1).allowsRun)
+        for applied in [nil, preparation("waiting-manual")] {
+            #expect(action(.manual(steps: 1), applied) == .recheck)
+            #expect(action(.manual(steps: 1), applied, approvable: true) == .recheck)
+        }
         // Optional alignment that is unfolded can be approved, but the run is next.
         #expect(action(.ready(warnings: 0), preparation("succeeded"), approvable: true) == .run)
         #expect(action(nil) == .run)

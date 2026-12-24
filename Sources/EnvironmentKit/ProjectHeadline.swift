@@ -101,8 +101,10 @@ public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
 
     /// While installs are left or a preparation stopped, the next thing to do is not the run, even where a run is allowed.
-    /// Neither is it where no app was found. `approvable`: a plan that can be approved is on screen.
+    /// Neither is it where no app was found. Manual steps end with a new check, as the headline says, also beside an
+    /// alignment that could be approved. `approvable`: a plan that can be approved is on screen.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool) {
+        if case .manual? = readiness { self = .recheck; return }
         var stopped = applied.map { $0.operation.state != "succeeded" } ?? false
         switch readiness {
         case .failed?, .needsSelection([])?: stopped = true

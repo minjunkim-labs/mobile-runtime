@@ -66,8 +66,8 @@ RN custom port는 `react-native start` script와 설치된 native port 입력을
 3. 취소됐거나 일부만 끝났거나 실패한 준비. 취소와 일부 완료는 실패로 쓰지 않는다. 원인은 결과 칸에만 쓴다.
 4. 환경 상태. 변경 계획이 남은 일을 말하는 동안에도 환경 확인의 주의 수를 제목 아래에 쓴다.
 
-채운 버튼은 한 화면에 하나다. prebuild 계획이 승인을 기다리면 prebuild 승인이다. `ios`·`android` 폴더가 없는 Expo 앱에서 `실행`을 채울 차례면 `prebuild 계획 확인`이다.
-설치가 남았거나 준비가 끝까지 되지 않았으면 승인할 계획이 화면에 있을 때 승인, 없을 때 `다시 확인`이다. 실행할 앱을 찾지 못했을 때도 `다시 확인`이다. 그 밖에는 `실행`이다(`ProjectMainAction`).
+채운 버튼은 한 화면에 하나다. prebuild 계획이 승인을 기다리면 prebuild 승인이다. `ios`·`android` 폴더가 없는 Expo 앱에서 `실행`을 채울 차례거나 직접 할 일이 남았으면 `prebuild 계획 확인`이다.
+설치가 남았거나 준비가 끝까지 되지 않았으면 승인할 계획이 화면에 있을 때 승인, 없을 때 `다시 확인`이다. 직접 할 일만 남았거나(의존성 정렬이 함께 있어도) 실행할 앱을 찾지 못했을 때도 `다시 확인`이다. 그 밖에는 `실행`이다(`ProjectMainAction`).
 채운 버튼은 `실행`을 허용할지와 상관없다. 허용은 `ProjectReadiness.allowsRun`이 정한다.
 
 단계 판정은 `ProjectProgress`(EnvironmentKit)가 `ProjectReadiness`와 준비·실행 결과를 읽어 낸다. 결과가 없는 단계는 끝나지 않은 단계다.

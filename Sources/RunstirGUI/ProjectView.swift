@@ -211,9 +211,11 @@ struct ProjectView: View {
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
 
-    /// A prebuild plan waits, or the run cannot start until the native folders exist.
+    /// A prebuild plan waits, or the run cannot start until the native folders exist. The change plan lists those folders as
+    /// manual steps, and prebuild is how they are made, so it also leads there.
     private var prebuildLeads: Bool {
-        prebuild?.waitsForApproval == true || (prebuildIsOffered && prebuild?.operation.changes == nil && projectAction == .run)
+        let manual = if case .manual? = readiness { true } else { false }
+        return prebuild?.waitsForApproval == true || (prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || manual))
     }
 
     // MARK: Readiness

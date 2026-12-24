@@ -93,8 +93,9 @@ public enum GUIText {
         case nil: ("환경 확인 결과 없음", nil)
         // A warning is not hidden behind the words a clean environment gets.
         case .ready(let warnings)?: warnings == 0 ? ("환경 준비됨", nil) : ("환경 확인: 주의 \(warnings)개", "실행할 수 있습니다.")
-        case .needsChange(let steps)?: ("설치할 도구 \(steps)개", "계획을 확인하고 승인하세요.")
-        case .manual(let steps)?: ("직접 할 일 \(steps)개", "마친 뒤 다시 확인하세요.")
+        // The plan's groups right below count their steps.
+        case .needsChange?: ("도구 설치 필요", "계획을 확인하고 승인하세요.")
+        case .manual?: ("직접 준비 필요", "마친 뒤 다시 확인하세요.")
         case .needsSelection([])?: ("실행할 앱을 찾지 못함", "앱이 있는 폴더인지 확인하세요.")
         case .needsSelection(let fields)?: ("\(fields.map(field).joined(separator: ", ")) 선택 필요", nil)
         // The causes stand right under it.
