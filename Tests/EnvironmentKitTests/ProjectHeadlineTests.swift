@@ -339,6 +339,11 @@ struct ProjectHeadlineTests {
         // Without a plan there is nothing to approve.
         #expect(!result("waiting-manual", nil).waitsForApproval)
         #expect(result("succeeded", plan).lasting != nil)
+        // Only this result lists what changed outside the approved plan.
+        for (unplanned, stays) in [(["app.json"], true), ([], false)] {
+            let operation = ExpoPrebuildOperation(id: "op", state: "partial", changes: .init(modified: ["app.json"], unplanned: unplanned))
+            #expect((ExpoPrebuildResult(plan: plan, selection: nil, operation: operation, exitCode: 1).lasting != nil) == stays)
+        }
     }
 
     @Test("a managed Expo app is not asked for a platform it does not have yet")

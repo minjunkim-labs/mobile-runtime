@@ -276,8 +276,11 @@ extension ExpoPrebuildResult {
     /// The plan is on screen and only the user can go on: approve it, or allow the repository's scripts first.
     /// Any other result has ended, planned or run, and is newer than the run before it.
     public var waitsForApproval: Bool { plan != nil && ["needs-approval", "waiting-manual"].contains(operation.state) }
-    /// What stays once the user checks again or starts a run or a preparation: a plan to approve, and what a prebuild made.
-    public var lasting: Self? { waitsForApproval || operation.state == "succeeded" ? self : nil }
+    /// What stays once the user checks again or starts a run or a preparation: a plan to approve, what a prebuild made,
+    /// and changes outside the approved plan, which nothing else lists.
+    public var lasting: Self? {
+        waitsForApproval || operation.state == "succeeded" || operation.changes?.unplanned.isEmpty == false ? self : nil
+    }
 }
 
 extension PreparationResult {
