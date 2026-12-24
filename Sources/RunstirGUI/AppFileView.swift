@@ -154,7 +154,7 @@ struct AppFileView: View {
                 if let reason = GUIText.appFileReason(settled) { Text(reason).font(RunstirFont.emphasis) }
                 FactRows([settled.conflict.map { .init(name: "충돌", value: $0.key.rawValue) },
                           settled.conflict?.owner.map { .init(name: "소유 작업", value: "\($0.command) / \($0.project)") },
-                          settled.nextAction.map { .init(name: "다음 단계", value: GUIText.appFileSentences($0)) }])
+                          GUIText.appFileNextStep(settled).map { .init(name: "다음 단계", value: $0) }])
             }
         }
     }

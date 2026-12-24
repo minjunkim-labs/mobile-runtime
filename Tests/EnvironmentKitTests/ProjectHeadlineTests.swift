@@ -274,4 +274,86 @@ struct ProjectHeadlineTests {
         // Its plan is on screen, so its approval is next whatever else is left.
         #expect(action(.needsChange(steps: 1), needsCheck: true, waits: true, offered: false) == .prebuild)
     }
+
+    @Test("while prebuild is the filled button the headline names it, before and after a new check")
+    func prebuildHeadline() {
+        func headline(_ readiness: ProjectReadiness?, waits: Bool, run: WorkflowResult? = nil, applied: PreparationResult? = nil) -> ProjectHeadline {
+            let action = ProjectMainAction(readiness: readiness, applied: applied, approvable: false, needsCheck: readiness == nil,
+                                           prebuildWaits: waits, prebuildOffered: true, latestRun: run)
+            #expect(action == .prebuild)
+            return ProjectHeadline(readiness: readiness, applied: applied, latestRun: run, action: action, prebuildWaits: waits)
+        }
+        for readiness in [.needsSelection(["--platform"]), .unchecked, .manual(steps: 2)] as [ProjectReadiness] {
+            #expect(headline(readiness, waits: true).title == "prebuild 승인 필요")
+            #expect(headline(readiness, waits: true).detail == "계획을 확인하고 승인하세요.")
+            #expect(headline(readiness, waits: true).tone == .warning)
+        }
+        #expect(headline(.manual(steps: 2), waits: false).title == "prebuild 필요")
+        // What prebuild does not settle stays under it.
+        #expect(headline(.needsAttention(errors: 1, unknown: 0), waits: true).detail == "계획을 확인하고 승인하세요. 환경 확인: 오류 1개")
+        #expect(headline(nil, waits: true).detail == "계획을 확인하고 승인하세요. 환경 확인 결과 없음")
+        let stopped = preparation("cancelled")
+        #expect(headline(.judge(stopped), waits: true, applied: stopped).source == .readiness)
+        // A run's result stays the headline.
+        let failed = headline(.unchecked, waits: true, run: workflow("failed"))
+        #expect(failed.title == "실행: 실패")
+        #expect(failed.detail == "prebuild 승인 필요")
+    }
+
+    @Test("a managed Expo app is not asked for a platform it does not have yet")
+    func prebuildInput() {
+        let input = ["--platform", "--device", "--scheme"]
+        #expect(ProjectReadiness.requiredInput(input, prebuildOffered: true) == ["--scheme"])
+        #expect(ProjectReadiness.requiredInput(input, prebuildOffered: false) == ["--platform", "--scheme"])
+    }
+
+    @Test("the folders that prebuild makes are no step for the person; the other steps stay")
+    func prebuildFolders() throws {
+        let steps = ["ios.host", "android.host", "android.host.storage"].map {
+            PreparationStep(id: $0, platform: nil, kind: "migration", target: "/app", observed: nil, required: nil,
+                            source: CheckSource(tier: 1, origin: "t"), command: nil, remediation: nil)
+        }
+        let plan = PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory), app: ".",
+                                   projectKind: "react-native", platforms: [], steps: steps, files: [:], installed: [:])
+        #expect(EnvironmentInstallPlan(plan).manualCount == 3)
+        #expect(EnvironmentInstallPlan(plan, prebuildOffered: true).humanSteps.map(\.id) == ["android.host.storage"])
+        var waiting = preparation("waiting-manual")
+        waiting.operation.manual = steps
+        let summary = try #require(FailureSummary(preparation: waiting))
+        #expect(summary.beside(nil).manualSteps.count == 3)
+        #expect(summary.beside(nil, prebuildOffered: true).manualSteps.map(\.id) == ["android.host.storage"])
+        #expect(summary.beside(EnvironmentInstallPlan(plan, prebuildOffered: true), prebuildOffered: true).manualSteps.isEmpty)
+    }
+
+    @Test("a stop that failed is the headline, and a new check is next; any other stop keeps the environment line")
+    func failedStop() {
+        func down(_ state: String, _ item: TeardownItem) -> WorkflowResult {
+            WorkflowResult(operation: WorkflowOperation(id: "op", kind: .down, state: state), up: nil, down: TeardownReport(items: [item]), devicesLoaded: false)
+        }
+        let failed = down("failed", .failed("metro", DomainError(summary: "still on 8081", remediation: Remediation(summary: "x"))))
+        for readiness in [.unchecked, .ready(warnings: 0)] as [ProjectReadiness] {
+            for device in [RunDevice.chosen, .open] {
+                let action = ProjectMainAction(readiness: readiness, applied: nil, approvable: false, device: device, latestRun: failed)
+                #expect(action == .recheck)
+                let headline = ProjectHeadline(readiness: readiness, latestRun: failed, action: action)
+                #expect(headline.title == "종료: 실패")
+                #expect(headline.tone == .failed)
+                #expect(headline.source == .run)
+            }
+        }
+        for other in [down("succeeded", .stopped("metro", "pid 1")), down("cancelled", .unknown("metro", "x")), workflow("failed")] {
+            #expect(ProjectMainAction(readiness: .unchecked, applied: nil, approvable: false, latestRun: other) == .run)
+        }
+        #expect(ProjectHeadline(readiness: .unchecked, latestRun: down("succeeded", .stopped("metro", "pid 1"))).source == .readiness)
+    }
+
+    @Test("a port that cannot be used is the headline, not a clean environment")
+    func invalidPort() {
+        let clean = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: .pass())])
+        let headline = ProjectHeadline(readiness: .unchecked, report: clean, latestRun: workflow("succeeded", .pass()), portInvalid: true)
+        #expect(headline.title == "포트를 다시 입력하세요")
+        #expect(headline.tone == .warning)
+        #expect(headline.source == .readiness)
+        #expect(ProjectHeadline(activity: .checking, readiness: .unchecked, portInvalid: true).source == .activity)
+    }
 }

@@ -155,4 +155,21 @@ struct GUITextTests {
         #expect(try notice("partial", "Some devices may be missing: emulator-5554 did not report its AVD name; installed AVDs could not be listed.")
             == ["Android 에뮬레이터: 일부 기기가 빠졌을 수 있습니다 (AVD 이름을 알려 주지 않은 기기: emulator-5554; 설치된 AVD 목록을 읽지 못했습니다)"])
     }
+
+    @Test("a picker does not say automatic while the headline asks for that choice")
+    func pickers() {
+        #expect(GUIText.automaticChoice("--app", needed: .needsSelection(["--app"])) == "선택하세요")
+        #expect(GUIText.automaticChoice("--platform", needed: .needsSelection(["--app"])) == "자동 선택")
+        #expect(GUIText.automaticChoice("--app", needed: .unchecked) == "자동 선택")
+    }
+
+    @Test("a finished check is not asked for again, and a list that was not read is not called empty")
+    func emptyPickers() {
+        var targets = WorkflowOperation(id: "op", kind: .up, state: "ready")
+        #expect(GUIText.emptyChoice(checked: false, targets: targets) == "환경 확인이 필요합니다")
+        #expect(GUIText.emptyChoice(checked: true, targets: targets) == "선택할 항목 없음")
+        #expect(GUIText.emptyChoice(checked: true, targets: nil) == "확인 불가")
+        targets.nextAction = "xcodebuild failed"
+        #expect(GUIText.emptyChoice(checked: true, targets: targets) == "확인 불가")
+    }
 }

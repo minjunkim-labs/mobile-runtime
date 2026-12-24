@@ -155,4 +155,21 @@ struct ProjectTextTests {
         #expect(GUIText.checkTitle(check("ruby.version")) == "Ruby 버전")
         #expect(GUIText.checkTitle(check("later.check")) == "Core's title")
     }
+
+    @Test("a choice is named as its picker, not as an option of the command line")
+    func options() {
+        #expect(GUIText.projectText("Select --scheme, --configuration before starting changes.") == "바꾸기 전에 고르세요: Scheme, 빌드 구성.")
+        #expect(GUIText.projectText("Select --app.") == "고르세요: 앱.")
+    }
+
+    @Test("what picked an install command, and how a tool ended, are in Korean")
+    func evidence() {
+        let install = "프로젝트 의존성을 설치하세요. 환경 확인은 설치하지 않습니다. "
+        let core = "Install the project's dependencies — doctor never installs them for you. "
+        #expect(GUIText.projectText(core + "`yarn.lock` is what picks it.") == install + "명령은 `yarn.lock` 파일에 맞춰 골랐습니다.")
+        #expect(GUIText.projectText(core + "`yarn.lock` at the workspace root is what picks it.") == install + "명령은 작업공간 최상위 폴더의 `yarn.lock` 파일에 맞춰 골랐습니다.")
+        #expect(GUIText.projectText("`package.json` `scripts.pod-install` is what picks it.") == "명령은 `package.json` 파일의 `scripts.pod-install` 항목에 맞춰 골랐습니다.")
+        #expect(GUIText.projectText("Pinned artifact download failed (\(TerminationStatus.exited(1)))") == "설치 파일을 내려받지 못했습니다(종료 코드 1)")
+        #expect(GUIText.projectText("expo prebuild failed (\(TerminationStatus.signaled(9))): boom") == "expo prebuild가 신호 9번으로 끝났습니다: boom")
+    }
 }

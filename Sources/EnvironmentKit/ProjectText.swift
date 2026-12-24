@@ -13,9 +13,12 @@ extension GUIText {
 
     /// What has to be chosen is a list of ids; any other sentence that starts with "Select" is not this one.
     private static func selection(_ value: String) -> String? {
-        guard value.hasPrefix("Select "), value.hasSuffix(".") else { return nil }
-        let ids = value.dropFirst(7).dropLast()
-        return ids.split(separator: ", ").allSatisfy { !$0.contains(" ") } ? "고르세요: \(ids)." : nil
+        let before = " before starting changes."
+        guard value.hasPrefix("Select "), let end = [before, "."].first(where: value.hasSuffix) else { return nil }
+        let ids = value.dropFirst(7).dropLast(end.count).components(separatedBy: ", ")
+        guard ids.allSatisfy({ !$0.contains(" ") }) else { return nil }
+        // An option of the command line is a picker here.
+        return (end == before ? "바꾸기 전에 고르세요: " : "고르세요: ") + ids.map(field).joined(separator: ", ") + "."
     }
 
     /// A command that a button of the project window runs is named by the button; any other stays a command.
@@ -197,6 +200,7 @@ extension GUIText {
          "ios.scheme 값은 {}인데, 비교할 Xcode workspace나 프로젝트가 없습니다"),
         ("no scheme declared — {} is the only one", "선언한 scheme이 없습니다. 하나뿐인 scheme을 씁니다: {}"),
         ("no scheme named {} — this project has {}", "{} scheme이 없습니다. 이 프로젝트의 scheme: {}"),
+        ("ios.scheme, because this project has more than one scheme", "scheme이 여러 개라 ios.scheme이 필요합니다"),
         ("{} schemes — {} — and nothing declares which one to build", "scheme이 {}개입니다: {}. 무엇을 빌드할지 선언이 없습니다"),
         ("Set ios.scheme to one of them.", "ios.scheme에 그중 하나를 쓰세요."),
         ("Declare ios.scheme in {} after reviewing the listed schemes.", "목록을 확인하고 {} 파일에 ios.scheme을 쓰세요."),
@@ -211,6 +215,9 @@ extension GUIText {
          "`ios/` 폴더가 없어 네이티브 확인을 할 수 없습니다. managed 프로젝트는 필요할 때 만듭니다"),
         ("node_modules is missing too", "node_modules 폴더도 없습니다"),
         ("Install the project's dependencies — doctor never installs them for you.", "프로젝트 의존성을 설치하세요. 환경 확인은 설치하지 않습니다."),
+        ("`{}` at the workspace root is what picks it.", "명령은 작업공간 최상위 폴더의 `{}` 파일에 맞춰 골랐습니다."),
+        ("`{}` is what picks it.", "명령은 `{}` 파일에 맞춰 골랐습니다."),
+        ("`package.json` `scripts.{}` is what picks it.", "명령은 `package.json` 파일의 `scripts.{}` 항목에 맞춰 골랐습니다."),
         ("native iOS at {}/", "iOS 네이티브, 폴더: {}/"),
         ("native Android at {}/", "Android 네이티브, 폴더: {}/"),
         // RubyVersionCheck, NodeVersionCheck, PackageManagerVersionCheck, CocoaPodsVersionCheck
@@ -665,7 +672,8 @@ extension GUIText {
         ("Use the declared locked package manager. Prepare missing tools separately; do not generate a lockfile in setup.",
          "선언한 패키지 관리자를 쓰세요. 없는 도구는 직접 준비하세요. 잠금 파일은 여기서 만들지 않습니다."),
         // InstallationExecution
-        ("Pinned artifact download failed ({})", "설치 파일을 내려받지 못했습니다({})"),
+        ("Pinned artifact download failed (exited({}))", "설치 파일을 내려받지 못했습니다(종료 코드 {})"),
+        ("Pinned artifact download failed (signaled({}))", "설치 파일을 내려받지 못했습니다(신호 {}번으로 끝남)"),
         ("Downloaded artifact size differs from the approved plan", "내려받은 파일의 크기가 승인한 계획과 다릅니다"),
         ("Downloaded artifact checksum differs from the approved plan", "내려받은 파일의 체크섬이 승인한 계획과 다릅니다"),
         ("Archive package revision differs from the approved plan", "설치 파일의 패키지 버전이 승인한 계획과 다릅니다"),
@@ -687,8 +695,10 @@ extension GUIText {
          "prebuild는 저장소의 Expo 설정과 플러그인을 실행합니다. 살펴보고 실행을 허용하세요. 계획 승인과 별개입니다."),
         ("Conditions changed immediately before execution. Nothing was run.", "실행하기 직전에 조건이 달라졌습니다. 아무것도 실행하지 않았습니다."),
         ("The project toolchain is not usable: {}. Nothing was run.", "프로젝트 도구를 쓸 수 없습니다: {}. 아무것도 실행하지 않았습니다."),
-        ("expo prebuild failed ({}): {}", "expo prebuild가 실패했습니다({}): {}"),
-        ("expo prebuild failed ({})", "expo prebuild가 실패했습니다({})"),
+        ("expo prebuild failed (exited({})): {}", "expo prebuild가 실패했습니다(종료 코드 {}): {}"),
+        ("expo prebuild failed (exited({}))", "expo prebuild가 실패했습니다(종료 코드 {})"),
+        ("expo prebuild failed (signaled({})): {}", "expo prebuild가 신호 {}번으로 끝났습니다: {}"),
+        ("expo prebuild failed (signaled({}))", "expo prebuild가 신호 {}번으로 끝났습니다"),
         ("Read the log. Runstir did not restore or delete any file; inspect the listed changes before trying again.",
          "로그와 바뀐 파일을 확인한 뒤 다시 시도하세요. 자동으로 되돌리거나 지운 파일은 없습니다."),
         ("Expected folders are missing: {}.", "있어야 할 폴더가 없습니다: {}."),

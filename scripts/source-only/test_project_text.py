@@ -33,7 +33,8 @@ COMPOSED = {
     "Use yarn {}, then re-run mobile doctor.": ("Use {} {}, then re-run mobile doctor.", "yarn"),
     "the compatibility matrix has no row for react-native {} from {} (it covers {})":
         ("the compatibility matrix has no row for react-native {}{}", "{} from {}", " (it covers {})"),
-    "expo prebuild failed ({}): {}": ("expo prebuild failed ({})", "{}", ": {}"),
+    "`{}` at the workspace root is what picks it.": ("`{}`{} is what picks it.", "{}", " at the workspace root"),
+    "`{}` is what picks it.": ("`{}`{} is what picks it.", "{}", ""),
     "multiple compatible installed AVDs: {}": ("multiple compatible {} AVDs: {}", "installed"),
     "multiple compatible running AVDs: {}": ("multiple compatible {} AVDs: {}", "running"),
     "missing SDK Platform android-{}": ("missing {}", "SDK Platform android-{}"),
@@ -52,6 +53,8 @@ COMPOSED = {
     "packager-status:running, with no project root header": ("{}, with no project root header", "packager-status:running"),
     "{} from {} ({} operation {}) is still running on this device after its run finished: {}":
         ("{} is still running on this device after its run finished: {}", "{} from {} ({} operation {})"),
+    "{} from {} ({} operation {}) is still running on this device after its run finished: {} pid {} on {}":
+        ("{} is still running on this device after its run finished: {}", "{} from {} ({} operation {})", "{} pid {} on {}"),
     "{} from {} ({} operation {}) may still be running; it could not be observed: {}. The claim stays at {}":
         ("{} may still be running; it could not be observed: {}. The claim stays at {}", "{} from {} ({} operation {})"),
     "codesign strict verification passed": ("codesign strict verification {}", "passed"),
@@ -65,6 +68,8 @@ COMPOSED = {
     "connection not contacted: the device is not paired with this Mac": ("connection {}", "not contacted: the device is not paired with this Mac"),
     "connection unreachable: {}": ("connection {}", "unreachable: ", "{}"),
 }
+COMPOSED |= {f"{said} ({end}({{}})){rest}": (f"{said} ({{}})", f"{end}({{}})", *filter(None, [rest])) for end in ("exited", "signaled")
+             for said, rest in (("Pinned artifact download failed", ""), ("expo prebuild failed", ""), ("expo prebuild failed", ": {}"))}
 COMPOSED |= {f"The device is {state} now. Nothing was run.": ("The device is {} now. Nothing was run.", state) for state in ("running", "stopped", "transitioning")}
 COMPOSED |= {f"The action returned, but the device was observed as {state}.": ("The action returned, but the device was observed as {}.", state)
              for state in ("running", "stopped", "transitioning", "absent")}
@@ -72,7 +77,7 @@ COMPOSED |= {f"{subject} {state}": (subject + " {}", state) for subject, states 
              (("pairing", ("paired", "unpaired", "unknown")), ("Developer Mode", ("enabled", "disabled", "unknown")), ("connection", ("connected", "disconnected", "unknown")))
              for state in states}
 # Swift's name of a case, and what devicectl says.
-OUTSIDE = {"transitioning", "unpaired", "disabled", "disconnected"}
+OUTSIDE = {"exited({})", "signaled({})", "transitioning", "unpaired", "disabled", "disconnected"}
 
 
 def composed(template, *values):
