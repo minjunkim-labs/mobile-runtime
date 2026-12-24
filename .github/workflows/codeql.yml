@@ -42,10 +42,12 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           # A main push compares with the last commit whose Swift results were uploaded, not with the previous push. A Swift run
-          # that was cancelled or got no runner leaves that commit where it was, so the next push analyzes the change.
+          # that was cancelled or got no runner leaves that commit where it was, so the next push analyzes the change. Results older than 8 days do not count: then the
+          # weekly run was cancelled or got no runner, and this push makes up for it.
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             BASE_SHA=$(gh api "repos/$REPO/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" \
-              --jq '[.[] | select(.category == "/language:swift" and .error == "")][0].commit_sha // ""') || BASE_SHA=""
+              --jq '[.[] | select(.category == "/language:swift" and .error == ""
+                     and (.created_at | fromdateiso8601) > now - 8 * 86400)][0].commit_sha // ""') || BASE_SHA=""
           fi
           include='[{"language":"actions","runner":"ubuntu-24.04","build-mode":"none"},{"language":"python","runner":"ubuntu-24.04","build-mode":"none"},{"language":"ruby","runner":"ubuntu-24.04","build-mode":"none"}'
           # --quiet exits 1 for a change and 128 for an unreadable diff; both analyze Swift. An empty base is unreadable.

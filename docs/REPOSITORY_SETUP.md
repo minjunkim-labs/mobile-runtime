@@ -34,7 +34,7 @@ default setup은 `not-configured`로 둔다. 필수 체크 `ci`는 바꾸지 않
 같은 저장소 PR·main push·주간·수동 이벤트를 사용한다. fork PR 분석 job은 제외한다.
 PR과 main push의 Swift 분석은 `Sources/`·`Tests/`·`Package*.swift`·`Package.resolved`·CodeQL workflow가 바뀐 경우만 실행한다.
 Swift 분석은 공유 macOS runner를 약 25분 점유한다. diff를 읽지 못하면 Swift도 분석한다. 주간·수동 실행은 항상 Swift를 분석한다.
-main push는 Swift 결과를 마지막으로 올린 main 커밋과 비교한다. 그래서 취소되거나 실행기를 받지 못한 분석은 다음 main push가 이어서 한다.
+main push는 Swift 결과를 마지막으로 올린 main 커밋과 비교한다. 그래서 취소되거나 실행기를 받지 못한 분석은 다음 main push가 이어서 한다. 마지막 결과가 8일보다 오래됐으면(주간 실행이 빠졌으면) 바뀐 것이 없어도 분석한다.
 Swift를 건너뛴 PR의 code scanning은 main의 Swift 구성을 찾지 못했다는 안내를 보일 수 있다. 이 안내는 정상이다. Swift 경고는 main 분석에서 확인한다.
 기본 권한은 `contents: read`다. 분석 job만 `security-events: write`를 사용한다. 언어를 고르는 job은 `security-events: read`를 사용한다. credential persistence는 Off다.
 
