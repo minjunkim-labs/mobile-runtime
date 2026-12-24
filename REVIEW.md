@@ -45,9 +45,9 @@
 - 배포: `Formula/`, `packaging/`
 - CI가 부르는 검사·패키징·release 근거 스크립트: `scripts/`
 - 정지·정리·lease(남의 프로세스나 기기를 멈출 수 있다): `Sources/Core/Lease/`, `Sources/Core/Down/`, `Sources/Core/Metro/`, `Sources/*/*Teardown.swift`, `Sources/*/*Power.swift`, `Sources/AndroidKit/AndroidUpStages.swift`
-- 외부 명령 실행과 프로세스 종료: `Sources/Core/ProcessRunner.swift`, `Sources/Core/OwnedDescendants.swift`
-- 계획 승인·저장소 신뢰와 승인 뒤 실행: `Sources/EnvironmentKit/*Execution.swift`, `Sources/mobile/Setup.swift`, `Sources/mobile/Prebuild.swift`, `Sources/mobile/App.swift`
-- 도구 내려받기·검증·설치와 임시 파일 삭제: `Sources/*/*Preparation.swift`, `Sources/EnvironmentKit/*Archive.swift`, `Sources/EnvironmentKit/ToolReleaseCatalog.swift`, `Sources/EnvironmentKit/ToolInstallationValidation.swift`, `Sources/EnvironmentKit/AppFileSnapshot.swift`
+- 외부 명령 실행과 프로세스 종료: `Sources/Core/ProcessRunner.swift`, `Sources/Core/OwnedDescendants.swift`, `Sources/Core/Up/DependenciesStage.swift`
+- 계획 승인·저장소 신뢰와 승인 뒤 실행: `Sources/EnvironmentKit/*Execution.swift`, `Sources/mobile/Setup.swift`, `Sources/mobile/Prebuild.swift`, `Sources/mobile/App.swift`, `Sources/Core/LocalApp.swift`
+- 도구·앱의 내려받기·서명 검증·설치와 임시 파일 삭제: `Sources/*/*AppFile.swift`, `Sources/*/*Preparation.swift`, `Sources/EnvironmentKit/*Archive.swift`, `Sources/EnvironmentKit/ToolReleaseCatalog.swift`, `Sources/EnvironmentKit/ToolInstallationValidation.swift`, `Sources/EnvironmentKit/AppFileSnapshot.swift`, `Sources/AndroidKit/AndroidSDK*.swift`, `Sources/SimulatorKit/IOSRuntimeCatalog.swift`
 - Flutter 격리 실행과 경로 검증: `Sources/EnvironmentKit/Flutter*.swift`
 - 디스크에 남는 기록 형식(down이 읽거나 다음 실행이 이어 쓴다): `Sources/AndroidKit/AndroidActiveRun.swift`, `Sources/Core/InstallRecord.swift`, `Sources/Core/DeviceOrigin.swift`, `Sources/Core/Up/RunLogs.swift`
 
