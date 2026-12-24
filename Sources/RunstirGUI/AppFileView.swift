@@ -108,22 +108,16 @@ struct AppFileView: View {
         }
     }
 
-    /// As wide as the chosen name, from 160 to 360 points, like the project window's: the file path gets the rest.
     private var devicePicker: some View {
-        let chosen = candidate.map(GUIText.deviceChoice)
-        return Text(chosen ?? "기기를 선택하세요").lineLimit(1).padding(.horizontal, 22).padding(.vertical, 4).hidden()
-            .frame(minWidth: 160)
-            .overlay(alignment: .center) {
-                Picker("실행 기기", selection: $device) {
-                    Text("기기를 선택하세요").tag("")
-                    ForEach(devices, id: \.id) { candidate in
-                        Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
-                    }
-                }.labelsHidden().help(chosen ?? "")
-                    .disabled(busy || operation?.devices.isEmpty != false)
-                    .focused($focus, equals: .device).accessibilityLabel("실행 기기")
-            }
-            .frame(maxWidth: 360, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
+        fitted(candidate.map(GUIText.deviceChoice)) {
+            Picker("실행 기기", selection: $device) {
+                Text("기기를 선택하세요").tag("")
+                ForEach(devices, id: \.id) { candidate in
+                    Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
+                }
+            }.disabled(busy || operation?.devices.isEmpty != false)
+                .focused($focus, equals: .device).accessibilityLabel("실행 기기")
+        }
     }
 
     // MARK: Headline
