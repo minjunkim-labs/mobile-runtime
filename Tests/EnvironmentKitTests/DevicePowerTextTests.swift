@@ -37,9 +37,26 @@ struct DevicePowerTextTests {
         #expect(button.action == nil)
         let refusal = try #require(button.refusal)
         #expect(refusal.contains("shop"))
-        #expect(refusal.contains("up operation op-up is running"))
+        #expect(refusal.contains("이유: 작업 op-up 진행 중."))
         let note = try #require(button.note)
-        #expect(note.hasPrefix("사용 중: shop (실행) · ") && note.contains("up operation op-up is running"))
+        #expect(note == "사용 중: shop (실행) · 작업 op-up 진행 중")
+    }
+
+    @Test("what a finished run left is not said to be observed again, and an unconfirmed result stays unconfirmed")
+    func leftBehind() throws {
+        func note(_ id: String) -> String? { GUIText.devicePowerButton(entry(.running, id: id)).note }
+        try leases.reserve(device: .device(.ios, "A"), owner: owner)
+        #expect(note("A") == "사용 중: shop (실행) · 작업 op-up 결과 확인 불가")
+        try leases.record(ResourceClaim(device: .device(.ios, "B"), platform: .ios, handle: "B", appID: "com.a.b", owner: owner))
+        #expect(note("B") == "사용 중: shop (실행), 앱 com.a.b · 끝난 실행이 남긴 앱입니다. 지금 상태는 다시 확인하지 않았습니다")
+        // A record that cannot be read is no free device.
+        try FileManager.default.createDirectory(at: leases.directory, withIntermediateDirectories: true)
+        let held = try leases.acquire([.device(.ios, "C")], owner: owner)
+        defer { held.release() }
+        for file in try FileManager.default.contentsOfDirectory(at: leases.directory, includingPropertiesForKeys: nil) where file.pathExtension == "lock" {
+            try Data("x".utf8).write(to: file)
+        }
+        #expect(note("C") == "사용 여부 확인 불가 · 실행 중인 작업이 쓰고 있지만 그 기록을 읽을 수 없습니다")
     }
 
     @Test("only an observed new state reads as done; a refusal names its owner")
