@@ -147,5 +147,12 @@ struct GUITextTests {
         #expect(GUIText.deviceListHeadline(partial) == "기기 1대")
         #expect(GUIText.platformNotices(partial) == ["iOS 시뮬레이터: 일부 기기가 빠졌을 수 있습니다 (one failed)", "출처 기록을 읽지 못해 모두 출처 불명으로 표시합니다."])
         #expect(GUIText.deviceListAnnouncement(partial).hasPrefix("기기 1대. iOS 시뮬레이터: 일부 기기가"))
+
+        func notice(_ status: String, _ reason: String) throws -> [String] {
+            GUIText.platformNotices(try document("devices", platforms: "{\"platform\":\"android\",\"status\":\"\(status)\",\"reason\":\"\(reason)\"}"))
+        }
+        #expect(try notice("unavailable", "ANDROID_HOME must name the installed Android SDK.") == ["Android 에뮬레이터: 읽지 못했습니다 (ANDROID_HOME이 설치된 Android SDK를 가리켜야 합니다.)"])
+        #expect(try notice("partial", "Some devices may be missing: emulator-5554 did not report its AVD name; installed AVDs could not be listed.")
+            == ["Android 에뮬레이터: 일부 기기가 빠졌을 수 있습니다 (AVD 이름을 알려 주지 않은 기기: emulator-5554; 설치된 AVD 목록을 읽지 못했습니다)"])
     }
 }

@@ -68,7 +68,7 @@ public enum GUIText {
     public static func appRunning(_ value: String) -> String {
         if value == "running" { return "실행 중" }
         if value.hasPrefix("running: ") { return "실행 중: " + value.dropFirst("running: ".count) }
-        if value.hasPrefix("unknown: ") { return "확인 불가: " + value.dropFirst("unknown: ".count) }
+        if value.hasPrefix("unknown: ") { return "확인 불가: " + projectText(String(value.dropFirst("unknown: ".count))) }
         return state(value)
     }
 
@@ -110,12 +110,6 @@ public enum GUIText {
     /// Zero counts are left out; empty when both are.
     public static func problemCounts(errors: Int, unknown: Int) -> String {
         [errors > 0 ? "오류 \(errors)개" : nil, unknown > 0 ? "확인 불가 \(unknown)개" : nil].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// Both lines as one announcement.
-    public static func readiness(_ value: ProjectReadiness?) -> String {
-        let lines = readinessLines(value)
-        return spoken(lines.title, [lines.detail])
     }
 
     /// What is left after an Expo prebuild once the window checked the environment again.
@@ -206,7 +200,11 @@ public enum GUIText {
     /// One sentence per platform that was not fully read, whether or not other devices were found.
     public static func platformNotices(_ list: DeviceList) -> [String] {
         list.platforms.compactMap { observation in
-            let reason = observation.reason.map { " (\($0))" } ?? ""
+            // The notice itself says that devices may be missing.
+            let gaps = "Some devices may be missing: "
+            let reason = observation.reason.map { reason in
+                " (" + projectText(reason.hasPrefix(gaps) ? String(reason.dropFirst(gaps.count).dropLast()) : reason) + ")"
+            } ?? ""
             switch observation.status {
             case .observed: return nil
             case .partial: return "\(platformTitle(observation.platform)): 일부 기기가 빠졌을 수 있습니다\(reason)"

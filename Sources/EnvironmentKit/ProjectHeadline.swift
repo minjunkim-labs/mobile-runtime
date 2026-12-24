@@ -18,22 +18,31 @@ public struct ProjectHeadline: Equatable, Sendable {
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
     /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
-    public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil, latestRun: WorkflowResult? = nil) {
+    /// `action` is the window's main one: a run that only lacks its device names that, and a run's result stays above it.
+    public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil,
+                latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run) {
+        let device: RunDevice? = if case .device(let device) = action { device } else { nil }
         if let activity {
             self.init(Self.activity(activity), nil, .pending, .activity)
         } else if let latestRun, let run = Self.run(latestRun, readiness, report) {
-            self = run
+            self.init(run.title, Self.joined(run.detail, device?.title), run.tone, run.source, exitCode: run.exitCode)
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
+        } else if let device, let title = device.title {
+            let environment = readiness == .ready(warnings: 0) ? GUIText.readinessLines(readiness).title : Self.unsettled(readiness)
+            self.init(title, Self.joined(device.guidance, Self.joined(environment, Self.warnings(readiness, report))), device.tone, .readiness)
         } else {
             let lines = GUIText.readinessLines(readiness)
-            self.init(lines.title, Self.joined(lines.detail, Self.warnings(readiness, report)), Self.tone(readiness), .readiness)
+            self.init(lines.title, Self.joined(lines.detail, Self.warnings(readiness, report)), Self.tone(readiness, report), .readiness)
         }
     }
 
     private init(_ title: String, _ detail: String?, _ tone: Tone, _ source: Source, exitCode: Int32? = nil) {
         self.title = title; self.detail = detail; self.tone = tone; self.source = source; self.exitCode = exitCode
     }
+
+    /// Both lines as one announcement.
+    public var spoken: String { GUIText.spoken(title, [detail]) }
 
     private static func warnings(_ readiness: ProjectReadiness?, _ report: DoctorReport?) -> String? {
         if case .ready? = readiness { return nil }
@@ -60,18 +69,21 @@ public struct ProjectHeadline: Equatable, Sendable {
     /// nil for a build, a stop and an `up` that only waits for a choice: those keep the environment line.
     private static func run(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?, _ report: DoctorReport?) -> Self? {
         guard workflow.operation.kind == .up else { return nil }
-        // A run does not settle what the check found, nor that it or the plan is missing.
-        let state: String? = switch readiness {
-        case .ready(warnings: 0)?, .alignment?: nil
-        case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
-        default: GUIText.readinessLines(readiness).title
-        }
-        let left = joined(state, warnings(readiness, report))
+        let left = joined(unsettled(readiness), warnings(readiness, report))
         if let summary = FailureSummary(workflow: workflow) {
             return Self(summary.headline, summary.kind == .caution ? left : nil, summary.tone, .run, exitCode: workflow.exitCode)
         }
         guard workflow.operation.state == "succeeded" else { return nil }
         return Self("\(GUIText.operation(.up)): \(GUIText.state("succeeded"))", left, .success, .run, exitCode: workflow.exitCode)
+    }
+
+    /// What neither a run nor a chosen device settles: what the check found, or that it or the plan is missing.
+    private static func unsettled(_ readiness: ProjectReadiness?) -> String? {
+        switch readiness {
+        case .ready(warnings: 0)?, .alignment?: nil
+        case .unchecked?: GUIText.readinessLines(.unchecked).detail
+        default: GUIText.readinessLines(readiness).title
+        }
     }
 
     /// An approved preparation that stopped. The cause stays in its card. nil when it succeeded or waits for the person:
@@ -85,8 +97,11 @@ public struct ProjectHeadline: Equatable, Sendable {
         return Self("환경 준비: \(GUIText.state(state))", nil, state == "cancelled" ? .cancelled : .warning, .preparation, exitCode: applied.exitCode)
     }
 
-    private static func tone(_ readiness: ProjectReadiness?) -> Tone {
+    private static func tone(_ readiness: ProjectReadiness?, _ report: DoctorReport?) -> Tone {
         switch readiness {
+        // The title says that the check found no error. Only a report that says so too earns its mark.
+        case .unchecked? where ProjectProgress.found(report) == .pass: .success
+        case .unchecked? where ProjectProgress.found(report) == .warning: .warning
         case .ready(warnings: 0)?: .success
         case .ready?, .needsChange?, .alignment?, .manual?, .needsSelection?: .warning
         case .unchecked?, .needsAttention(errors: 0, _)?: .unknown
@@ -96,11 +111,55 @@ public struct ProjectHeadline: Equatable, Sendable {
     }
 }
 
+/// The device a run needs. The user chooses it in the picker; the window never chooses one in advance.
+public enum RunDevice: Equatable, Sendable {
+    case chosen
+    /// The list has devices and none is chosen.
+    case open
+    /// The list was read and is empty.
+    case absent
+    case unread
+
+    /// `id` is empty until one is chosen. `targets` is what the last check or run could choose from.
+    public init(id: String, targets: WorkflowOperation?) {
+        self = if !id.isEmpty { .chosen } else if targets?.devices.isEmpty == false { .open }
+            else if let targets, targets.nextAction == nil { .absent } else { .unread }
+    }
+
+    /// What is missing. nil once a device is chosen.
+    public var title: String? {
+        switch self {
+        case .chosen: nil
+        case .open: "실행할 기기를 선택하세요"
+        case .absent: "실행할 기기 없음"
+        case .unread: "실행할 기기를 읽지 못함"
+        }
+    }
+
+    var guidance: String? {
+        switch self {
+        case .chosen, .open: nil
+        case .absent: "기기를 준비한 뒤 다시 확인하세요."
+        case .unread: "원인은 실행 설정에 있습니다."
+        }
+    }
+
+    var tone: ProjectHeadline.Tone {
+        switch self {
+        case .chosen, .open: .pending
+        case .absent: .warning
+        case .unread: .unknown
+        }
+    }
+}
+
 /// The project window's one filled button. It never decides what is allowed: `ProjectReadiness.allowsRun` does.
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
     /// Something must be chosen first. Its picker is no button, so none is filled.
     case choose
+    /// Only the device is missing for the run. Its picker is no button either; a list without devices is read again.
+    case device(RunDevice)
     /// The Expo section's button: the prebuild approval while its plan waits, its plan otherwise.
     case prebuild
 
@@ -109,9 +168,10 @@ public enum ProjectMainAction: Equatable, Sendable {
     /// `approvable`: a plan that can be approved is on screen. `needsCheck`: the last check failed or was cancelled.
     /// `prebuildWaits`: a prebuild plan waits for its approval. `prebuildOffered`: the native folders are missing and no
     /// prebuild ran. The change plan lists those folders as manual steps and the check as errors, and prebuild is how they
-    /// are made, so it also leads there.
+    /// are made, so it also leads there. `device`: the run is the button only once its device is chosen.
+    /// `runnable`: false when a run would only be refused, because no app was found or a check could not be run.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
-                prebuildWaits: Bool = false, prebuildOffered: Bool = false) {
+                prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen) {
         if prebuildWaits { self = .prebuild; return }
         if needsCheck { self = .recheck; return }
         self.init(readiness, applied, approvable)
@@ -120,7 +180,13 @@ public enum ProjectMainAction: Equatable, Sendable {
         default: false
         }
         if prebuildOffered, self == .run || missing { self = .prebuild }
+        if self == .run, !runnable { self = .recheck }
+        // Without a result there is nothing to choose from yet.
+        if self == .run, device != .chosen { self = readiness == nil ? .choose : .device(device) }
     }
+
+    /// `다시 확인` is the filled button.
+    public var rechecks: Bool { [.recheck, .device(.absent), .device(.unread)].contains(self) }
 
     private init(_ readiness: ProjectReadiness?, _ applied: PreparationResult?, _ approvable: Bool) {
         let state = applied?.operation.state ?? "succeeded"

@@ -158,13 +158,13 @@ struct ProjectProgressTests {
         }
         #expect(steps(after("cancelled", ["validate", "dependencies"])) == [.pass, nil, nil, nil])
         #expect(steps(after("failed", ["validate", "dependencies"])) == [.pass, nil, nil, .error])
-        #expect(after("cancelled", []).runCancelled && !after("failed", ["validate"]).runCancelled)
+        #expect(after("cancelled", []).stand == .run && after("failed", ["validate"]).stand == nil)
         // It stopped before or in its check, or a newer check started since.
         #expect(steps(after("cancelled", [])) == [nil, nil, nil, nil])
         #expect(steps(after("failed", [])) == [nil, nil, nil, .error])
         #expect(steps(after("cancelled", ["validate"], latest: false)) == [nil, nil, nil, nil])
-        #expect(!after("cancelled", ["validate"], latest: false).runCancelled)
-        #expect(!after("cancelled", ["validate"], kind: .build).runCancelled)
+        #expect(after("cancelled", ["validate"], latest: false).stand == nil)
+        #expect(after("cancelled", ["validate"], kind: .build).stand == nil)
         // What the check found stays, and a plan that lists work keeps it open.
         #expect(steps(after("cancelled", ["validate"], report(warning))) == [.warning, nil, nil, nil])
         #expect(steps(after("cancelled", ["validate"], readiness: .manual(steps: 1))) == [.pass, .pass, nil, nil])
@@ -191,5 +191,42 @@ struct ProjectProgressTests {
         #expect(after(started, .judge(failed), clean, applied: failed) == [.pass, .error, nil, .pass])
         // A check that is running or was cancelled leaves nothing to build on.
         #expect(after(started, nil, clean) == [nil, nil, nil, .pass])
+    }
+
+    @Test("the step to do now is the one the main action does: the device first, then the run")
+    func stand() {
+        func progress(_ readiness: ProjectReadiness?, _ report: DoctorReport, _ device: RunDevice, applied: PreparationResult? = nil,
+                      run: WorkflowResult? = nil, latest: Bool = true) -> ProjectProgress {
+            let action = ProjectMainAction(readiness: readiness, applied: applied, approvable: true, device: device)
+            return ProjectProgress(readiness: readiness, report: report, applied: applied, workflow: run, runIsLatest: latest, chosen: device, action: action)
+        }
+        let clean = report(.pass()), warned = report(warning)
+        // Opening a clean project: the check is done, and no install is named as the step to do.
+        let opened = progress(.unchecked, clean, .open)
+        #expect(steps(opened) == [.pass, nil, nil, nil])
+        #expect(opened.device == nil && opened.stand == .device)
+        #expect(progress(.unchecked, clean, .chosen).stand == .run)
+        #expect(progress(.unchecked, clean, .chosen).device == .pass)
+        // A warning or an unknown holds back neither the choice nor the run, and keeps its mark.
+        for (readiness, found) in [(ProjectReadiness.ready(warnings: 1), warned), (.unchecked, warned), (.needsAttention(errors: 0, unknown: 1), report(.unknown(reason: "r")))] {
+            #expect(progress(readiness, found, .open).stand == .device)
+            #expect(progress(readiness, found, .chosen).stand == .run)
+            #expect(progress(readiness, found, .open).check != .pass)
+        }
+        // A list without devices says so on its step.
+        #expect(progress(.ready(warnings: 0), clean, .absent).device == .warning)
+        #expect(progress(.ready(warnings: 0), clean, .unread).device == .unknown)
+        // Whatever comes first stays the step to do.
+        for readiness in [nil, .needsChange(steps: 1), .alignment(steps: 1), .manual(steps: 1), .needsSelection(["--scheme"]), .needsAttention(errors: 1, unknown: 0), .failed("x")] as [ProjectReadiness?] {
+            #expect(progress(readiness, warned, .open).stand == nil)
+        }
+        let broken = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: .pass())], toolFailures: ["spawn"])
+        #expect(progress(.unchecked, broken, .open).stand == nil)
+        // The latest run had a device, so a device that is gone since does not take the run's place. After a new check it does.
+        for run in [up("failed", failure: .domain(DomainError(summary: "boom", remediation: Remediation(summary: "x")))), up("cancelled")] {
+            #expect(progress(.ready(warnings: 0), clean, .open, run: run).device == .pass)
+            #expect(progress(.ready(warnings: 0), clean, .open, run: run).stand == .run)
+            #expect(progress(.ready(warnings: 0), clean, .open, run: run, latest: false).stand == .device)
+        }
     }
 }

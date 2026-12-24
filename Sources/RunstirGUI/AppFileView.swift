@@ -168,10 +168,11 @@ struct AppFileView: View {
                     if check.id != open.first?.id { Divider() }
                     VStack(alignment: .leading, spacing: 2) {
                         let status = statusMark(check.state)
-                        Label("\(status.word): \(check.id)", systemImage: status.symbol).foregroundStyle(status.color.color)
-                        Text(check.observed).foregroundStyle(secondary)
+                        let condition = GUIText.appFileCondition(check)
+                        Label("\(status.word): \(condition.name)", systemImage: status.symbol).foregroundStyle(status.color.color)
+                        Text(condition.observed).foregroundStyle(secondary)
                         if let action = check.action { Text("할 일: \(GUIText.appFileSentences(action))") }
-                    }.accessibilityElement(children: .combine)
+                    }.help(check.id).accessibilityElement(children: .combine)
                 }
             }
         }

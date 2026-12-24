@@ -34,7 +34,7 @@ struct ExpoPrebuildSection: View {
     var body: some View {
         group("Expo prebuild", symbol: "folder.badge.plus", focus: $region) {
             if result?.plan == nil, result?.operation.changes == nil {
-                Text("ios·android 폴더가 없어 아직 실행할 수 없습니다.").foregroundStyle(secondary)
+                Text("prebuild로 ios·android 폴더를 만들어야 실행할 수 있습니다.").foregroundStyle(secondary)
             }
             if waits, let plan = result?.plan { planView(plan) }
             if let result { resultView(result) }

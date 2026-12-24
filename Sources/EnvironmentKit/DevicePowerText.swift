@@ -67,7 +67,7 @@ extension GUIText {
     /// The result in words with its icon. Only an observed new state reads as done.
     public static func devicePowerResult(_ result: DevicePowerResult, name: String) -> (text: String, symbol: String) {
         let verb = result.action == .start ? "실행" : "종료"
-        let detail = result.detail.isEmpty ? "" : " \(result.detail)"
+        let detail = result.detail.isEmpty ? "" : " " + projectText(result.detail)
         switch result.outcome {
         case .succeeded:
             return ("\(name): \(verb) 완료", "checkmark.circle")

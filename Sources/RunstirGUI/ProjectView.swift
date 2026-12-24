@@ -56,6 +56,9 @@ struct ProjectView: View {
     /// Controls stay disabled until the session ends, so focus moves only once the window is idle.
     @State private var nextFocus: Field?
     @AccessibilityFocusState private var resultFocus: Region?
+    /// What the body scrolls to: the headline once a result arrives, so the new state is never off screen, or a field that
+    /// takes the focus. Scrolling itself moves no focus.
+    @State private var reveal: AnyHashable?
     private var busy: Bool { checking || running != nil || !session.acceptsNewOperations }
 
     /// An approval that did not succeed describes the state better than the plan it started from.
@@ -81,11 +84,13 @@ struct ProjectView: View {
     private var track: StepTrack {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
-                                       applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest)
+                                       applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest,
+                                       chosen: runDevice, action: mainAction)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
-                                                  .manualWork: progress.manual, .run: progress.run]
+                                                  .manualWork: progress.manual, .chooseDevice: progress.device, .run: progress.run]
         return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
-                         left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:], runCancelled: progress.runCancelled)
+                         left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:],
+                         stand: progress.stand.map { $0 == .run ? .run : .chooseDevice })
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -96,37 +101,40 @@ struct ProjectView: View {
             header.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
             StepTrackView(track).padding(.horizontal, RunstirMetrics.padding).padding(.bottom, RunstirMetrics.spacing)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
-                    VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-                        readinessHeadline
-                        ForEach(openChecks, id: \.id) { checkRow($0) }
-                    }
-                    if let error {
-                        Label("\(statusMark("error").word): \(error)", systemImage: statusMark("error").symbol)
-                            .foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled)
-                    }
-                    workflowResult
-                    if let applied { preparationResult(applied) }
-                    if prebuild != nil || prebuildIsOffered {
-                        ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, activity: $activity,
-                                            trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
-                    }
-                    if let preparation, let plan = shownPlan {
-                        if planIsOptional {
-                            DisclosureGroup(isExpanded: $planOpen) {
-                                planSection(preparation, plan).padding(.top, 6)
-                            } label: { Text("의존성 정렬 계획").accessibilityIdentifier("project.plan") }
-                        } else {
-                            planSection(preparation, plan)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
+                        VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
+                            readinessHeadline.id(Region.readiness)
+                            ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
-                    }
-                    if selectedCandidate != nil { runSettings }
-                    detailSelection
-                    checkDetails
-                    progressLog
-                }.padding(RunstirMetrics.padding)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                        if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
+                        workflowResult
+                        if let applied { preparationResult(applied) }
+                        if prebuild != nil || prebuildIsOffered {
+                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, activity: $activity,
+                                                trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
+                        }
+                        if let preparation, let plan = shownPlan {
+                            if planIsOptional {
+                                DisclosureGroup(isExpanded: $planOpen) {
+                                    planSection(preparation, plan).padding(.top, 6)
+                                } label: { Text("의존성 정렬 계획").accessibilityIdentifier("project.plan") }
+                            } else {
+                                planSection(preparation, plan)
+                            }
+                        }
+                        if selectedCandidate != nil { runSettings }
+                        detailSelection
+                        checkDetails
+                        progressLog
+                    }.padding(RunstirMetrics.padding)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }.onChange(of: reveal) { _, target in
+                    guard let target else { return }
+                    proxy.scrollTo(target, anchor: target == AnyHashable(Region.readiness) ? .top : nil)
+                    reveal = nil
+                }
             }
             actionBar
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
@@ -148,6 +156,8 @@ struct ProjectView: View {
                 preparedDependencies = false
                 inspect(withPlan: false)
             }
+            // The only error that choosing a device settles.
+            .onChange(of: device) { _, device in if !device.isEmpty, error == RunDevice.open.title { error = nil } }
             .onChange(of: scheme) { _, _ in configuration = ""; refreshTargets() }
             .onChange(of: module) { _, _ in variant = ""; refreshTargets() }
             .onChange(of: configuration) { _, _ in refreshTargets() }
@@ -164,6 +174,14 @@ struct ProjectView: View {
             .onDisappear { session.cancel() }
     }
 
+    /// Stands under its field, where the focus goes.
+    private static let portError = "포트는 1부터 65535까지의 정수로 입력하세요."
+
+    private func errorLabel(_ error: String) -> some View {
+        Label("\(statusMark("error").word): \(error)", systemImage: statusMark("error").symbol)
+            .foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled)
+    }
+
     // MARK: Header
 
     private var header: some View {
@@ -175,7 +193,7 @@ struct ProjectView: View {
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             devicePicker
-            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy).focused($focus, equals: .recheck)
+            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction.rechecks, enabled: !busy).focused($focus, equals: .recheck)
                 .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
             Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
                 .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
@@ -184,7 +202,7 @@ struct ProjectView: View {
                 Button { execute(.up) } label: { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) }
                     .primary(mainAction == .run, enabled: !busy)
                     .focused($focus, equals: .run).accessibilityIdentifier("project.run")
-                    .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 기기 목록으로 이동합니다.")
+                    .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 실행하지 않고 무엇이 필요한지 알립니다.")
             }
         }
     }
@@ -207,16 +225,30 @@ struct ProjectView: View {
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
-                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil)
+                          prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered && prebuild?.operation.changes == nil,
+                          runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice)
+    }
+
+    private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }
+
+    /// Where a run starts: its button, or the device it lacks.
+    private var runFocus: Field {
+        switch mainAction {
+        case .device(.open): .device
+        case .device: .recheck
+        default: .run
+        }
     }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
 
     // MARK: Readiness
 
-    private var headline: ProjectHeadline {
-        ProjectHeadline(activity: checking ? .checking : activity, readiness: shownReadiness, report: checked ? result?.report : nil,
-                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil)
+    private var headline: ProjectHeadline { headline(during: checking ? .checking : activity) }
+
+    private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
+        ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
+                        applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction)
     }
 
     private var readinessHeadline: some View {
@@ -446,6 +478,7 @@ struct ProjectView: View {
                     inputField("Flutter VM 서비스 포트", prompt: "자동 할당", text: $port, field: .port)
                         .help("1부터 65535까지 입력하세요. 비워 두면 사용 가능한 포트를 할당합니다.")
                 }
+                if error == Self.portError { errorLabel(Self.portError) }
                 if result?.selection.selected?.framework == .reactNative || result?.selection.selected?.framework == .flutter {
                     Toggle("직접 준비한 의존성 사용", isOn: $preparedDependencies)
                         .disabled(busy).focused($focus, equals: .preparedDependencies)
@@ -521,7 +554,7 @@ struct ProjectView: View {
         Picker(title, selection: selection) {
             Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? "환경 확인이 필요합니다" : "선택하세요")).tag("")
             ForEach(options, id: \.self) { Text($0).tag($0) }
-        }.disabled(options.isEmpty).focused($focus, equals: field).accessibilityLabel(title)
+        }.disabled(options.isEmpty).focused($focus, equals: field).accessibilityLabel(title).id(field)
             .accessibilityHint("프로젝트에서 확인한 항목 중에서 선택하세요.")
     }
 
@@ -540,7 +573,7 @@ struct ProjectView: View {
                 }
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(RunstirPalette.textSecondary.color.opacity(0.7)).allowsHitTesting(false))
                 .disabled(busy).focused($focus, equals: field).accessibilityLabel(title).accessibilityHint(prompt)
-        }
+        }.id(field)
     }
 
     private func refreshTargets() {
@@ -548,13 +581,14 @@ struct ProjectView: View {
         inspect(withPlan: false)
     }
 
-    /// A control inside the collapsed 세부 선택 exists only once it is open.
+    /// A control inside the collapsed 세부 선택 exists only once it is open. The body scrolls to a field that is in it.
     private func moveFocus(to field: Field) {
         let inDetails: Set<Field> = [.app, .platform, .entrypoint, .port, .preparedDependencies, .build]
-        guard inDetails.contains(field), !detailsOpen else { focus = field; return }
+        guard inDetails.contains(field), !detailsOpen else { reveal = field; focus = field; return }
         detailsOpen = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
+            reveal = field
             focus = field
         }
     }
@@ -582,7 +616,7 @@ struct ProjectView: View {
         executionID = generation
         session.progress = "환경 확인 중"
         session.start {
-            defer { checking = false }
+            defer { checking = false; reveal = Region.readiness }
             do {
                 let inspection = try await EnvironmentInspection.run(input: input,
                     scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
@@ -614,13 +648,14 @@ struct ProjectView: View {
                 }
                 checked = true
                 switch state {
-                case .ready: nextFocus = .run
+                case .ready: nextFocus = runFocus
+                case _ where runFocus == .device: nextFocus = .device
                 case .needsSelection(let fields): nextFocus = field(for: fields) ?? .recheck
                 // Also with a plan to approve: focus starts at the top, so the plan is passed before its approval.
                 default: nextFocus = .recheck
                 }
                 resultFocus = .readiness
-                announceAfterFocus(GUIText.readiness(state))
+                announceAfterFocus(headline(during: nil).spoken)
             } catch is CancellationError {
                 self.error = nil
                 nextFocus = .recheck
@@ -651,17 +686,16 @@ struct ProjectView: View {
         let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
-            let message = "실행할 기기를 선택하세요."
-            error = message
-            moveFocus(to: .device)
-            announceAfterFocus(message)
+            // The headline already says it while the device is all that is missing.
+            if case .device = mainAction { error = nil } else { error = runDevice.title }
+            moveFocus(to: runDevice == .open ? .device : .recheck)
+            announceAfterFocus(runDevice.title ?? "")
             return
         }
         if usesPort, !port.isEmpty, Int(port).map({ (1...65535).contains($0) }) != true {
-            let message = "포트는 1부터 65535까지의 정수로 입력하세요."
-            error = message
-            detailsOpen = true
-            announceAfterFocus(message)
+            error = Self.portError
+            moveFocus(to: .port)
+            announceAfterFocus(Self.portError)
             return
         }
         error = nil
@@ -707,9 +741,10 @@ struct ProjectView: View {
             }
             switch output.operation.state {
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
-            case "succeeded": nextFocus = kind == .up ? .down : .run
+            case "succeeded": nextFocus = kind == .up ? .down : runFocus
             default: nextFocus = .recheck
             }
+            reveal = Region.readiness
             resultFocus = .workflow
             announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
@@ -759,9 +794,10 @@ struct ProjectView: View {
             switch output.operation.state {
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
             case "waiting-manual": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
-            case "succeeded": refreshAfterIdle = true; nextFocus = .run
+            case "succeeded": refreshAfterIdle = true; nextFocus = runFocus
             default: nextFocus = .recheck
             }
+            reveal = Region.readiness
             resultFocus = replanned ? .plan : .preparation
             announceAfterFocus(FailureSummary(preparation: output)?.spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,

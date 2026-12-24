@@ -87,7 +87,7 @@ struct ShellView: View {
                            button: "프로젝트 폴더 열기…", action: openProject)
             case .appFiles:
                 Text("앱 파일").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                emptyState("앱 파일을 여세요", symbol: "shippingbox", detail: ".app · .ipa · .apk — 확인만 하고, 설치하지 않습니다.",
+                emptyState("앱 파일을 여세요", symbol: "shippingbox", detail: ".app · .ipa · .apk — 승인하기 전에는 설치하지 않습니다.",
                            button: "앱 파일 열기…", action: openAppFile)
             case .appCenter, .testTools, .logs:
                 EmptyView() // ShellState never selects a post-1.0 row.
