@@ -60,7 +60,8 @@ struct DevicesView: View {
             HStack {
                 Text("기기").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
                 if case .loaded(let list) = model.phase, list.state == .devices {
-                    Text(GUIText.deviceListHeadline(list)).foregroundStyle(RunstirPalette.textSecondary.color)
+                    Text("\(list.devices.count)대").foregroundStyle(RunstirPalette.textSecondary.color)
+                        .accessibilityLabel(GUIText.deviceListHeadline(list))
                 }
                 Spacer(minLength: 0)
                 Button { model.load() } label: { Label("새로고침", systemImage: "arrow.clockwise") }
