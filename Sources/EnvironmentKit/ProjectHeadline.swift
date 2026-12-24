@@ -5,7 +5,7 @@ public struct ProjectHeadline: Equatable, Sendable {
     public enum Activity: Equatable, Sendable { case checking, preparing, prebuild, workflow(WorkflowKind) }
 
     /// What the line reports. The section below that shows the same result then needs no heading of its own.
-    public enum Source: Equatable, Sendable { case activity, run, preparation, readiness }
+    public enum Source: Equatable, Sendable { case activity, run, preparation, prebuild, readiness }
 
     public enum Tone: Equatable, Sendable { case pending, success, warning, unknown, failed, cancelled }
 
@@ -13,17 +13,18 @@ public struct ProjectHeadline: Equatable, Sendable {
     public let detail: String?
     public let tone: Tone
     public let source: Source
-    /// Of the run or the preparation it reports.
+    /// Of the run, the preparation or the prebuild it reports.
     public let exitCode: Int32?
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
     /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
     /// `action` is the window's main one: a run that only lacks its device names that, and so does the prebuild; a run's
     /// result stays above both. `prebuildWaits` as in `ProjectMainAction`. `portInvalid`: the last run was not started
-    /// because of the port that was typed.
+    /// because of the port that was typed. `latestPrebuild` is the last approved prebuild, nil once the user checked again or
+    /// started a run or a preparation; the check that follows it by itself keeps it.
     public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil,
                 latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run,
-                prebuildWaits: Bool = false, portInvalid: Bool = false) {
+                prebuildWaits: Bool = false, portInvalid: Bool = false, latestPrebuild: ExpoPrebuildResult? = nil) {
         let device: RunDevice? = if case .device(let device) = action { device } else { nil }
         let prebuild = action == .prebuild ? (prebuildWaits ? "prebuild 승인 필요" : "prebuild 필요") : nil
         let environment = readiness == .ready(warnings: 0) ? GUIText.readinessLines(readiness).title : Self.unsettled(readiness)
@@ -38,6 +39,13 @@ public struct ProjectHeadline: Equatable, Sendable {
             let left: String? = switch readiness {
             case .unchecked?, .manual?, .needsSelection?: nil
             default: Self.unsettled(readiness)
+            }
+            // One that was cancelled did not fail, so it is only needed again.
+            let state = latestPrebuild?.operation.state
+            if let state, ["failed", "partial"].contains(state) {
+                self.init("prebuild: \(GUIText.state(state))", Self.joined(left, Self.warnings(readiness, report)), state == "failed" ? .failed : .warning,
+                          .prebuild, exitCode: latestPrebuild?.exitCode)
+                return
             }
             self.init(prebuild, Self.joined(prebuildWaits ? "계획을 확인하고 승인하세요." : nil, Self.joined(left, Self.warnings(readiness, report))), .warning, .readiness)
         } else if let applied, let stopped = Self.stopped(applied) {

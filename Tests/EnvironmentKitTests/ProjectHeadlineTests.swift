@@ -300,6 +300,31 @@ struct ProjectHeadlineTests {
         #expect(failed.detail == "prebuild 승인 필요")
     }
 
+    @Test("a prebuild that failed is the headline and prebuild stays the button; a cancelled one is only needed again")
+    func failedPrebuild() {
+        func result(_ state: String) -> ExpoPrebuildResult {
+            var operation = ExpoPrebuildOperation(id: "op")
+            operation.state = state
+            return ExpoPrebuildResult(plan: nil, selection: nil, operation: operation, exitCode: 1)
+        }
+        func headline(_ state: String, waits: Bool = false) -> ProjectHeadline {
+            let action = ProjectMainAction(readiness: .manual(steps: 2), applied: nil, approvable: false, prebuildWaits: waits, prebuildOffered: true)
+            #expect(action == .prebuild)
+            return ProjectHeadline(readiness: .manual(steps: 2), action: action, prebuildWaits: waits,
+                                   latestPrebuild: result(state))
+        }
+        #expect(headline("failed").title == "prebuild: 실패")
+        #expect(headline("failed").tone == .failed)
+        #expect(headline("failed").source == .prebuild)
+        // It changed something before it stopped, as its own section says.
+        #expect(headline("partial").title == "prebuild: 일부 완료")
+        #expect(headline("partial").tone == .warning)
+        #expect(headline("cancelled").title == "prebuild 필요")
+        #expect(headline("needs-approval", waits: true).title == "prebuild 승인 필요")
+        // The folders are there, so prebuild is not what is next.
+        #expect(ProjectHeadline(readiness: .unchecked, latestPrebuild: result("partial")).source == .readiness)
+    }
+
     @Test("a managed Expo app is not asked for a platform it does not have yet")
     func prebuildInput() {
         let input = ["--platform", "--device", "--scheme"]

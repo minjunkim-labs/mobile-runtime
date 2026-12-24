@@ -16,12 +16,14 @@ struct ExpoPrebuildSection: View {
     let offered: Bool
     /// This section holds the window's filled button.
     let leads: Bool
+    /// The window's headline gives the result, so it needs no heading here.
+    let titled: Bool
     /// What the window's headline says while this section works.
     @Binding var activity: ProjectHeadline.Activity?
     @Binding var trusted: Bool
     @Binding var result: ExpoPrebuildResult?
-    /// Called once a prebuild ran, so the window checks its environment again.
-    let onFinished: @MainActor () -> Void
+    /// Called once a prebuild ended. True: it may have changed files, so the window checks its environment again.
+    let onFinished: @MainActor (Bool) -> Void
     @State private var generation: UUID?
     @State private var nextFocus: Field?
     @FocusState private var focus: Field?
@@ -79,10 +81,15 @@ struct ExpoPrebuildSection: View {
             // The window's check saw the new folders, so the next step does not ask for it again.
             let checkedAfter = result.operation.state == "succeeded" && !offered
             VStack(alignment: .leading, spacing: 4) {
-                Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
-                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
-                if let error = result.operation.error.map(GUIText.projectText) {
-                    Text("\(outcomeLabel(result.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color)
+                let error = result.operation.error.map {
+                    Text("\(outcomeLabel(result.operation.state)): \(GUIText.projectText($0))").foregroundStyle(RunstirPalette.danger.color)
+                }
+                if titled, let error {
+                    error.accessibilityFocused($region, equals: .preparation)
+                } else {
+                    Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
+                        .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
+                    if let error { error }
                 }
                 FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
@@ -141,7 +148,7 @@ struct ExpoPrebuildSection: View {
             region = .preparation
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.operation.nextAction].map { $0.map(GUIText.projectText) }))
-            if output.operation.changes != nil { onFinished() }
+            if !output.waitsForApproval { onFinished(output.operation.changes != nil) }
         }
     }
 }
