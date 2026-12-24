@@ -96,15 +96,7 @@ struct AppFileView: View {
                     .font(RunstirFont.caption).foregroundStyle(secondary)
                     .truncationMode(.middle).help(file.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Picker("실행 기기", selection: $device) {
-                Text("기기를 선택하세요").tag("")
-                ForEach(devices, id: \.id) { candidate in
-                    Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
-                }
-            }.labelsHidden().frame(minWidth: 160, maxWidth: 360, alignment: .trailing).layoutPriority(1)
-                .help(candidate.map(GUIText.deviceChoice) ?? "")
-                .disabled(busy || operation?.devices.isEmpty != false)
-                .focused($focus, equals: .device).accessibilityLabel("실행 기기")
+            devicePicker
             Button("다시 확인") { execute(.checking) }.keyboardShortcut("r").primary(mainAction == .recheck, enabled: !busy)
                 .focused($focus, equals: .recheck).accessibilityIdentifier("appfile.recheck")
                 .accessibilityHint("파일과 기기를 다시 확인합니다. 기기를 골랐으면 변경 계획도 다시 만듭니다. 설치하지 않습니다.")
@@ -114,6 +106,24 @@ struct AppFileView: View {
                     .accessibilityHint(device.isEmpty ? "기기 목록으로 이동합니다." : "선택한 기기에 무엇을 설치할지 확인합니다. 설치하지 않습니다.")
             }
         }
+    }
+
+    /// As wide as the chosen name, from 160 to 360 points, like the project window's: the file path gets the rest.
+    private var devicePicker: some View {
+        let chosen = candidate.map(GUIText.deviceChoice)
+        return Text(chosen ?? "기기를 선택하세요").lineLimit(1).padding(.horizontal, 22).padding(.vertical, 4).hidden()
+            .frame(minWidth: 160)
+            .overlay(alignment: .center) {
+                Picker("실행 기기", selection: $device) {
+                    Text("기기를 선택하세요").tag("")
+                    ForEach(devices, id: \.id) { candidate in
+                        Text(GUIText.deviceChoice(candidate)).tag(candidate.id)
+                    }
+                }.labelsHidden().help(chosen ?? "")
+                    .disabled(busy || operation?.devices.isEmpty != false)
+                    .focused($focus, equals: .device).accessibilityLabel("실행 기기")
+            }
+            .frame(maxWidth: 360, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
     }
 
     // MARK: Headline
