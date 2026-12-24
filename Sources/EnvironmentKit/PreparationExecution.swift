@@ -838,8 +838,15 @@ public enum PreparationExecution {
         return result
     }
 
+    /// What a plan made now would call `dependencyInput`, for a run, which has no plan. nil when it cannot be read.
+    public static func dependencyInput(of candidate: ProjectCandidate) async -> DependencyInput? {
+        let root = URL(fileURLWithPath: candidate.workspace?.path ?? candidate.app.path)
+        return (try? sourceFiles(root, named: DependencyInput.names)).map(DependencyInput.init)
+    }
+
     /// Private source/lock observation. Digests never enter the public plan or its identity.
-    static func sourceFiles(_ root: URL, excluding destinations: [URL] = [], packageRoots: [URL]? = nil) throws -> [String: String] {
+    /// `named` reads only files of those names.
+    static func sourceFiles(_ root: URL, excluding destinations: [URL] = [], packageRoots: [URL]? = nil, named: Set<String>? = nil) throws -> [String: String] {
         let excluded: Set<String> = [".git", "node_modules", "Pods", "vendor", "build", ".build", ".gradle", ".dart_tool", ".mobile", "graft"]
         // Setup keeps its existing dependency snapshot policy. Protected Flutter execution
         // supplies verified package roots and excludes only their exact generated paths.
@@ -887,7 +894,7 @@ public enum PreparationExecution {
             if attributes.isSymbolicLink == true {
                 files.skipDescendants()
                 result[url.path] = "symlink:" + (try FileManager.default.destinationOfSymbolicLink(atPath: url.path))
-            } else if attributes.isDirectory != true {
+            } else if attributes.isDirectory != true, named?.contains(url.lastPathComponent) != false {
                 result[url.path] = digest(try Data(contentsOf: url))
             }
         }

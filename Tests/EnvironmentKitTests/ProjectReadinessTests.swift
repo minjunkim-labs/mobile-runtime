@@ -11,9 +11,9 @@ struct ProjectReadinessTests {
     }
 
     private func result(state: String, steps: [PreparationStep] = [], input: [String] = [],
-                        planned: Bool = true, error: String? = nil) throws -> PreparationResult {
+                        planned: Bool = true, error: String? = nil, files: [String: String] = [:]) throws -> PreparationResult {
         let plan = planned ? PreparationPlan(id: "plan", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
-            app: ".", projectKind: "native-ios", platforms: [], steps: steps, files: [:], installed: [:]) : nil
+            app: ".", projectKind: "native-ios", platforms: [], steps: steps, files: files, installed: [:]) : nil
         var operation = PreparationOperation(id: "op")
         operation.state = state
         operation.requiredInput = input
@@ -85,7 +85,7 @@ struct ProjectReadinessTests {
         #expect(progress.check == .pass && progress.install == nil && progress.left == .warning)
         #expect(warned.openChecks(plan: plan.plan, run: nil).count == 2)
         // The plan lists `align` every time, so once settled the warnings are all that is left.
-        #expect(ProjectReadiness.judge(plan, report: warned, aligned: true) == .ready(warnings: 2))
+        #expect(ProjectReadiness.judge(plan, report: warned, aligned: try #require(plan.plan).dependencyInput) == .ready(warnings: 2))
         #expect(ProjectReadiness.judge(try result(state: "needs-approval", steps: named), report: warned) == .ready(warnings: 2))
         // Work that no warning names is still manual work.
         let license = try result(state: "needs-approval", steps: named + [step("xcode", "license"), step("dependencies.node", "align")])
@@ -100,6 +100,21 @@ struct ProjectReadinessTests {
         #expect(try !done(named.map(\.id) + ["xcode"]))
         #expect(try !done(named.map(\.id), error: "boom"))
         #expect(try !done([]))
+    }
+
+    @Test("a settled alignment stays settled for the same dependency input only")
+    func alignedInput() throws {
+        let warned = report(.warning(remediation: Remediation(summary: "x")))
+        func plan(_ files: [String: String]) throws -> PreparationResult {
+            try result(state: "needs-approval", steps: [step("dependencies.node", "align")], files: files)
+        }
+        let settled = try #require(try plan(["/app/yarn.lock": "1", "/app/ios/Podfile.lock": "1", "/app/mobile.yml": "1"]).plan).dependencyInput
+        func judge(_ files: [String: String]) throws -> ProjectReadiness { ProjectReadiness.judge(try plan(files), report: warned, aligned: settled) }
+        // A file that no dependency is made from does not matter.
+        #expect(try judge(["/app/yarn.lock": "1", "/app/ios/Podfile.lock": "1", "/app/mobile.yml": "2"]) == .ready(warnings: 1))
+        #expect(try judge(["/app/yarn.lock": "2", "/app/ios/Podfile.lock": "1"]) == .alignment(steps: 1))
+        #expect(try judge(["/app/yarn.lock": "1"]) == .alignment(steps: 1))
+        #expect(try judge(["/app/yarn.lock": "1", "/app/ios/Podfile.lock": "1", "/app/ios/Gemfile.lock": "1"]) == .alignment(steps: 1))
     }
 
     @Test("a host-tool install blocks run and is approvable")

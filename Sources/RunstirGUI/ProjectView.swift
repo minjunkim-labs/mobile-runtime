@@ -43,8 +43,8 @@ struct ProjectView: View {
     @State private var preparation: PreparationResult?
     /// The last approved preparation, kept so its outcome stays readable after the plan is checked again.
     @State private var applied: PreparationResult?
-    /// An approval or a run already settled the dependencies of this selection.
-    @State private var aligned = false
+    /// The dependency input an approval or a run already settled for this selection.
+    @State private var aligned: DependencyInput?
     @State private var repositoryTrusted = false
     @State private var detailsOpen = false
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
@@ -132,7 +132,7 @@ struct ProjectView: View {
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; aligned = false; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = nil; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
@@ -142,7 +142,7 @@ struct ProjectView: View {
                 platform = ""
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; aligned = false; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = nil; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
@@ -678,6 +678,9 @@ struct ProjectView: View {
         activity = .workflow(kind)
         session.start {
             defer { activity = nil }
+            // Read before the run: a file changed after it started is not what it used.
+            var dependencies: DependencyInput?
+            if kind == .up, let selected = result?.selection.selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -688,7 +691,7 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
-            if kind == .up, output.operation.state == "succeeded" { aligned = true }
+            if kind == .up, output.operation.state == "succeeded" { aligned = dependencies }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
                 devices = targets?.devices ?? []
@@ -735,7 +738,7 @@ struct ProjectView: View {
             }
             guard executionID == generation else { return }
             let onlyWarnings = ProjectReadiness.leavesOnlyWarnings(output, report: result?.report)
-            if onlyWarnings || output.operation.state == "succeeded" { aligned = true }
+            if onlyWarnings || output.operation.state == "succeeded" { aligned = output.plan?.dependencyInput }
             // Only the warnings the window already shows are left, so it checks again as after a success.
             if onlyWarnings {
                 refreshAfterIdle = true

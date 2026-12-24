@@ -35,6 +35,20 @@ struct PreparationExecutionTests {
         #expect(!FileManager.default.fileExists(atPath: repo.url("node_modules").path))
     }
 
+    @Test("the dependency input read for a run equals the plan's until a lockfile changes")
+    func dependencyInput() async throws {
+        let repo = try project()
+        try repo.write("index.js", "source")
+        let result = await PreparationExecution.run(
+            input: ProjectInspectionInput(directory: repo.root, environment: [:]), planOnly: true, runner: try tools(repo))
+        let planned = try #require(result.plan?.dependencyInput), selected = try #require(result.selection?.selected)
+        #expect(planned.files.keys.contains { $0.hasSuffix("/yarn.lock") })
+        try repo.write("index.js", "changed source")
+        #expect(await PreparationExecution.dependencyInput(of: selected) == planned)
+        try repo.write("yarn.lock", "changed lock")
+        #expect(await PreparationExecution.dependencyInput(of: selected) != planned)
+    }
+
     @Test("RN preparation preserves its declared custom Pod installer")
     func declaredRNPodInstaller() async throws {
         let repo = try project()
