@@ -574,7 +574,7 @@ struct ProjectView: View {
 
     private func choicePicker(_ title: String, selection: Binding<String>, options: [String], defaultValue: String?, field: Field) -> some View {
         Picker(title, selection: selection) {
-            Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? GUIText.emptyChoice(checked: checked, targets: targets) : "선택하세요")).tag("")
+            Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? GUIText.emptyChoice(checked: checked, targets: targets, platformKnown: result?.selection.platform != nil) : "선택하세요")).tag("")
             ForEach(options, id: \.self) { Text($0).tag($0) }
         }.disabled(options.isEmpty).focused($focus, equals: field).accessibilityLabel(title).id(field)
             .accessibilityHint("프로젝트에서 확인한 항목 중에서 선택하세요.")
