@@ -100,7 +100,7 @@ struct ShellView: View {
             Text("버전 \(version)")
             // Underlined: the tint alone looks like the text beside it.
             Link(destination: runstirDownloadURL) { Text("공식 다운로드").underline() }
-                .help("새 DMG의 Runstir.app으로 교체하면 업데이트됩니다.")
+            Text("새 DMG의 Runstir.app으로 교체하면 업데이트됩니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             Spacer(minLength: 0)
         }.font(RunstirFont.caption).padding(.horizontal, RunstirMetrics.padding).padding(.vertical, 10)
             .background(RunstirPalette.panel.color)
