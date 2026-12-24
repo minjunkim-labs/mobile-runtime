@@ -1,0 +1,196 @@
+# repo-baseline v2 rerun-unacquired workflow (github/README.md). Copy to .github/workflows/rerun-unacquired.yml.
+# GitHub sometimes finds no hosted runner for a job (macOS above all). The job then ends without one step having run, and the
+# aggregate job that needs it fails. This workflow waits, then re-runs the failed jobs of such a run. It re-runs nothing when
+# any job failed for another reason, and it never changes a check result: the re-run jobs report their own.
+# It checks out nothing and runs no PR code. A workflow_run job has a write token, so event values reach the shell only
+# through env, and the head branch name (the PR author picks it) only as a gh field.
+# This file changes workflow permissions, so the PR that adds it is hard (POLICY §3) and the owner merges it.
+# Docs checked 2026-12-24:
+# - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run
+#   (runs only when this file is on the default branch; can hold write tokens even if the first workflow could not; "You can't
+#   use workflow_run to chain together more than three levels of workflows"; whether re-runs count as levels is not said)
+# - https://docs.github.com/en/rest/actions/workflow-runs#re-run-failed-jobs-from-a-workflow-run ("Re-run all of the failed jobs
+#   and their dependent jobs")
+# - https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs (same commit SHA and ref; up to 30
+#   days after the first run and 50 re-runs; other jobs keep their outputs from the previous attempt)
+# - https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt (total_count, steps, runner_id,
+#   runner_name, check_run_url)
+# - https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps (re-run: Actions write; runs and jobs:
+#   Actions read; annotations: Checks read; list pull requests: Pull requests read; list commits: Contents read)
+# - https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax (the default shell is `bash -e`, without
+#   pipefail)
+# Not documented:
+# - The two annotation messages below. Both were read from real check runs (2026-12-24). If GitHub rewords them, nothing re-runs.
+# - Whether a run that GITHUB_TOKEN re-ran starts workflow_run again when it completes. The GITHUB_TOKEN page says events the
+#   token triggers create no workflow run, and workflow_run is not among its exceptions
+#   (https://docs.github.com/en/actions/concepts/security/github_token). Public records of another repository show that it does:
+#   https://github.com/laurentftech/ntfy-macos/actions/runs/51406319826 (attempt 2 started by github-actions[bot], completed
+#   2026-12-23T18:48:12Z) was followed by https://github.com/laurentftech/ntfy-macos/actions/runs/51410953975 (workflow_run,
+#   created 18:48:15Z); the two are matched by time. Run 51409101016 there got attempts 2 and 3 that way. That repository
+#   re-runs whole runs (POST .../rerun), so nothing shows the same for rerun-failed-jobs, and later attempts by the bot were
+#   not seen. If the event does not come, the re-runs just stop.
+# This workflow has not run yet. WAIT_SECONDS is a choice, not a value derived from data.
+name: rerun-unacquired
+
+on:
+  workflow_run:
+    # The `name:` of each CI workflow to watch. github/ci.yml is called ci.
+    workflows: [ci, CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    # No merge_group: a PR that left the queue does not come back when its run is re-run. No forks.
+    if: >-
+      ${{ github.event.workflow_run.conclusion != 'success'
+      && (github.event.workflow_run.event == 'pull_request'
+      || (github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == github.event.repository.default_branch))
+      && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20   # must stay above WAIT_SECONDS
+    permissions:
+      actions: write         # read runs and jobs, re-run the failed jobs
+      checks: read           # read the annotation that says no runner took the job
+      contents: read         # read the head commit of the default branch
+      pull-requests: read    # see whether the commit is still the head of an open PR
+    steps:
+      - name: Re-run jobs that got no runner
+        env:
+          # Jobs that fail only because a job they need did not succeed: a JSON array of job names.
+          AGGREGATE_JOBS: '["ci","All jobs"]'
+          # No re-run once the run has had this many attempts, the first one included.
+          MAX_ATTEMPTS: 6
+          WAIT_SECONDS: 600
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+
+          report() {
+            printf '%s\n' "$1"
+            printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          stop() { report "다시 돌리지 않는다: $1"; exit 0; }
+          fail() { echo "::error::$1"; report "오류라서 다시 돌리지 않는다: $1"; exit 1; }
+
+          # Every answer goes to a file and is checked before use: an exit inside $(...) or a pipe would not end this script.
+          read_api() { # <file> <gh api arguments>
+            file=$1; shift
+            gh api --method GET "$@" > "$work/$file" < /dev/null || fail "GitHub API를 읽지 못했다($file)"
+          }
+          # The jq program gets the pages as one array. It prints `ok` or the reason to stop; a malformed answer is an error.
+          judge() { # <file> <jq arguments>
+            file=$1; shift
+            verdict=$(jq -rs "$@" "$work/$file") || fail "GitHub API 응답을 해석하지 못했다($file)"
+            [ -n "$verdict" ] || fail "GitHub API 응답을 해석하지 못했다($file)"
+            [ "$verdict" = ok ] || stop "$verdict"
+          }
+
+          # shellcheck disable=SC2016  # the single-quoted $ names belong to jq
+          decide() {
+            read_api run "repos/$REPO/actions/runs/$RUN_ID"
+            judge run --argjson id "$RUN_ID" --argjson attempt "$ATTEMPT" --argjson max "$MAX_ATTEMPTS" \
+              --arg sha "$HEAD_SHA" --arg event "$EVENT" '
+              if length == 1 and ([$attempt, $max, .[0].run_attempt, .[0].run_number, .[0].workflow_id] | all(type == "number"))
+                and (.[0] | .id == $id and .head_sha == $sha and .event == $event and (.status | type) == "string")
+              then .[0] else error("run") end
+              | if .run_attempt != $attempt then "그사이 다른 시도(\(.run_attempt)번째)가 생겼다"
+                elif .status != "completed" then "실행이 아직 끝나지 않았다"
+                elif (.conclusion | type) != "string" then error("conclusion")
+                elif .conclusion == "success" then "실행이 성공했다"
+                elif .run_attempt >= $max then "시도 \(.run_attempt)번으로 한도(\($max)번)에 닿았다"
+                else "ok" end'
+
+            # One row for each job that is neither success nor skipped: <kind> <check run id> <conclusion> <name>.
+            # `none` and `none-aggregate` never had a runner or a step; only their annotation says why.
+            read_api jobs "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" -f per_page=100 --paginate
+            jq -rs --argjson aggregates "$AGGREGATE_JOBS" '
+              if length > 0 and all(.[]; (.total_count | type) == "number" and (.jobs | type) == "array")
+              then . else error("jobs") end
+              | [.[].total_count] as $totals | [.[].jobs[]]
+              | if ($totals | unique) == [length] and (map(.id) | unique | length) == length
+                  and all(.[]; .status == "completed" and (.conclusion | type) == "string" and (.name | type) == "string"
+                               and has("runner_id") and has("runner_name")
+                               and (.check_run_url | type) == "string" and (.check_run_url | test("/check-runs/[0-9]+$")))
+                  and ($aggregates | type) == "array"
+                then . else error("jobs") end
+              | map(select(.conclusion != "success" and .conclusion != "skipped")
+                  | (.name as $n | .conclusion == "failure" and any($aggregates[]; . == $n)) as $aggregate
+                  | (.conclusion == "cancelled" or .conclusion == "failure") as $ended
+                  | [ (if $ended and .steps == [] and (.runner_id == null or .runner_id == 0)
+                         and (.runner_name == null or .runner_name == "")
+                       then (if $aggregate then "none-aggregate" else "none" end)
+                       elif $aggregate then "aggregate" else "other" end),
+                      (.check_run_url | split("/") | last), .conclusion,
+                      (.name | gsub("[`\\[\\]<>[:cntrl:]]+"; " ") | if length > 100 then .[0:100] + "…" else . end) ])
+              | sort_by(.[0] != "other") | .[] | join("\t")' "$work/jobs" > "$work/rows" \
+              || fail "job 목록이 온전하지 않다"
+            lost=0
+            while IFS=$'\t' read -r kind check conclusion name; do
+              case "$kind" in
+                other) stop "다른 이유로 끝난 job이 있다: \`$name\`($conclusion)" ;;
+                aggregate) continue ;;
+              esac
+              read_api annotations "repos/$REPO/check-runs/$check/annotations" -f per_page=100 --paginate
+              unacquired=$(jq -rs '
+                if length > 0 and all(.[]; type == "array") and all(.[][]; type == "object" and has("message"))
+                then [.[][] | .message // ""] else error("annotations") end
+                | any(.[]; contains("The job was not acquired by Runner of type hosted")
+                           or contains("The job was not started because it repeatedly failed to be acquired"))' \
+                "$work/annotations") || fail "GitHub API 응답을 해석하지 못했다(annotations)"
+              case "$unacquired:$kind" in
+                true:*) lost=$((lost + 1)) ;;
+                false:none-aggregate) ;;
+                false:none) stop "서버를 못 받았다는 기록이 없는 job이 있다: \`$name\`($conclusion)" ;;
+                *) fail "GitHub API 응답을 해석하지 못했다(annotations)" ;;
+              esac
+            done < "$work/rows"
+            [ "$lost" -gt 0 ] || stop "서버를 못 받은 job이 없다"
+
+            # A re-run of an old commit helps nobody.
+            if [ "$EVENT" = pull_request ]; then
+              read_api pulls "repos/$REPO/pulls" -f state=open -f head="${REPO%%/*}:$HEAD_BRANCH" -f per_page=100 --paginate
+              judge pulls --arg repo "$REPO" --arg branch "$HEAD_BRANCH" --arg sha "$HEAD_SHA" '
+                if length > 0 and all(.[]; type == "array") and all(.[][]; (.head.sha | type) == "string")
+                then . else error("pulls") end
+                | if any(.[][]; .state == "open" and .head.sha == $sha and .head.ref == $branch
+                                and .head.repo.full_name == $repo)
+                  then "ok" else "이 커밋은 열린 PR의 head가 아니다" end'
+            else
+              read_api commits "repos/$REPO/commits" -f sha="$DEFAULT_BRANCH" -f per_page=1
+              judge commits --arg sha "$HEAD_SHA" '
+                if length == 1 and (.[0] | type) == "array" and (.[0][0].sha | type) == "string" then .[0][0].sha
+                else error("commits") end
+                | if . == $sha then "ok" else "이 커밋은 기본 브랜치의 head가 아니다" end'
+            fi
+
+            # A re-run of an older run would cancel the newer one through the CI concurrency group.
+            read_api runs "repos/$REPO/actions/runs" -f head_sha="$HEAD_SHA" -f event="$EVENT" -f per_page=100 --paginate
+            judge runs --argjson id "$RUN_ID" --slurpfile run "$work/run" '
+              if length > 0 and all(.[]; (.total_count | type) == "number" and (.workflow_runs | type) == "array")
+              then . else error("runs") end
+              | [.[].total_count] as $totals | [.[].workflow_runs[]]
+              | if ($totals | unique) == [length] and (map(.id) | unique | length) == length and any(.[]; .id == $id)
+                  and all(.[]; (.run_number | type) == "number" and (.workflow_id | type) == "number")
+                then . else error("runs") end
+              | if any(.[]; .workflow_id == $run[0].workflow_id and .run_number > $run[0].run_number)
+                then "같은 커밋에 더 새 실행이 있다" else "ok" end'
+          }
+
+          decide
+          echo "서버를 못 받은 job ${lost}개. ${WAIT_SECONDS}초 기다린 뒤 다시 확인한다."
+          sleep "$WAIT_SECONDS"
+          decide
+          gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" --silent < /dev/null \
+            || fail "다시 돌리기 요청이 실패했다"
+          report "다시 돌린다: 서버를 못 받은 job ${lost}개, 실행 ${RUN_ID}의 ${ATTEMPT}번째 시도 다음"

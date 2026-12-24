@@ -1,7 +1,7 @@
 # PR 품질 절차
 
 로컬 구현 → 로컬 독립 리뷰 → 직접 수정 → 최종 CI → 병합이 기본 흐름이다.
-문서·쉬움 PR은 `enqueue`로 병합하고, 어려움 PR은 사람이 최종 head를 읽고 병합한다. 사람은 목표와 합격 기준을 정한다.
+자동 병합 PR은 `enqueue`로 병합하고, 소유자 병합 PR은 사람이 최종 head를 읽고 병합한다. 사람은 목표와 합격 기준을 정한다.
 CI 성공은 티켓의 실제 측정이나 독립 리뷰를 대체하지 않는다. 리뷰 기준은 루트 [`REVIEW.md`](../../REVIEW.md)다.
 
 ## 구현과 리뷰
@@ -9,12 +9,12 @@ CI 성공은 티켓의 실제 측정이나 독립 리뷰를 대체하지 않는�
 1. 최신 `origin/main`과 변경 범위를 기록한다. 티켓의 acceptance criteria를 확인한다.
 2. 로컬 구현 에이전트가 필요한 변경을 구현한다. 영향받는 동작 검사를 실행한다.
 3. 별도 컨텍스트의 로컬 리뷰 에이전트에게 base SHA, 변경 파일, acceptance criteria, 검증 결과를 전달한다. 리뷰 에이전트는 `REVIEW.md`와 거기서 고른 문서를 읽는다.
-4. 리뷰 에이전트는 확실한 문제를 직접 수정하고 커밋한다. 각 에이전트의 파일 소유권을 구분한다. 다른 작업을 되돌리지 않는다. 불확실한 문제와 범위 밖의 문제만 짧게 보고한다.
-5. 수정 후 영향받는 검사를 다시 실행한다. 리뷰어가 수정 커밋을 더했으면 최종 head의 diff를 그 수정과 다른 컨텍스트에서 `REVIEW.md`로 다시 본다(POLICY §3의 2라운드: 바뀐 부분만). 최종 head의 필수 `ci` 성공을 확인한다. PR 본문의 Evidence·Merge Danger·Review를 갱신한다.
+4. 리뷰 에이전트는 지적만 보고한다. 구현 세션이 지적을 판정하고 고쳐 커밋한다(repo-baseline `POLICY.md` §3). 각 에이전트의 파일 소유권을 구분한다. 다른 작업을 되돌리지 않는다.
+5. 수정 후 영향받는 검사를 다시 실행한다. 고쳤으면 직전에 리뷰한 head 뒤의 변경만 다른 컨텍스트에서 `REVIEW.md`로 다시 본다(POLICY §3, 최대 3라운드). 최종 head의 필수 `ci` 성공을 확인한다. PR 본문의 Evidence·Merge Danger·Review를 갱신한다.
 
 리뷰는 테스트가 요구 동작을 실행하는지 확인한다. fake가 실제 실패를 표현하는지 확인한다.
 독립 리뷰를 실행할 수 없으면 그 한계를 PR에 기록한다.
-같은 모델을 사용해도 컨텍스트는 분리한다. 다른 모델 패밀리는 권장이고 필수가 아니다. 쓴 모델은 Review 칸에 기록한다.
+리뷰 에이전트는 구현 세션의 모델을 물려받고 컨텍스트는 분리한다. 쓴 모델은 Review 칸에 기록한다.
 
 ## CI
 
@@ -48,14 +48,14 @@ source-only 테스트는 `test_*.py`를 자동 탐색한다. AST 검사는 정�
 ## PR 본문과 병합
 
 `.github/pull_request_template.md`의 Summary, Evidence, Merge Danger, Review를 사용한다.
-`등급:`에는 `python3 -I .baseline/baseline.py review-preflight <PR 번호나 URL>`이 출력한 등급(문서, 쉬움, 어려움)을 쓴다. 리뷰어는 등급을 올릴 수만 있다. `민감한 파일:`에는 `없음` 또는 건드린 경로를 쓴다. 기준은 repo-baseline `POLICY.md` §3·§4와 `REVIEW.md`다. 애매하면 어려움이다.
+`등급:`에는 `python3 -I .baseline/baseline.py review-preflight <PR 번호나 URL>`이 출력한 등급(자동 병합, 소유자 병합)을 쓴다. 리뷰어는 등급을 올릴 수만 있다. `민감한 파일:`에는 `없음` 또는 건드린 경로를 쓴다. 기준은 repo-baseline `POLICY.md` §3·§4와 `REVIEW.md`다. 애매하면 소유자 병합이다.
 Summary에는 변경 흐름을 보여주는 작은 도식을 둔다. Evidence에는 실제 명령과 결과를 둔다.
 문서 변경이면 기존 규칙과 새 규칙을 비교한다. 실행하지 않은 검사를 성공으로 기록하지 않는다.
 
-- 병합 조건은 repo-baseline `POLICY.md` §5와 `AGENTS.md` 「병합」을 따른다. 문서·쉬움 PR은 `python3 -I .baseline/baseline.py enqueue <PR> <리뷰한 head>`로 머지 큐에 넣는다. `enqueue`는 어려움 PR을 넣지 않는다. `gh pr merge`와 큐 우회는 쓰지 않는다. 자동 병합은 쓰지 않는다(`allow_auto_merge: false`). 큐가 base와 합친 결과에서 필수 `ci`를 다시 돌리므로 PR 브랜치에 base를 합치지 않는다.
-- 되돌리기 어려운 데이터 변경, 외부 대량 발송, 파괴적인 정리, 권한 확대, `REVIEW.md` 「민감한 파일」 경로는 어려움으로 처리한다. 사람이 최종 head와 영향 범위를 읽고 그 head에서 병합한다. 그 뒤 push가 있으면 다시 읽는다. 병합할 때 읽은 head SHA를 `expectedHeadOid`로 지정해 머지 큐에 넣는다.
+- 병합 조건은 repo-baseline `POLICY.md` §5와 `AGENTS.md` 「병합」을 따른다. 자동 병합 PR은 `python3 -I .baseline/baseline.py enqueue <PR> <리뷰한 head>`로 머지 큐에 넣는다. `enqueue`는 소유자 병합 PR을 넣지 않는다. `gh pr merge`와 큐 우회는 쓰지 않는다. 자동 병합은 쓰지 않는다(`allow_auto_merge: false`). 큐가 base와 합친 결과에서 필수 `ci`를 다시 돌리므로 PR 브랜치에 base를 합치지 않는다.
+- 되돌리기 어려운 데이터 변경, 외부 대량 발송, 파괴적인 정리, 권한 확대, `REVIEW.md` 「민감한 파일」 경로는 소유자 병합으로 처리한다. 사람이 최종 head와 영향 범위를 읽고 그 head에서 병합한다. 그 뒤 push가 있으면 다시 읽는다. 병합할 때 읽은 head SHA를 `expectedHeadOid`로 지정해 머지 큐에 넣는다.
 - 많은 프로젝트의 실행 동작이나 공개 계약을 바꾸는 변경은 broad로 PR에 적는다. diff 크기로 위험을 결정하지 않는다.
-- 어려움 PR에서 3라운드 뒤에도 남은 P1을 소유자가 정할 일이면 `review-report --owner-decision`으로 「남은 지적」에 `- [소유자 판단] P1: <file:line> …`을 남긴다(`REVIEW.md` 「보고와 수정」. P0과 문서·쉬움 PR에서는 막는다). `review-status`가 「소유자 판단 대기」를 내면 그대로 보고한다. `ready-for-human` 라벨은 사람이 구현할 Issue에 쓴다.
+- 소유자 병합 PR에서 3라운드 뒤에도 남은 P1을 소유자가 정할 일이면 `review-report --owner-decision`으로 「남은 지적」에 `- [소유자 판단] P1: <file:line> …`을 남긴다(`REVIEW.md` 「Review 칸」. P0과 자동 병합 PR에서는 막는다). `review-status`가 「소유자 판단 대기」를 내면 그대로 보고한다. `ready-for-human` 라벨은 사람이 구현할 Issue에 쓴다.
 - 리뷰 이후 커밋이나 base가 바뀌면 영향받는 검증을 갱신한다.
 
 ## 회고
