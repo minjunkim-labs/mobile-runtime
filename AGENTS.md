@@ -24,6 +24,7 @@ CI 전체(`.github/workflows/ci.yml`)는 위에 더해 actionlint·shellcheck, `
 | `Tests/` | Swift 테스트와 fixture |
 | `scripts/` | 패키징·검증 스크립트. `scripts/source-only/`는 합성 테스트 |
 | `GLOSSARY.md`, `docs/adr/` | 도메인 용어와 결정. [도메인 읽기](docs/agents/domain.md) |
+| `DESIGN.md` | GUI 화면 규칙(구조·글·글자·색·접근성). 화면이나 화면의 글을 바꾸기 전에 읽는다 |
 | `docs/agents/` | [개발 절차](docs/agents/development.md)(작업 진입), [리뷰 절차](docs/agents/review.md)(CI·병합), [이슈 추적](docs/agents/issue-tracker.md), [라벨](docs/agents/triage-labels.md) |
 | `.mise.toml` | 툴체인 판. `run`이 이 판(Python)으로 돈다. Swift·Xcode는 mise 밖이다. CI는 `macos-26` runner image의 기본 Xcode, Linux Core 컴파일은 `ci.yml`이 digest로 고정한 `swift` Docker image를 쓴다. 로컬은 Xcode를 App Store나 developer.apple.com에서 설치한다 |
 | `docs/REPOSITORY_SETUP.md` | GitHub 설정 기대값과 감사 방법 |
