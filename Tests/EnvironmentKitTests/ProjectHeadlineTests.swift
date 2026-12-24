@@ -133,6 +133,15 @@ struct ProjectHeadlineTests {
         #expect(DoctorReport(checks: [check("c0", .unknown(reason: "r"))]).openChecks(plan: nil, run: run).map(\.id) == ["c0"])
     }
 
+    @Test("a preparation that stopped after a change outdates its plan; one that changed nothing does not")
+    func outdatedPlan() {
+        for state in ["partial", "failed", "cancelled"] {
+            #expect(preparation(state, completed: ["install"]).outdatesPlan)
+            #expect(!preparation(state).outdatesPlan)
+        }
+        #expect(!preparation("succeeded", completed: ["install"]).outdatesPlan)
+    }
+
     @Test("the filled button is the approval or a new check while installs are left or a preparation stopped")
     func mainAction() {
         func action(_ readiness: ProjectReadiness?, _ applied: PreparationResult? = nil, approvable: Bool = false) -> ProjectMainAction {
@@ -143,7 +152,8 @@ struct ProjectHeadlineTests {
             let stopped = preparation(state)
             // A run stays allowed there; it is only not the filled button.
             #expect(ProjectReadiness.judge(stopped).allowsRun)
-            #expect(action(.judge(stopped), stopped, approvable: true) == .approve)
+            // Its text says to check again, so a plan that could still be approved does not take the button.
+            #expect(action(.judge(stopped), stopped, approvable: true) == .recheck)
             #expect(action(.judge(stopped), stopped) == .recheck)
         }
         #expect(action(.failed("boom")) == .recheck)
@@ -153,6 +163,12 @@ struct ProjectHeadlineTests {
             #expect(action(.manual(steps: 1), applied) == .recheck)
             #expect(action(.manual(steps: 1), applied, approvable: true) == .recheck)
         }
+        // Repository trust is given beside the plan, and then the plan is approved.
+        #expect(action(.needsSelection(["--trust-repository"]), preparation("waiting-manual"), approvable: true) == .approve)
+        // Errors come first, though the run stays allowed; an unknown does not hold it back.
+        #expect(ProjectReadiness.needsAttention(errors: 1, unknown: 0).allowsRun)
+        #expect(action(.needsAttention(errors: 1, unknown: 1)) == .recheck)
+        #expect(action(.needsAttention(errors: 0, unknown: 1)) == .run)
         // Optional alignment that is unfolded can be approved, but the run is next.
         #expect(action(.ready(warnings: 0), preparation("succeeded"), approvable: true) == .run)
         #expect(action(nil) == .run)

@@ -100,17 +100,26 @@ public struct ProjectHeadline: Equatable, Sendable {
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
 
-    /// While installs are left or a preparation stopped, the next thing to do is not the run, even where a run is allowed.
-    /// Neither is it where no app was found. Manual steps end with a new check, as the headline says, also beside an
-    /// alignment that could be approved. `approvable`: a plan that can be approved is on screen.
+    /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
+    /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
+    /// `approvable`: a plan that can be approved is on screen.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool) {
-        if case .manual? = readiness { self = .recheck; return }
-        var stopped = applied.map { $0.operation.state != "succeeded" } ?? false
+        let state = applied?.operation.state ?? "succeeded"
         switch readiness {
-        case .failed?, .needsSelection([])?: stopped = true
-        default: break
+        case .manual?, .failed?, .needsSelection([])?: self = .recheck
+        case .needsAttention(let errors, _)? where errors > 0: self = .recheck
+        default:
+            if ["failed", "cancelled", "partial"].contains(state) { self = .recheck; return }
+            self = state == "succeeded" && readiness?.allowsRun ?? true ? .run : approvable ? .approve : .recheck
         }
-        self = !stopped && readiness?.allowsRun ?? true ? .run : approvable ? .approve : .recheck
+    }
+}
+
+extension PreparationResult {
+    /// It stopped after it changed something. The plan-id covers what is installed and the project's files, so the plan it
+    /// came from can no longer be approved.
+    public var outdatesPlan: Bool {
+        operation.state != "succeeded" && !(operation.completed.isEmpty && operation.changedFiles.isEmpty)
     }
 }
 

@@ -106,7 +106,7 @@ struct ProjectView: View {
                         ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, leads: prebuildLeads, activity: $activity,
                                             trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
                     }
-                    if let preparation, let plan = pendingPlan {
+                    if let preparation, let plan = shownPlan {
                         if planIsOptional {
                             DisclosureGroup(isExpanded: $planOpen) {
                                 planSection(preparation, plan).padding(.top, 6)
@@ -200,15 +200,18 @@ struct ProjectView: View {
 
     /// The header's or the bottom bar's filled button; nil while the Expo section holds it.
     private var mainAction: ProjectMainAction? { prebuildLeads ? nil : projectAction }
-    private var projectAction: ProjectMainAction { ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
+    private var projectAction: ProjectMainAction { checkFailed ? .recheck : ProjectMainAction(readiness: readiness, applied: applied, approvable: approvablePlan != nil) }
 
     private var prebuildIsOffered: Bool { ExpoPrebuildExecution.isOffered(result?.selection) }
 
     /// A prebuild plan waits, or the run cannot start until the native folders exist. The change plan lists those folders as
-    /// manual steps, and prebuild is how they are made, so it also leads there.
+    /// manual steps and the check as errors, and prebuild is how they are made, so it also leads there.
     private var prebuildLeads: Bool {
-        let manual = if case .manual? = readiness { true } else { false }
-        return prebuild?.waitsForApproval == true || (prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || manual))
+        let missing = switch readiness {
+        case .manual?, .needsAttention?: true
+        default: false
+        }
+        return prebuild?.waitsForApproval == true || (prebuildIsOffered && prebuild?.operation.changes == nil && (projectAction == .run || missing))
     }
 
     // MARK: Readiness
@@ -241,11 +244,14 @@ struct ProjectView: View {
 
     private var pendingPlan: PreparationPlan? { ProjectReadiness.approvalSteps(preparation) > 0 ? preparation?.plan : nil }
 
+    /// Not a plan that a stopped preparation outdated: its installs may be done, and approving it would only be refused.
+    private var shownPlan: PreparationPlan? { applied?.outdatesPlan == true ? nil : pendingPlan }
+
     private var planIsOptional: Bool { if case .ready? = readiness { true } else { false } }
 
     /// Only a plan that is on screen can be approved.
     private var approvablePlan: PreparationPlan? {
-        guard let plan = pendingPlan, !planIsOptional || planOpen, EnvironmentInstallPlan(plan).isApprovable else { return nil }
+        guard let plan = shownPlan, !planIsOptional || planOpen, EnvironmentInstallPlan(plan).isApprovable else { return nil }
         return plan
     }
 
@@ -294,7 +300,7 @@ struct ProjectView: View {
 
     private func preparationResult(_ preparation: PreparationResult) -> some View {
         // The plan below keeps the manual steps and their button, so they stand on screen once.
-        let plan = planIsOptional ? nil : pendingPlan.map(EnvironmentInstallPlan.init)
+        let plan = planIsOptional ? nil : shownPlan.map(EnvironmentInstallPlan.init)
         let failure = FailureSummary(preparation: preparation)?.beside(plan)
         let planRechecks = failure?.manualSteps.isEmpty == true && plan?.manualCount ?? 0 > 0
         return VStack(alignment: .leading, spacing: 4) {
@@ -546,6 +552,7 @@ struct ProjectView: View {
         checked = false
         checkFailed = false
         error = nil
+        if applied?.outdatesPlan == true { preparation = nil }
         if !keepApplied { applied = nil }
         let environment = ProcessInfo.processInfo.environment
         let input = ProjectInspectionInput(directory: directory, environment: environment,
