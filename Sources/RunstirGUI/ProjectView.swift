@@ -373,9 +373,13 @@ struct ProjectView: View {
         var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
             .init(name: $0.id, value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \($0)" } ?? ""))
         }
-        for (title, values) in [("선택 필요", operation.requiredInput.map(GUIText.field)), ("Scheme 선택지", operation.schemes),
-                                ("빌드 구성 선택지", operation.configurations), ("모듈 선택지", operation.modules), ("빌드 변형 선택지", operation.variants)]
-        where !values.isEmpty { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
+        // The choices stand here only while the pickers of 실행 설정 do not offer them.
+        let settings = selectedCandidate == nil ? nil : targets
+        let ios = settingsAreAndroid ? nil : settings, android = settingsAreAndroid ? settings : nil
+        for (title, values, offered) in [("선택 필요", operation.requiredInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
+                                         ("빌드 구성 선택지", operation.configurations, ios?.configurations),
+                                         ("모듈 선택지", operation.modules, android?.modules), ("빌드 변형 선택지", operation.variants, android?.variants)]
+        where !values.isEmpty && !Set(values).isSubset(of: offered ?? []) { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
         if !failed {
             if let next = operation.nextAction { lines.append(.init(name: "다음 단계", value: next)) }
             lines += operation.remaining.map { .init(name: "남음", value: $0) }
@@ -388,10 +392,12 @@ struct ProjectView: View {
 
     // MARK: Run settings
 
+    private var settingsAreAndroid: Bool { platform == "android" || (platform.isEmpty && result?.selection.platform == .android) }
+
     private var runSettings: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
-                if platform == "android" || (platform.isEmpty && result?.selection.platform == .android) {
+                if settingsAreAndroid {
                     choicePicker("모듈", selection: $module, options: targets?.modules ?? [], defaultValue: targets?.module, field: .module)
                     choicePicker("빌드 변형", selection: $variant, options: targets?.variants ?? [], defaultValue: targets?.variant, field: .variant)
                 } else {

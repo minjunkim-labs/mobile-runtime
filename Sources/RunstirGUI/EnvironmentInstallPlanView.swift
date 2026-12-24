@@ -74,7 +74,9 @@ struct EnvironmentInstallPlanView: View {
     /// One heading and one guidance per kind, so a license, a permission and trust never read as one task. Trust is a consent
     /// given here, not a step, so the count leaves it out like the window's headline does.
     private func humanGroup(_ plan: EnvironmentInstallPlan) -> some View {
-        let kinds = EnvironmentInstallPlan.HumanKind.allCases.filter { kind in plan.humanSteps.contains { $0.kind == kind } }
+        let steps = plan.humanSteps.filter { $0.waitsFor == nil }
+        let kinds = EnvironmentInstallPlan.HumanKind.allCases.filter { kind in steps.contains { $0.kind == kind } }
+        let waiting = GUIText.waitingLines(plan.humanSteps.map { ($0.id, $0.waitsFor) })
         let count = plan.manualCount
         return group("직접 할 일\(count > 0 ? " \(count)개" : "") · 승인과 별개", symbol: "person.fill.checkmark", focus: plan.isApprovable ? nil : headingFocus) {
             ForEach(kinds, id: \.self) { kind in
@@ -87,9 +89,11 @@ struct EnvironmentInstallPlanView: View {
                 } else {
                     Text(text.title).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
                     Text(text.guidance).foregroundStyle(secondary)
-                    ForEach(plan.humanSteps.filter { $0.kind == kind }, id: \.id) { humanRow($0) }
+                    ForEach(steps.filter { $0.kind == kind }, id: \.id) { humanRow($0) }
                 }
             }
+            if !kinds.isEmpty, !waiting.isEmpty { Divider() }
+            ForEach(waiting, id: \.self) { Text($0).foregroundStyle(secondary) }
         }
     }
 

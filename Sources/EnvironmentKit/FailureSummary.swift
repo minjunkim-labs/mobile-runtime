@@ -33,6 +33,7 @@ public struct FailureSummary: Equatable, Sendable {
         public let target: String?
         public let summary: String?
         public let command: String?
+        public var waitsFor: String? { PreparationStep.waitsFor(summary) }
     }
 
     public struct Log: Equatable, Sendable {
@@ -51,6 +52,8 @@ public struct FailureSummary: Equatable, Sendable {
     public let nextAction: String?
     public let nextCommand: String?
     public let manualSteps: [ManualStep]
+    /// Steps that only wait for another one: nothing to do yet, so they are not counted.
+    public let waitingSteps: [ManualStep]
     /// Flags such as `--trust-repository` the run waits for; `GUIText.field` names them.
     public let requiredInput: [String]
     public let logs: [Log]
@@ -140,36 +143,43 @@ public struct FailureSummary: Equatable, Sendable {
         default: return nil
         }
         let manual = operation.state == "waiting-manual" || kind == .manual
-        let steps = manual ? operation.manual.map {
+        // As in the plan's own list, a step that another one stands for is left out.
+        let listed = result.plan.map { Set($0.listedSteps.map(\.id)) }
+        let covered = Set(result.plan?.steps.map(\.id) ?? []).subtracting(listed ?? [])
+        let steps = manual ? operation.manual.filter { !covered.contains($0.id) }.map {
             ManualStep(id: $0.id, target: $0.place, summary: $0.remediation?.summary ?? $0.observed,
                        command: $0.remediation?.command ?? $0.command)
         } : []
         self.init(kind: kind, operation: "환경 준비", stage: operation.failedStep, reason: operation.error, findings: [],
-                  nextAction: operation.nextAction, nextCommand: nil, manualSteps: steps,
+                  nextAction: operation.nextAction, nextCommand: nil, manualSteps: steps.filter { $0.waitsFor == nil },
+                  waitingSteps: steps.filter { $0.waitsFor != nil },
                   requiredInput: operation.requiredInput, logs: operation.log.map { [Log(label: "설치 로그", path: $0)] } ?? [],
-                  completed: operation.completed, remaining: operation.remaining, changedFiles: operation.changedFiles,
+                  // The manual steps are listed with what to do, so what remains names only the rest.
+                  completed: operation.completed, remaining: operation.remaining.filter { id in !covered.contains(id) && !steps.contains { $0.id == id } },
+                  changedFiles: operation.changedFiles,
                   state: operation.state)
     }
 
     /// The same result beside a plan on screen that lists every manual step of it with the same words: only the rest is left.
     /// A step for a check in `shown` stands with that check.
     public func beside(_ plan: EnvironmentInstallPlan?, shown: [CheckResult] = []) -> Self {
-        let left = manualSteps.filter { step in !shown.contains { $0.isNamed(by: step.id) } }
+        func left(_ steps: [ManualStep]) -> [ManualStep] { steps.filter { step in !shown.contains { $0.isNamed(by: step.id) } } }
+        let manual = left(manualSteps), waiting = left(waitingSteps)
         let listed = plan.map { plan in
-            left.allSatisfy { step in
+            (manual + waiting).allSatisfy { step in
                 plan.humanSteps.contains { $0.id == step.id && $0.target == step.target && $0.summary == step.summary && $0.command == step.command }
             }
         } ?? false
         return Self(kind: kind, operation: operation, stage: stage, reason: reason, findings: findings, nextAction: nextAction,
-                    nextCommand: nextCommand, manualSteps: listed ? [] : left, requiredInput: requiredInput, logs: logs, completed: completed,
+                    nextCommand: nextCommand, manualSteps: listed ? [] : manual, waitingSteps: listed ? [] : waiting, requiredInput: requiredInput, logs: logs, completed: completed,
                     remaining: remaining, changedFiles: changedFiles, state: state)
     }
 
     private init(kind: Kind, operation: String, stage: String?, reason: String?, findings: [Finding], nextAction: String?,
-                 nextCommand: String?, manualSteps: [ManualStep], requiredInput: [String], logs: [Log],
+                 nextCommand: String?, manualSteps: [ManualStep], waitingSteps: [ManualStep] = [], requiredInput: [String], logs: [Log],
                  completed: [String], remaining: [String], changedFiles: [String], state: String) {
         self.kind = kind; self.operation = operation; self.stage = stage; self.reason = reason; self.findings = findings
-        self.nextAction = nextAction; self.nextCommand = nextCommand; self.manualSteps = manualSteps
+        self.nextAction = nextAction; self.nextCommand = nextCommand; self.manualSteps = manualSteps; self.waitingSteps = waitingSteps
         self.requiredInput = requiredInput; self.logs = logs; self.completed = completed; self.remaining = remaining
         self.changedFiles = changedFiles; self.state = state
     }

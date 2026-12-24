@@ -44,6 +44,52 @@ struct EnvironmentInstallPlanTests {
         #expect(!manualOnly.humanSteps.contains { $0.kind == .repositoryTrust })
     }
 
+    @Test("a manual step is listed only for what the approval does not do, and one that waits for another is no task yet")
+    func listedOnce() throws {
+        func item(_ id: String, _ kind: String, target: String, origin: String = "test", observed: String? = nil, required: String? = nil, _ summary: String) -> PreparationStep {
+            PreparationStep(id: id, platform: nil, kind: kind, target: target, observed: observed, required: required,
+                            source: CheckSource(origin: origin), command: nil, remediation: Remediation(summary: summary))
+        }
+        func plan(_ steps: [PreparationStep]) throws -> PreparationPlan {
+            PreparationPlan(id: "p", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory), app: ".",
+                            projectKind: "react-native", platforms: [], steps: steps, files: [:], installed: [:])
+        }
+        let sdk = item("android.android.sdk", "provider", target: "host", observed: "missing SDK Platform android-36, Build Tools 36.0.0",
+                       required: "all SDK packages required by :app", "Review")
+        let platform = item("android.sdk.package.platforms;android-36", "install", target: "/sdk/platforms/android-36", "Install")
+        func tools(_ kind: String) -> PreparationStep { item("android.sdk.package.build-tools;36.0.0", kind, target: "/sdk/build-tools/36.0.0", "Accept") }
+        let waiting = ["android.android.avd", "android.android.acceleration"].map {
+            item($0, "provider", target: "host", "depends on `android.sdk`, which did not pass")
+        }
+        // The approval installs every package, so nothing is left to do by hand.
+        let installed = try plan([sdk, platform, tools("install")] + waiting)
+        #expect(EnvironmentInstallPlan(installed).humanSteps.map(\.id) == waiting.map(\.id))
+        #expect(EnvironmentInstallPlan(installed).manualCount == 0)
+        #expect(GUIText.waitingLines(EnvironmentInstallPlan(installed).humanSteps.map { ($0.id, $0.waitsFor) })
+            == ["android.sdk 뒤에 확인: android.android.avd, android.android.acceleration"])
+        // A license stays with its own step only; a package without a step keeps the whole item.
+        #expect(EnvironmentInstallPlan(try plan([sdk, platform, tools("license")])).humanSteps.map(\.id) == ["android.sdk.package.build-tools;36.0.0"])
+        #expect(EnvironmentInstallPlan(try plan([sdk, platform])).humanSteps.map(\.id) == ["android.android.sdk"])
+
+        // Xcode's first setup is one task: the check has it with its command.
+        let xcode = item("ios.xcode", "license", target: "Selected Xcode and CoreSimulator", origin: "iOS preparation", "Open Xcode")
+        let ready = item("ios.xcode.ready", "license", target: "host", "Open Xcode")
+        #expect(EnvironmentInstallPlan(try plan([ready, xcode])).humanSteps.map(\.id) == ["ios.xcode.ready"])
+        #expect(EnvironmentInstallPlan(try plan([xcode])).humanSteps.map(\.id) == ["ios.xcode"])
+        #expect(item("e", "provider", target: "Android Emulator", origin: "Android Emulator preparation", "x").place == nil)
+
+        // The result card follows the same list, and what remains does not repeat it.
+        var operation = PreparationOperation(id: "op")
+        operation.state = "partial"
+        operation.manual = [sdk, tools("license"), ready, xcode] + waiting
+        operation.remaining = operation.manual.map(\.id) + ["dependencies.node"]
+        let summary = try #require(FailureSummary(preparation: PreparationResult(plan: try plan([platform] + operation.manual), selection: nil, operation: operation, exitCode: 1)))
+        #expect(summary.manualSteps.map(\.id) == ["android.sdk.package.build-tools;36.0.0", "ios.xcode.ready"])
+        #expect(summary.waitingSteps.map(\.id) == waiting.map(\.id))
+        #expect(summary.remaining == ["dependencies.node"])
+        #expect(summary.headline == "환경 준비: 직접 할 일 2개")
+    }
+
     @Test("the same project plans the same plan-id and steps, without downloading anything")
     func samePlan() async throws {
         let (fixture, input, runner) = try await nodeProject()

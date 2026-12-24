@@ -62,7 +62,7 @@ public enum ProjectReadiness: Equatable, Sendable {
         if !operation.requiredInput.isEmpty, plan.steps.isEmpty { return .needsSelection(operation.requiredInput) }
         let installs = plan.steps.filter { $0.kind == "install" }.count
         if installs > 0 { return .needsChange(steps: installs) }
-        let manual = plan.steps.filter { $0.kind != "align" }.count
+        let manual = plan.listedSteps.filter { $0.kind != "align" }.count
         if manual > 0 { return .manual(steps: manual) }
         if !requiredInput.isEmpty { return .needsSelection(requiredInput) }
         // An empty report is not a pass: without it readiness is unknown, never ready.

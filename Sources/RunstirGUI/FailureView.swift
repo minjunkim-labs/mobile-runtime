@@ -48,6 +48,9 @@ struct FailureView: View {
                 }
             }
         }
+        ForEach(GUIText.waitingLines(summary.waitingSteps.map { ($0.id, $0.waitsFor) }), id: \.self) {
+            Text($0).foregroundStyle(RunstirPalette.textSecondary.color)
+        }
         if !summary.requiredInput.isEmpty {
             Text(summary.requiredInput.map(GUIText.field).joined(separator: ", ") + "을 켜세요. 승인과 별개입니다.").font(RunstirFont.emphasis)
         }
@@ -59,7 +62,8 @@ struct FailureView: View {
         if summary.kind == .caution {
             section("성공으로 확인되지 않은 항목 \(summary.findings.count)개") { findingRows }
         } else {
-            Text("완료한 변경은 그대로 있습니다.")
+            // The next step of a cancelled preparation says it too.
+            if summary.nextAction?.contains("were preserved") != true { Text("완료한 변경은 그대로 있습니다.") }
             findings
         }
         nextStep

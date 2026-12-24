@@ -34,6 +34,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public let target: String?
         public let required: String?
         public let command: String?
+        /// The check this one waits for. Nothing can be done for it until that one passes.
+        public var waitsFor: String? { PreparationStep.waitsFor(summary) }
     }
 
     public let planID: String
@@ -44,8 +46,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     /// Step ids an approval of `planID` may change. Nothing else is installed or aligned.
     public var approvalScope: Set<String> { Set(installs.map(\.id) + alignments.map(\.id)) }
     public var isApprovable: Bool { !approvalScope.isEmpty }
-    /// Steps done by hand. Repository trust is a consent given in the window, not one of them.
-    public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust }.count }
+    /// Steps done by hand. Repository trust is a consent given in the window, and a step that waits has nothing to do yet.
+    public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust && $0.waitsFor == nil }.count }
 
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
     public init(_ plan: PreparationPlan, shown: [CheckResult] = []) {
@@ -56,7 +58,7 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
                     destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
         }
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
-        let manual = plan.steps.filter { step in
+        let manual = plan.listedSteps.filter { step in
             !["install", "align"].contains(step.kind) && !shown.contains { $0.isNamed(by: step.id) }
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
@@ -76,10 +78,34 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     }
 }
 
+extension PreparationPlan {
+    /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
+    /// of its own (installed by the approval, or left to the person with its reason), and a preparation that only repeats
+    /// what a check tells the person to do.
+    var listedSteps: [PreparationStep] {
+        let packages = steps.filter { $0.id.hasPrefix("android.sdk.") && $0.target.hasPrefix("/") }.count
+        return steps.filter { step in
+            if step.id == "android.android.sdk", step.required?.hasPrefix("all SDK packages required by ") == true {
+                return packages < (step.observed ?? "").components(separatedBy: ", ").count
+            }
+            return step.source.origin != "iOS preparation"
+                || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
+        }
+    }
+}
+
 extension PreparationStep {
     /// Where the person acts. A step made from a check only repeats what the check read (`host`, a build file), which the
-    /// technical details carry.
-    var place: String? { target == source.origin && !target.hasPrefix("/") ? nil : target }
+    /// technical details carry, and a preparation may only repeat its own name (`Android Emulator`).
+    var place: String? {
+        (target == source.origin && !target.hasPrefix("/")) || source.origin == "\(target) preparation" ? nil : target
+    }
+
+    /// The id in the sentence `DoctorEngine` gives a check whose dependency did not pass.
+    static func waitsFor(_ summary: String?) -> String? {
+        guard let summary, summary.hasPrefix("depends on `"), summary.hasSuffix("`, which did not pass") else { return nil }
+        return String(summary.dropFirst("depends on `".count).dropLast("`, which did not pass".count))
+    }
 }
 
 public extension GUIText {
@@ -111,6 +137,13 @@ public extension GUIText {
         case .executionTrust: ("프로젝트 실행 환경 신뢰", "설정을 확인하고 직접 신뢰하세요.")
         case .manual: ("직접 준비", "Runstir가 설치하지 않습니다.")
         }
+    }
+
+    /// One line for each check that others wait for, in the order they are listed.
+    static func waitingLines(_ steps: [(id: String, waitsFor: String?)]) -> [String] {
+        var order: [String] = []
+        for case let blocker? in steps.map(\.waitsFor) where !order.contains(blocker) { order.append(blocker) }
+        return order.map { blocker in "\(blocker) 뒤에 확인: " + steps.filter { $0.waitsFor == blocker }.map(\.id).joined(separator: ", ") }
     }
 
     /// Exactly what one approval does. The plan-id stands under it, next to the approve button.
