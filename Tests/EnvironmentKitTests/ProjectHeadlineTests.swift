@@ -175,8 +175,13 @@ struct ProjectHeadlineTests {
         #expect(action(.ready(warnings: 0), preparation("succeeded"), approvable: true) == .run)
         #expect(action(nil) == .run)
         #expect(action(.unchecked) == .run)
-        // A run that needs a choice asks for it; a folder without an app has nothing to run.
-        #expect(action(.needsSelection(["--app"])) == .run)
+        // The title names the choice, so no button is filled: the picker is next, and choosing checks again. A folder without an
+        // app has nothing to choose.
+        for field in ["--app", "--platform", "--scheme"] {
+            #expect(ProjectHeadline(readiness: .needsSelection([field])).title == "\(GUIText.field(field)) 선택 필요")
+            #expect(action(.needsSelection([field])) == .choose)
+            #expect(action(.needsSelection([field]), preparation("succeeded"), approvable: true) == .choose)
+        }
         #expect(action(.needsSelection([])) == .recheck)
     }
 }

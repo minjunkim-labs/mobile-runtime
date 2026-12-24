@@ -99,6 +99,8 @@ public struct ProjectHeadline: Equatable, Sendable {
 /// The project window's one filled button. It never decides what is allowed: `ProjectReadiness.allowsRun` does.
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
+    /// Something must be chosen first. Its picker is no button, so none is filled.
+    case choose
 
     /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
     /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
@@ -108,6 +110,8 @@ public enum ProjectMainAction: Equatable, Sendable {
         switch readiness {
         case .manual?, .failed?, .needsSelection([])?: self = .recheck
         case .needsAttention(let errors, _)? where errors > 0: self = .recheck
+        // Repository trust is no choice: it stands in the plan that is approved next.
+        case .needsSelection(let fields)? where fields != ["--trust-repository"]: self = .choose
         case .alignment? where approvable && state == "succeeded": self = .approve
         default:
             if ["failed", "cancelled", "partial"].contains(state) { self = .recheck; return }
