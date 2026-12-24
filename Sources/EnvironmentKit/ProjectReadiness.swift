@@ -9,6 +9,9 @@ public enum ProjectReadiness: Equatable, Sendable {
     case ready(warnings: Int)
     /// The plan has host-tool `install` steps Runstir performs after the user approves its exact plan-id.
     case needsChange(steps: Int)
+    /// The check found only warnings, and the plan can align the dependencies. A run is allowed; the approval leads because
+    /// the plan lists nothing else that settles the warnings.
+    case alignment(steps: Int)
     /// The plan has steps for the user to do by hand and no install step.
     case manual(steps: Int)
     case needsSelection([String])
@@ -33,6 +36,13 @@ public enum ProjectReadiness: Equatable, Sendable {
         return preparation.plan?.steps.count ?? 0
     }
 
+    /// The approved preparation did all it could: what remains are warnings of `report`, which do not hold a run back.
+    public static func leavesOnlyWarnings(_ preparation: PreparationResult, report: DoctorReport?) -> Bool {
+        let operation = preparation.operation, warnings = report?.checks.filter { $0.status == .warning } ?? []
+        return operation.state == "partial" && operation.error == nil && !operation.remaining.isEmpty
+            && operation.remaining.allSatisfy { id in warnings.contains { $0.isNamed(by: id) } }
+    }
+
     /// Dependency alignment steps in the plan: approved setup runs them, `up` does not always.
     public static func alignSteps(_ preparation: PreparationResult?) -> Int {
         preparation?.plan?.steps.filter { $0.kind == "align" }.count ?? 0
@@ -47,7 +57,8 @@ public enum ProjectReadiness: Equatable, Sendable {
     }
 
     /// `requiredInput` is what the project check still needs chosen (app, platform, scheme ...).
-    public static func judge(_ preparation: PreparationResult, requiredInput: [String] = [], report: DoctorReport? = nil) -> Self {
+    /// `aligned`: an approval or a run already settled the dependencies. A plan lists its `align` steps every time.
+    public static func judge(_ preparation: PreparationResult, requiredInput: [String] = [], report: DoctorReport? = nil, aligned: Bool = false) -> Self {
         let operation = preparation.operation
         switch operation.state {
         case "succeeded": return .ready(warnings: 0)
@@ -62,13 +73,17 @@ public enum ProjectReadiness: Equatable, Sendable {
         if !operation.requiredInput.isEmpty, plan.steps.isEmpty { return .needsSelection(operation.requiredInput) }
         let installs = plan.steps.filter { $0.kind == "install" }.count
         if installs > 0 { return .needsChange(steps: installs) }
-        let manual = plan.listedSteps.filter { $0.kind != "align" }.count
+        // A warning does not hold the run back, and it stands under the headline, not in the plan's list.
+        let warnings = report?.checks.filter { $0.status == .warning } ?? []
+        let manual = plan.listedSteps.filter { step in step.kind != "align" && !warnings.contains { $0.isNamed(by: step.id) } }.count
         if manual > 0 { return .manual(steps: manual) }
         if !requiredInput.isEmpty { return .needsSelection(requiredInput) }
         // An empty report is not a pass: without it readiness is unknown, never ready.
         guard let report else { return .unchecked }
         let count = { (status: CheckStatus) in report.checks.filter { $0.status == status }.count }
         if count(.error) + count(.unknown) > 0 { return .needsAttention(errors: count(.error), unknown: count(.unknown)) }
-        return .ready(warnings: count(.warning))
+        let aligns = plan.steps.filter { $0.kind == "align" }.count
+        if !warnings.isEmpty, aligns > 0, !aligned { return .alignment(steps: aligns) }
+        return .ready(warnings: warnings.count)
     }
 }

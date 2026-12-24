@@ -7,7 +7,7 @@ public struct ProjectProgress: Equatable, Sendable {
     /// The read-only environment check, open until a plan is read too: a clean report alone cannot say what is left, and
     /// passing it would name 도구 설치 as the step to do. Once a plan lists what is left, the later steps carry the findings.
     public let check: CheckStatus?
-    /// The plan's `install` steps. Dependency `align` steps stay optional here, as in `ProjectReadiness.ready`.
+    /// The plan's `install` steps. Dependency `align` steps hold it open only in `ProjectReadiness.alignment`.
     public let install: CheckStatus?
     /// The plan's steps for a person, and repository trust once an approved preparation waits for it.
     public let manual: CheckStatus?
@@ -54,7 +54,7 @@ public struct ProjectProgress: Equatable, Sendable {
         let found = found(report)
         switch readiness {
         case .ready(let warnings): return (warnings > 0 ? .warning : found, .pass, .pass)
-        case .needsChange: return (.pass, nil, nil)
+        case .needsChange, .alignment: return (.pass, nil, nil)
         case .manual: return (.pass, .pass, nil)
         case .needsAttention(let errors, _): return (errors > 0 || found == .error ? .error : .unknown, nil, nil)
         // No plan was made. Findings stay on the check; a clean start proves the rest, a run that stopped only the check.

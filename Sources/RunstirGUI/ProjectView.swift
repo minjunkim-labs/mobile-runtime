@@ -43,6 +43,8 @@ struct ProjectView: View {
     @State private var preparation: PreparationResult?
     /// The last approved preparation, kept so its outcome stays readable after the plan is checked again.
     @State private var applied: PreparationResult?
+    /// An approval or a run already settled the dependencies of this selection.
+    @State private var aligned = false
     @State private var repositoryTrusted = false
     @State private var detailsOpen = false
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
@@ -59,7 +61,7 @@ struct ProjectView: View {
     /// An approval that did not succeed describes the state better than the plan it started from.
     private var readiness: ProjectReadiness? {
         let source = applied.flatMap { $0.operation.state == "succeeded" ? nil : $0 } ?? preparation
-        if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report) }
+        if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report, aligned: aligned) }
         // Opening a folder runs the environment check; the plan waits for 다시 확인.
         return result.map { opened($0) }
     }
@@ -127,7 +129,7 @@ struct ProjectView: View {
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = false; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
@@ -137,7 +139,7 @@ struct ProjectView: View {
                 platform = ""
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = false; repositoryTrusted = false
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
@@ -246,9 +248,15 @@ struct ProjectView: View {
     private var pendingPlan: PreparationPlan? { ProjectReadiness.approvalSteps(preparation) > 0 ? preparation?.plan : nil }
 
     /// Not a plan that a stopped preparation outdated: its installs may be done, and approving it would only be refused.
-    private var shownPlan: PreparationPlan? { applied?.outdatesPlan == true ? nil : pendingPlan }
+    /// Nor one that only lists warnings, which stand under the headline.
+    private var shownPlan: PreparationPlan? {
+        guard applied?.outdatesPlan != true, let plan = pendingPlan else { return nil }
+        return planIsOptional && !EnvironmentInstallPlan(plan).isApprovable ? nil : plan
+    }
 
     private var planIsOptional: Bool { if case .ready? = readiness { true } else { false } }
+    /// A run is allowed without the approval, and the plan says so.
+    private var runNeedsNoApproval: Bool { if case .alignment? = readiness { true } else { planIsOptional } }
 
     /// Only a plan that is on screen can be approved.
     private var approvablePlan: PreparationPlan? {
@@ -264,7 +272,7 @@ struct ProjectView: View {
             if let error = preparation.operation.error {
                 Text("\(outcomeLabel(preparation.operation.state)): \(error)").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
-            if planIsOptional, !planIsApproved { Text(GUIText.alignmentNote) }
+            if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
             EnvironmentInstallPlanView(source: plan, shown: openChecks, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
@@ -598,7 +606,7 @@ struct ProjectView: View {
                     let plan = await PreparationExecution.run(input: input, planOnly: true, module: planModule, variant: planVariant)
                     try Task.checkCancellation()
                     preparation = plan
-                    state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report)
+                    state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
                     state = opened(inspection)
@@ -683,6 +691,7 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
+            if kind == .up, output.operation.state == "succeeded" { aligned = true }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
                 devices = targets?.devices ?? []
@@ -728,6 +737,14 @@ struct ProjectView: View {
                 }
             }
             guard executionID == generation else { return }
+            let onlyWarnings = ProjectReadiness.leavesOnlyWarnings(output, report: result?.report)
+            if onlyWarnings || output.operation.state == "succeeded" { aligned = true }
+            // Only the warnings the window already shows are left, so it checks again as after a success.
+            if onlyWarnings {
+                refreshAfterIdle = true
+                announceAfterFocus("환경 준비: \(GUIText.state("succeeded"))")
+                return
+            }
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.
             let replanned = output.operation.state == "needs-approval" && output.plan != nil
             if replanned { preparation = output; planOpen = true } else { applied = output }

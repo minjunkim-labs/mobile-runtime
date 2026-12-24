@@ -62,7 +62,7 @@ public struct ProjectHeadline: Equatable, Sendable {
         guard workflow.operation.kind == .up else { return nil }
         // A run does not settle what the check found, nor that it or the plan is missing.
         let state: String? = switch readiness {
-        case .ready(warnings: 0)?: nil
+        case .ready(warnings: 0)?, .alignment?: nil
         case .unchecked?: "변경 계획은 아직 확인하지 않았습니다."
         default: GUIText.readinessLines(readiness).title
         }
@@ -88,7 +88,7 @@ public struct ProjectHeadline: Equatable, Sendable {
     private static func tone(_ readiness: ProjectReadiness?) -> Tone {
         switch readiness {
         case .ready(warnings: 0)?: .success
-        case .ready?, .needsChange?, .manual?, .needsSelection?: .warning
+        case .ready?, .needsChange?, .alignment?, .manual?, .needsSelection?: .warning
         case .unchecked?, .needsAttention(errors: 0, _)?: .unknown
         case .needsAttention?, .failed?: .failed
         case nil: .pending
@@ -108,6 +108,7 @@ public enum ProjectMainAction: Equatable, Sendable {
         switch readiness {
         case .manual?, .failed?, .needsSelection([])?: self = .recheck
         case .needsAttention(let errors, _)? where errors > 0: self = .recheck
+        case .alignment? where approvable && state == "succeeded": self = .approve
         default:
             if ["failed", "cancelled", "partial"].contains(state) { self = .recheck; return }
             self = state == "succeeded" && readiness?.allowsRun ?? true ? .run : approvable ? .approve : .recheck
