@@ -42,8 +42,16 @@
 되돌리기 어려움이거나 아래를 건드리면 별도 컨텍스트의 보안 리뷰를 더한다. 확실한 문제는 최종 head에서 고치고 다시 검증한다. 보안 리뷰 통과를 실제 실행 안전성의 증거로 쓰지 않는다.
 
 - `.github/repository-settings.json`
-- 배포: `Formula/`, `packaging/`, `scripts/package-release.sh`, `scripts/validate-release-input.py`, `scripts/verify-release*.sh`·`.py`
-- 승인·trust·lease·정리: `Sources/Core/Lease/`, `Sources/Core/Down/`, `Sources/*/*Teardown.swift`, 외부 명령 실행·파일 삭제·경로 검증을 바꾸는 코드
+- 배포: `Formula/`, `packaging/`
+- CI가 부르는 검사·패키징·release 근거 스크립트: `scripts/`
+- 정지·정리·lease(남의 프로세스나 기기를 멈출 수 있다): `Sources/Core/Lease/`, `Sources/Core/Down/`, `Sources/Core/Metro/`, `Sources/*/*Teardown.swift`, `Sources/*/*Power.swift`, `Sources/AndroidKit/AndroidUpStages.swift`
+- 외부 명령 실행과 프로세스 종료: `Sources/Core/ProcessRunner.swift`, `Sources/Core/OwnedDescendants.swift`
+- 계획 승인·저장소 신뢰와 승인 뒤 실행: `Sources/EnvironmentKit/*Execution.swift`, `Sources/mobile/Setup.swift`, `Sources/mobile/Prebuild.swift`, `Sources/mobile/App.swift`
+- 도구 내려받기·검증·설치와 임시 파일 삭제: `Sources/*/*Preparation.swift`, `Sources/EnvironmentKit/*Archive.swift`, `Sources/EnvironmentKit/ToolReleaseCatalog.swift`, `Sources/EnvironmentKit/ToolInstallationValidation.swift`, `Sources/EnvironmentKit/AppFileSnapshot.swift`
+- Flutter 격리 실행과 경로 검증: `Sources/EnvironmentKit/Flutter*.swift`
+- 디스크에 남는 기록 형식(down이 읽거나 다음 실행이 이어 쓴다): `Sources/AndroidKit/AndroidActiveRun.swift`, `Sources/Core/InstallRecord.swift`, `Sources/Core/DeviceOrigin.swift`, `Sources/Core/Up/RunLogs.swift`
+
+목록에 없는 코드라도 외부 명령 실행·파일 삭제·경로 검증을 바꾸거나 GUI의 승인 화면을 바꾸면 등급을 소유자 병합으로 올린다.
 
 ## 배운 규칙
 
