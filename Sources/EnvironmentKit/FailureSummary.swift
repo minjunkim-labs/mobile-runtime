@@ -215,23 +215,6 @@ public struct FailureSummary: Equatable, Sendable {
 
     // MARK: Words
 
-    /// A caught error as one line. Foundation prints a file error as a dump of its user info, so only the path and the cause
-    /// are kept; any other error stays as it prints itself.
-    static func message(_ error: any Error) -> String {
-        let file = error as NSError
-        guard file.domain == NSCocoaErrorDomain else { return String(describing: error) }
-        let cause = (file.userInfo[NSUnderlyingErrorKey] as? NSError ?? file).localizedDescription + " (\(file.domain) \(file.code))"
-        // Foundation's codes for reading a file.
-        guard (256..<512).contains(file.code) else { return cause }
-        let unread = (file.userInfo[NSFilePathErrorKey] as? String).map { "\($0) could not be read" } ?? "A file could not be read"
-        let known: String? = switch CocoaError.Code(rawValue: file.code) {
-        case .fileReadNoPermission: "no permission to read it"
-        case .fileReadNoSuchFile: "it does not exist"
-        default: nil
-        }
-        return "\(unread) — \(known ?? cause)"
-    }
-
     /// The next step of a cancelled preparation and what remains after a cancelled run already say that finished changes stay.
     public var saysChangesStay: Bool {
         nextAction?.contains("were preserved") == true || remaining.contains { $0.hasPrefix("Completed changes remain.") }

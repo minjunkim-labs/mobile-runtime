@@ -688,11 +688,10 @@ extension GUIText {
          "SDK 라이선스에 동의하지 않았거나 내용이 달라졌습니다. 라이선스 동의는 계획 승인과 별개입니다"),
         ("Preserve completed installations. Inspect the current state and approve a new plan before retrying.",
          "지금 상태를 다시 확인하고 새 계획을 승인하세요. 완료한 설치는 그대로 둡니다."),
-        // FailureSummary.message; the row for a path is `{} could not be read`
+        // ExpoPrebuildExecution; the row for a file with a path is `{} could not be read`
         ("A file could not be read", "파일을 읽지 못했습니다"),
         ("no permission to read it", "읽을 권한이 없습니다"),
         ("it does not exist", "찾을 수 없습니다"),
-        // ExpoPrebuildExecution
         ("Inspect Expo prebuild", "Expo prebuild 확인"),
         ("Plan conditions changed. Nothing was run and no file changed.", "계획의 조건이 달라졌습니다. 실행한 것도 바뀐 파일도 없습니다."),
         ("Prebuild runs the repository's Expo config and plugins. Inspect them, then trust this repository separately from plan approval.",
@@ -714,6 +713,7 @@ extension GUIText {
         ("Changes made before cancellation were kept. Inspect them, then plan again.", "취소하기 전에 바뀐 것은 그대로 있습니다. 살펴보고 계획을 다시 확인하세요."),
         ("Runstir did not restore or delete any file. Inspect the listed changes, then plan again.",
          "바뀐 파일을 살펴보고 계획을 다시 확인하세요. 자동으로 되돌리거나 지운 파일은 없습니다."),
+        ("Plan again.", "계획을 다시 확인하세요."),
         ("Fix the cause, then plan again.", "원인을 해결한 뒤 계획을 다시 확인하세요."),
         ("This app is not a managed Expo app without ios/ and android/. Nothing to prebuild.",
          "prebuild가 필요한 앱이 아닙니다. ios/와 android/ 폴더가 없는 managed Expo 앱에서만 씁니다."),

@@ -185,12 +185,14 @@ public enum ExpoPrebuildExecution {
             }
         } catch {
             if let root, let before, let plan { result.operation.changes = try? diff(before: before, root: root, plan: plan) }
+            // Without the files from before the run, prebuild never started: there is no change to inspect.
+            let started = before != nil
             let changed = result.operation.changes.map { !$0.isUnchanged } ?? false
             switch error {
             case is CancellationError:
                 result.exitCode = 130
                 result.operation.state = "cancelled"
-                result.operation.nextAction = "Changes made before cancellation were kept. Inspect them, then plan again."
+                result.operation.nextAction = started ? "Changes made before cancellation were kept. Inspect them, then plan again." : "Plan again."
             case let conflict as ResourceConflict:
                 result.operation.state = "failed"
                 result.operation.conflict = conflict
@@ -198,14 +200,28 @@ public enum ExpoPrebuildExecution {
                 result.operation.nextAction = conflict.domainError.remediation.summary
             default:
                 result.operation.state = changed ? "partial" : "failed"
-                result.operation.error = (error as? DomainError)?.message ?? FailureSummary.message(error)
-                // Without the files from before the run, prebuild never started: there is no change to inspect.
-                result.operation.nextAction = before == nil ? "Fix the cause, then plan again."
-                    : "Runstir did not restore or delete any file. Inspect the listed changes, then plan again."
+                result.operation.error = (error as? DomainError)?.message ?? message(error)
+                result.operation.nextAction = started ? "Runstir did not restore or delete any file. Inspect the listed changes, then plan again."
+                    : "Fix the cause, then plan again."
             }
             events.send("stage", stage: "prebuild", state: result.operation.state)
         }
         return finish(result, events)
+    }
+
+    /// Foundation prints a file it could not read as a dump of its user info, so only the path and the cause are kept.
+    /// Any other error stays as it prints itself.
+    private static func message(_ error: any Error) -> String {
+        let file = error as NSError
+        // Foundation's codes for reading a file. Its domain also holds decoding errors, whose details matter.
+        guard file.domain == NSCocoaErrorDomain, (256..<512).contains(file.code) else { return String(describing: error) }
+        let unread = (file.userInfo[NSFilePathErrorKey] as? String).map { "\($0) could not be read" } ?? "A file could not be read"
+        let cause = switch CocoaError.Code(rawValue: file.code) {
+        case .fileReadNoPermission: "no permission to read it"
+        case .fileReadNoSuchFile: "it does not exist"
+        default: "\((file.userInfo[NSUnderlyingErrorKey] as? NSError ?? file).localizedDescription) (\(file.domain) \(file.code))"
+        }
+        return "\(unread) — \(cause)"
     }
 
     /// Whether a window offers prebuild for this selection: the selected app is a managed Expo app.

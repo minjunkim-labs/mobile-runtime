@@ -209,6 +209,24 @@ struct ExpoPrebuildExecutionTests {
         #expect(GUIText.prebuildNextStep(result.operation)?.hasPrefix("바뀐 파일을 살펴보고 계획을 다시 확인하세요.") == true)
     }
 
+    @Test("a plan cancelled before prebuild starts does not speak of changes")
+    func cancelledPlan() async throws {
+        let repo = try managedExpo()
+        let runner = PrebuildRunner()
+        let (leases, logs) = (leases(), try logs(repo))
+        let task = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return await ExpoPrebuildExecution.run(input: ProjectInspectionInput(directory: repo.root, environment: [:]), planOnly: true,
+                runner: runner, leases: leases, logs: logs)
+        }
+        task.cancel()
+        let result = await task.value
+
+        #expect((result.operation.state, result.exitCode) == ("cancelled", 130))
+        #expect(result.operation.changes == nil && runner.commands.isEmpty)
+        #expect(GUIText.prebuildNextStep(result.operation) == "계획을 다시 확인하세요.")
+    }
+
     @Test("a file error is told in one line with its path and cause, and an unknown cause keeps the system's words and code")
     func fileErrors() async throws {
         func told(_ effect: @escaping @Sendable () throws -> Void) async throws -> String {
@@ -228,7 +246,13 @@ struct ExpoPrebuildExecutionTests {
         let corrupt = try await told { throw CocoaError(.fileReadCorruptFile, userInfo: file) }
         #expect(corrupt.hasPrefix("읽지 못했습니다: /tmp/my app/App.js — ") && corrupt.hasSuffix("(NSCocoaErrorDomain 259)"), "\(corrupt)")
         let write = try await told { throw CocoaError(.fileWriteNoPermission, userInfo: file) }
-        #expect(!write.contains("읽지 못했습니다") && !write.contains("Error Domain") && write.hasSuffix("(NSCocoaErrorDomain 513)"), "\(write)")
+        #expect(!write.contains("읽지 못했습니다") && write.contains("/tmp/my app/App.js") && write.contains("513"), "\(write)")
+        // Foundation gives a decoding error the same domain; which key is missing is its cause.
+        let decoding = try await told { _ = try JSONDecoder().decode([String: [String: Int]].self, from: Data(#"{"outer":{"inner":"x"}}"#.utf8)) }
+        #expect(decoding.contains("outer") && decoding.contains("inner"), "\(decoding)")
+        struct Named: Decodable { let bundleName: String }
+        let missing = try await told { _ = try JSONDecoder().decode(Named.self, from: Data("{}".utf8)) }
+        #expect(missing.contains("bundleName"), "\(missing)")
         #expect(try await told { throw ProcessError.timedOut(command: "expo", timeout: .seconds(1)) } == "`expo` 명령이 제한 시간을 넘겼습니다: 1.0 seconds")
     }
 
