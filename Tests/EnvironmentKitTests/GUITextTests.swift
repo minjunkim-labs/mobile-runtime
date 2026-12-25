@@ -166,10 +166,11 @@ struct GUITextTests {
     @Test("a finished check is not asked for again, and a list that was not read is not called empty")
     func emptyPickers() {
         var targets = WorkflowOperation(id: "op", kind: .up, state: "ready")
-        #expect(GUIText.emptyChoice(checked: false, targets: targets) == "환경 확인이 필요합니다")
-        #expect(GUIText.emptyChoice(checked: true, targets: targets) == "선택할 항목 없음")
-        #expect(GUIText.emptyChoice(checked: true, targets: nil) == "확인 불가")
+        #expect(GUIText.emptyChoice(checked: false, targets: targets, platformKnown: true) == "환경 확인이 필요합니다")
+        #expect(GUIText.emptyChoice(checked: true, targets: targets, platformKnown: true) == "선택할 항목 없음")
+        #expect(GUIText.emptyChoice(checked: true, targets: nil, platformKnown: true) == "확인 불가")
+        #expect(GUIText.emptyChoice(checked: true, targets: nil, platformKnown: false) == "아직 확인하지 않음")
         targets.nextAction = "xcodebuild failed"
-        #expect(GUIText.emptyChoice(checked: true, targets: targets) == "확인 불가")
+        #expect(GUIText.emptyChoice(checked: true, targets: targets, platformKnown: true) == "확인 불가")
     }
 }

@@ -16,12 +16,14 @@ struct ExpoPrebuildSection: View {
     let offered: Bool
     /// This section holds the window's filled button.
     let leads: Bool
+    /// The window's headline gives the result, so it needs no heading here.
+    let titled: Bool
     /// What the window's headline says while this section works.
     @Binding var activity: ProjectHeadline.Activity?
     @Binding var trusted: Bool
     @Binding var result: ExpoPrebuildResult?
-    /// Called once a prebuild ran, so the window checks its environment again.
-    let onFinished: @MainActor () -> Void
+    /// Called once a prebuild or its plan ended without waiting for approval. True: it may have changed files, so the window checks its environment again.
+    let onFinished: @MainActor (Bool) -> Void
     @State private var generation: UUID?
     @State private var nextFocus: Field?
     @FocusState private var focus: Field?
@@ -79,14 +81,19 @@ struct ExpoPrebuildSection: View {
             // The window's check saw the new folders, so the next step does not ask for it again.
             let checkedAfter = result.operation.state == "succeeded" && !offered
             VStack(alignment: .leading, spacing: 4) {
-                Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
-                    .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
-                if let error = result.operation.error.map(GUIText.projectText) {
-                    Text("\(outcomeLabel(result.operation.state)): \(error)").foregroundStyle(RunstirPalette.danger.color)
+                let error = result.operation.error.map {
+                    Text("\(outcomeLabel(result.operation.state)): \(GUIText.projectText($0))").foregroundStyle(RunstirPalette.danger.color)
+                }
+                if titled, let error {
+                    error.accessibilityFocused($region, equals: .preparation)
+                } else {
+                    Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
+                        .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
+                    if let error { error }
                 }
                 FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-                } + [(checkedAfter ? GUIText.prebuildChecked : result.operation.nextAction.map(GUIText.projectText)).map { .init(name: "다음 단계", value: $0) },
+                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0) },
                      result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
             }
         }
@@ -113,6 +120,7 @@ struct ExpoPrebuildSection: View {
             region = output.plan == nil ? .preparation : .plan
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.plan == nil ? output.operation.nextAction : nil].map { $0.map(GUIText.projectText) }))
+            if !output.waitsForApproval { onFinished(false) }
         }
     }
 
@@ -140,14 +148,9 @@ struct ExpoPrebuildSection: View {
             }
             region = .preparation
             announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
-                [output.operation.error, output.operation.nextAction].map { $0.map(GUIText.projectText) }))
-            if output.operation.changes != nil { onFinished() }
+                [output.operation.error.map(GUIText.projectText), GUIText.prebuildNextStep(output.operation)]))
+            if !output.waitsForApproval { onFinished(output.operation.changes != nil) }
         }
     }
-}
-
-extension ExpoPrebuildResult {
-    /// The plan is on screen and only the user can go on: approve it, or allow the repository's scripts first.
-    var waitsForApproval: Bool { plan != nil && ["needs-approval", "waiting-manual"].contains(operation.state) }
 }
 #endif

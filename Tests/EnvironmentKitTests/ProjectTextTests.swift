@@ -172,4 +172,24 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("Pinned artifact download failed (\(TerminationStatus.exited(1)))") == "설치 파일을 내려받지 못했습니다(종료 코드 1)")
         #expect(GUIText.projectText("expo prebuild failed (\(TerminationStatus.signaled(9))): boom") == "expo prebuild가 신호 9번으로 끝났습니다: boom")
     }
+
+    @Test("a prebuild that changed nothing does not ask to look at changed files")
+    func prebuildNextStep() {
+        func next(_ state: String, _ changes: ExpoPrebuildChanges?) -> String? {
+            var operation = ExpoPrebuildOperation(id: "op")
+            operation.state = state
+            operation.changes = changes
+            operation.log = "/tmp/expo-prebuild.log"
+            operation.nextAction = "Read the log. Runstir did not restore or delete any file; inspect the listed changes before trying again."
+            return GUIText.prebuildNextStep(operation)
+        }
+        let listed = next("partial", ExpoPrebuildChanges(modified: ["app.json"]))
+        #expect(listed?.contains("바뀐 파일을 확인") == true)
+        for state in ["failed", "partial", "cancelled"] {
+            #expect(next(state, ExpoPrebuildChanges(filesBefore: 4, filesAfter: 4))?.hasSuffix("바뀐 파일은 없습니다.") == true)
+        }
+        #expect(next("failed", ExpoPrebuildChanges())?.contains("로그") == true)
+        // What changed is not known.
+        #expect(next("failed", nil) == listed)
+    }
 }

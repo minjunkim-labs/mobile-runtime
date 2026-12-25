@@ -25,7 +25,7 @@ public struct ProjectProgress: Equatable, Sendable {
     /// `readiness` and `report` must describe the current selection: pass nil while a check runs or after it was cancelled.
     /// `applied` is the last approved preparation; one that succeeded is judged by the plan made after it.
     /// `chosen` is the device and `action` the main action of the window; without them only the results decide.
-    /// `runIsLatest`: no check or preparation started after `workflow`. An older run only tells that the app started.
+    /// `runIsLatest`: no check or preparation started and no prebuild ended after `workflow`. An older run only tells that the app started.
     public init(readiness: ProjectReadiness?, report: DoctorReport?, checkFailed: Bool = false,
                 applied: PreparationResult? = nil, workflow: WorkflowResult? = nil, runIsLatest: Bool = true,
                 chosen: RunDevice = .chosen, action: ProjectMainAction? = nil) {
@@ -37,7 +37,7 @@ public struct ProjectProgress: Equatable, Sendable {
         }
         // An unknown or a warning holds no run back, and neither does a plan that was not made. An error does.
         let leads: Stand? = if checkFailed || readiness == nil || Self.found(report) == .error { nil } else {
-            switch action { case .run?: .run; case .device?: device == .pass ? .run : .device; default: nil }
+            switch action?.next { case .run?: .run; case .device?: device == .pass ? .run : .device; default: nil }
         }
         stand = runCancelled ? .run : leads
         // A run that stopped later had checked the environment first.

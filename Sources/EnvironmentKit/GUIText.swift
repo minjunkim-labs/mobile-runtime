@@ -84,9 +84,10 @@ public enum GUIText {
     }
 
     /// A picker of the run settings without anything to choose. `checked`: the last check finished. A list that could not
-    /// be read is not an empty one.
-    public static func emptyChoice(checked: Bool, targets: WorkflowOperation?) -> String {
+    /// be read is not an empty one, and without a platform nobody tried to read it.
+    public static func emptyChoice(checked: Bool, targets: WorkflowOperation?, platformKnown: Bool) -> String {
         guard checked else { return "환경 확인이 필요합니다" }
+        if targets == nil, !platformKnown { return state("unobserved") }
         return targets.map { $0.nextAction == nil } == true ? "선택할 항목 없음" : "확인 불가"
     }
 
@@ -135,6 +136,13 @@ public enum GUIText {
                 ("새 파일", changes.added.isEmpty ? "없음" : changes.addedByFolder.map { "\($0.folder) \($0.count)개" }.joined(separator: ", "), nil, false),
                 ("바뀐 파일", list(changes.modified), nil, false), ("지운 파일", list(changes.removed), nil, false),
                 ("계획 밖 변경", list(changes.unplanned), nil, !changes.unplanned.isEmpty)]
+    }
+
+    /// The next step of an Expo prebuild. Core's sentence asks to look at the changed files; when the list beside it is empty
+    /// there are none. Without a list nobody knows, so that sentence stays.
+    public static func prebuildNextStep(_ operation: ExpoPrebuildOperation) -> String? {
+        guard operation.state != "succeeded", operation.changes?.isUnchanged == true else { return operation.nextAction.map(projectText) }
+        return (operation.state == "cancelled" || operation.log == nil ? "" : "로그를 확인한 뒤 ") + "계획을 다시 확인하세요. 바뀐 파일은 없습니다."
     }
 
     // MARK: 기기 홈

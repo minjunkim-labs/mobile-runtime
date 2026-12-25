@@ -300,6 +300,52 @@ struct ProjectHeadlineTests {
         #expect(failed.detail == "prebuild 승인 필요")
     }
 
+    @Test("a prebuild that failed is the headline and prebuild stays the button; a cancelled one is only needed again")
+    func failedPrebuild() {
+        func result(_ state: String) -> ExpoPrebuildResult {
+            var operation = ExpoPrebuildOperation(id: "op")
+            operation.state = state
+            return ExpoPrebuildResult(plan: nil, selection: nil, operation: operation, exitCode: 1)
+        }
+        func headline(_ state: String, waits: Bool = false) -> ProjectHeadline {
+            let action = ProjectMainAction(readiness: .manual(steps: 2), applied: nil, approvable: false, prebuildWaits: waits, prebuildOffered: true)
+            #expect(action == .prebuild)
+            return ProjectHeadline(readiness: .manual(steps: 2), action: action, prebuildWaits: waits,
+                                   latestPrebuild: result(state))
+        }
+        #expect(headline("failed").title == "prebuild: 실패")
+        #expect(headline("failed").tone == .failed)
+        #expect(headline("failed").source == .prebuild)
+        // It changed something before it stopped, as its own section says.
+        #expect(headline("partial").title == "prebuild: 일부 완료")
+        #expect(headline("partial").tone == .warning)
+        #expect(headline("cancelled").title == "prebuild 필요")
+        #expect(headline("needs-approval", waits: true).title == "prebuild 승인 필요")
+        // The folders are there, so prebuild is not what is next.
+        #expect(ProjectHeadline(readiness: .unchecked, latestPrebuild: result("partial")).source == .readiness)
+    }
+
+    @Test("a prebuild that stopped goes with the next thing the user does; a plan to approve, a success and unplanned changes stay")
+    func lastingPrebuild() throws {
+        let folder = try FolderIdentity(directory: FileManager.default.temporaryDirectory)
+        let plan = ExpoPrebuildPlan(id: "p", project: folder, app: ".", directory: "/a", command: [], creates: [], mayModify: [])
+        func result(_ state: String, _ plan: ExpoPrebuildPlan?) -> ExpoPrebuildResult {
+            ExpoPrebuildResult(plan: plan, selection: nil, operation: ExpoPrebuildOperation(id: "op", state: state), exitCode: 1)
+        }
+        for state in ["failed", "partial", "cancelled"] {
+            for plan in [nil, plan] { #expect(!result(state, plan).waitsForApproval && result(state, plan).lasting == nil) }
+        }
+        #expect(result("needs-approval", plan).waitsForApproval && result("needs-approval", plan).lasting != nil)
+        // Without a plan there is nothing to approve.
+        #expect(!result("waiting-manual", nil).waitsForApproval)
+        #expect(result("succeeded", plan).lasting != nil)
+        // Only this result lists what changed outside the approved plan.
+        for (unplanned, stays) in [(["app.json"], true), ([], false)] {
+            let operation = ExpoPrebuildOperation(id: "op", state: "partial", changes: .init(modified: ["app.json"], unplanned: unplanned))
+            #expect((ExpoPrebuildResult(plan: plan, selection: nil, operation: operation, exitCode: 1).lasting != nil) == stays)
+        }
+    }
+
     @Test("a managed Expo app is not asked for a platform it does not have yet")
     func prebuildInput() {
         let input = ["--platform", "--device", "--scheme"]
@@ -334,7 +380,8 @@ struct ProjectHeadlineTests {
         for readiness in [.unchecked, .ready(warnings: 0)] as [ProjectReadiness] {
             for device in [RunDevice.chosen, .open] {
                 let action = ProjectMainAction(readiness: readiness, applied: nil, approvable: false, device: device, latestRun: failed)
-                #expect(action == .recheck)
+                #expect(action == .recheckAfterStop(next: device == .open ? .device(.open) : .run))
+                #expect(action.rechecks)
                 let headline = ProjectHeadline(readiness: readiness, latestRun: failed, action: action)
                 #expect(headline.title == "종료: 실패")
                 #expect(headline.tone == .failed)
@@ -347,6 +394,23 @@ struct ProjectHeadlineTests {
         #expect(ProjectHeadline(readiness: .unchecked, latestRun: down("succeeded", .stopped("metro", "pid 1"))).source == .readiness)
     }
 
+    @Test("a run that waits for a choice adds nothing to a headline that asks for all of it")
+    func askedChoice() {
+        func asks(_ readiness: ProjectReadiness, _ input: [String], state: String = "needs-selection", portInvalid: Bool = false) -> Bool {
+            var operation = WorkflowOperation(id: "op", kind: .up, state: state)
+            operation.requiredInput = input
+            let run = WorkflowResult(operation: operation, up: nil, down: nil, devicesLoaded: false)
+            return ProjectHeadline(readiness: readiness, latestRun: run, portInvalid: portInvalid).asks(for: run)
+        }
+        #expect(asks(.needsSelection(["--scheme", "--configuration"]), ["--scheme"]))
+        // Anything the title does not name stays with the run.
+        #expect(!asks(.needsSelection(["--scheme"]), ["--scheme", "--device"]))
+        #expect(!asks(.unchecked, ["--scheme"]))
+        #expect(!asks(.needsSelection(["--scheme"]), ["--scheme"], portInvalid: true))
+        #expect(!asks(.needsSelection(["--scheme"]), []))
+        #expect(!asks(.needsSelection(["--scheme"]), ["--scheme"], state: "failed"))
+    }
+
     @Test("a port that cannot be used is the headline, not a clean environment")
     func invalidPort() {
         let clean = DoctorReport(checks: [CheckResult(id: "c", category: "t", title: "t", outcome: .pass())])
@@ -355,5 +419,16 @@ struct ProjectHeadlineTests {
         #expect(headline.tone == .warning)
         #expect(headline.source == .readiness)
         #expect(ProjectHeadline(activity: .checking, readiness: .unchecked, portInvalid: true).source == .activity)
+        // Its field is next, so no button is filled, whatever else could be. The steps stay.
+        for readiness in [.unchecked, .manual(steps: 1), .needsSelection([])] as [ProjectReadiness] {
+            for (waits, run) in [(false, nil), (true, nil), (false, workflow("succeeded", .pass()))] as [(Bool, WorkflowResult?)] {
+                func action(_ portInvalid: Bool) -> ProjectMainAction {
+                    ProjectMainAction(readiness: readiness, applied: nil, approvable: true, prebuildWaits: waits, latestRun: run, portInvalid: portInvalid)
+                }
+                #expect(!action(true).rechecks && ![.run, .approve, .prebuild].contains(action(true)))
+                #expect(ProjectProgress(readiness: readiness, report: clean, action: action(true))
+                    == ProjectProgress(readiness: readiness, report: clean, action: action(false)))
+            }
+        }
     }
 }

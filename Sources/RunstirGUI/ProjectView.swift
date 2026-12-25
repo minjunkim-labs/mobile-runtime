@@ -35,7 +35,7 @@ struct ProjectView: View {
     private var cancelling: Bool { session.cancelling }
     /// The build, run, stop, approved preparation or prebuild that runs now.
     @State private var activity: ProjectHeadline.Activity?
-    /// No check or preparation started after `workflow`.
+    /// No check or preparation started and no prebuild ended after `workflow`.
     @State private var runIsLatest = false
     @State private var executionID: UUID?
     @State private var devices: [RuntimeDeviceCandidate] = []
@@ -50,7 +50,8 @@ struct ProjectView: View {
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
     @State private var planOpen = false
     @State private var refreshAfterIdle = false
-    /// The latest Expo prebuild plan or result; kept after the folders exist so the difference stays readable.
+    /// The latest Expo prebuild plan or result; a success is kept after the folders exist so the difference stays readable.
+    /// One that stopped goes once the user checks again or starts something (`lasting`), unless it lists changes outside the plan.
     @State private var prebuild: ExpoPrebuildResult?
     @FocusState private var focus: Field?
     /// Controls stay disabled until the session ends, so focus moves only once the window is idle.
@@ -114,8 +115,11 @@ struct ProjectView: View {
                         workflowResult
                         if let applied { preparationResult(applied) }
                         if prebuild != nil || prebuildIsOffered {
-                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, activity: $activity,
-                                                trusted: $repositoryTrusted, result: $prebuild) { refreshAfterIdle = true }
+                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
+                                                trusted: $repositoryTrusted, result: $prebuild) { checks in
+                                runIsLatest = false
+                                refreshAfterIdle = checks
+                            }
                         }
                         if let preparation, let plan = shownPlan {
                             if planIsOptional {
@@ -231,7 +235,7 @@ struct ProjectView: View {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
                           prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered,
                           runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice,
-                          latestRun: runIsLatest ? workflow : nil)
+                          latestRun: runIsLatest ? workflow : nil, portInvalid: error == Self.portError)
     }
 
     private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }
@@ -255,7 +259,8 @@ struct ProjectView: View {
     private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
                         applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction,
-                        prebuildWaits: prebuild?.waitsForApproval == true, portInvalid: error == Self.portError)
+                        prebuildWaits: prebuild?.waitsForApproval == true, portInvalid: error == Self.portError,
+                        latestPrebuild: prebuild)
     }
 
     private var readinessHeadline: some View {
@@ -265,7 +270,7 @@ struct ProjectView: View {
         let region: Region = switch headline.source {
         case .run: .workflow
         case .preparation: .preparation
-        case .activity, .readiness: .readiness
+        case .activity, .prebuild, .readiness: .readiness
         }
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -388,13 +393,15 @@ struct ProjectView: View {
         if let workflow {
             // The failure screen carries the stopped stage, reason, next step, remaining work and logs.
             let failure = FailureSummary(workflow: workflow)
-            let errors = failure == nil ? workflowErrors(workflow) : []
-            let lines = workflowLines(workflow, failed: failure != nil)
+            // The headline names the choice the run waits for, so neither a heading nor an error says it again.
+            let asked = headline.asks(for: workflow), titled = asked || headline.source == .run
+            let errors = failure == nil && !asked ? workflowErrors(workflow) : []
+            let lines = workflowLines(workflow, failed: failure != nil, asked: asked)
             // Nothing is left to show under a headline that already gives a clean result.
-            if headline.source != .run || failure != nil || !errors.isEmpty || !lines.isEmpty {
+            if !titled || failure != nil || !errors.isEmpty || !lines.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
-                    if headline.source != .run {
+                    if !titled {
                         resultHeading(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))",
                                       failure?.tone ?? Self.tone(workflow.operation.state), exitCode: workflow.exitCode, region: .workflow)
                     }
@@ -414,7 +421,7 @@ struct ProjectView: View {
             + (workflow.down?.toolFailures ?? []).map { "\(statusMark("error").word): \(GUIText.projectText($0))" }
     }
 
-    private func workflowLines(_ workflow: WorkflowResult, failed: Bool) -> [FactRows.Fact] {
+    private func workflowLines(_ workflow: WorkflowResult, failed: Bool, asked: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
         var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
             .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
@@ -422,7 +429,7 @@ struct ProjectView: View {
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
         let settings = selectedCandidate == nil ? nil : targets
         let ios = settingsAreAndroid ? nil : settings, android = settingsAreAndroid ? settings : nil
-        for (title, values, offered) in [("선택 필요", workflow.unsaidInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
+        for (title, values, offered) in [("선택 필요", asked ? [] : workflow.unsaidInput.map(GUIText.field), nil), ("Scheme 선택지", operation.schemes, ios?.schemes),
                                          ("빌드 구성 선택지", operation.configurations, ios?.configurations),
                                          ("모듈 선택지", operation.modules, android?.modules), ("빌드 변형 선택지", operation.variants, android?.variants)]
         where !values.isEmpty && !Set(values).isSubset(of: offered ?? []) { lines.append(.init(name: title, value: values.joined(separator: ", "))) }
@@ -565,7 +572,7 @@ struct ProjectView: View {
 
     private func choicePicker(_ title: String, selection: Binding<String>, options: [String], defaultValue: String?, field: Field) -> some View {
         Picker(title, selection: selection) {
-            Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? GUIText.emptyChoice(checked: checked, targets: targets) : "선택하세요")).tag("")
+            Text(defaultValue.map { "기본값: \($0)" } ?? (options.isEmpty ? GUIText.emptyChoice(checked: checked, targets: targets, platformKnown: result?.selection.platform != nil) : "선택하세요")).tag("")
             ForEach(options, id: \.self) { Text($0).tag($0) }
         }.disabled(options.isEmpty).focused($focus, equals: field).accessibilityLabel(title).id(field)
             .accessibilityHint("프로젝트에서 확인한 항목 중에서 선택하세요.")
@@ -616,7 +623,11 @@ struct ProjectView: View {
         checkFailed = false
         error = nil
         if applied?.stopped?.outdatesPlan == true { preparation = nil }
-        if !keepApplied { applied = nil }
+        if !keepApplied {
+            applied = nil
+            // A choice checks without a plan, and the headline may have asked for it: what the prebuild changed stays readable.
+            if withPlan { prebuild = prebuild?.lasting }
+        }
         let environment = ProcessInfo.processInfo.environment
         let input = ProjectInspectionInput(directory: directory, environment: environment,
                                            app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
@@ -699,8 +710,9 @@ struct ProjectView: View {
         let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
-            // The headline already says it while the device is all that is missing.
-            if case .device = mainAction { error = nil } else { error = runDevice.title }
+            // First, because a port error is the main action. The headline already says it while the device is all that is missing.
+            error = nil
+            switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
             announceAfterFocus(runDevice.title ?? "")
             return
@@ -713,6 +725,7 @@ struct ProjectView: View {
         }
         error = nil
         workflow = nil
+        prebuild = prebuild?.lasting
         events = []
         session.progress = "선택과 환경 확인"
         let generation = UUID()
@@ -758,7 +771,7 @@ struct ProjectView: View {
             default: nextFocus = .recheck
             }
             reveal = Region.readiness
-            resultFocus = .workflow
+            resultFocus = headline(during: nil).asks(for: output) ? .readiness : .workflow
             announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
                  output.unsaidNextAction.map(GUIText.projectText)]))
@@ -779,6 +792,7 @@ struct ProjectView: View {
         error = nil
         applied = nil // An earlier outcome is not this run's.
         runIsLatest = false
+        prebuild = prebuild?.lasting
         activity = .preparing
         events = []; session.progress = "준비 조건 확인"
         session.start {

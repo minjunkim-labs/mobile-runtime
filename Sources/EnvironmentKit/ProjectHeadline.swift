@@ -5,7 +5,7 @@ public struct ProjectHeadline: Equatable, Sendable {
     public enum Activity: Equatable, Sendable { case checking, preparing, prebuild, workflow(WorkflowKind) }
 
     /// What the line reports. The section below that shows the same result then needs no heading of its own.
-    public enum Source: Equatable, Sendable { case activity, run, preparation, readiness }
+    public enum Source: Equatable, Sendable { case activity, run, preparation, prebuild, readiness }
 
     public enum Tone: Equatable, Sendable { case pending, success, warning, unknown, failed, cancelled }
 
@@ -13,17 +13,19 @@ public struct ProjectHeadline: Equatable, Sendable {
     public let detail: String?
     public let tone: Tone
     public let source: Source
-    /// Of the run or the preparation it reports.
+    /// Of the run, the preparation or the prebuild it reports.
     public let exitCode: Int32?
+    /// What the title asks to choose.
+    private var choices: [String] = []
 
     /// `applied` is the last approved preparation. `latestRun` is the last workflow, nil once a check or a preparation
-    /// started after it. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
+    /// started after it or a prebuild ended. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
     /// `action` is the window's main one: a run that only lacks its device names that, and so does the prebuild; a run's
     /// result stays above both. `prebuildWaits` as in `ProjectMainAction`. `portInvalid`: the last run was not started
-    /// because of the port that was typed.
+    /// because of the port that was typed. `latestPrebuild` is what the prebuild section shows.
     public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil,
                 latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run,
-                prebuildWaits: Bool = false, portInvalid: Bool = false) {
+                prebuildWaits: Bool = false, portInvalid: Bool = false, latestPrebuild: ExpoPrebuildResult? = nil) {
         let device: RunDevice? = if case .device(let device) = action { device } else { nil }
         let prebuild = action == .prebuild ? (prebuildWaits ? "prebuild 승인 필요" : "prebuild 필요") : nil
         let environment = readiness == .ready(warnings: 0) ? GUIText.readinessLines(readiness).title : Self.unsettled(readiness)
@@ -39,6 +41,13 @@ public struct ProjectHeadline: Equatable, Sendable {
             case .unchecked?, .manual?, .needsSelection?: nil
             default: Self.unsettled(readiness)
             }
+            // One that was cancelled did not fail, so it is only needed again.
+            let state = latestPrebuild?.operation.state
+            if let state, ["failed", "partial"].contains(state) {
+                self.init("prebuild: \(GUIText.state(state))", Self.joined(left, Self.warnings(readiness, report)), state == "failed" ? .failed : .warning,
+                          .prebuild, exitCode: latestPrebuild?.exitCode)
+                return
+            }
             self.init(prebuild, Self.joined(prebuildWaits ? "계획을 확인하고 승인하세요." : nil, Self.joined(left, Self.warnings(readiness, report))), .warning, .readiness)
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
@@ -47,11 +56,18 @@ public struct ProjectHeadline: Equatable, Sendable {
         } else {
             let lines = GUIText.readinessLines(readiness)
             self.init(lines.title, Self.joined(lines.detail, Self.warnings(readiness, report)), Self.tone(readiness, report), .readiness)
+            if case .needsSelection(let fields)? = readiness { choices = fields }
         }
     }
 
     private init(_ title: String, _ detail: String?, _ tone: Tone, _ source: Source, exitCode: Int32? = nil) {
         self.title = title; self.detail = detail; self.tone = tone; self.source = source; self.exitCode = exitCode
+    }
+
+    /// The run only waits for choices that the title already asks for, so its result says nothing more.
+    public func asks(for run: WorkflowResult) -> Bool {
+        let needed = run.operation.requiredInput
+        return run.operation.state == "needs-selection" && !needed.isEmpty && needed.allSatisfy(choices.contains)
     }
 
     /// Both lines as one announcement.
@@ -176,6 +192,10 @@ public enum ProjectMainAction: Equatable, Sendable {
     case device(RunDevice)
     /// The Expo section's button: the prebuild approval while its plan waits, its plan otherwise.
     case prebuild
+    /// After a stop that failed, a new check is the button. The steps still stand at `next`.
+    indirect case recheckAfterStop(next: ProjectMainAction)
+    /// The port that was typed cannot be used. Its field is no button either, and the run stays allowed.
+    indirect case fixPort(next: ProjectMainAction)
 
     /// A new check comes first after manual steps, after a preparation that stopped, while the check has errors and where no
     /// app was found, even where a run is allowed or a plan could be approved: that is what the text beside it says.
@@ -183,13 +203,23 @@ public enum ProjectMainAction: Equatable, Sendable {
     /// `prebuildWaits`: a prebuild plan waits for its approval. `prebuildOffered`: the native folders are missing, also
     /// after a prebuild that failed. The change plan lists those folders as manual steps and the check as errors, and prebuild is how they
     /// are made, so it also leads there. `device`: the run is the button only once its device is chosen.
-    /// `latestRun` as in `ProjectHeadline`: after a stop that failed, the next thing is to look at what still runs.
+    /// `latestRun` and `portInvalid` as in `ProjectHeadline`: after a stop that failed, the next thing is to look at what still runs.
     /// `runnable`: false when a run would only be refused, because no app was found or a check could not be run.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
                 prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen,
-                latestRun: WorkflowResult? = nil) {
+                latestRun: WorkflowResult? = nil, portInvalid: Bool = false) {
+        if portInvalid {
+            self = .fixPort(next: Self(readiness: readiness, applied: applied, approvable: approvable, needsCheck: needsCheck, prebuildWaits: prebuildWaits,
+                                       prebuildOffered: prebuildOffered, runnable: runnable, device: device, latestRun: latestRun))
+            return
+        }
         if prebuildWaits { self = .prebuild; return }
-        if needsCheck || latestRun?.stopFailed == true { self = .recheck; return }
+        if needsCheck { self = .recheck; return }
+        if latestRun?.stopFailed == true {
+            self = .recheckAfterStop(next: Self(readiness: readiness, applied: applied, approvable: approvable, prebuildOffered: prebuildOffered,
+                                                runnable: runnable, device: device))
+            return
+        }
         self.init(readiness, applied, approvable)
         let missing = switch readiness {
         case .manual?, .needsAttention?: true
@@ -202,7 +232,18 @@ public enum ProjectMainAction: Equatable, Sendable {
     }
 
     /// `다시 확인` is the filled button.
-    public var rechecks: Bool { [.recheck, .device(.absent), .device(.unread)].contains(self) }
+    public var rechecks: Bool {
+        if case .recheckAfterStop = self { return true }
+        return [.recheck, .device(.absent), .device(.unread)].contains(self)
+    }
+
+    /// What the steps stand at: the action without the result that only the headline and the button name.
+    var next: Self {
+        switch self {
+        case .recheckAfterStop(let next), .fixPort(let next): next.next
+        default: self
+        }
+    }
 
     private init(_ readiness: ProjectReadiness?, _ applied: PreparationResult?, _ approvable: Bool) {
         let state = applied?.operation.state ?? "succeeded"
@@ -228,6 +269,17 @@ extension WorkflowResult {
     /// What has to be chosen, unless the message names all of it.
     public var unsaidInput: [String] {
         operation.requiredInput.allSatisfy { message?.contains($0) == true } ? [] : operation.requiredInput
+    }
+}
+
+extension ExpoPrebuildResult {
+    /// The plan is on screen and only the user can go on: approve it, or allow the repository's scripts first.
+    /// Any other result has ended, planned or run, and is newer than the run before it.
+    public var waitsForApproval: Bool { plan != nil && ["needs-approval", "waiting-manual"].contains(operation.state) }
+    /// What stays once the user checks again or starts a run or a preparation: a plan to approve, what a prebuild made,
+    /// and changes outside the approved plan, which nothing else lists.
+    public var lasting: Self? {
+        waitsForApproval || operation.state == "succeeded" || operation.changes?.unplanned.isEmpty == false ? self : nil
     }
 }
 
