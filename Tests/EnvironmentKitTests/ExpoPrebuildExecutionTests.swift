@@ -179,6 +179,59 @@ struct ExpoPrebuildExecutionTests {
         #expect(uninstalled.operation.nextAction?.contains("npm install") == true)
     }
 
+    @Test("a project file that cannot be read stops the plan with its path and cause, and no change to look at", .enabled(if: geteuid() != 0))
+    func unreadablePlan() async throws {
+        let repo = try managedExpo()
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: repo.url("App.js").path)
+        let runner = PrebuildRunner()
+
+        let result = await ExpoPrebuildExecution.run(input: ProjectInspectionInput(directory: repo.root, environment: [:]), planOnly: true,
+            runner: runner, leases: leases(), logs: try logs(repo))
+
+        #expect((result.operation.state, result.exitCode) == ("failed", 1))
+        #expect(result.plan == nil && result.operation.changes == nil && runner.commands.isEmpty)
+        let error = GUIText.projectText(try #require(result.operation.error))
+        #expect(error.hasPrefix("읽지 못했습니다: /") && error.hasSuffix("/App.js — 읽을 권한이 없습니다"), "\(error)")
+        #expect(GUIText.prebuildNextStep(result.operation) == "원인을 해결한 뒤 계획을 다시 확인하세요.")
+    }
+
+    @Test("a prebuild that ran and left a file nobody can read still asks to look at the changes", .enabled(if: geteuid() != 0))
+    func unreadableAfterRun() async throws {
+        let repo = try managedExpo()
+        let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+        let runner = PrebuildRunner { try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: $0.appendingPathComponent("App.js").path) }
+        let planned = await ExpoPrebuildExecution.run(input: input, planOnly: true, runner: runner, leases: leases(), logs: try logs(repo))
+
+        let result = await ExpoPrebuildExecution.run(input: input, approvedPlanID: try #require(planned.plan?.id), trustRepository: true,
+            runner: runner, leases: leases(), logs: try logs(repo))
+
+        #expect(runner.commands.count == 1 && result.operation.changes == nil)
+        #expect(GUIText.prebuildNextStep(result.operation)?.hasPrefix("바뀐 파일을 살펴보고 계획을 다시 확인하세요.") == true)
+    }
+
+    @Test("a file error is told in one line with its path and cause, and an unknown cause keeps the system's words and code")
+    func fileErrors() async throws {
+        func told(_ effect: @escaping @Sendable () throws -> Void) async throws -> String {
+            let repo = try managedExpo()
+            let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+            let runner = PrebuildRunner { _ in try effect() }
+            let planned = await ExpoPrebuildExecution.run(input: input, planOnly: true, runner: runner, leases: leases(), logs: try logs(repo))
+            let result = await ExpoPrebuildExecution.run(input: input, approvedPlanID: try #require(planned.plan?.id), trustRepository: true,
+                runner: runner, leases: leases(), logs: try logs(repo))
+            #expect((result.operation.state, result.exitCode) == ("failed", 1))
+            return GUIText.projectText(try #require(result.operation.error))
+        }
+        let file = [NSFilePathErrorKey: "/tmp/my app/App.js"]
+        #expect(try await told { throw CocoaError(.fileReadNoPermission, userInfo: file) } == "읽지 못했습니다: /tmp/my app/App.js — 읽을 권한이 없습니다")
+        #expect(try await told { throw CocoaError(.fileReadNoPermission) } == "파일을 읽지 못했습니다 — 읽을 권한이 없습니다")
+        #expect(try await told { _ = try Data(contentsOf: URL(fileURLWithPath: "/nonexistent/App.js")) } == "읽지 못했습니다: /nonexistent/App.js — 찾을 수 없습니다")
+        let corrupt = try await told { throw CocoaError(.fileReadCorruptFile, userInfo: file) }
+        #expect(corrupt.hasPrefix("읽지 못했습니다: /tmp/my app/App.js — ") && corrupt.hasSuffix("(NSCocoaErrorDomain 259)"), "\(corrupt)")
+        let write = try await told { throw CocoaError(.fileWriteNoPermission, userInfo: file) }
+        #expect(!write.contains("읽지 못했습니다") && !write.contains("Error Domain") && write.hasSuffix("(NSCocoaErrorDomain 513)"), "\(write)")
+        #expect(try await told { throw ProcessError.timedOut(command: "expo", timeout: .seconds(1)) } == "`expo` 명령이 제한 시간을 넘겼습니다: 1.0 seconds")
+    }
+
     @Test("a window offers prebuild only for a managed Expo app, which has no platform to choose")
     func offered() throws {
         let managed = try managedExpo()

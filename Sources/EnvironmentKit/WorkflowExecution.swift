@@ -415,8 +415,8 @@ public enum WorkflowExecution {
             if kind == .down { down = TeardownReport(items: [], failure: error) }
             else { up = UpReport(stages: [], failure: .domain(error)) }
         } catch {
-            if kind == .down { down = TeardownReport(items: [], toolFailures: [String(describing: error)]) }
-            else { up = UpReport(stages: [], failure: .tool(String(describing: error))) }
+            if kind == .down { down = TeardownReport(items: [], toolFailures: [FailureSummary.message(error)]) }
+            else { up = UpReport(stages: [], failure: .tool(FailureSummary.message(error))) }
         }
 
         let code = Task.isCancelled ? 130 : up?.exitCode ?? down?.exitCode ?? 1

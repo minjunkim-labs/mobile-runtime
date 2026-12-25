@@ -86,7 +86,7 @@ public struct EnvironmentInspection: Sendable {
                 targets.nextAction = error.summary
             } catch {
                 targets.state = "failed"
-                targets.nextAction = String(describing: error)
+                targets.nextAction = FailureSummary.message(error)
             }
             try Task.checkCancellation()
             return Self(selection: selection, report: report, targets: targets)

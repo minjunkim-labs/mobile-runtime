@@ -198,8 +198,10 @@ public enum ExpoPrebuildExecution {
                 result.operation.nextAction = conflict.domainError.remediation.summary
             default:
                 result.operation.state = changed ? "partial" : "failed"
-                result.operation.error = (error as? DomainError)?.message ?? String(describing: error)
-                result.operation.nextAction = "Runstir did not restore or delete any file. Inspect the listed changes, then plan again."
+                result.operation.error = (error as? DomainError)?.message ?? FailureSummary.message(error)
+                // Without the files from before the run, prebuild never started: there is no change to inspect.
+                result.operation.nextAction = before == nil ? "Fix the cause, then plan again."
+                    : "Runstir did not restore or delete any file. Inspect the listed changes, then plan again."
             }
             events.send("stage", stage: "prebuild", state: result.operation.state)
         }

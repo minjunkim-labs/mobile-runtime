@@ -381,7 +381,7 @@ public enum PreparationExecution {
         } catch {
             result.exitCode = 2
             result.operation.state = "failed"
-            result.operation.error = String(describing: error)
+            result.operation.error = FailureSummary.message(error)
             result.operation.nextAction = "Inspect the failing tool. Preserve completed resources and re-plan."
         }
         result.operation.remaining.removeAll { result.operation.completed.contains($0) }
