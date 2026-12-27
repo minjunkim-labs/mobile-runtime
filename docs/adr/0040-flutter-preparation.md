@@ -3,6 +3,7 @@
 날짜: 2026-10-16
 상태: SDK·locked 정렬·공통 pipeline을 구현했다. 실제 측정·독립 리뷰·최종 head 승인은 별도 gate다.
 관련: #199 AC02·AC03, #205, ADR-0035, ADR-0036
+2026-12-27: GUI의 `실행`에서는 SDK 설치 뒤 새 계획의 승인과 준비할 플랫폼을 [ADR-0050](0050-one-click-run-with-one-approval-scope.md) 결정 1, 6으로 대체한다. CLI와 나머지 결정은 그대로다.
 
 ## 선언과 기존 SDK
 
