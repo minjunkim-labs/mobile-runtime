@@ -12,6 +12,9 @@ struct AppFileView: View {
     private enum Region: Hashable { case headline }
     let file: URL
     let session: GUIOperationSession
+    /// On screen now. The view also stays while another one is.
+    let isShown: Bool
+    let voice: ScreenVoice
     @State private var result: AppFileResult?
     @State private var device = ""
     /// The last devices that were read, so a chosen one keeps its name after a check that read none.
@@ -79,9 +82,19 @@ struct AppFileView: View {
             actionBar
         }.font(RunstirFont.body).task { if result == nil, !busy { execute(.checking) } }
             .onChange(of: device) { _, _ in downgradeAcknowledged = false }
-            .onChange(of: busy) { _, busy in
-                if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }
+            .onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                guard shown else { return }
+                if nextFocus == nil { nextFocus = .recheck }
+                takeFocus()
             }
+    }
+
+    /// A control takes no focus while it is disabled or its screen is hidden, so the focus waits for both.
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        focus = next
     }
 
     private var secondary: Color { RunstirPalette.textSecondary.color }
@@ -301,7 +314,7 @@ struct AppFileView: View {
                         ProgressView().controlSize(.small).accessibilityHidden(true)
                         // Before the growing status text, so the button does not move while it is aimed at.
                         Button("작업 취소") { session.cancel(); announce(session.statusText) }.disabled(session.cancelling)
-                            .accessibilityHint("이 창의 새 단계를 막습니다. 완료한 설치와 다른 창의 작업은 보존합니다.")
+                            .accessibilityHint("이 앱 파일의 새 단계를 막습니다. 완료한 설치와 다른 작업은 보존합니다.")
                         Text(session.statusText).lineLimit(2).help(session.statusText)
                             .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                     } else if let plan {
@@ -330,7 +343,7 @@ struct AppFileView: View {
     @MainActor private func checkPlan() {
         guard device.isEmpty else { execute(.planning); return }
         focus = .device
-        announceAfterFocus(headline.title)
+        voice.say(headline.title)
     }
 
     @MainActor private func execute(_ kind: AppFileHeadline.Activity, approval: String? = nil) {
@@ -368,7 +381,7 @@ struct AppFileView: View {
             }
             reveal = true
             resultFocus = .headline
-            announceAfterFocus(GUIText.appFileSpoken(operation, device: selectedDevice))
+            voice.say(GUIText.appFileSpoken(operation, device: selectedDevice))
         }
     }
 }

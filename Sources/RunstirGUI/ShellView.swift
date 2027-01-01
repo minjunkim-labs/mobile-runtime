@@ -24,17 +24,21 @@ struct ShellView: View {
                     home
                     ForEach(model.projects.filter(\.isOpen)) { entry in
                         let isShown = model.page == .project(entry.id)
-                        detail(isShown: isShown) { ProjectView(directory: URL(fileURLWithPath: entry.item.path), entry: entry, isShown: isShown) }
+                        detail(isShown: isShown) { ProjectView(directory: URL(fileURLWithPath: entry.item.path), entry: entry, isShown: isShown,
+                            voice: ScreenVoice(name: entry.item.name) { model.page == .project(entry.id) }) }
                     }
                     ForEach(model.files) { entry in
                         let isShown = model.page == .appFile(entry.id)
-                        detail(isShown: isShown) { AppFileView(file: entry.file, session: entry.session) }
+                        detail(isShown: isShown) { AppFileView(file: entry.file, session: entry.session, isShown: isShown,
+                            voice: ScreenVoice(name: entry.file.lastPathComponent) { model.page == .appFile(entry.id) }) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if case .home = model.page { footer }
             }
         }.runstirTheme().onAppear { focus = model.page.sidebar }
             .onChange(of: model.page) { _, page in
+                // The button that was pressed is gone. An opened screen takes the focus itself.
+                if case .home = page { focus = page.sidebar }
                 // The focus move speaks first and would cut a plain announcement off.
                 announceAfterFocus(title(of: page))
             }

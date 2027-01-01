@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private var terminating = false
+    private var hidesAfterFullScreen = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
@@ -52,8 +53,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Closing only hides the window. Its tasks go on, and the menu bar shows them (ADR-0050 decision 11).
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        sender.orderOut(nil)
+        // A full screen window that is ordered out leaves its empty Space behind.
+        if sender.styleMask.contains(.fullScreen) { hidesAfterFullScreen = true; sender.toggleFullScreen(nil) } else { sender.orderOut(nil) }
         return false
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        guard hidesAfterFullScreen else { return }
+        hidesAfterFullScreen = false
+        window?.orderOut(nil)
     }
 
     // MARK: Menu bar
@@ -196,6 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if terminating { return .terminateLater }
         let active = model.active
         guard !active.isEmpty else { return .terminateNow }
+        // The menu bar can ask while another app is in front.
+        NSApplication.shared.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "작업 \(active.count)개를 취소하고 종료할까요?"
         let lines = active.map { "\($0.name) — \($0.session.statusText)" }

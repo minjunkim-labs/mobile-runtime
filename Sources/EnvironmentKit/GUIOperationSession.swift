@@ -12,6 +12,8 @@ public final class GUIOperationSession {
     public private(set) var wasCancelled = false
     /// The latest progress line. While cancelling it names the step whose tool has not returned.
     public var progress = ""
+    /// Called each time an operation ended and the next one may start. It does not wait for the window, which may be hidden.
+    @ObservationIgnored public var onIdle: (@MainActor () -> Void)?
     @ObservationIgnored private var generation: UUID?
     @ObservationIgnored private var completions: [@MainActor () -> Void] = []
 
@@ -32,6 +34,7 @@ public final class GUIOperationSession {
             let callbacks = completions
             completions = []
             callbacks.forEach { $0() }
+            onIdle?()
         }
         return true
     }

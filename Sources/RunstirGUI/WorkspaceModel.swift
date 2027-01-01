@@ -67,7 +67,7 @@ final class WorkspaceModel {
     /// Its own view goes on from here: it shows the permission, the approval and the result.
     func request(_ request: ProjectRequest, of entry: ProjectEntry) {
         show(entry)
-        guard entry.isOpen else { return }
+        guard entry.item.isFound else { return }
         entry.request = request
     }
 
@@ -78,6 +78,7 @@ final class WorkspaceModel {
             try list.remove(entry.item)
             if page == .project(entry.id) { page = .home(.projects) }
             projects.removeAll { $0.id == entry.id }
+            entry.session.onIdle = nil
             listError = nil
         } catch { fail(error) }
     }
@@ -100,8 +101,16 @@ final class WorkspaceModel {
     }
 
     private func fail(_ error: any Error) {
-        listError = "프로젝트 목록을 읽거나 쓰지 못했습니다. \(list.file.path)을 확인하세요. Runstir는 이 파일을 고치거나 덮어쓰지 않았습니다."
+        let reason = GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription)
+        listError = "프로젝트 목록을 읽거나 쓰지 못했습니다. \(reason) \(list.file.deletingLastPathComponent().path) 폴더의 기록 파일을 확인하세요. Runstir는 읽지 못한 파일을 고치거나 덮어쓰지 않습니다."
     }
+}
+
+/// Names the screen while another one is in front. Its task may have started while it was still shown, so it asks at that moment.
+@MainActor struct ScreenVoice {
+    let name: String
+    let isShown: @MainActor () -> Bool
+    func say(_ text: String) { if isShown() { announceAfterFocus(text) } else { announce("\(name): \(text)") } }
 }
 
 /// What a row asks of the project's own view.
