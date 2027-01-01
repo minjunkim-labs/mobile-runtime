@@ -23,6 +23,8 @@ public struct ProjectExecutionEnvironment: Check, Sendable {
         case direct
         case mise(TrackedMiseConfig, any ProcessRunner)
         case trackingFailure(file: URL, root: URL, observed: String)
+        /// Nobody asked Git, because the folder's code is not allowed yet.
+        case withheld
     }
 
     private init(runner: any ProcessRunner, activation: Activation,
@@ -77,6 +79,8 @@ public struct ProjectExecutionEnvironment: Check, Sendable {
                 runner: hostRunner,
                 activation: .trackingFailure(file: file, root: root, observed: observed)
             )
+        case .withheld:
+            return ProjectExecutionEnvironment(runner: hostRunner, activation: .withheld)
         }
     }
 
@@ -130,6 +134,9 @@ public struct ProjectExecutionEnvironment: Check, Sendable {
             }
         }
         switch activation {
+        case .withheld:
+            throw WithheldCommand()
+
         case .direct:
             return .pass(observed: preparedTools.isEmpty ? "current PATH — no committed mise config"
                 : "selected prepared tool paths; global PATH and selections unchanged")
@@ -264,6 +271,7 @@ enum TrackedMiseConfigLookup: Sendable {
     case none
     case found(TrackedMiseConfig)
     case failure(file: URL, root: URL, observed: String)
+    case withheld
 }
 
 func trackedMiseConfig(
@@ -293,6 +301,8 @@ func trackedMiseConfig(
             let tracked: ProcessResult
             do {
                 tracked = try await runner.run(command)
+            } catch is WithheldCommand {
+                return .withheld
             } catch {
                 return .failure(
                     file: candidate,
@@ -358,9 +368,6 @@ struct MiseProcessRunner: ProcessRunner {
         return "cd \(shellArgument(configDirectory.path)) && MISE_AUTO_INSTALL=false \(invocation)"
     }
 
-    /// Starts the command that follows in another folder.
-    fileprivate static let directoryChange = ["sh", "-c", "cd \"$1\" && shift && exec \"$@\"", "mobile-mise"]
-
     private func activated(_ command: ProcessCommand) -> ProcessCommand {
         var activated = command
         activated.executable = executable
@@ -368,24 +375,14 @@ struct MiseProcessRunner: ProcessRunner {
             workingDirectory != configDirectory
         {
             activated.arguments = [
-                "exec", "--",
-            ] + Self.directoryChange + [workingDirectory.path, command.executable] + command.arguments
+                "exec", "--", "sh", "-c", "cd \"$1\" && shift && exec \"$@\"",
+                "mobile-mise", workingDirectory.path, command.executable,
+            ] + command.arguments
         } else {
             activated.arguments = ["exec", "--", command.executable] + command.arguments
         }
         activated.environment["MISE_AUTO_INSTALL"] = "false"
         activated.workingDirectory = configDirectory
         return activated
-    }
-}
-
-public extension ProcessCommand {
-    /// The command that `mise exec` starts here, in the forms `MiseProcessRunner` writes. nil for any other command.
-    var startedByMise: ProcessCommand? {
-        guard executable.split(separator: "/").last == "mise", arguments.starts(with: ["exec", "--"]) else { return nil }
-        var rest = Array(arguments.dropFirst(2))
-        if rest.starts(with: MiseProcessRunner.directoryChange) { rest = Array(rest.dropFirst(MiseProcessRunner.directoryChange.count + 1)) }
-        guard let first = rest.first else { return nil }
-        return ProcessCommand(first, Array(rest.dropFirst()))
     }
 }

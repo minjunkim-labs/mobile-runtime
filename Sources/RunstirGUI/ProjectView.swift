@@ -112,15 +112,15 @@ struct ProjectView: View {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
+                            if shownReadiness == .needsPermission { permissionSection }
                             ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
                         if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
                         workflowResult
-                        if shownReadiness == .needsPermission { permissionSection }
                         if let applied { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
-                                                isAllowed: { permissions.isAllowed(directory) }, result: $prebuild) { checks in
+                                                isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
                                 runIsLatest = false
                                 refreshAfterIdle = checks
                             }
@@ -232,7 +232,7 @@ struct ProjectView: View {
         "\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")"
     }
 
-    private var canRun: Bool { readiness?.allowsRun ?? true }
+    private var canRun: Bool { allowed && readiness?.allowsRun ?? true }
 
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
@@ -285,7 +285,10 @@ struct ProjectView: View {
         allowed = permissions.isAllowed(directory)
         if !allowed {
             preparation = nil
+            // An earlier result is no longer what to look at, and the button that was pressed is gone.
+            runIsLatest = false
             reveal = Region.readiness
+            if result != nil { nextFocus = nil; moveFocus(to: .trust) } else { moveFocus(to: .recheck) }
             announceAfterFocus(headline(during: nil).spoken)
         }
         return allowed
@@ -715,7 +718,10 @@ struct ProjectView: View {
                     if !variant.isEmpty && !targets.variants.contains(variant) { variant = "" }
                 }
                 let state: ProjectReadiness
-                if withPlan, permitted {
+                // Another window may have taken the permission back while the check ran.
+                let stillPermitted = permitted && permissions.isAllowed(directory)
+                allowed = stillPermitted
+                if withPlan, stillPermitted {
                     session.progress = "필요한 변경 계획 확인 중"
                     // Plan only: the same read-only plan that `mobile setup --plan` returns.
                     let plan = await PreparationExecution.run(input: input, planOnly: true, module: planModule, variant: planVariant)
@@ -724,7 +730,7 @@ struct ProjectView: View {
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
-                    state = permitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
+                    state = stillPermitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
                 }
                 checked = true
                 switch state {

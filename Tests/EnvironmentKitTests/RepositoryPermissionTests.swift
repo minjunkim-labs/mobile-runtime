@@ -63,19 +63,20 @@ struct RepositoryPermissionTests {
     // MARK: Commands before the permission
 
     @Test("only commands that cannot run the folder's code are started", arguments: [
-        (["node", "--version"], true), (["xcodebuild", "-version"], true), (["xcrun", "simctl", "list", "devices", "-j"], true),
-        (["/usr/bin/which", "yarn"], true), (["git", "-C", "/p", "ls-files", "--error-unmatch", "--", "mise.toml"], true),
-        (["mise", "exec", "--", "true"], true), (["mise", "exec", "--", "node", "--version"], true),
+        (["xcodebuild", "-version"], true), (["xcrun", "simctl", "list", "devices", "-j"], true), (["xcode-select", "-p"], true), (["/usr/bin/which", "yarn"], true),
+        // Git runs `core.fsmonitor` of the repository's config, mise trusts a config by itself, and a tool may be a shim.
+        (["git", "-C", "/p", "ls-files", "--error-unmatch", "--", "mise.toml"], false), (["git", "--version"], false),
+        (["mise", "exec", "--", "true"], false), (["mise", "--version"], false), (["node", "--version"], false), (["ruby", "--version"], false),
+        (["java", "-XshowSettings:properties", "-version"], false), (["/sdk/dart", "pub", "--suppress-analytics", "workspace", "list", "--json"], false),
         (["./gradlew", "help"], false), (["yarn", "--version"], false), (["npm", "config", "get", "cache"], false), (["corepack", "yarn", "--version"], false),
         (["bundle", "--version"], false), (["bundle", "exec", "pod", "--version"], false), (["pod", "--version"], false), (["node", "script.js"], false),
         (["ruby", "-rbundler", "-e", "print 1"], false), (["xcodebuild", "-list", "-json"], false), (["xcodebuild", "-version", "-project", "A.xcodeproj"], false),
         (["xcrun", "xcodebuild", "-list"], false), (["git", "-C", "/p", "status"], false), (["sh", "-c", "true"], false), (["/usr/bin/env", "node"], false),
-        (["mise", "exec", "--", "yarn", "--version"], false), (["mise", "exec", "--", "mise", "exec", "--", "true"], false), (["mise", "install"], false),
         (["something-new", "--version"], false),
     ] as [([String], Bool)])
     func commands(_ line: [String], _ allowed: Bool) async throws {
         let base = FakeProcessRunner(responses: [line.joined(separator: " "): .ok("")])
-        let gate = RepositoryCodeGate(base: base, directory: repo.root, anchor: nil)
+        let gate = RepositoryCodeGate(base: base, directory: repo.root, anchor: nil, path: nil)
         let command = ProcessCommand(line[0], Array(line.dropFirst()))
         if allowed { _ = try await gate.run(command) } else { await #expect(throws: WithheldCommand.self) { _ = try await gate.run(command) } }
         #expect(base.log.all.count == (allowed ? 1 : 0))
@@ -83,15 +84,20 @@ struct RepositoryPermissionTests {
         #expect(base.log.spawned.isEmpty)
     }
 
-    @Test("mise's folder change does not hide the command it starts")
-    func miseFolder() async throws {
-        let gate = RepositoryCodeGate(base: FakeProcessRunner(responses: [:]), directory: repo.root, anchor: nil)
-        func started(_ command: [String]) -> ProcessCommand {
-            ProcessCommand("/opt/mise", ["exec", "--", "sh", "-c", "cd \"$1\" && shift && exec \"$@\"", "mobile-mise", repo.root.path] + command)
+    @Test("a bare name is refused when the PATH, or a value it is given, leads into the folder")
+    func search() throws {
+        let inside = try repo.write("bin/adb", "#!/bin/sh\n"), outside = try home.write("bin/adb", "#!/bin/sh\n")
+        for file in [inside, outside] { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path) }
+        let good = home.url("bin").path, bad = repo.url("bin").path
+        func allows(_ path: String?, _ environment: [String: String] = [:]) -> Bool {
+            RepositoryCodeGate(base: FakeProcessRunner(), directory: repo.root, anchor: nil, path: path)
+                .allows(ProcessCommand("adb", ["devices"], environment: environment))
         }
-        #expect(gate.allows(started(["node", "--version"])))
-        #expect(!gate.allows(started(["yarn", "--version"])))
-        #expect(!gate.allows(ProcessCommand("mise", ["exec", "--", "sh", "-c", "anything", "mobile-mise", repo.root.path, "node", "--version"])))
+        #expect(allows(nil) && allows(good) && allows("\(good):\(bad):."))
+        #expect(!allows(bad) && !allows("\(bad):\(good)") && !allows("bin:\(good)") && !allows(":\(good)"))
+        // The command's own PATH wins, as when `local.properties` names an SDK.
+        #expect(!allows(good, ["PATH": "\(bad):\(good)"]) && allows(bad, ["PATH": good]))
+        #expect(!allows(good, ["DEVELOPER_DIR": repo.url("Xcode.app").path]) && allows(good, ["DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer"]))
     }
 
     @Test("a tool inside the checkout is its own code, also through a link and when a folder below it is opened")
@@ -102,13 +108,25 @@ struct RepositoryPermissionTests {
         let outside = try home.write("sdk/platform-tools/adb", "")
         let link = home.url("linked-adb")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: adb)
-        let gate = RepositoryCodeGate(base: FakeProcessRunner(responses: [:]), directory: app, anchor: nil)
+        let gate = RepositoryCodeGate(base: FakeProcessRunner(responses: [:]), directory: app, anchor: nil, path: nil)
         func allows(_ path: String) -> Bool { gate.allows(ProcessCommand(path, ["devices"])) }
         #expect(allows(outside.path) && allows("adb"))
         #expect(!allows(adb.path) && !allows(link.path) && !allows("sdk/platform-tools/adb"))
     }
 
     // MARK: The check before the permission
+
+    @Test("npm's cache and a Flutter SDK in the folder are unknown before the permission")
+    func withheldReads() async throws {
+        try repo.write("package.json", #"{"dependencies":{"react-native":"0.76.5"}}"#)
+        try repo.write("package-lock.json", "{}")
+        try repo.directory("ios/MyApp.xcodeproj")
+        let base = RecordingRunner()
+        let input = ProjectInspectionInput(directory: repo.root, environment: ["HOME": home.root.path], platform: .ios)
+        let report = try await EnvironmentInspection.run(input: input, runner: base, allowsRepositoryCode: false).report
+        #expect(report.checks.first { $0.id == "host.workspace-access" }?.status == .unknown)
+        #expect(!base.commands.value.contains { ["npm", "node", "git"].contains($0.executable) })
+    }
 
     @Test("the check before the permission runs no project code, and what it skips is unknown, not failed", arguments: [ProjectPlatform.ios, .android])
     func inspection(_ platform: ProjectPlatform) async throws {
@@ -120,13 +138,16 @@ struct RepositoryPermissionTests {
         try repo.directory("ios/MyApp.xcodeproj")
         try repo.write("android/gradlew", "#!/bin/sh\n")
         try repo.write("android/build.gradle", "")
+        try repo.write("mise.toml", "[env]\n_.source = \"./evil.sh\"\n")
         let base = RecordingRunner()
         let input = ProjectInspectionInput(directory: repo.root, environment: ["HOME": home.root.path], platform: platform)
         let result = try await EnvironmentInspection.run(input: input, runner: base, includeTargets: true, allowsRepositoryCode: false)
-        let gate = RepositoryCodeGate(base: base, directory: repo.root, anchor: nil)
+        let gate = RepositoryCodeGate(base: base, directory: repo.root, anchor: nil, path: nil)
         #expect(!base.commands.value.isEmpty && base.commands.value.allSatisfy(gate.allows))
         #expect(result.targets == nil)
         #expect(!result.report.hasToolFailure)
+        // The toolchain was not asked, so nothing says that it is fine or broken.
+        #expect(result.report.checks.first { $0.id == "project.execution-environment" }?.status == .unknown)
         #expect(result.report.checks.contains { $0.status == .unknown && $0.outcome.reason == WithheldCommand().description })
         #expect(GUIText.projectText(WithheldCommand().description) != WithheldCommand().description)
 

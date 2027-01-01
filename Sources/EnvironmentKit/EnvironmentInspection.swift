@@ -47,7 +47,7 @@ public struct EnvironmentInspection: Sendable {
         let selection = try input.selection()
         let anchor = selection.error == nil && selection.requiredInput.isEmpty
             ? selection.selected.flatMap { ProjectAnchor.detect(candidate: $0) } : nil
-        let runner: any ProcessRunner = allowsRepositoryCode ? host : RepositoryCodeGate(base: host, directory: input.directory, anchor: anchor)
+        let runner: any ProcessRunner = allowsRepositoryCode ? host : RepositoryCodeGate(base: host, directory: input.directory, anchor: anchor, path: input.environment["PATH"])
         if let anchor, input.entrypoint != nil, anchor.framework != .flutter {
             let report = DoctorReport(checks: [CheckResult(id: "project.selection", category: "Project",
                 title: "Entrypoint selection", outcome: .error(observed: "An explicit entrypoint requires a Flutter app.",
