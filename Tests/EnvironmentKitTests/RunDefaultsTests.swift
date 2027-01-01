@@ -54,6 +54,16 @@ struct RunDefaultsTests {
                                              lastRuns: store, leases: leases)
             #expect(choice.device == expected)
         }
+        // A run is recorded for the whole workspace. Another app in it may be the one that uses the device, unless this app ran on it last.
+        let workspace = try FixtureRepo(), member = app.resolvingWorkspace(try FolderIdentity(directory: workspace.root))
+        let path = try #require(member.workspace?.path), new = LastRunStore(directory: records.url("new"), leases: leases)
+        let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op", command: "up", project: path))
+        defer { lease.release() }
+        for (runs, shares, expected) in [(store, true, "A"), (new, true, "B"), (new, false, "A")] {
+            let choice = DeviceSelection.run([device("A", "iPhone 17"), device("B", "iPhone 16")], declared: nil, app: member, sharesWorkspace: shares,
+                                             directory: repo.root, platform: .ios, lastRuns: runs, leases: leases)
+            #expect(choice.device == expected)
+        }
     }
 
     // MARK: Port
@@ -64,15 +74,17 @@ struct RunDefaultsTests {
         ([8081: .unidentifiable(observed: "x")], [8082], 8083), ([:], [8081], 8082),
     ] as [([Int: MetroVerdict], Set<Int>, Int?)])
     func port(_ verdicts: [Int: MetroVerdict], _ held: Set<Int>, _ expected: Int?) async throws {
-        #expect(try await PortSelection.choose(recorded: nil, isHeld: held.contains, isBindable: { _ in true }, ask: { verdicts[$0] ?? .empty }) == expected)
+        #expect(try await PortSelection.choose(recorded: [], isHeld: held.contains, isBindable: { _ in true }, ask: { verdicts[$0] ?? .empty }) == expected)
     }
 
     @Test("this project's own server on another port is used again, and one that is gone is not")
     func recorded() async throws {
-        #expect(try await PortSelection.choose(recorded: 8090, isHeld: { _ in false }, isBindable: { _ in true }, ask: { $0 == 8090 ? .mine : .empty }) == 8090)
-        #expect(try await PortSelection.choose(recorded: 8090, isHeld: { _ in false }, isBindable: { _ in true }, ask: { _ in .empty }) == nil)
+        #expect(try await PortSelection.choose(recorded: [8090], isHeld: { _ in false }, isBindable: { _ in true }, ask: { $0 == 8090 ? .mine : .empty }) == 8090)
+        #expect(try await PortSelection.choose(recorded: [8090], isHeld: { _ in false }, isBindable: { _ in true }, ask: { _ in .empty }) == nil)
+        // The server that the other platform's run started is the same one.
+        #expect(try await PortSelection.choose(recorded: [8085, 8082], isHeld: { _ in false }, isBindable: { _ in true }, ask: { $0 == 8082 ? .mine : .empty }) == 8082)
         // Nothing free: the run itself stops with the reason.
-        #expect(try await PortSelection.choose(recorded: nil, isHeld: { _ in false }, isBindable: { _ in false }, ask: { _ in .notMetro(observed: "x") }) == nil)
+        #expect(try await PortSelection.choose(recorded: [], isHeld: { _ in false }, isBindable: { _ in false }, ask: { _ in .notMetro(observed: "x") }) == nil)
     }
 
     @Test("only a React Native app has a Metro port to choose")
