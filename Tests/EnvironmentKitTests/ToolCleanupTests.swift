@@ -45,7 +45,7 @@ struct ToolCleanupTests {
     @Test("a tool stays while a project needs it, and while some project's tools are not known")
     func tools() throws {
         let tool = ToolCleanup.Item.Content.tool(try record("tools.node", path: "/tools/installs/node/22.1.0"))
-        func judge(_ uses: [ProjectUse], _ area: ProjectUse.Area = .tools) -> ToolCleanup.Reason? { ToolCleanup.keep(tool, area: area, uses: uses, facts: .init()) }
+        func judge(_ uses: [ProjectUse], _ facts: ToolCleanup.Facts = .init()) -> ToolCleanup.Reason? { ToolCleanup.keep(tool, uses: uses, facts: facts) }
         var user = ProjectUse(name: "shop")
         #expect(judge([user]) == nil)
         user.paths = ["/tools/installs/node/22.1.0/bin/node"]
@@ -53,16 +53,16 @@ struct ToolCleanupTests {
         // Another version whose name only starts the same.
         user.paths = ["/tools/installs/node/22.1.01/bin/node"]
         #expect(judge([user]) == nil)
-        var unread = ProjectUse(name: "old")
-        unread.gaps = [.tools: "까닭"]
-        #expect(judge([user, unread]) == .unconfirmed(["old: 까닭"]))
-        #expect(judge([user, unread], .androidSDK) == nil)
+        #expect(judge([user, ProjectUse(name: "old", gap: "까닭")]) == .unconfirmed(["old: 까닭"]))
+        #expect(judge([user], .init(declared: ["ruby"])) == nil)
+        #expect(judge([user], .init(declared: ["node"])) != nil)
     }
 
     @Test("what other things on this Mac depend on stays, whoever made them")
     func dependencies() throws {
+        var uses: [ProjectUse] = []
         func judge(_ package: String, _ facts: ToolCleanup.Facts) throws -> ToolCleanup.Reason? {
-            ToolCleanup.keep(.tool(try record(package)), area: .androidSDK, uses: [], facts: facts)
+            ToolCleanup.keep(.tool(try record(package)), uses: uses, facts: facts)
         }
         var facts = ToolCleanup.Facts()
         #expect(try judge("tools.mise", facts) == nil)
@@ -79,12 +79,17 @@ struct ToolCleanupTests {
         facts = ToolCleanup.Facts(readsEveryAVD: false)
         #expect(try judge("system-images;android-35;google_apis;arm64-v8a", facts) != nil)
         #expect(try judge("emulator", facts) != nil)
+        // The plan does not read what the libraries of an Android app compile with.
+        uses = [ProjectUse(name: "shop")]
+        uses[0].platforms = [.android]
+        for package in ["platforms;android-34", "ndk;27.1.12297006", "tools.java"] { #expect(try judge(package, .init()) != nil) }
+        for package in ["system-images;android-35;google_apis;arm64-v8a", "tools.node", "flutter;3.41.0;stable;arm64"] { #expect(try judge(package, .init()) == nil) }
     }
 
     @Test("a device stays while it runs, while something holds it, and while a project uses it")
     func devices() {
-        func judge(_ entry: DeviceListEntry, _ uses: [ProjectUse] = [], owner: String? = nil) -> ToolCleanup.Reason? {
-            ToolCleanup.keep(.device(entry), area: .devices, uses: uses, facts: .init(), owner: owner)
+        func judge(_ entry: DeviceListEntry, _ uses: [ProjectUse] = [], facts: ToolCleanup.Facts = .init(), owner: String? = nil) -> ToolCleanup.Reason? {
+            ToolCleanup.keep(.device(entry), uses: uses, facts: facts, owner: owner)
         }
         #expect(judge(device()) == nil)
         #expect(judge(device(.running)) == .running)
@@ -95,27 +100,86 @@ struct ToolCleanupTests {
         var user = ProjectUse(name: "shop")
         user.devices = ["avd:Pixel"]
         #expect(judge(device(), [user]) == .needed(["shop"]))
+        // The window would take it for this project when nobody picks one.
+        user.devices = []
+        user.platforms = [.android]
+        #expect(judge(device(), [user]) == nil)
+        #expect(judge(device(), [user], facts: .init(defaults: [.android: "avd:Pixel"])) == .needed(["shop"]))
+        // An emulator that does not answer is listed as stopped.
+        #expect(judge(device(), facts: .init(unreadPlatforms: [.android])) != nil)
+        #expect(judge(device(), facts: .init(unreadPlatforms: [.ios])) == nil)
     }
 
-    @Test("only the kinds of things that a check could not tell are unknown", arguments: [
-        ("tools.node", [ProjectUse.Area.tools]), ("android.tools.java", [.tools]), ("dependencies.node", []), ("ios.xcode.ready", []),
-        ("android.sdk.package.emulator", [.androidSDK]), ("ios.simulator", [.devices]), ("flutter.sdk", [.flutter]), ("something.new", ProjectUse.Area.allCases),
-    ])
-    func areas(_ id: String, _ expected: [ProjectUse.Area]) { #expect(ProjectUse.areas(of: id) == expected) }
+    private func step(_ id: String, _ kind: String, target: String = "") -> PreparationStep {
+        PreparationStep(id: id, platform: nil, kind: kind, target: target, observed: nil, required: nil, source: CheckSource(origin: "test"), command: nil, remediation: nil)
+    }
+
+    private func read(_ checks: [PreparationStep], warnings: Set<String> = []) throws -> ProjectUse {
+        let platform = PreparationPlatform(platform: .ios, state: "", checks: checks)
+        let plan = PreparationPlan(id: "p", project: try FolderIdentity(directory: repo.root), app: ".", projectKind: "react-native", platforms: [platform], steps: [], files: [:], installed: [:])
+        var use = ProjectUse(name: "shop")
+        use.add(plan, platform: .ios, warnings: warnings)
+        return use
+    }
+
+    @Test("a plan that stopped early, or left something open, leaves the whole project unknown")
+    func plans() throws {
+        let device = step("ios.simulator.create", "install"), node = step("tools.node", "reuse", target: "/tools/installs/node/22.1.0/bin/node")
+        let whole = try read([node, device, step("dependencies.node", "align"), step("ios.host.storage", "provider")])
+        #expect(whole.gap == nil)
+        #expect(whole.uses("/tools/installs/node/22.1.0"))
+        // No device and no word about one: the plan ended before them.
+        #expect(try read([node]).gap != nil)
+        // Waits for tools first, a Flutter declaration that cannot be read, and a check from a later version.
+        for id in ["ios.tools.reinspect", "flutter.declarations", "something.new"] { #expect(try read([node, device, step(id, "provider")]).gap != nil) }
+        #expect(try read([node, device, step("ios.watchman", "manual")], warnings: ["ios.watchman"]).gap == nil)
+        #expect(try read([step("tools.node", "reuse", target: "/me/.asdf/shims/node"), device]).gap != nil)
+    }
+
+    @Test("a tool that the folder declares but no plan looked at leaves the project unknown")
+    func declaredBeside() throws {
+        try repo.write("app/mise.toml", "[tools]\nnode = \"22.1.0\"\n")
+        var use = ProjectUse(name: "app")
+        use.add(declaredIn: [repo.url("app")], planned: ["tools.node"])
+        #expect(use.gap == nil)
+        use.add(declaredIn: [repo.url("app")], planned: ["flutter.sdk"])
+        #expect(use.gap != nil)
+    }
+
+    @Test("an allowed Expo app without native folders is not taken for one that needs nothing")
+    func noPlatforms() async throws {
+        try repo.write("expo/package.json", "{\"name\": \"expo-app\", \"dependencies\": {\"expo\": \"54.0.0\", \"react-native\": \"0.81.0\"}}")
+        try repo.write("expo/app.json", "{\"expo\": {\"name\": \"expo-app\"}}")
+        let list = ProjectList(directory: repo.url("support"), leases: leases)
+        try permissions.allow(try list.add(repo.url("expo")))
+        try lastRuns.record(.ios, device: udid, of: repo.url("expo"), app: ".")
+        let use = try await ProjectUse.read(try #require(try list.items().first), isAllowed: { true }, environment: environment, runner: simctl(), lastRuns: lastRuns)
+        #expect(use.gap != nil)
+        #expect(use.devices == [udid])
+    }
 
     @Test("every AVD folder is read for the image it uses; one that cannot be read leaves the images unknown")
     func avds() throws {
         try repo.write("home/.android/avd/One.ini", "path=\(repo.url("avds/One.avd").path)\n")
         try repo.write("avds/One.avd/config.ini", "hw.ramSize = 2048\nimage.sysdir.1 = system-images/android-36/google_apis/arm64-v8a/\n")
-        var facts = ToolCleanup.facts(records: [], environment: environment)
+        var facts = ToolCleanup.facts(records: [], list: none, environment: environment)
         #expect(facts.readsEveryAVD)
         #expect(facts.avds == ["One"])
         #expect(facts.images == ["system-images/android-36/google_apis/arm64-v8a": ["One"]])
         try repo.write("home/.android/avd/Two.ini", "path=\(repo.url("avds/Two.avd").path)\n")
-        facts = ToolCleanup.facts(records: [], environment: environment)
+        facts = ToolCleanup.facts(records: [], list: none, environment: environment)
         #expect(!facts.readsEveryAVD)
         #expect(facts.avds == ["One", "Two"])
     }
+
+    @Test("a named AVD place that is not there may be on a volume that is not mounted")
+    func missingAVDHome() {
+        #expect(ToolCleanup.facts(records: [], list: none, environment: environment).readsEveryAVD)
+        let named = environment.merging(["ANDROID_AVD_HOME": repo.url("unmounted/avd").path]) { _, new in new }
+        #expect(!ToolCleanup.facts(records: [], list: none, environment: named).readsEveryAVD)
+    }
+
+    private var none: DeviceList { DeviceList(state: .empty, platforms: [], devices: [], warning: nil) }
 
     private func look(_ projects: [ProjectList.Item] = [], runner: FakeProcessRunner) async throws -> ToolCleanup.Survey {
         try await ToolCleanup.survey(projects: projects, environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns)
@@ -177,6 +241,7 @@ struct ToolCleanupTests {
         let survey = try await look(try list.items(), runner: simctl())
         #expect(survey.items.allSatisfy { if case .unconfirmed? = $0.kept { true } else { false } })
         #expect(survey.unread.count == 1)
+        #expect(!survey.warnings.isEmpty)
     }
 
     @Test("a simulator that is still listed after the deletion is a failure")
@@ -190,6 +255,15 @@ struct ToolCleanupTests {
         #expect(listed.log.all.contains { $0.arguments == ["simctl", "delete", udid] })
         #expect(outcomes.count == 1)
         #expect(outcomes.allSatisfy { if case .failed = $0.state { true } else { false } })
+    }
+
+    @Test("a record that points outside its installation folder names no tool")
+    func outside() throws {
+        _ = try install("tools.node", "22.1.0", at: "mise/installs/node/22.1.0", root: "mise")
+        try repo.write("documents/bin/tool", "mine")
+        let artifact = InstallationArtifact(url: URL(string: "https://example.com/tool.tar.gz")!, checksumAlgorithm: "sha256", checksum: "00", size: 1)
+        try store.record(InstallationMetadata(package: "tools.ruby", revision: "3", destination: repo.url("documents"), resourceRoot: repo.url("mise"), artifact: artifact, requiredFile: "bin/tool"))
+        #expect(try store.installed().map(\.package) == ["tools.node"])
     }
 
     @Test("the confirmation names every item, its size and what cannot be undone")

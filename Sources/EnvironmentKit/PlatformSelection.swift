@@ -124,6 +124,12 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
+    /// Of every app in the folder, on both platforms. It throws when the record cannot be read: then a device may be in use.
+    func devices(of directory: URL) throws -> Set<String> {
+        let folder = try RecordedFolder(directory)
+        return Set(try records.all().filter { $0.folder == folder }.compactMap(\.device))
+    }
+
     /// The newest run is the last one.
     private func runs(of directory: URL, app: String) -> [Record] {
         guard let folder = try? RecordedFolder(directory) else { return [] }

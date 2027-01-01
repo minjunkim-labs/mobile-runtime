@@ -32,6 +32,8 @@ final class ToolsModel {
     func remove(_ items: [ToolCleanup.Item], projects: [ProjectList.Item], session: GUIOperationSession, say: @escaping @MainActor (String) -> Void) {
         session.progress = "지우기 전에 다시 확인하는 중"
         session.start { [self] in
+            outcomes = []
+            error = nil
             let note = note(session)
             do {
                 outcomes = try await ToolCleanup.remove(items, projects: projects, environment: ProcessInfo.processInfo.environment, note: note)
@@ -115,9 +117,10 @@ struct ToolsView: View {
     private func list(_ survey: ToolCleanup.Survey, picked: Binding<Set<String>>) -> some View {
         let free = survey.items.filter { $0.kept == nil }, kept = survey.items.filter { $0.kept != nil }
         return VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
+            ForEach(survey.warnings, id: \.self) { Label($0, systemImage: "questionmark.circle").foregroundStyle(secondary).textSelection(.enabled) }
             if !survey.unread.isEmpty {
                 group("쓰는 도구를 다 읽지 못한 프로젝트 \(survey.unread.count)개", symbol: "questionmark.circle") {
-                    Text("이 프로젝트가 쓸 수 있는 항목은 지우지 않습니다.").foregroundStyle(secondary)
+                    Text("무엇을 쓰는지 몰라 아무 항목도 지우지 않습니다. 그 프로젝트를 준비하거나 목록에서 뺀 뒤 다시 찾으세요.").foregroundStyle(secondary)
                     ForEach(survey.unread, id: \.self) { Text($0) }
                 }
             }

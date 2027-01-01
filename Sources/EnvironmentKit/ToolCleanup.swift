@@ -33,14 +33,6 @@ public enum ToolCleanup {
             if case .tool(let record) = content { return record.root }
             return nil
         }
-        var area: ProjectUse.Area {
-            switch content {
-            case .device: .devices
-            case .tool(let record) where record.package.hasPrefix("tools."): .tools
-            case .tool(let record) where record.package.hasPrefix("flutter"): .flutter
-            case .tool: .androidSDK
-            }
-        }
     }
 
     public enum Reason: Equatable, Sendable {
@@ -67,6 +59,8 @@ public enum ToolCleanup {
         public var others: [Other]
         /// Projects whose needs could not be read whole, each with its reason.
         public var unread: [String]
+        /// What else of this Mac could not be read, such as the devices of one platform.
+        public var warnings: [String]
     }
 
     /// What the judgement rests on besides the projects.
@@ -78,11 +72,17 @@ public enum ToolCleanup {
         var avds: [String] = []
         /// Versions that are installed in the same mise folder, by that folder.
         var managed: [String: [String]] = [:]
+        /// Tools that a file in the home folder sets for every folder, such as `node`.
+        var declared: Set<String> = []
+        /// The devices of these platforms were not all read, so one that runs may look stopped.
+        var unreadPlatforms: Set<ProjectPlatform> = []
+        /// The device that the window takes when nobody picked one.
+        var defaults: [ProjectPlatform: String] = [:]
     }
 
     // MARK: Judgement
 
-    static func keep(_ content: Item.Content, area: ProjectUse.Area, uses: [ProjectUse], facts: Facts, owner: String? = nil) -> Reason? {
+    static func keep(_ content: Item.Content, uses: [ProjectUse], facts: Facts, owner: String? = nil) -> Reason? {
         switch content {
         case .tool(let record):
             let path = ProjectUse.real(record.path)
@@ -98,14 +98,23 @@ public enum ToolCleanup {
                 if !facts.avds.isEmpty { return .dependedOn(facts.avds) }
                 if !facts.readsEveryAVD { return .unconfirmed(["읽지 못한 가상 기기가 있습니다"]) }
             }
+            if record.package.hasPrefix("tools."), facts.declared.contains(String(record.package.dropFirst("tools.".count))) {
+                return .unconfirmed(["홈 폴더의 설정이 이 도구의 버전을 정합니다"])
+            }
+            // The plan reads the app's own module. What its libraries compile with, and the JDK that Gradle picks for them, is not in it.
+            let isForBuilds = record.package == "tools.java" || !["tools.", "flutter;", "system-images;"].contains { record.package.hasPrefix($0) }
+            let android = uses.filter { $0.platforms.contains(.android) }.map { "\($0.name): Android 빌드가 쓸 수 있습니다" }
+            if isForBuilds, !android.isEmpty { return .unconfirmed(android) }
         case .device(let device):
             if device.state != .stopped { return .running }
+            if facts.unreadPlatforms.contains(device.platform) { return .unconfirmed(["켜져 있는지 확인하지 못했습니다"]) }
             // The cleanup's own lease is no use by someone else.
             if device.usage.status != .free, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
-            let users = uses.filter { $0.devices.contains(device.id) }.map(\.name)
+            let isDefault = facts.defaults[device.platform] == device.id
+            let users = uses.filter { $0.devices.contains(device.id) || isDefault && $0.platforms.contains(device.platform) }.map(\.name)
             if !users.isEmpty { return .needed(users) }
         }
-        let gaps = uses.compactMap { use in use.gaps[area].map { "\(use.name): \($0)" } }
+        let gaps = uses.compactMap { use in use.gap.map { "\(use.name): \($0)" } }
         return gaps.isEmpty ? nil : .unconfirmed(gaps)
     }
 
@@ -126,21 +135,21 @@ public enum ToolCleanup {
         for project in projects {
             try Task.checkCancellation()
             note("\(project.name) 프로젝트가 쓰는 도구 확인 중")
-            uses.append(try await ProjectUse.read(project, isAllowed: permissions.isAllowed(URL(fileURLWithPath: project.path)), environment: environment,
+            uses.append(try await ProjectUse.read(project, isAllowed: { permissions.isAllowed(URL(fileURLWithPath: project.path)) }, environment: environment,
                                                   runner: runner, lastRuns: lastRuns))
         }
         note("설치한 도구와 가상 기기 확인 중")
         let records = try ToolOriginStore(leases: leases).installed()
         let list = try await DeviceListing.run(environment: environment, runner: runner,
                                                inventory: DeviceInventory(origins: DeviceOriginStore(leases: leases), leases: leases))
-        let facts = facts(records: records, environment: environment)
+        let facts = facts(records: records, list: list, environment: environment)
         let contents = records.map(Item.Content.tool) + list.devices.filter { $0.origin == .runstir }.map(Item.Content.device)
         var items = contents.map { content in
             var item = Item(content: content)
-            item.kept = keep(content, area: item.area, uses: uses, facts: facts, owner: owner)
+            item.kept = keep(content, uses: uses, facts: facts, owner: owner)
             return item
         }
-        var others = list.devices.filter { $0.origin != .runstir }.map { Other(id: $0.id, name: "\($0.name) · \($0.os)", bytes: nil) }
+        var others = list.devices.filter { $0.origin != .runstir }.map { Other(id: $0.id, name: "\($0.name) · \($0.os)" + ($0.origin == .unknown ? " · 만든 곳 확인 불가" : ""), bytes: nil) }
         others += installedByOthers(records: records)
         if measures {
             note("크기 확인 중")
@@ -154,15 +163,33 @@ public enum ToolCleanup {
                 others[index].bytes = (device.map { folder(of: .device($0), environment: environment) } ?? URL(fileURLWithPath: others[index].id)).flatMap(size)
             }
         }
-        return Survey(items: items, others: others, unread: uses.compactMap { use in
-            use.gaps.isEmpty ? nil : "\(use.name): " + Set(use.gaps.values).sorted().joined(separator: ", ")
-        })
+        var warnings: [String] = []
+        for platform in list.platforms where platform.status != .observed {
+            let name = platform.platform == .ios ? "iOS 시뮬레이터" : "Android 가상 기기"
+            warnings.append("\(name)를 다 읽지 못했습니다" + (platform.reason.map { ": " + GUIText.projectText($0) } ?? ""))
+        }
+        if let warning = list.warning { warnings.append(GUIText.projectText(warning)) }
+        return Survey(items: items, others: others, unread: uses.compactMap { use in use.gap.map { "\(use.name): \($0)" } }, warnings: warnings)
     }
 
-    static func facts(records: [ToolOriginStore.Record], environment: [String: String]) -> Facts {
+    static func facts(records: [ToolOriginStore.Record], list: DeviceList, environment: [String: String]) -> Facts {
         var facts = Facts()
         let manager = FileManager.default
-        for home in avdHomes(environment) where manager.fileExists(atPath: home.path) {
+        // iOS names every device also when one runtime cannot be read. An Android one that does not answer looks stopped.
+        facts.unreadPlatforms = Set(list.platforms.filter { $0.platform == .android ? $0.status != .observed : $0.status == .unavailable }.map(\.platform))
+        for platform in [ProjectPlatform.ios, .android] {
+            let candidates = list.devices.filter { $0.platform == platform }.map { RuntimeDeviceCandidate(id: $0.id, name: $0.name, detail: $0.os, origin: $0.origin) }
+            facts.defaults[platform] = DeviceSelection.choose(candidates, last: nil, declared: nil) { _ in .free }.device
+        }
+        facts.declared = Set([ToolDeclaration.Tool.node, .ruby, .java].filter { !ToolDeclaration.read($0, roots: [userHome(environment)]).isEmpty }.map(\.rawValue))
+        let standard = userHome(environment).appendingPathComponent(".android/avd")
+        for home in avdHomes(environment) {
+            guard manager.fileExists(atPath: home.path) else {
+                // A place that someone names, or that a link names, may be on a volume that is not mounted.
+                let isLink = (try? manager.destinationOfSymbolicLink(atPath: home.path)) != nil || (try? manager.destinationOfSymbolicLink(atPath: home.deletingLastPathComponent().path)) != nil
+                if home.path != standard.path || isLink { facts.readsEveryAVD = false }
+                continue
+            }
             guard let names = try? manager.contentsOfDirectory(atPath: home.path) else { facts.readsEveryAVD = false; continue }
             for pointer in names.filter({ $0.hasSuffix(".ini") }).sorted() {
                 let name = String(pointer.dropLast(4))
@@ -181,14 +208,17 @@ public enum ToolCleanup {
         return facts
     }
 
+    private static func userHome(_ environment: [String: String]) -> URL {
+        environment["HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser
+    }
+
     /// Every place the Android tools look for AVDs. A device in any of them keeps its image.
     static func avdHomes(_ environment: [String: String]) -> [URL] {
-        let home = environment["HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser
         let named = [environment["ANDROID_AVD_HOME"].map { URL(fileURLWithPath: $0) },
                      environment["ANDROID_USER_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent("avd") },
                      environment["ANDROID_EMULATOR_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent("avd") },
                      environment["ANDROID_SDK_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent(".android/avd") }].compactMap { $0 }
-        return (named + [home.appendingPathComponent(".android/avd")]).reduce(into: []) { all, url in
+        return (named + [userHome(environment).appendingPathComponent(".android/avd")]).reduce(into: []) { all, url in
             if !all.contains(where: { $0.path == url.path }) { all.append(url) }
         }
     }
@@ -233,8 +263,7 @@ public enum ToolCleanup {
         case .tool(let record): return URL(fileURLWithPath: record.path)
         case .device(let device) where device.platform == .android: return device.directory.map { URL(fileURLWithPath: $0) }
         case .device(let device):
-            let home = environment["HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser
-            return home.appendingPathComponent("Library/Developer/CoreSimulator/Devices/\(device.id)")
+            return userHome(environment).appendingPathComponent("Library/Developer/CoreSimulator/Devices/\(device.id)")
         }
     }
 
@@ -260,7 +289,9 @@ public enum ToolCleanup {
             /// It was not touched.
             case kept(Reason)
             case busy
-            /// The removal did not finish. `left` is what may remain.
+            /// The person cancelled before it.
+            case cancelled
+            /// The removal did not finish, or its end could not be seen. `left` is what may remain.
             case failed(String, left: String?)
         }
         public let id: String
@@ -301,7 +332,7 @@ public enum ToolCleanup {
                                    lastRuns: lastRuns, owner: owner.project, measures: false, note: note)
         for item in ready {
             // What is done stays done. A cancellation stops before the next one.
-            guard !Task.isCancelled else { break }
+            if Task.isCancelled { outcomes.append(outcome(item, .cancelled)); continue }
             guard let current = now.items.first(where: { $0.id == item.id && $0.content.isSame(as: item.content) }) else {
                 outcomes.append(outcome(item, .kept(.unconfirmed(["확인한 뒤에 바뀌었습니다"]))))
                 continue
@@ -309,11 +340,20 @@ public enum ToolCleanup {
             if let reason = current.kept { outcomes.append(outcome(item, .kept(reason))); continue }
             note("\(GUIText.cleanupName(item)) 지우는 중")
             do {
-                switch current.content {
-                case .tool(let record): try remove(record, store: ToolOriginStore(leases: leases))
-                case .device(let device): try await remove(device, environment: environment, runner: runner)
-                }
-                outcomes.append(outcome(item, .removed))
+                // Not a child of this task: one that has begun is finished and looked at, also when the person cancels.
+                let content = current.content
+                let state = try await Task { () async throws -> Outcome.State in
+                    // A build names no tool in a lease of its own, and the survey took a while.
+                    guard try leases.activeOperations().allSatisfy({ $0?.operationId == owner.operationId }) else { return .busy }
+                    switch content {
+                    case .tool(let record): try remove(record, store: ToolOriginStore(leases: leases))
+                    case .device(let device):
+                        if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }
+                        try await remove(device, environment: environment, runner: runner)
+                    }
+                    return .removed
+                }.value
+                outcomes.append(outcome(item, state))
             } catch let error as Unfinished {
                 outcomes.append(outcome(item, .failed(error.reason, left: error.left)))
             } catch {
@@ -324,6 +364,16 @@ public enum ToolCleanup {
     }
 
     private struct Unfinished: Error { let reason: String; let left: String? }
+
+    /// The device as it is now: started, taken or made anew since the survey.
+    private static func change(of device: DeviceListEntry, owner: String, environment: [String: String], runner: any ProcessRunner, leases: ResourceLeases) async throws -> Reason? {
+        let list = try await DeviceListing.run(environment: environment, platform: device.platform, runner: runner,
+                                               inventory: DeviceInventory(origins: DeviceOriginStore(leases: leases), leases: leases))
+        guard let now = list.devices.first(where: { $0.id == device.id }), now.origin == .runstir, Item.Content.device(now).isSame(as: .device(device)) else {
+            return .unconfirmed(["확인한 뒤에 바뀌었습니다"])
+        }
+        return keep(.device(now), uses: [], facts: facts(records: [], list: list, environment: environment), owner: owner)
+    }
 
     private static func remove(_ record: ToolOriginStore.Record, store: ToolOriginStore) throws {
         try remove(folder: URL(fileURLWithPath: record.path)) { (try? RecordedFolder($0)) == record.folder }
@@ -336,7 +386,7 @@ public enum ToolCleanup {
         let aside = folder.deletingLastPathComponent().appendingPathComponent(".runstir-removed-\(UUID().uuidString)")
         try FileManager.default.moveItem(at: folder, to: aside)
         guard isExpected(aside) else {
-            try? FileManager.default.moveItem(at: aside, to: folder)
+            do { try FileManager.default.moveItem(at: aside, to: folder) } catch { throw Unfinished(reason: "지우기 직전에 다른 폴더로 바뀌었고 제자리로 돌려놓지 못했습니다", left: aside.path) }
             throw Unfinished(reason: "지우기 직전에 다른 폴더로 바뀌어 그대로 두었습니다", left: nil)
         }
         do { try FileManager.default.removeItem(at: aside) } catch { throw Unfinished(reason: "일부를 지우지 못했습니다: \(error.localizedDescription)", left: aside.path) }
@@ -347,7 +397,8 @@ public enum ToolCleanup {
         case .ios:
             let result = try await runner.run(ProcessCommand("xcrun", ["simctl", "delete", device.id], timeout: .seconds(120)))
             let after = try await DeviceListing.run(environment: environment, platform: .ios, runner: runner)
-            guard after.platforms.allSatisfy({ $0.status == .observed }), !after.devices.contains(where: { $0.id == device.id }) else {
+            guard after.platforms.allSatisfy({ $0.status != .unavailable }) else { throw Unfinished(reason: "지워졌는지 확인하지 못했습니다", left: nil) }
+            guard !after.devices.contains(where: { $0.id == device.id }) else {
                 throw Unfinished(reason: "simctl이 기기를 지우지 못했습니다" + (result.terminationStatus.isSuccess ? "" : ": " + result.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines)), left: nil)
             }
         case .android:
@@ -403,6 +454,7 @@ public extension GUIText {
         case .removed: "\(outcome.name): 지웠습니다."
         case .kept(let reason): "\(outcome.name): 지우지 않았습니다. \(cleanupReason(reason))"
         case .busy: "\(outcome.name): 지우지 않았습니다. 진행 중인 작업을 마친 뒤 다시 하세요."
+        case .cancelled: "\(outcome.name): 취소해서 지우지 않았습니다."
         case .failed(let reason, let left): "\(outcome.name): 실패. \(reason)" + (left.map { " 남은 위치: \($0)" } ?? "")
         }
     }
@@ -410,9 +462,9 @@ public extension GUIText {
     /// What the confirmation says before anything is removed.
     static func cleanupConfirmation(_ items: [ToolCleanup.Item]) -> String {
         let known = items.compactMap(\.bytes).reduce(0, +), unknown = items.filter { $0.bytes == nil }.count
-        var lines = items.map { "• \(cleanupName($0)) (\(cleanupSize($0.bytes)))" }
+        var lines = items.map { "• \(cleanupName($0)) (\(cleanupSize($0.bytes)))" + ($0.path.map { "\n  \($0)" } ?? "") }
         lines.append("모두 \(downloadSize(known))" + (unknown > 0 ? ", 크기를 모르는 것 \(unknown)개" : "") + "입니다. 되돌릴 수 없습니다.")
-        if items.contains(where: { $0.root == nil }) { lines.append("가상 기기 안의 앱과 데이터도 지워집니다.") }
+        if items.contains(where: { $0.root == nil }) { lines.append("가상 기기 안의 앱과 데이터도 지워집니다. 터미널의 mobile 명령으로만 쓴 기기인지는 확인하지 못했습니다.") }
         lines.append("목록에 없는 프로젝트가 쓰는지는 확인하지 못했습니다.")
         return lines.joined(separator: "\n")
     }
