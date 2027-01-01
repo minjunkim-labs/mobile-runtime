@@ -101,9 +101,10 @@ mobile --version
 
 Homebrew 없이 설치하기:
 
-1. [공개한 버전 목록](https://github.com/minjunkim-labs/mobile-runtime/releases)에서 `runstir-<버전>-macos-arm64.tar.gz`와 이름이 같은 `.sha256` 파일을 내려받아 확인합니다.
+1. [공개한 버전 목록](https://github.com/minjunkim-labs/mobile-runtime/releases)에서 `runstir-<버전>-macos-arm64.tar.gz`와 이름이 같은 `.sha256` 파일을 내려받아 확인합니다. 아래 버전은 예시이니 내려받은 파일에 맞추세요.
 
    ```sh
+   cd ~/Downloads
    version=0.1.0-alpha.4
    shasum -a 256 -c "runstir-$version-macos-arm64.tar.gz.sha256"
    ```
