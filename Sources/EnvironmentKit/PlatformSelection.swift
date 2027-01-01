@@ -110,6 +110,8 @@ public struct LastRunStore: Sendable {
         let device: String?
         /// The app that the run left on the device, to tell its hold from the one of another app in the same workspace.
         let appID: String?
+        /// What an iOS run built. nil in a record from before it was kept.
+        let scheme: String?
     }
     private let records: FolderRecords<Record>
 
@@ -125,6 +127,10 @@ public struct LastRunStore: Sendable {
 
     public func device(of directory: URL, app: String, platform: ProjectPlatform) -> String? {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
+    }
+
+    func scheme(of directory: URL, app: String) -> String? {
+        runs(of: directory, app: app).last { $0.platform == .ios }?.scheme
     }
 
     /// Of every app in the folder, on both platforms. It throws when the record cannot be read: then a device may be in use.
@@ -149,11 +155,11 @@ public struct LastRunStore: Sendable {
     }
 
     /// `appID`: what the run left on the device.
-    public func record(_ platform: ProjectPlatform, device: String?, appID: String? = nil, of directory: URL, app: String) throws {
+    public func record(_ platform: ProjectPlatform, device: String?, appID: String? = nil, scheme: String? = nil, of directory: URL, app: String) throws {
         let folder = try RecordedFolder(directory)
         try records.change { all in
             all.removeAll { $0.folder == folder && $0.app == app && $0.platform == platform }
-            all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID))
+            all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID, scheme: scheme))
         }
     }
 }

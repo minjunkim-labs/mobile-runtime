@@ -2,13 +2,13 @@ import Core
 import Foundation
 import SimulatorKit
 
-/// The scheme the window takes when nobody declared or picked one: the only shared one that launches an app. Test and tool
-/// schemes beside it are no choice to ask about. With two apps the person is asked.
+/// The scheme the window takes when nobody declared or picked one: that of the last run, otherwise the only shared one that
+/// launches an app. Test and tool schemes beside it are no choice to ask about. With two apps the person is asked once.
 public enum SchemeDefault {
-    public static func choose(_ input: ProjectInspectionInput) -> String? {
+    public static func choose(_ input: ProjectInspectionInput, lastRuns: LastRunStore = .user) -> String? {
         guard let app = (try? input.selection())?.selected, app.platforms.contains(.ios), let anchor = ProjectAnchor.detect(candidate: app),
               ConfigContext.detect(anchor: anchor, workingDirectory: input.directory).configuration?.scheme == nil else { return nil }
-        return SharedSchemes.onlyApp(in: anchor)
+        return SharedSchemes.choose(in: anchor, last: lastRuns.scheme(of: input.directory, app: app.id))
     }
 }
 

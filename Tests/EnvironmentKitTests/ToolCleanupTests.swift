@@ -229,7 +229,7 @@ struct ToolCleanupTests {
         #expect(try read([step("tools.node", "reuse", target: repo.url("shims/node").path), device]).toolGap != nil)
     }
 
-    @Test("a prepared Android app's SDK packages are in use, and only the JDK that could not be located stays unknown")
+    @Test("a prepared Android app's SDK packages are in use, and the JDK that could not be located stays unknown")
     func prepared() async throws {
         let fixture = try await SDKFixture()
         let list = ProjectList(directory: repo.url("support"), leases: leases)

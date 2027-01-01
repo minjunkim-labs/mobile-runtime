@@ -36,9 +36,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window.delegate = self
         let content = NSHostingView(rootView: ShellView(version: runstirProductVersion, model: model,
             addFolder: { self.openProject() }, openAppFile: { self.openAppFile() }))
-        // By itself it sets the window's smallest size to that of the screen it shows, which is too small for the list.
+        // As the window's own content view it would set the smallest size by itself, which is too small for the list. Inside a
+        // plain view it leaves the window alone, and the constraints hold the size for every way to resize.
         content.sizingOptions = []
-        window.contentView = content
+        content.translatesAutoresizingMaskIntoConstraints = false
+        let container = NSView()
+        container.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: container.leadingAnchor), content.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            content.topAnchor.constraint(equalTo: container.topAnchor), content.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            content.widthAnchor.constraint(greaterThanOrEqualToConstant: RunstirMetrics.windowMinWidth),
+            content.heightAnchor.constraint(greaterThanOrEqualToConstant: RunstirMetrics.windowMinHeight),
+        ])
+        window.contentView = container
         window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
         self.window = window
         showWindow()

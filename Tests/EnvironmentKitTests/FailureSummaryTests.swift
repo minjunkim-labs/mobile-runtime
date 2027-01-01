@@ -154,6 +154,15 @@ struct FailureSummaryTests {
         #expect(summary.spoken.contains("성공으로 확인되지 않았습니다"))
     }
 
+    @Test("which AVD fits is no open question once the app runs on one")
+    func unknownAVD() {
+        var context = UpContext()
+        context.validation = DoctorReport(checks: [CheckResult(id: "android.avd", category: "t", title: "t", outcome: .unknown(reason: "no ABI before the build"))])
+        let up = UpReport(stages: [stage("build", .pass)], context: context)
+        #expect(FailureSummary(workflow: workflow(state: "succeeded", up: up)) == nil)
+        #expect(FailureSummary(workflow: workflow(state: "cancelled", up: up))?.findings.map(\.id) == ["android.avd"])
+    }
+
     @Test("a down that exits 0 with an unknown item is not shown as plain success")
     func downWithUnknown() throws {
         let down = TeardownReport(items: [.stopped("metro", "stopped"), .unknown("android.claim", "could not observe")])

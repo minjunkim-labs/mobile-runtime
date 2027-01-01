@@ -57,6 +57,13 @@ struct NativeIOSPreparationReadinessTests {
         #expect(SchemeDefault.choose(single.input) == "App")
         let fixture = try Fixture(config: nil, schemes: ["App", "Timing"])
         #expect(SchemeDefault.choose(fixture.input) == nil)
+        // The one that was picked for the last run is not asked about again, as long as it is there.
+        let records = try FixtureRepo(), store = LastRunStore(directory: records.root, leases: ResourceLeases(directory: records.url("leases")))
+        let app = try #require(try fixture.input.selection().selected)
+        try store.record(.ios, device: "A", scheme: "Gone", of: fixture.repo.root, app: app.id)
+        #expect(SchemeDefault.choose(fixture.input, lastRuns: store) == nil)
+        try store.record(.ios, device: "A", scheme: "Timing", of: fixture.repo.root, app: app.id)
+        #expect(SchemeDefault.choose(fixture.input, lastRuns: store) == "Timing")
         try fixture.repo.write("App.xcodeproj/xcshareddata/xcschemes/Timing.xcscheme", """
             <Scheme><LaunchAction><BuildableProductRunnable>
             <BuildableReference BlueprintIdentifier="TIMING" BuildableName="Timing" BlueprintName="Timing"/>
@@ -79,7 +86,7 @@ struct NativeIOSPreparationReadinessTests {
         try FileManager.default.createSymbolicLink(at: file, withDestinationURL: URL(fileURLWithPath: "/dev/zero"))
         #expect(SchemeDefault.choose(fixture.input) == nil)
         try fixture.repo.write("mobile.yml", "ios:\n  scheme: Timing\n")
-        #expect(SchemeDefault.choose(fixture.input) == nil)
+        #expect(SchemeDefault.choose(fixture.input, lastRuns: store) == nil)
     }
 
     @Test("a mobile.yml iOS runtime override still outranks the measured scheme")

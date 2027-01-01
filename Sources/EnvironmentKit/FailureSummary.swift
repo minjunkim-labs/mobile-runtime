@@ -88,7 +88,9 @@ public struct FailureSummary: Equatable, Sendable {
                 stage = report.failedStageID ?? (report.stages.isEmpty && report.context.validation != nil ? "validate" : nil)
             }
             // Worst first: an error is read before a warning, and a warning before "could not tell".
-            findings = (report.context.validation?.checks ?? []).filter { $0.status != .pass }
+            // Which AVD fits could not be told before the build. The app then ran on one.
+            let ran = operation.kind == .up && state == "succeeded"
+            findings = (report.context.validation?.checks ?? []).filter { $0.status != .pass && !(ran && $0.id == "android.avd" && $0.status == .unknown) }
                 .sorted { Self.severity($0.status.rawValue) > Self.severity($1.status.rawValue) }.map {
                 Finding(id: $0.id, status: $0.status.rawValue, detail: $0.outcome.observed ?? $0.outcome.reason,
                         remediation: $0.outcome.remediation?.summary, command: $0.outcome.remediation?.command)

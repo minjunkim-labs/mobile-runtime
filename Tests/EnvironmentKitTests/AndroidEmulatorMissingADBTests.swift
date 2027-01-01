@@ -19,6 +19,13 @@ struct AndroidEmulatorMissingADBTests {
         #expect(result.plan != nil, Comment(rawValue: diagnostic))
         #expect(result.plan?.steps.contains { $0.id == "android.sdk.package.platform-tools" && $0.kind == "install" } == true,
                 Comment(rawValue: diagnostic))
+        // The window chooses the device of each run, so the missing tool is all its plan has to do.
+        let window = ProjectInspectionInput(directory: fixture.input.directory, environment: fixture.input.environment, app: fixture.input.app,
+                                            platform: fixture.input.platform, choosesDevice: true)
+        let chosen = await PreparationExecution.run(input: window, planOnly: true, runner: runner, leases: ResourceLeases(directory: fixture.repo.url("leases")))
+        #expect(chosen.plan?.steps.contains { $0.id == "android.sdk.package.platform-tools" && $0.kind == "install" } == true)
+        #expect(chosen.plan?.steps.contains { $0.id == "android.emulator.preparation" } == false)
+        #expect(chosen.plan?.androidResources?.map(\.name) == ["ExistingOne"])
         #expect(!runner.adbWasProbed)
         #expect(try String(contentsOf: fixture.repo.url("avds/ExistingOne.avd/config.ini"), encoding: .utf8).contains("AvdId=ExistingOne"))
         #expect(try String(contentsOf: fixture.repo.url("avds/ExistingTwo.avd/config.ini"), encoding: .utf8).contains("AvdId=ExistingTwo"))

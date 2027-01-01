@@ -1117,7 +1117,8 @@ struct ProjectView: View {
             // Also a run that failed once its app had a device. Only the default of a later choice, so a record that cannot be
             // written changes nothing here.
             if let selected, let selectedPlatform, output.operation.state == "succeeded" || output.deviceApp != nil {
-                try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, appID: output.deviceApp, of: directory, app: selected.id)
+                try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, appID: output.deviceApp,
+                                                scheme: selectedPlatform == .ios ? input.scheme ?? output.operation.scheme : nil, of: directory, app: selected.id)
             }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
