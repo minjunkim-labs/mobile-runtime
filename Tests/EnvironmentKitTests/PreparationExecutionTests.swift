@@ -384,7 +384,7 @@ struct PreparationExecutionTests {
         runner.responses["bundle exec pod install --deployment"] = .ok("")
         let input = ProjectInspectionInput(directory: repo.root, environment: [:])
         let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
-        try #require(plan.steps.filter { $0.kind == "align" }.map(\.id) == ["dependencies.node", "dependencies.gems", "dependencies.pods"])
+        try #require(plan.steps.filter { $0.kind == "align" }.map(\.id) == ["dependencies.gems", "dependencies.node", "dependencies.pods"])
         let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: true, runner: runner,
             leases: ResourceLeases(directory: repo.url(".mobile/leases")))
         #expect(result.operation.error == nil)

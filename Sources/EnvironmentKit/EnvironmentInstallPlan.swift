@@ -61,7 +61,9 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
     /// `prebuildOffered`: the window's prebuild makes the native folders, so they are no step for the person.
-    public init(_ plan: PreparationPlan, shown: [CheckResult] = [], prebuildOffered: Bool = false) {
+    /// `environment`: the one the window prepares with.
+    public init(_ plan: PreparationPlan, shown: [CheckResult] = [], prebuildOffered: Bool = false,
+                environment: [String: String] = ProcessInfo.processInfo.environment) {
         planID = plan.id
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
         installs = plan.steps.filter { $0.kind == "install" }.map { step in
@@ -69,12 +71,12 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
                     destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
         }
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
-        let followUps = ApprovalScope.followUps(of: plan)
+        let followUps = ApprovalScope.followUps(of: plan, environment: environment)
         self.followUps = followUps
         let waiting = Set(followUps.compactMap { if case .alignment(let alignment) = $0 { alignment.id } else { nil } })
         let manual = plan.listedSteps.filter { step in
-            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !plan.isRecheckedByApproval(step)
-                && !shown.contains { $0.isNamed(by: step.id) } && !(prebuildOffered && Self.nativeFolders.contains(step.id))
+            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !shown.contains { $0.isNamed(by: step.id) }
+                && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
                       target: step.place, required: step.required, command: step.remediation?.command ?? step.command)
@@ -107,7 +109,7 @@ extension PreparationPlan {
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
     /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
     /// of its own (`android.tools.java` beside `tools.java`), the SDK preparation while the check asks for the SDK's
-    /// location, and a preparation that only repeats what a check tells the
+    /// location, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
     /// person to do.
     var listedSteps: [PreparationStep] {
         let packages = Set(steps.filter { $0.target.hasPrefix("/") }.compactMap(\.sdkPackage))
@@ -117,6 +119,7 @@ extension PreparationPlan {
             }
             if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
+            if isRecheckedByApproval(step) { return false }
             return step.source.origin != "iOS preparation"
                 || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
         }

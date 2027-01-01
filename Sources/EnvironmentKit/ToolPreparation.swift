@@ -52,9 +52,6 @@ public struct ToolPreparation: Sendable {
     /// Measured existing executables only. Call inspect again after installation.
     public var activeTools: [String: URL] = [:]
 
-    /// A tool that is in the mise store but not on the PATH, so nothing read before activation comes from it.
-    static let inactiveInstallation = "existing mise installation; project activation only"
-
     /// Only initial tool observation uses currentToolRunner. Official metadata,
     /// manager/store observation and approved actions use the machine runner.
     public static func inspect(
@@ -151,7 +148,7 @@ public struct ToolPreparation: Sendable {
             plan.installed[destination.path] = present
             if present {
                 if FileManager.default.isExecutableFile(atPath: executable.path), try await matches(request, executable: executable, runner: runner) {
-                    recordReuse(request, path: executable, observed: inactiveInstallation, plan: &plan)
+                    recordReuse(request, path: executable, observed: "existing mise installation; project activation only", plan: &plan)
                 } else {
                     plan.checks.append(manual(request, "The exact destination already exists but cannot be verified. Preserve it and inspect it manually.", target: destination.path))
                 }

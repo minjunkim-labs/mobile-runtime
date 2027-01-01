@@ -267,9 +267,11 @@ struct FlutterPreparationTests {
     @Test("the window's approval of the SDK goes on to exactly the locked command it showed", arguments: [false, true])
     func approvedSDKContinuation(trustRepository: Bool) async throws {
         let (f, bytes) = try await FlutterInstallationTests().payload()
-        let managed = f.repo.url("home/Library/Application Support/dev.runstir/flutter")
+        // As on a Mac, the SDK is outside the project, so its own pubspec files are no declaration of it.
+        let home = try FixtureRepo()
+        let managed = home.url("Library/Application Support/dev.runstir/flutter")
         let runner = LockedGetRunner(base: FlutterPayloadRunner(data: bytes, directory: f.repo.root, installationRoot: managed))
-        let input = ProjectInspectionInput(directory: f.repo.root, environment: f.environment)
+        let input = ProjectInspectionInput(directory: f.repo.root, environment: f.environment.merging(["HOME": home.root.path]) { _, new in new })
         let leases = ResourceLeases(directory: f.repo.url(".mobile/leases"))
         let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner, leases: leases).plan)
         let shown = EnvironmentInstallPlan(plan)

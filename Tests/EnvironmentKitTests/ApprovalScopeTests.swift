@@ -94,6 +94,7 @@ struct ApprovalScopeTests {
         let create = step("android.virtual-device.create", "install", InstallationMetadata(package: "android.avd", revision: request.imageRevision,
             destination: request.directory, resourceRoot: request.avdHome, managed: .androidAVD(request), requiredFile: "config.ini"))
         #expect(scope.covers(try plan([create]), completed: []) == (change == "same"))
+        if change == "same" { #expect(scope.followUps.map { GUIText.followUp($0).facts.map(\.value) } == [[request.name, image, "/avd"]]) }
     }
 
     // MARK: Dependencies
@@ -119,6 +120,10 @@ struct ApprovalScopeTests {
         #expect(later.changes(after: SettledAlignments(steps: [node, pods], satisfied: Set(both))).isEmpty)
         // A new one needs the others in its order, and a step that became another one is new.
         #expect(later.changes(after: SettledAlignments(steps: [node])).map(\.id) == both)
+        // What a command made is checked again once it is gone.
+        let made = align(node.id, node.command!, try repo.directory("node_modules").path), ran = SettledAlignments(steps: [made], satisfied: [node.id])
+        #expect(try plan([made], installed: [made.target: true]).changes(after: ran).isEmpty)
+        #expect(try plan([made], installed: [made.target: false]).changes(after: ran).map(\.id) == [node.id])
         #expect(later.changes(after: SettledAlignments(steps: [node, align(pods.id, pods.command!, "/other/Pods")])).map(\.id) == both)
     }
 
@@ -128,7 +133,7 @@ struct ApprovalScopeTests {
     func gems(_ place: String, _ covered: Bool) throws {
         let outside = try FixtureRepo()
         try FileManager.default.createSymbolicLink(at: repo.url("linked"), withDestinationURL: outside.root)
-        let ruby = outside.url("store/ruby/3.3.0").path
+        let ruby = outside.url("store/installs/ruby/3.3.0").path
         let approved = try plan([
             step("tools.ruby", "install", tool("ruby", destination: ruby)),
             waiting("dependencies.node", "yarn install --frozen-lockfile", repo.url("node_modules").path),
@@ -142,21 +147,21 @@ struct ApprovalScopeTests {
         case "unknown": "unknown Bundler destination"
         default: ruby + "/lib/ruby/gems/3.3.0"
         }
-        // An installed Ruby that is not active yet stands for the one to install.
-        let inactive = try plan([
+        // A Ruby that the mise store already has stands for the one to install.
+        let installed = try plan([
             step("tools.node", "install", tool()), approved.steps[1], approved.steps[2],
         ], files: approved.files, checks: [PreparationStep(id: "tools.ruby", platform: nil, kind: "reuse", target: ruby + "/bin/ruby",
-            observed: ToolPreparation.inactiveInstallation + "; executable SHA256 abc", required: "3.3.0", source: CheckSource(origin: ".ruby-version"), command: nil, remediation: nil)])
+            observed: nil, required: "3.3.0", source: CheckSource(origin: ".ruby-version"), command: nil, remediation: nil)])
         var gems = align("dependencies.gems", "bundle install", target)
         gems.environment = ["BUNDLE_FROZEN": place == "unfrozen" ? "false" : "true", "BUNDLE_PATH__SYSTEM": "true"]
         if place == "path" { gems.environment["BUNDLE_PATH"] = outside.root.path }
         if place == "extra" { gems.environment["BUNDLE_WITHOUT"] = "test" }
-        for plan in [approved, inactive] {
+        for plan in [approved, installed] {
             let scope = ApprovalScope(plan, trustsRepository: true, environment: Self.environment)
             #expect(scope.covers(try self.plan([gems], files: approved.files), completed: ["tools.ruby"]) == covered)
         }
         // With a Ruby that says nothing about its place, the later plan would stop, so no dependency step is promised.
-        #expect(ApprovalScope.followUps(of: try plan(inactive.steps, files: approved.files)).isEmpty)
+        #expect(ApprovalScope.followUps(of: try plan(installed.steps, files: approved.files), environment: [:]).isEmpty)
     }
 
     @Test("the new Flutter SDK's approval covers the locked command of this folder only", arguments: ["same", "workspace", "sdk", "cache", "no lock"])
@@ -210,9 +215,9 @@ struct ApprovalScopeTests {
     }
 
     private func plan(_ steps: [PreparationStep], folder: URL? = nil, app: String = ".", kind: String = "react-native",
-                      files: [String: String]? = nil, checks: [PreparationStep] = []) throws -> PreparationPlan {
+                      files: [String: String]? = nil, checks: [PreparationStep] = [], installed: [String: Bool] = [:]) throws -> PreparationPlan {
         PreparationPlan(id: "p", project: try FolderIdentity(directory: folder ?? repo.root), app: app, projectKind: kind, platforms: [PreparationPlatform(platform: .ios, state: "waiting-manual", checks: checks)],
-                        steps: steps, files: files ?? self.files(["yarn.lock": "1"]), installed: [:])
+                        steps: steps, files: files ?? self.files(["yarn.lock": "1"]), installed: installed)
     }
 
     private func step(_ id: String, _ kind: String, _ installation: InstallationMetadata? = nil) -> PreparationStep {

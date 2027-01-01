@@ -11,8 +11,8 @@ public struct ApprovalScope: Sendable {
     public enum FollowUp: Equatable, Sendable {
         /// One new iPhone Simulator on the runtime that this plan installs.
         case simulator(IOSRuntimePin)
-        /// One new Pixel 7 AVD on the system image that this plan installs.
-        case emulator(InstallationMetadata)
+        /// One new Pixel 7 AVD on the system image that this plan installs, in this folder.
+        case emulator(InstallationMetadata, folder: String)
         /// A locked dependency command that waits for a tool this plan installs.
         case alignment(Alignment)
     }
@@ -32,13 +32,10 @@ public struct ApprovalScope: Sendable {
     /// Repository scripts run only when the person allowed them together with this approval.
     let trustsRepository: Bool
     let followUps: [FollowUp]
-    /// Where Android keeps devices, from the window's environment and never from the project.
-    let avdHome: String?
 
     public init(_ plan: PreparationPlan, trustsRepository: Bool, environment: [String: String]) {
         self.plan = plan; self.trustsRepository = trustsRepository
-        avdHome = AndroidEnvironment(values: environment).avdHome.flatMap { Self.resolved($0.path) }
-        followUps = Self.followUps(of: plan)
+        followUps = Self.followUps(of: plan, environment: environment)
     }
 
     /// `completed`: the steps this approval already finished. An install or a new device is covered once.
@@ -59,7 +56,7 @@ public struct ApprovalScope: Sendable {
         return followUps.contains { followUp in
             switch (followUp, installation.managed) {
             case (.simulator(let pin), .iosSimulator(let request)?): Self.covers(request, on: pin)
-            case (.emulator(let image), .androidAVD(let request)?): covers(request, on: image)
+            case (.emulator(let image, let folder), .androidAVD(let request)?): Self.covers(request, on: image, in: folder)
             default: false
             }
         }
@@ -74,25 +71,27 @@ public struct ApprovalScope: Sendable {
     }
 
     /// The name and the folder too: a name that `mobile.yml` declares is not on screen, so it is asked about.
-    private func covers(_ request: AndroidAVDRequest, on image: InstallationMetadata) -> Bool {
-        guard let approved = InstallationExecution.normalizedRevision(image.revision), let avdHome,
-              let sdk = Self.resolved(request.sdkRoot.path), let manager = Self.resolved(request.avdManager.path) else { return false }
+    private static func covers(_ request: AndroidAVDRequest, on image: InstallationMetadata, in folder: String) -> Bool {
+        guard let approved = InstallationExecution.normalizedRevision(image.revision),
+              let sdk = resolved(request.sdkRoot.path), let manager = resolved(request.avdManager.path) else { return false }
         return request.imagePackage == image.package && InstallationExecution.normalizedRevision(request.imageRevision) == approved
-            && sdk == Self.resolved(image.resourceRoot.path) && manager.hasPrefix(sdk + "/")
+            && sdk == resolved(image.resourceRoot.path) && manager.hasPrefix(sdk + "/")
             && request.deviceProfile == AndroidEmulatorPreparation.deviceProfile && request.name == AndroidEmulatorPreparation.deviceName
-            && Self.resolved(request.avdHome.path) == avdHome
+            && resolved(request.avdHome.path) == folder
     }
 
     // MARK: What the approved plan leads to
 
-    static func followUps(of plan: PreparationPlan) -> [FollowUp] {
+    /// `environment`: the window's own, which the project cannot change.
+    static func followUps(of plan: PreparationPlan, environment: [String: String]) -> [FollowUp] {
         let installs = plan.steps.filter { $0.kind == "install" }
         let ids = Set(plan.steps.map(\.id))
         var found: [FollowUp] = []
         for metadata in installs.compactMap(\.installation) {
             if case .iosRuntime(let pin)? = metadata.managed, !ids.contains("ios.simulator.create") { found.append(.simulator(pin)) }
             // The image is planned only for a new AVD. Its own step waits until the image and the tools are there.
-            if metadata.package.hasPrefix("system-images;"), ids.contains("android.emulator.preparation") { found.append(.emulator(metadata)) }
+            if metadata.package.hasPrefix("system-images;"), ids.contains("android.emulator.preparation"),
+               let folder = AndroidEnvironment(values: environment).avdHome.flatMap({ resolved($0.path) }) { found.append(.emulator(metadata, folder: folder)) }
         }
         return found + alignments(of: plan, installs: installs).map(FollowUp.alignment)
     }
@@ -120,7 +119,7 @@ public struct ApprovalScope: Sendable {
         if plan.steps.contains(where: { $0.id == "dependencies.gems" }) {
             guard let gems = waiting("dependencies.gems", for: "tools.ruby"),
                   plan.files.keys.contains(where: { $0.hasSuffix("/Gemfile.lock") }) else { return found }
-            if let ruby = installs.first(where: { $0.id == "tools.ruby" })?.installation?.destination.path ?? inactiveRuby(plan) {
+            if let ruby = installs.first(where: { $0.id == "tools.ruby" })?.installation?.destination.path ?? managedRuby(plan) {
                 // Bundler will install into this project or that Ruby. Another place is asked about.
                 let workspace = parent(node.target)
                 found.append(Alignment(gems, target: nil, roots: [plan.project.path] + (workspace == plan.project.path ? [] : [workspace]) + [ruby]))
@@ -137,11 +136,12 @@ public struct ApprovalScope: Sendable {
         return found
     }
 
-    /// The folder of a declared Ruby that is installed but not active yet. What Bundler says before that is about another Ruby.
-    private static func inactiveRuby(_ plan: PreparationPlan) -> String? {
-        plan.platforms.flatMap(\.checks).first {
-            $0.id == "tools.ruby" && $0.kind == "reuse" && $0.observed?.hasPrefix(ToolPreparation.inactiveInstallation) == true
-        }.map { URL(fileURLWithPath: $0.target).deletingLastPathComponent().deletingLastPathComponent().path }
+    /// The folder of the project's Ruby when it is in a mise store (`installs/ruby/<version>/bin/ruby`). While a tool is
+    /// missing, Bundler is asked outside the project's environment, so its place may be that of another Ruby.
+    private static func managedRuby(_ plan: PreparationPlan) -> String? {
+        guard let ruby = plan.platforms.flatMap(\.checks).first(where: { $0.id == "tools.ruby" && $0.kind == "reuse" })?.target else { return nil }
+        let folder = URL(fileURLWithPath: ruby).deletingLastPathComponent().deletingLastPathComponent()
+        return folder.pathComponents.dropLast().suffix(2) == ["installs", "ruby"] ? folder.path : nil
     }
 
     private static func has(_ names: Set<String>, in folder: String, _ plan: PreparationPlan) -> Bool {
@@ -214,10 +214,10 @@ public extension GUIText {
         switch change {
         case .simulator(let pin):
             return ("iOS \(pin.version) 시뮬레이터 만들기", "iPhone 한 대입니다. 모델은 런타임을 설치한 뒤 정합니다.", [])
-        case .emulator(let image):
+        case .emulator(let image, let folder):
             return ("Android 에뮬레이터 기기 만들기", "Pixel 7 한 대입니다. mobile.yml에 다른 이름이 있으면 다시 승인받습니다.",
                     [(name: "이름", value: AndroidEmulatorPreparation.deviceName), (name: "이미지", value: image.package),
-                     (name: "폴더", value: "ANDROID_AVD_HOME, 없으면 ~/.android/avd")])
+                     (name: "폴더", value: folder)])
         case .alignment(let alignment):
             let places = alignment.target.map { [$0] } ?? alignment.roots
             return (projectItem(alignment.id), alignment.target == nil ? "Bundler가 아래 폴더 가운데 한 곳에 설치합니다." : nil,
