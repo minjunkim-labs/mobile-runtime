@@ -755,12 +755,12 @@ struct ProjectView: View {
                     }
                 }
                 // Choosing takes time, and another window may have taken the permission back meanwhile.
-                let permitted = permitted && permissions.isAllowed(directory)
+                let checksCode = permitted && permissions.isAllowed(directory)
                 let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
                     scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
-                    preparedDependencies: prepared, allowsRepositoryCode: permitted) { detail in
+                    preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
                 }
                 automatic = selected
@@ -776,7 +776,7 @@ struct ProjectView: View {
                 }
                 let state: ProjectReadiness
                 // Another window may have taken the permission back while the check ran.
-                let stillPermitted = permitted && permissions.isAllowed(directory)
+                let stillPermitted = checksCode && permissions.isAllowed(directory)
                 allowed = stillPermitted
                 // The choice already made the plan of its platform. Without a choice the person is asked before any plan.
                 let made = kept == nil ? selected?.preparation : nil
