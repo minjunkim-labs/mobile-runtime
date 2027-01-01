@@ -177,16 +177,17 @@ public enum ToolCleanup {
         return Survey(items: items, others: others, unread: uses.compactMap { use in use.gap.map { "\(use.name): \($0)" } }, warnings: warnings)
     }
 
-    static func facts(records: [ToolOriginStore.Record], list: DeviceList, environment: [String: String]) -> Facts {
+    static func facts(records: [ToolOriginStore.Record], list: DeviceList? = nil, environment: [String: String]) -> Facts {
         var facts = Facts()
         let manager = FileManager.default
         // iOS names every device also when one runtime cannot be read. An Android one that does not answer looks stopped.
-        facts.unreadPlatforms = Set(list.platforms.filter { $0.platform == .android ? $0.status != .observed : $0.status == .unavailable }.map(\.platform))
+        facts.unreadPlatforms = Set((list?.platforms ?? []).filter { $0.platform == .android ? $0.status != .observed : $0.status == .unavailable }.map(\.platform))
+        let listed = list?.devices ?? []
         for platform in [ProjectPlatform.ios, .android] {
-            let candidates = list.devices.filter { $0.platform == platform }.map { RuntimeDeviceCandidate(id: $0.id, name: $0.name, detail: $0.os, origin: $0.origin) }
+            let candidates = listed.filter { $0.platform == platform }.map { RuntimeDeviceCandidate(id: $0.id, name: $0.name, detail: $0.os, origin: $0.origin) }
             facts.defaults[platform] = DeviceSelection.choose(candidates, last: nil, declared: nil) { _ in .free }.device
         }
-        facts.locked = Set(list.devices.filter { device in
+        facts.locked = Set(listed.filter { device in
             device.platform == .android && device.directory.map { manager.fileExists(atPath: $0 + "/hardware-qemu.ini.lock") } == true
         }.map(\.id))
         let standard = ProjectUse.home(environment).appendingPathComponent(".android/avd")
@@ -354,8 +355,8 @@ public enum ToolCleanup {
                     switch content {
                     case .tool(let record):
                         // Android Studio may have made a device since the survey.
-                        let devices = DeviceList(state: .empty, platforms: [], devices: [], warning: nil), store = ToolOriginStore(leases: leases)
-                        if let reason = keep(content, uses: [], facts: facts(records: try store.installed(), list: devices, environment: environment)) { return .kept(reason) }
+                        let store = ToolOriginStore(leases: leases)
+                        if let reason = keep(content, uses: [], facts: facts(records: try store.installed(), environment: environment)) { return .kept(reason) }
                         try remove(record, store: store)
                     case .device(let device):
                         if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }

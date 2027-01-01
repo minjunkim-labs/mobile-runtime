@@ -216,24 +216,22 @@ struct ToolCleanupTests {
     func avds() throws {
         try repo.write("home/.android/avd/One.ini", "path=\(repo.url("avds/One.avd").path)\n")
         try repo.write("avds/One.avd/config.ini", "hw.ramSize = 2048\nimage.sysdir.1 = system-images/android-36/google_apis/arm64-v8a/\n")
-        var facts = ToolCleanup.facts(records: [], list: none, environment: environment)
+        var facts = ToolCleanup.facts(records: [], environment: environment)
         #expect(facts.readsEveryAVD)
         #expect(facts.avds == ["One"])
         #expect(facts.images == ["system-images/android-36/google_apis/arm64-v8a": ["One"]])
         try repo.write("home/.android/avd/Two.ini", "path=\(repo.url("avds/Two.avd").path)\n")
-        facts = ToolCleanup.facts(records: [], list: none, environment: environment)
+        facts = ToolCleanup.facts(records: [], environment: environment)
         #expect(!facts.readsEveryAVD)
         #expect(facts.avds == ["One", "Two"])
     }
 
     @Test("a named AVD place that is not there may be on a volume that is not mounted")
     func missingAVDHome() {
-        #expect(ToolCleanup.facts(records: [], list: none, environment: environment).readsEveryAVD)
+        #expect(ToolCleanup.facts(records: [], environment: environment).readsEveryAVD)
         let named = environment.merging(["ANDROID_AVD_HOME": repo.url("unmounted/avd").path]) { _, new in new }
-        #expect(!ToolCleanup.facts(records: [], list: none, environment: named).readsEveryAVD)
+        #expect(!ToolCleanup.facts(records: [], environment: named).readsEveryAVD)
     }
-
-    private var none: DeviceList { DeviceList(state: .empty, platforms: [], devices: [], warning: nil) }
 
     private var list: ProjectList { ProjectList(directory: repo.url("support"), leases: leases) }
 
