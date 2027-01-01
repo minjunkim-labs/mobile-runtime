@@ -41,7 +41,8 @@ public struct WorkflowContext: Sendable {
         let workingDirectory = input.directory.standardizedFileURL.resolvingSymlinksInPath()
         // mobile.yml is read before the matrix: its overrides are part of what the
         // Tier 2 checks compare against.
-        let config = selectedConfig ?? ConfigContext.detect(anchor: anchor, workingDirectory: workingDirectory)
+        let found = selectedConfig ?? ConfigContext.detect(anchor: anchor, workingDirectory: workingDirectory)
+        let config = platform == .ios && input.scheme != nil && selectedConfig == nil ? found.selecting(scheme: input.scheme) : found
         let lookup = anchor.map { MatrixLookup.resolve(anchor: $0, config: config.configuration) }
         var flutter: FlutterPreparation?
         var flutterChecks: [any Check] = []

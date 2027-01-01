@@ -55,7 +55,7 @@ public struct PlatformSelection: Sendable {
         var plans: [ProjectPlatform: PreparationResult] = [:]
         for platform in app.platforms {
             let only = ProjectInspectionInput(directory: input.directory, environment: input.environment, app: input.app,
-                                              platform: platform, entrypoint: input.entrypoint)
+                                              platform: platform, entrypoint: input.entrypoint, scheme: input.scheme)
             plans[platform] = await PreparationExecution.run(input: only, planOnly: true, module: platform == .android ? module : nil,
                                                              variant: platform == .android ? variant : nil, only: platform, runner: runner)
             try Task.checkCancellation()

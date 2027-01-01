@@ -24,6 +24,18 @@ struct RunContinuationTests {
         }
     }
 
+    @Test("a started run waits only for a choice of the person")
+    func choice() {
+        let continuation = RunContinuation(device: "")
+        // A plan without the scheme names a manual step too, and the scheme settles it.
+        #expect(continuation.waitsForChoice(.recheck, requiredInput: ["--scheme"]))
+        #expect(continuation.waitsForChoice(.choose, requiredInput: []))
+        #expect(continuation.waitsForChoice(.device(.open), requiredInput: []))
+        for action: ProjectMainAction in [.approve, .recheck, .allow, .consent, .device(.absent), .prebuild, .fixPort(next: .run)] {
+            #expect(!continuation.waitsForChoice(action, requiredInput: []))
+        }
+    }
+
     @Test("a check with errors leads to a plan without being asked")
     func plan() {
         #expect(ProjectReadiness.needsAttention(errors: 1, unknown: 0).needsPlan)

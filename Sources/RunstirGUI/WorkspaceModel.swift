@@ -17,6 +17,8 @@ final class WorkspaceModel {
     /// What could not be taken from the last drop.
     private(set) var dropError: String?
     var page: ShellPage = .home(.projects)
+    /// The opened screen that `프로젝트 목록` left, whose row takes the focus.
+    var leftPage: ShellPage?
     /// False while the window is closed. Its tasks go on.
     var windowIsOpen = true
     /// The device screen's start and stop run in this one.
@@ -34,6 +36,11 @@ final class WorkspaceModel {
     var active: [(name: String, session: GUIOperationSession)] {
         (projects.map { ($0.item.name, $0.session) } + files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession), ("도구 정리", toolSession)])
             .filter { $0.1.task != nil }
+    }
+
+    func showList() {
+        leftPage = page
+        page = .home(.projects)
     }
 
     func isOnScreen(_ page: ShellPage) -> Bool { windowIsOpen && self.page == page }

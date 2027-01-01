@@ -204,6 +204,7 @@ extension GUIText {
         ("ios.scheme, because this project has more than one scheme", "scheme이 여러 개라 ios.scheme이 필요합니다"),
         ("{} schemes — {} — and nothing declares which one to build", "scheme이 {}개입니다: {}. 무엇을 빌드할지 선언이 없습니다"),
         ("Set ios.scheme to one of them.", "ios.scheme에 그중 하나를 쓰세요."),
+        ("Declare the scheme in {}: `ios:` on one line, `  scheme: {}` on the next.", "{} 파일에 scheme을 쓰세요. 한 줄에 `ios:`, 다음 줄에 `  scheme: {}`를 씁니다."),
         ("Declare ios.scheme in {} after reviewing the listed schemes.", "목록을 확인하고 {} 파일에 ios.scheme을 쓰세요."),
         // ProjectDetectedCheck
         ("{}, no ios/ or android/", "{}, ios/와 android/ 폴더가 없습니다"),

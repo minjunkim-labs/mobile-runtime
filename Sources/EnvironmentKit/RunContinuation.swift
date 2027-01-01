@@ -17,6 +17,11 @@ public struct RunContinuation: Equatable, Sendable {
     }
 
     public func runs(_ action: ProjectMainAction) -> Bool { action == .run }
+
+    /// Only a choice of the person is missing, so the run goes on once it is made. `requiredInput`: what must be chosen.
+    public func waitsForChoice(_ action: ProjectMainAction, requiredInput: [String]) -> Bool {
+        !requiredInput.isEmpty || action == .choose || action == .device(.open)
+    }
 }
 
 /// The Simulator's own window, in front once the app runs (ADR-0050 decision 9). Only the window asks for it; the CLI never does.
@@ -39,5 +44,7 @@ public enum SimulatorWindow {
 public extension GUIText {
     /// Beside an approval that goes on to the run: where the app will be installed.
     static func runDevice(_ name: String?) -> String { "실행할 기기: " + (name ?? "준비한 뒤 고릅니다") }
+    /// Above the choices that a started run waits for.
+    static let choiceGoesOn = "고르면 이어서 확인하고 실행합니다."
     static let simulatorWindowFailed = "Simulator 창을 앞으로 가져오지 못했습니다. 앱은 실행 중입니다. Simulator를 직접 여세요."
 }

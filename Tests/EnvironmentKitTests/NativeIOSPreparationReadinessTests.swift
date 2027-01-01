@@ -51,6 +51,28 @@ struct NativeIOSPreparationReadinessTests {
         fixture.assertNoMutations(runner)
     }
 
+    @Test("the window takes the only scheme that launches an app, and its plan measures that one")
+    func defaultScheme() async throws {
+        let fixture = try Fixture(config: nil, schemes: ["App", "Timing"])
+        #expect(SchemeDefault.choose(fixture.input) == nil)
+        try fixture.repo.write("App.xcodeproj/xcshareddata/xcschemes/Timing.xcscheme", """
+            <Scheme><LaunchAction><BuildableProductRunnable>
+            <BuildableReference BlueprintIdentifier="TIMING" BuildableName="Timing" BlueprintName="Timing"/>
+            </BuildableProductRunnable></LaunchAction></Scheme>
+            """)
+        #expect(SchemeDefault.choose(fixture.input) == "App")
+        let runner = try fixture.runner()
+        // `mobile setup` names no scheme, so it still asks.
+        let asked = await PreparationExecution.run(input: fixture.input, planOnly: true, runner: runner)
+        #expect(asked.plan?.steps.isEmpty == false)
+        #expect(!runner.log.all.contains { $0.arguments.contains("-showBuildSettings") })
+        let chosen = ProjectInspectionInput(directory: fixture.repo.root, environment: fixture.input.environment, app: fixture.input.app, scheme: "App")
+        let planned = await PreparationExecution.run(input: chosen, planOnly: true, runner: runner)
+        #expect(planned.plan?.steps.isEmpty == true)
+        try fixture.repo.write("mobile.yml", "ios:\n  scheme: Timing\n")
+        #expect(SchemeDefault.choose(fixture.input) == nil)
+    }
+
     @Test("a mobile.yml iOS runtime override still outranks the measured scheme")
     func declaredRuntimeWins() async throws {
         let fixture = try Fixture(config: "ios:\n  scheme: App\noverrides:\n  iosRuntime: '26.0'\n")

@@ -21,7 +21,8 @@ struct ShellView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: RunstirMetrics.sidebarWidth)
+            // Tab passes the whole menu before the screen beside it.
+            sidebar.frame(width: RunstirMetrics.sidebarWidth).focusSection()
             Rectangle().fill(RunstirPalette.border.color).frame(width: 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .topLeading) {
@@ -41,7 +42,7 @@ struct ShellView: View {
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if case .home = model.page { footer }
-            }
+            }.focusSection()
         }.runstirTheme().onAppear { focus = model.page.sidebar }
             .dropDestination(for: URL.self) { urls, _ in
                 let named = named
@@ -55,7 +56,7 @@ struct ShellView: View {
             }
             .onChange(of: model.page) { _, page in
                 // The button that was pressed is gone. An opened screen takes the focus itself.
-                if case .home = page { focus = page.sidebar }
+                if case .home = page, model.leftPage == nil { focus = page.sidebar }
                 // The focus move speaks first and would cut a plain announcement off.
                 announceAfterFocus(title(of: page))
             }
@@ -88,7 +89,7 @@ struct ShellView: View {
     /// A view that is not on screen takes no click, focus or shortcut, and VoiceOver passes it.
     private func detail(isShown: Bool, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { model.page = .home(.projects) } label: { Label("프로젝트 목록", systemImage: "chevron.left") }
+            Button { model.showList() } label: { Label("프로젝트 목록", systemImage: "chevron.left") }
                 .buttonStyle(.plain).keyboardShortcut("[", modifiers: .command)
                 .padding(.horizontal, RunstirMetrics.padding).padding(.top, RunstirMetrics.spacing)
                 .accessibilityHint("진행 중인 작업은 계속합니다.")

@@ -14,6 +14,7 @@ struct ProjectsView: View {
     let isTargeted: Bool
     let addFolder: () -> Void
     let openAppFile: () -> Void
+    @FocusState private var row: ShellPage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
@@ -39,21 +40,28 @@ struct ProjectsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(model.projects) { entry in
                         if entry.id != model.projects.first?.id { Divider() }
-                        ProjectRowView(entry: entry, model: model)
+                        ProjectRowView(entry: entry, model: model, row: $row)
                     }
                     if !model.files.isEmpty {
                         Text("앱 파일").font(RunstirFont.heading).accessibilityAddTraits(.isHeader)
                             .padding(.top, RunstirMetrics.padding).padding(.bottom, 4)
                         ForEach(model.files) { entry in
                             if entry.id != model.files.first?.id { Divider() }
-                            AppFileRowView(entry: entry, model: model)
+                            AppFileRowView(entry: entry, model: model, row: $row)
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             dropArea
         }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
-            .task { devices.load(announcing: false) }
+            .task {
+                devices.load(announcing: false)
+                guard let left = model.leftPage else { return }
+                model.leftPage = nil
+                // A row takes the focus only once it is on screen.
+                try? await Task.sleep(for: .milliseconds(150))
+                row = left
+            }
     }
 
     /// Never scrolled away: a drop on a device that is not on screen would be no approval.
@@ -75,6 +83,7 @@ struct ProjectsView: View {
 private struct ProjectRowView: View {
     let entry: ProjectEntry
     let model: WorkspaceModel
+    let row: FocusState<ShellPage?>.Binding
 
     /// A task says its own step; a folder that is gone says so and nothing else.
     private var status: String? { entry.session.task == nil ? entry.status : entry.session.statusText }
@@ -96,6 +105,7 @@ private struct ProjectRowView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!entry.item.isFound).help(entry.item.path)
+                .focused(row, equals: .project(entry.id)).onKeyPress(.return) { model.show(entry); return .handled }
                 .accessibilityHint("이 프로젝트의 화면을 엽니다.")
             if let title = action.title {
                 Button(title) { press(action) }.accessibilityLabel("\(name) \(title)")
@@ -123,6 +133,7 @@ private struct ProjectRowView: View {
 private struct AppFileRowView: View {
     let entry: AppFileEntry
     let model: WorkspaceModel
+    let row: FocusState<ShellPage?>.Binding
 
     var body: some View {
         let name = entry.file.lastPathComponent, busy = entry.session.task != nil
@@ -135,7 +146,9 @@ private struct AppFileRowView: View {
                         if busy { Text(entry.session.statusText).foregroundStyle(RunstirPalette.textSecondary.color).lineLimit(2) }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).help(entry.file.path).accessibilityHint("이 앱 파일의 화면을 엽니다.")
+            }.buttonStyle(.plain).help(entry.file.path)
+                .focused(row, equals: .appFile(entry.id)).onKeyPress(.return) { model.show(entry); return .handled }
+                .accessibilityHint("이 앱 파일의 화면을 엽니다.")
             Button("목록에서 빼기") { model.remove(entry) }.disabled(busy).accessibilityLabel("\(name) 목록에서 빼기").accessibilityHint("파일과 설치한 앱은 그대로 둡니다.")
         }.padding(.vertical, 10)
     }

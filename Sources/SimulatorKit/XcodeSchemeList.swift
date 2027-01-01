@@ -114,6 +114,17 @@ struct XcodeSchemeList: Decodable {
     }
 }
 
+public enum SharedSchemes {
+    /// The only one that launches an app, when the project shares several. It reads files and runs nothing.
+    public static func onlyApp(in anchor: ProjectAnchor) -> String? {
+        guard let target = XcodeBuildTarget.locate(inIOSDirectoryOf: anchor) else { return nil }
+        let container = XcodeSchemeList.target(inIOSDirectoryOf: anchor, buildTarget: target)
+        let names = XcodeSchemeList.sharedSchemes(in: container).map { $0.deletingPathExtension().lastPathComponent }
+        guard names.count > 1 else { return nil }
+        return names.filter { XcodeSchemeList.runnable(scheme: $0, in: container)?["BuildableName"]?.hasSuffix(".app") == true }.only
+    }
+}
+
 private final class SchemeRunnable: NSObject, XMLParserDelegate {
     var elements: [String] = []
     var references: [[String: String]] = []

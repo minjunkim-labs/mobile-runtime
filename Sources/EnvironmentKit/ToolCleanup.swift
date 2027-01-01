@@ -372,12 +372,8 @@ public enum ToolCleanup {
                         let folder = device.directory.flatMap { try? RecordedFolder(URL(fileURLWithPath: $0)) }
                         if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }
                         // The lease hides what an earlier run left: its app, or a result that is not known.
-                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { claim in
-                            guard claim.platform == .ios else { return .unknown("the cleanup observes no Android app") }
-                            // The cleanup's own lease hid whose app it is from the judgement.
-                            guard !projects.contains(where: { ProjectUse.contains(claim.owner.project, in: $0.path) }) else { return .unknown("a listed project used it") }
-                            return try await simulatorAppObservation(udid: claim.handle, bundleID: claim.appID, runner: runner,
-                                                                     locator: XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"]))
+                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) {
+                            try await observe($0, list: list, environment: environment, runner: runner)
                         } } catch let conflict as ResourceConflict {
                             return .kept(.held(conflict.owner?.project))
                         }
@@ -393,6 +389,15 @@ public enum ToolCleanup {
             }
         }
         return outcomes
+    }
+
+    /// Whether the app that an earlier run left on a device is gone, right before that device is removed.
+    static func observe(_ claim: ResourceClaim, list: ProjectList, environment: [String: String], runner: any ProcessRunner) async throws -> ClaimObservation {
+        guard claim.platform == .ios else { return .unknown("the cleanup observes no Android app") }
+        // The cleanup's own lease hid whose app it is from the judgement.
+        guard try !list.items().contains(where: { ProjectUse.overlaps(claim.owner.project, $0.path) }) else { return .unknown("a listed project used it") }
+        return try await simulatorAppObservation(udid: claim.handle, bundleID: claim.appID, runner: runner,
+                                                 locator: XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"]))
     }
 
     private struct Unfinished: Error { let reason: String; let left: String? }

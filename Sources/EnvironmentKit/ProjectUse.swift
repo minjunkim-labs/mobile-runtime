@@ -179,12 +179,13 @@ public struct ProjectUse: Equatable, Sendable {
         if devices.contains(device.id) || isDefault && platforms.contains(device.platform) { return true }
         // A run from the terminal leaves no record of the device but its app.
         guard let folder, let project = device.usage.project else { return false }
-        return Self.contains(project, in: folder)
+        return Self.overlaps(project, folder)
     }
 
-    /// `project` is that folder or in it, once links are followed.
-    static func contains(_ project: String, in folder: String) -> Bool {
+    /// A run of `project` was one of `folder`, once links are followed. A run in a workspace names the workspace's own folder,
+    /// which may be above the listed one.
+    static func overlaps(_ project: String, _ folder: String) -> Bool {
         let project = real(project), folder = real(folder)
-        return project == folder || project.hasPrefix(folder + "/")
+        return project == folder || project.hasPrefix(folder + "/") || folder.hasPrefix(project + "/")
     }
 }

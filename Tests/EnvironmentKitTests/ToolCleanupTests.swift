@@ -180,8 +180,10 @@ struct ToolCleanupTests {
             usage: DeviceUsage(hold: .claim(ResourceClaim(device: .device(.ios, "A"), platform: .ios, handle: "A", appID: "dev.shop", owner: owner))), directory: nil)
         #expect(judge(phone) == nil)
         #expect(judge(phone, [ProjectUse(name: "shop", folder: "/work/shop")]) == .needed(["shop"]))
-        #expect(ProjectUse.contains("/work/shop/apps/a", in: "/work/shop"))
-        #expect(!ProjectUse.contains("/work/shopping", in: "/work/shop"))
+        // A run in a workspace names the workspace, whichever of the two is listed.
+        #expect(judge(phone, [ProjectUse(name: "shop", folder: "/work/shop/apps/a")]) == .needed(["shop"]))
+        #expect(ProjectUse.overlaps("/work/shop/apps/a", "/work/shop"))
+        #expect(!ProjectUse.overlaps("/work/shopping", "/work/shop"))
         unread.deviceGaps = [.android: "까닭"]
         #expect(judge(device(), [unread]) == .unconfirmed(["shop: 까닭"]))
         #expect(judge(device(), facts: .init(locked: ["avd:Pixel"])) != nil)
@@ -445,6 +447,19 @@ struct ToolCleanupTests {
         #expect(outcomes.allSatisfy { if case .kept = $0.state { true } else { false } })
         #expect(!runner.log.all.contains { $0.arguments.contains("delete") })
         #expect(try leases.claim(device: claim.device, project: claim.owner.project) == claim)
+    }
+
+    @Test("an ended app holds its simulator only while the list has its project, or an app of its workspace")
+    func endedApp() async throws {
+        let runner = FakeProcessRunner(responses: ["xcrun simctl spawn A launchctl list": .failed(149, "device is not booted")])
+        try repo.write("mono/apps/a/package.json", "{}")
+        let claim = ResourceClaim(device: .device(.ios, "A"), platform: .ios, handle: "A", appID: "dev.shop",
+                                  owner: LeaseOwner(operationId: "1", command: "up", project: repo.url("mono").path))
+        let free = try await ToolCleanup.observe(claim, list: list, environment: [:], runner: runner)
+        #expect(free == .stopped)
+        try list.add(repo.url("mono/apps/a"))
+        let used = try await ToolCleanup.observe(claim, list: list, environment: [:], runner: runner)
+        #expect(used != .stopped)
     }
 
     @Test("a record that points outside its installation folder names no tool")

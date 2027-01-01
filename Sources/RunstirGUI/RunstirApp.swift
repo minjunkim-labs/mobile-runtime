@@ -31,12 +31,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: RunstirMetrics.windowWidth, height: RunstirMetrics.windowHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Runstir"
-        window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
         window.isReleasedWhenClosed = false
         window.center()
         window.delegate = self
-        window.contentView = NSHostingView(rootView: ShellView(version: runstirProductVersion, model: model,
+        let content = NSHostingView(rootView: ShellView(version: runstirProductVersion, model: model,
             addFolder: { self.openProject() }, openAppFile: { self.openAppFile() }))
+        // By itself it sets the window's smallest size to that of the screen it shows, which is too small for the list.
+        content.sizingOptions = []
+        window.contentView = content
+        window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
         self.window = window
         showWindow()
     }

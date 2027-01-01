@@ -1,5 +1,16 @@
 import Core
 import Foundation
+import SimulatorKit
+
+/// The scheme the window takes when nobody declared or picked one: the only shared one that launches an app. Test and tool
+/// schemes beside it are no choice to ask about. With two apps the person is asked.
+public enum SchemeDefault {
+    public static func choose(_ input: ProjectInspectionInput) -> String? {
+        guard let app = (try? input.selection())?.selected, app.platforms.contains(.ios), let anchor = ProjectAnchor.detect(candidate: app),
+              ConfigContext.detect(anchor: anchor, workingDirectory: input.directory).configuration?.scheme == nil else { return nil }
+        return SharedSchemes.onlyApp(in: anchor)
+    }
+}
 
 /// The device the window runs on when the person picked none (ADR-0050 decision 7). It only reads the shared leases. The run
 /// checks the device again under its own lease, and never changes it.

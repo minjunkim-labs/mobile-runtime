@@ -31,6 +31,10 @@ struct ProjectView: View {
     @State private var checking = false
     /// Set by an approval that goes on to the run, until that run starts or something stops it.
     @State private var continuation: RunContinuation?
+    /// A run that was started and waits only for a choice of the person. Any other work drops it.
+    @State private var waitingRun: RunContinuation?
+    /// Taken while nobody picked or declared one.
+    @State private var automaticScheme: String?
     /// The app runs, but its Simulator could not be brought to the front.
     @State private var windowFailed = false
     /// `result` describes the current selection: false while a check runs and after one that failed or was cancelled.
@@ -193,7 +197,7 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
-                inspect(withPlan: false)
+                inspectAfterChoice()
             }
             .onChange(of: app) { _, _ in
                 platform = ""; automatic = nil; settingsPlatform = nil; startedPlatform = nil; pickedDevice = nil; automaticDevice = nil
@@ -203,7 +207,7 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
-                inspect(withPlan: false)
+                inspectAfterChoice()
             }
             // The only error that choosing a device settles.
             .onChange(of: device) { _, device in if !device.isEmpty, error == RunDevice.open.title { error = nil } }
@@ -234,6 +238,11 @@ struct ProjectView: View {
         if let plan, let approved { prepare(plan, thenRun: true, forecast: approved, continuing: started); return }
         if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
         let goesOn = continuation?.runs(mainAction) == true
+        // A run that stopped to ask something waits for that answer in the same way.
+        let asked = runIsLatest && workflow?.operation.kind == .up && workflow?.operation.state == "needs-selection"
+        waitingRun = goesOn ? nil : (continuation ?? (asked ? RunContinuation(device: pickedDevice ?? "") : nil)).flatMap {
+            $0.waitsForChoice(mainAction, requiredInput: requiredInput + (asked ? workflow?.operation.requiredInput ?? [] : [])) ? $0 : nil
+        }
         continuation = nil
         if goesOn { execute(.up) }
     }
@@ -303,7 +312,10 @@ struct ProjectView: View {
 
     private var devicePicker: some View {
         fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
-            Picker("기기", selection: Binding(get: { device }, set: { device = $0; pickedDevice = $0.isEmpty ? nil : $0; automaticDevice = nil })) {
+            Picker("기기", selection: Binding(get: { device }, set: { picked in
+                device = picked; pickedDevice = picked.isEmpty ? nil : picked; automaticDevice = nil
+                if waitingRun != nil, mainAction == .run { execute(.up) }
+            })) {
                 Text("기기를 선택하세요").tag("")
                 ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
             }.disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
@@ -362,6 +374,8 @@ struct ProjectView: View {
             }
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
+                // The group's title would stand for it.
+                .accessibilityLabel("허용하고 실행")
                 .accessibilityHint((forecast == nil ? "" : "위 목록의 설치를 함께 승인합니다. ") + "허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
         }
     }
@@ -621,6 +635,7 @@ struct ProjectView: View {
     private var runSettings: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
+                if waitingRun != nil, !busy { Text(GUIText.choiceGoesOn).font(RunstirFont.emphasis) }
                 if let platforms = selectedCandidate?.platforms, platforms.count > 1 { platformPicker(platforms) }
                 ForEach(device.isEmpty || pickedDevice == nil ? GUIText.deviceNotes(automaticDevice) : [], id: \.self) {
                     Text($0).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
@@ -792,7 +807,14 @@ struct ProjectView: View {
 
     private func refreshTargets() {
         device = ""; devices = []; targets = nil; workflow = nil
-        inspect(withPlan: false)
+        inspectAfterChoice()
+    }
+
+    /// A run that waited for this choice goes on, with a plan: what it still needs is shown before anything is installed.
+    private func inspectAfterChoice() {
+        guard !busy else { return }
+        continuation = waitingRun
+        inspect(withPlan: waitingRun != nil, keepsPlatform: true)
     }
 
     /// A control inside the collapsed 세부 선택 exists only once it is open. The body scrolls to a field that is in it.
@@ -809,7 +831,8 @@ struct ProjectView: View {
 
     /// Only `withPlan`, a choice of platform and a check with errors run the planning tools. Once the folder is allowed, the environment check runs its build tools too
     /// (doctor's offline Gradle model). Before that it runs no code of the folder and makes no plan.
-    @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
+    /// `keepsPlatform`: the person just settled something of the platform on screen, such as its scheme or a license.
+    @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool, keepsPlatform: Bool = false) {
         guard !busy else { return }
         let permitted = permissions.isAllowed(directory)
         allowed = permitted
@@ -826,7 +849,7 @@ struct ProjectView: View {
         }
         // A new plan may find the other platform prepared. A lighter check, and the one right after an approval, keep the
         // platform: what was approved for one is not followed by a plan for the other.
-        if withPlan, !keepApplied { automatic = nil }
+        if withPlan, !keepApplied, !keepsPlatform { automatic = nil }
         let environment = ProcessInfo.processInfo.environment
         let kept = automatic
         let chosen = ProjectPlatform(rawValue: platform)
@@ -834,6 +857,8 @@ struct ProjectView: View {
         let prepared = result?.selection.selected?.framework == .flutter && preparedDependencies
         let planModule = module.isEmpty ? nil : module
         let planVariant = variant.isEmpty ? nil : variant
+        automaticScheme = scheme.isEmpty ? SchemeDefault.choose(ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app)) : nil
+        let planScheme = scheme.isEmpty ? automaticScheme : scheme
         let generation = UUID()
         executionID = generation
         session.progress = "환경 확인 중"
@@ -842,7 +867,7 @@ struct ProjectView: View {
             do {
                 @MainActor func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
                     ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app, platform: platform,
-                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: planScheme)
                 }
                 var selected = kept
                 if permitted, chosen == nil, kept == nil {
@@ -861,7 +886,7 @@ struct ProjectView: View {
                 let checksCode = permitted && permissions.isAllowed(directory)
                 let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
-                    scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
+                    scheme: (try? input.selection())?.platform == .ios ? planScheme : nil, configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
@@ -923,6 +948,7 @@ struct ProjectView: View {
                 checked = true
                 switch state {
                 case .ready: nextFocus = runFocus
+                case _ where continuation != nil && !requiredInput.isEmpty: nextFocus = field(for: requiredInput) ?? .recheck
                 case _ where runFocus == .device: nextFocus = .device
                 case .needsSelection(let fields): nextFocus = field(for: fields) ?? .recheck
                 // Also with a plan to approve: focus starts at the top, so the plan is passed before its approval.
@@ -973,7 +999,7 @@ struct ProjectView: View {
             say(licenseError ?? "")
             return
         }
-        inspect(withPlan: true)
+        inspect(withPlan: true, keepsPlatform: true)
     }
 
     private static func sentence(_ error: any Error) -> String {
@@ -1027,7 +1053,7 @@ struct ProjectView: View {
             platform: selectedPlatform, entrypoint: entrypoint.isEmpty ? nil : entrypoint)
         let input = WorkflowInput(project: project,
             device: (kind == .up || (kind == .build && selectedPlatform == .ios)) && !device.isEmpty ? device : nil,
-            scheme: kind != .down && !scheme.isEmpty ? scheme : nil,
+            scheme: kind != .down && selectedPlatform == .ios ? scheme.isEmpty ? automaticScheme : scheme : nil,
             configuration: kind != .down && !configuration.isEmpty ? configuration : nil,
             module: kind != .down && !module.isEmpty ? module : nil,
             variant: kind != .down && !variant.isEmpty ? variant : nil,
@@ -1101,7 +1127,7 @@ struct ProjectView: View {
         continuation = thenRun ? continuing ?? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: runPlatform,
-            entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+            entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: scheme.isEmpty ? automaticScheme : scheme)
         let trust = allowed, only = runPlatform
         let module = module.isEmpty || only == .ios ? nil : module
         let variant = variant.isEmpty || only == .ios ? nil : variant
