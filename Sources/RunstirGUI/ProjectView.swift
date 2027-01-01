@@ -354,7 +354,10 @@ struct ProjectView: View {
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
             if let forecast, !allowed {
-                InstallList(title: GUIText.forecastTitle(forecast), installs: forecast.installs)
+                Divider()
+                Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
+                InstallRows(installs: forecast.installs)
+                FollowUpRows(followUps: forecast.followUps)
                 Text(GUIText.forecastNote)
             }
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
@@ -472,7 +475,7 @@ struct ProjectView: View {
             }
             if let licenseError { Text(licenseError).foregroundStyle(RunstirPalette.warning.color) }
             if !licenses.isEmpty { LicenseSection(documents: licenses, busy: busy) { accept($0) } }
-            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered,
+            EnvironmentInstallPlanView(source: plan, forecast: forecast, shown: openChecks, prebuildOffered: prebuildIsOffered,
                                        consents: licenses.reduce(into: []) { $0.formUnion($1.steps) }, busy: busy, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
@@ -494,17 +497,15 @@ struct ProjectView: View {
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan), thenRuns: thenRuns)).font(RunstirFont.emphasis)
+                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan, forecast: forecast), thenRuns: thenRuns)).font(RunstirFont.emphasis)
                         if thenRuns { Text(GUIText.runDevice(devices.first { $0.id == device }.map(Self.deviceTitle))) }
-                        // Whole: a value that is approved is never cut.
-                        Text("plan-id \(plan.id)").font(RunstirFont.mono)
                     }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let plan {
-                    Button(thenRuns ? "승인하고 실행" : "승인하고 준비") { prepare(plan, thenRun: thenRuns) }
+                    Button(thenRuns ? "승인하고 실행" : "승인하고 준비") { prepare(plan, thenRun: thenRuns, forecast: forecast) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan), thenRuns: thenRuns) + " " + GUIText.approvalLimits)
+                        .accessibilityHint(GUIText.approvalScope(EnvironmentInstallPlan(plan, forecast: forecast), thenRuns: thenRuns) + " " + GUIText.approvalLimits)
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
@@ -512,7 +513,7 @@ struct ProjectView: View {
 
     private func leadsToRun(_ plan: PreparationPlan) -> Bool {
         // What is still to be chosen would stop it, so the button does not promise the run.
-        !prebuildIsOffered && requiredInput.isEmpty && runDevice != .open && EnvironmentInstallPlan(plan, shown: openChecks).leadsToRun
+        !prebuildIsOffered && requiredInput.isEmpty && runDevice != .open && EnvironmentInstallPlan(plan, forecast: forecast, shown: openChecks).leadsToRun
     }
 
     private func preparationResult(_ applied: AppliedPreparation) -> some View {
@@ -687,7 +688,7 @@ struct ProjectView: View {
                     Button("실행하지 않고 허용만 하기") { setAllowed(true) }.disabled(busy).accessibilityIdentifier("project.permission.only")
                         .accessibilityHint("허용한 뒤 환경과 필요한 변경 계획을 확인합니다. 설치, 빌드, 실행은 시작하지 않습니다.")
                 }
-                Button("준비만 하기") { if let plan = approvablePlan { prepare(plan, thenRun: false) } }.disabled(busy || approvablePlan == nil)
+                Button("준비만 하기") { if let plan = approvablePlan { prepare(plan, thenRun: false, forecast: forecast) } }.disabled(busy || approvablePlan == nil)
                     .accessibilityHint("화면에 보이는 변경 계획을 승인하고 환경만 준비합니다. 앱을 빌드하거나 실행하지 않습니다.")
                 Button("빌드만 하기") { execute(.build) }.disabled(busy || !allowed).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
@@ -1091,6 +1092,7 @@ struct ProjectView: View {
     /// `forecast`: what was shown and approved beside this plan.
     @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool, forecast: ApprovalForecast?) {
         guard !busy, confirmAllowed() else { return }
+        let forecast = forecast.flatMap { $0.applies(to: plan) ? $0 : nil }
         continuation = thenRun ? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: runPlatform,
@@ -1130,6 +1132,7 @@ struct ProjectView: View {
             if replanned, let plan = output.plan {
                 // Cancelled while it read: the plan is shown with what is missing.
                 do { try await readLicenses(plan, input: input) } catch { licenseReading = AndroidLicenseConsent.unread(for: plan) }
+                self.forecast = try? await ApprovalForecast.read(after: plan, input: input)
             }
             if replanned { preparation = output; planOpen = true } else { applied = outcome }
             switch output.operation.state {

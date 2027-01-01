@@ -96,7 +96,7 @@ public struct ApprovalScope: Sendable {
             if metadata.package.hasPrefix("system-images;"), ids.contains("android.emulator.preparation"),
                let folder = AndroidEnvironment(values: environment).avdHome.flatMap({ resolved($0.path) }) { found.append(.emulator(metadata, folder: folder)) }
         }
-        for case .iosRuntime(let pin)? in (forecast?.steps ?? []).map({ $0.installation?.managed }) where !found.contains(.simulator(pin)) { found.append(.simulator(pin)) }
+        for followUp in forecast?.followUps ?? [] where !found.contains(followUp) { found.append(followUp) }
         return found + alignments(of: plan, installs: installs).map(FollowUp.alignment)
     }
 

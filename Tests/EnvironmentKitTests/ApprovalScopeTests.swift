@@ -223,6 +223,45 @@ struct ApprovalScopeTests {
 
     // MARK: Fixtures
 
+    // MARK: What a later plan is expected to install
+
+    private func forecast(after plan: String? = nil) throws -> ApprovalForecast {
+        let app = try FolderIdentity(directory: repo.root)
+        return ApprovalForecast(platform: .ios, app: app, roots: [app.path], planID: plan,
+                                steps: [step("tools.node", "install", tool()), step("ios.runtime.install", "install", runtime())])
+    }
+
+    @Test("allowing a folder approves only the installs that were shown with it and this folder's dependencies")
+    func allowedAhead() throws {
+        let forecast = try forecast(), folder = try FolderIdentity(directory: repo.root).path
+        let node = step("tools.node", "install", tool())
+        #expect(forecast.covers(try plan([node])))
+        #expect(forecast.covers(try plan([node, align("dependencies.node", "yarn install", folder + "/node_modules"), step("xcode", "license")])))
+        #expect(!forecast.covers(try plan([step("tools.node", "install", tool(revision: "22.23.3"))])))
+        #expect(!forecast.covers(try plan([node, step("tools.ruby", "install", tool("ruby"))])))
+        #expect(!forecast.covers(try plan([align("dependencies.node", "yarn install", "/elsewhere/node_modules")])))
+        let other = try FixtureRepo()
+        #expect(!forecast.covers(try plan([node], folder: other.root)))
+        #expect(forecast.applies(to: try plan([node])))
+        #expect(try !self.forecast(after: "other").applies(to: try plan([node])))
+    }
+
+    @Test("an install that was shown beside the plan needs no second approval, and its device follows")
+    func expectedInstall() throws {
+        let node = step("tools.node", "install", tool()), runtime = step("ios.runtime.install", "install", runtime())
+        let approved = try plan([node]), later = try plan([runtime])
+        #expect(!ApprovalScope(approved, trustsRepository: true, environment: Self.environment).covers(later, completed: ["tools.node"]))
+        let scope = ApprovalScope(approved, trustsRepository: true, environment: Self.environment, forecast: try forecast(after: "p"))
+        #expect(scope.covers(later, completed: ["tools.node"]))
+        #expect(!scope.covers(later, completed: ["tools.node", "ios.runtime.install"]))
+        #expect(scope.followUps.count == 1)
+        let shown = EnvironmentInstallPlan(approved, forecast: try forecast(after: "p"))
+        #expect(shown.installs.map(\.id) == ["tools.node"] && shown.expected.map(\.id) == ["ios.runtime.install"])
+        #expect(GUIText.approvalScope(shown) == "승인하면 도구 1개 설치 · 이어서 설치 1개 · 이어서 할 일 1개만 합니다.")
+        // One that was made for another plan says nothing about this one.
+        #expect(EnvironmentInstallPlan(approved, forecast: try forecast(after: "other")).expected.isEmpty)
+    }
+
     private func files(_ values: [String: String]) -> [String: String] {
         Dictionary(uniqueKeysWithValues: values.map { (repo.url($0.key).path, $0.value) })
     }

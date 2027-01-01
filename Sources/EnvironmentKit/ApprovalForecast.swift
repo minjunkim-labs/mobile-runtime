@@ -21,6 +21,10 @@ public struct ApprovalForecast: Sendable, Equatable {
     }
 
     public var installs: [EnvironmentInstallPlan.Install] { steps.map(EnvironmentInstallPlan.Install.init) }
+    /// What its installs lead to. The device of a runtime can be named only once the runtime is there.
+    public var followUps: [ApprovalScope.FollowUp] {
+        steps.compactMap { step in if case .iosRuntime(let pin)? = step.installation?.managed { .simulator(pin) } else { nil } }
+    }
     public func isFor(_ plan: PreparationPlan) -> Bool { planID == plan.id }
 
     /// Before the folder is allowed nothing of it runs: its files are read as text, and every command goes through
@@ -92,6 +96,9 @@ public struct ApprovalForecast: Sendable, Equatable {
         step.installation = metadata
         return step
     }
+
+    /// One made with a plan belongs to that plan only. One made before the folder was allowed belongs to the plan it covers.
+    public func applies(to plan: PreparationPlan) -> Bool { planID == nil ? covers(plan) : isFor(plan) }
 
     /// The plan made once the folder is allowed installs nothing that was not shown, and aligns only this folder's
     /// dependencies. It is then approved already.

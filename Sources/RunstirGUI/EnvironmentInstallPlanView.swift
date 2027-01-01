@@ -8,6 +8,8 @@ import SwiftUI
 /// Approval stays in `ProjectView`, which owns the session and the focus regions.
 struct EnvironmentInstallPlanView: View {
     let source: PreparationPlan
+    /// What a later plan of the same approval is expected to install.
+    let forecast: ApprovalForecast?
     /// Checks that stand under the window's headline.
     let shown: [CheckResult]
     /// Prebuild makes the native folders, so they are not listed as steps for the person.
@@ -19,11 +21,13 @@ struct EnvironmentInstallPlanView: View {
     let headingFocus: AccessibilityFocusState<ProjectView.Region?>.Binding
 
     var body: some View {
-        let plan = EnvironmentInstallPlan(source, shown: shown, prebuildOffered: prebuildOffered)
+        let plan = EnvironmentInstallPlan(source, forecast: forecast, shown: shown, prebuildOffered: prebuildOffered)
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-            if !plan.installs.isEmpty { installGroup(plan.installs, total: GUIText.plannedTotal(plan)) }
+            if !plan.installs.isEmpty {
+                group("이 Mac에 설치 \(plan.installs.count)개", symbol: "arrow.down.circle", focus: headingFocus) { InstallRows(installs: plan.installs) }
+            }
             if !plan.alignments.isEmpty {
-                group("의존성 정렬 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath", focus: plan.installs.isEmpty ? headingFocus : nil) {
+                group("이 폴더에서 의존성 정렬 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath", focus: plan.installs.isEmpty ? headingFocus : nil) {
                     ForEach(plan.alignments, id: \.id) { alignment in
                         if alignment.id != plan.alignments.first?.id { Divider() }
                         FactRows([alignment.command.map { .init(name: "명령", value: $0, mono: true) },
@@ -31,63 +35,18 @@ struct EnvironmentInstallPlanView: View {
                     }
                 }
             }
-            if !plan.followUps.isEmpty { followUpGroup(plan) }
+            if !plan.expected.isEmpty {
+                group("이어서 이 Mac에 설치 \(plan.expected.count)개 · 다시 묻지 않음", symbol: "arrow.down.circle") { InstallRows(installs: plan.expected) }
+            }
+            if !plan.followUps.isEmpty {
+                group("이어서 할 일 \(plan.followUps.count)개 · 다시 묻지 않음", symbol: "arrow.turn.down.right") { FollowUpRows(followUps: plan.followUps) }
+            }
             if plan.humanSteps.contains(where: { !consents.contains($0.id) }) { humanGroup(plan) }
             technicalDetails(plan)
         }
     }
 
     private var secondary: Color { RunstirPalette.textSecondary.color }
-
-    /// A note that several installs share stands once under them, with their names unless it holds for all.
-    private func installGroup(_ installs: [EnvironmentInstallPlan.Install], total: String?) -> some View {
-        let notes = Dictionary(grouping: installs.filter { $0.note != nil }) { $0.note! }.filter { $0.value.count > 1 }
-        return group("설치할 도구 \(installs.count)개", symbol: "arrow.down.circle", focus: headingFocus) {
-            ForEach(installs, id: \.id) { install in
-                if install.id != installs.first?.id { Divider() }
-                installRow(install, note: install.note.flatMap { notes[$0] == nil ? $0 : nil })
-            }
-            if let total { Divider(); Text(total).font(RunstirFont.emphasis) }
-            if !notes.isEmpty { Divider() }
-            ForEach(notes.keys.sorted(), id: \.self) { note in
-                let names = notes[note]!.count == installs.count ? "" : notes[note]!.map { GUIText.plannedPackage($0.package).name }.joined(separator: ", ") + ": "
-                Text(names + GUIText.projectText(note))
-            }
-        }
-    }
-
-    private func installRow(_ install: EnvironmentInstallPlan.Install, note: String?) -> some View {
-        let package = GUIText.plannedPackage(install.package)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(package.name).font(RunstirFont.emphasis)
-                Text(GUIText.plannedVersion(install)).font(RunstirFont.mono)
-                if let purpose = package.purpose { Text(purpose).foregroundStyle(secondary) }
-                if let size = GUIText.plannedSize(install) { Text(size) }
-            }
-            // The approval rests on these too, so they wrap instead of being cut.
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "folder").foregroundStyle(secondary).accessibilityHidden(true)
-                Text(install.destinations.joined(separator: ", ")).font(RunstirFont.mono).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("설치 위치, \(install.destinations.joined(separator: ", "))")
-            }
-            if let note { Text(GUIText.projectText(note)).fixedSize(horizontal: false, vertical: true) }
-        }.accessibilityElement(children: .combine)
-    }
-
-    /// What the same approval goes on with once the installs make it exact. It is approved too, so nothing here is folded or cut.
-    private func followUpGroup(_ plan: EnvironmentInstallPlan) -> some View {
-        group("이어서 할 일 \(plan.followUps.count)개 · 다시 묻지 않음", symbol: "arrow.turn.down.right") {
-            ForEach(Array(plan.followUps.map { GUIText.followUp($0) }.enumerated()), id: \.offset) { index, change in
-                if index > 0 { Divider() }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(change.title).font(RunstirFont.emphasis)
-                    if let detail = change.detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
-                    if !change.facts.isEmpty { FactRows(change.facts.map { FactRows.Fact(name: $0.name, value: $0.value, mono: true) }) }
-                }.accessibilityElement(children: .combine)
-            }
-        }
-    }
 
     /// One heading and one guidance per kind, so a license and a permission never read as one task.
     private func humanGroup(_ plan: EnvironmentInstallPlan) -> some View {
@@ -128,9 +87,6 @@ struct EnvironmentInstallPlanView: View {
                 if plan.isApprovable { Text(GUIText.approvalLimits) }
                 if !plan.alignments.isEmpty { Text(GUIText.alignmentWithoutApproval) }
                 Text("\(source.projectKind) 준비 대상: \(source.platforms.map { "\($0.platform.rawValue) \(GUIText.state($0.state))" }.joined(separator: ", "))")
-                ForEach(plan.installs, id: \.id) { install in
-                    Text("\(install.package) \(install.version)").font(RunstirFont.mono)
-                }
                 Text("검사 근거").font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
                 ForEach(source.inspectionLines, id: \.self) { Text($0).font(RunstirFont.mono) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)

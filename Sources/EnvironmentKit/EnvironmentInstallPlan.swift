@@ -19,7 +19,6 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public var source: String?
         public var checksum: String?
     }
-    }
 
     /// Runs the project's code. The window makes a plan only for a folder whose code is allowed (`RepositoryPermissionStore`).
     public struct Alignment: Equatable, Sendable {
@@ -110,6 +109,7 @@ extension EnvironmentInstallPlan.Install {
         download = installation?.downloadSize
         source = installation?.artifact?.url.absoluteString ?? installation?.repositoryURL?.absoluteString
         checksum = installation?.artifact.map { "\($0.checksumAlgorithm) \($0.checksum)" }
+    }
 }
 
 extension PreparationPlan {
