@@ -831,6 +831,28 @@ struct AndroidRuntimeTests {
         #expect(state.all.map(\.description) == [command("ps", ["-p", "7001", "-o", "pid="])])
     }
 
+    @Test("down settles a Metro whose processes ended though another server has its port, and keeps one that is alive", arguments: [false, true])
+    func cleanupAfterMetroEnded(alive: Bool) async throws {
+        let scenario = try runtimeScenario()
+        let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
+        var record = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
+        record.metro = .init(state: .spawned, startPID: 7001, listenerPID: 7002, logPath: nil)
+        try store.write(record)
+        let state = ScriptedProcessState([
+            "kill -0 7001": [.failed(1, "")],
+            "kill -0 7002": [alive ? .ok("") : .failed(1, "")],
+            command("lsof", MetroVerdict.listenerArguments + ["-t"]): [.ok("9001\n")],
+        ])
+        let runner = ScriptedProcessRunner(state: state)
+        let report = await androidTeardown(anchor: scenario.anchor, config: scenario.config,
+            runner: runner, projectRunner: runner, environment: scenario.environment,
+            logs: scenario.logs, timeouts: AndroidRuntimeTimeouts(cleanupGrace: .zero))
+
+        #expect(report.items.first { $0.id == "metro" }?.status == (alive ? .blocked : .skipped))
+        #expect(try store.read() == (alive ? record : nil))
+        #expect(!state.all.contains { $0.arguments.first == "-TERM" })
+    }
+
     @Test("a replaced reverse mapping is blocked, retained and exits one")
     func replacedReverseIsBlocked() async throws {
         let scenario = try runtimeScenario()

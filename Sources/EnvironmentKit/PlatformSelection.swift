@@ -107,12 +107,16 @@ public struct LastRunStore: Sendable {
         let app: String
         let platform: ProjectPlatform
         let device: String?
+        /// The app that the run left on the device, to tell its hold from the one of another app in the same workspace.
+        let appID: String?
     }
     private let records: FolderRecords<Record>
+    private let leases: ResourceLeases
 
     public static var user: Self { Self(directory: FolderRecords<RecordedFolder>.directory, leases: .user) }
 
     public init(directory: URL, leases: ResourceLeases) {
+        self.leases = leases
         records = FolderRecords(directory: directory, name: "last-runs.json", command: "last-run", leases: leases,
             unreadable: DomainError(summary: "The last run could not be recorded.",
                 remediation: Remediation(summary: "Inspect the last-run record manually. Runstir did not repair or overwrite it.")))
@@ -124,10 +128,9 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
-    /// No other app ran on this device from the window since this one did.
-    func wasLast(on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
-        guard let folder = try? RecordedFolder(directory), let last = try? records.all().last(where: { $0.platform == platform && $0.device == device }) else { return false }
-        return last.folder == folder && last.app == app
+    /// The app that the last run left on this device. nil when the last run was on another one.
+    func appID(on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> String? {
+        runs(of: directory, app: app).last { $0.platform == platform && $0.device == device }?.appID
     }
 
     /// The newest run is the last one.
@@ -138,9 +141,10 @@ public struct LastRunStore: Sendable {
 
     public func record(_ platform: ProjectPlatform, device: String?, of directory: URL, app: String) throws {
         let folder = try RecordedFolder(directory)
+        let appID = device.flatMap { leases.hold(on: .device(platform, $0)) }.flatMap { DeviceUsage(hold: $0).appID }
         try records.change { all in
             all.removeAll { $0.folder == folder && $0.app == app && $0.platform == platform }
-            all.append(Record(folder: folder, app: app, platform: platform, device: device))
+            all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID))
         }
     }
 }

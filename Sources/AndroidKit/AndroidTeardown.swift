@@ -316,6 +316,8 @@ struct AndroidCleanup: Sendable {
         var listenerToStop = metro.listenerPID
         if let recorded = metro.listenerPID {
             guard listener == recorded else {
+                // Both of its processes ended, so a listener that took the port since is not the one to stop.
+                if !startRunning, try await !processIsRunning(recorded) { return .skipped("metro", "owned Metro already stopped") }
                 return .blocked(
                     "metro",
                     identityMismatch(
