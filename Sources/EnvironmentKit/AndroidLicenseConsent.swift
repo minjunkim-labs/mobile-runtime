@@ -109,7 +109,7 @@ public enum AndroidLicenseConsent {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch { throw unwritten }
         // The consent counts once it can be read back, so a record that nobody can read is left as it is.
-        if kind(of: record) != nil, (try? String(contentsOf: record, encoding: .utf8)) == nil { throw unwritten }
+        if kind(of: record) != nil, (try? String(contentsOf: record, encoding: .utf8)) == nil { throw unreadableRecord }
         // Only added to: the SDK's own tools may write a line at the same moment.
         let descriptor = open(record.path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o644)
         guard descriptor >= 0 else { throw unwritten }
@@ -129,6 +129,7 @@ public enum AndroidLicenseConsent {
     }
     private static var unread: DomainError { failure("The Android SDK license text could not be read.", "Check again, or accept the license in Android Studio.") }
     private static var changed: DomainError { failure("The Android SDK license or its package list changed since the plan was made.", "Check again to read the current license.") }
+    private static var unreadableRecord: DomainError { failure("The license record in the Android SDK could not be read, so the consent was not added.", "Inspect the file with the license's name in the SDK's licenses folder manually. Runstir did not change it.") }
     private static var unwritten: DomainError { failure("The license consent could not be recorded in the Android SDK.", "Check write access to the SDK's licenses folder.") }
 }
 

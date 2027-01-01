@@ -316,6 +316,8 @@ struct AndroidCleanup: Sendable {
         var listenerToStop = metro.listenerPID
         if let recorded = metro.listenerPID {
             guard listener == recorded else {
+                // Both of its processes ended, so a listener that took the port since is not the one to stop.
+                if !startRunning, try await !processIsRunning(recorded) { return .skipped("metro", "owned Metro already stopped") }
                 return .blocked(
                     "metro",
                     identityMismatch(
@@ -336,6 +338,10 @@ struct AndroidCleanup: Sendable {
                 )
             }
         } else if let listener {
+            // It ended before its server was recorded, and the one on the port is no server of this project.
+            if !startRunning, try await MetroLaunch.isOutside(anchor.workspaceRoot?.directory ?? anchor.directory, port: port, runner: projectRunner) {
+                return .skipped("metro", "owned Metro already stopped")
+            }
             guard startRunning,
                 try await MetroVerdict.ask(
                     anchor: anchor.directory, runner: projectRunner, port: port
@@ -621,6 +627,11 @@ struct AndroidCleanup: Sendable {
 public func androidTeardownDeviceKey(anchor: ProjectAnchor, logs: RunLogs? = nil) throws -> ResourceKey? {
     try AndroidActiveRunStore(project: anchor.directory, logs: logs, operation: .down).read()?.device
         .map { .device(.android, "avd:\($0.avd)") }
+}
+
+/// Also true when `mobile down` left only a part of the run, such as its Metro server, in the record.
+public func androidRunIsRecorded(anchor: ProjectAnchor, logs: RunLogs? = nil) throws -> Bool {
+    try AndroidActiveRunStore(project: anchor.directory, logs: logs, operation: .down).read() != nil
 }
 
 /// Parent integration acquires these together under its existing folder lease.

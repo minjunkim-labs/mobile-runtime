@@ -916,6 +916,19 @@ struct ProjectView: View {
         }
     }
 
+    @MainActor private func chooseDevice(_ inspection: EnvironmentInspection) {
+        automaticDevice = nil
+        if let pickedDevice {
+            device = devices.contains { $0.id == pickedDevice } ? pickedDevice : ""
+        } else if let app = inspection.selection.selected, let platform = inspection.selection.platform {
+            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app, directory: directory, platform: platform)
+            automaticDevice = selection
+            device = selection.device ?? ""
+        } else {
+            device = ""
+        }
+    }
+
     /// Only reads. Without the text the step stays in the list of what the person does by hand.
     @MainActor private func readLicenses(_ plan: PreparationPlan?, input: ProjectInspectionInput) async throws {
         licenseError = nil
@@ -938,19 +951,6 @@ struct ProjectView: View {
     private static func sentence(_ error: any Error) -> String {
         guard let error = (error as? ResourceConflict)?.domainError ?? (error as? DomainError) else { return error.localizedDescription }
         return "\(GUIText.projectText(error.message)) \(GUIText.projectText(error.remediation.summary))"
-    }
-
-    @MainActor private func chooseDevice(_ inspection: EnvironmentInspection) {
-        automaticDevice = nil
-        if let pickedDevice {
-            device = devices.contains { $0.id == pickedDevice } ? pickedDevice : ""
-        } else if let app = inspection.selection.selected, let platform = inspection.selection.platform {
-            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app, directory: directory, platform: platform)
-            automaticDevice = selection
-            device = selection.device ?? ""
-        } else {
-            device = ""
-        }
     }
 
     private func field(for input: [String]) -> Field? {
@@ -1036,8 +1036,11 @@ struct ProjectView: View {
             }
             if let selected, output.operation.state == "succeeded" {
                 aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
-                // Only the default of a later choice, so a record that cannot be written changes nothing here.
-                if let selectedPlatform { try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, of: directory, app: selected.id) }
+            }
+            // Also a run that failed once its app had a device. Only the default of a later choice, so a record that cannot be
+            // written changes nothing here.
+            if let selected, let selectedPlatform, output.operation.state == "succeeded" || output.deviceApp != nil {
+                try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, appID: output.deviceApp, of: directory, app: selected.id)
             }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)

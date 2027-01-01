@@ -140,6 +140,8 @@ struct AndroidLicenseConsentTests {
     @Test("a name that is no plain file name is no license")
     func name() {
         #expect(AndroidSDKLicense(id: "../x", text: "t") == nil && AndroidSDKLicense(id: "a", text: " \n ") == nil)
+        // A name that ends with a line break would be another file, and a text of blanks shows nothing to agree to.
+        #expect(AndroidSDKLicense(id: "a\n", text: "t") == nil && AndroidSDKLicense(id: "a", text: "\u{A0}") == nil)
         #expect(AndroidSDKLicense(id: "a", text: "t") != nil)
     }
 

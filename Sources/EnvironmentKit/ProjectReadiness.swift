@@ -122,7 +122,7 @@ public struct AppliedPreparation: Sendable {
     public var stopped: PreparationResult? { isDone || isRechecked ? nil : result }
     /// What it left is not said again: warnings stand under the headline, and after another check its plan says the rest.
     public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
-    public var summary: FailureSummary? { isDone || isRechecked ? nil : FailureSummary(preparation: result) }
+    public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
 
     /// The window checks again by itself. Only warnings are left, as after a success; or an approval that goes on to the run did
     /// its part, and with its tools there the rest may be warnings only; or a license came up, which the next plan shows in full.

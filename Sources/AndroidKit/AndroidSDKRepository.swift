@@ -37,7 +37,7 @@ public struct AndroidSDKRepository: Sendable {
                   let revisionNode = node.child("revision"), revisionNode.child("preview") == nil,
                   let major = revisionNode.child("major")?.value, Int(major) != nil,
                   let licenseID = node.child("uses-license")?.attributes["ref"],
-                  licenseID.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil,
+                  licenseID.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options: .regularExpression) != nil,
                   licenses.filter({ $0.attributes["id"] == licenseID }).count == 1,
                   let license = licenses.first(where: { $0.attributes["id"] == licenseID }) else { continue }
             let parts = [major, revisionNode.child("minor")?.value, revisionNode.child("micro")?.value].compactMap { $0 }
@@ -106,7 +106,7 @@ public struct AndroidSDKRepository: Sendable {
 
     private static func safePackagePath(_ path: String) -> Bool {
         path.split(separator: ";", omittingEmptySubsequences: false).allSatisfy {
-            $0.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil && $0 != ".."
+            $0.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options: .regularExpression) != nil && $0 != ".."
         }
     }
 
