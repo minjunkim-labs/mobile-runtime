@@ -1038,6 +1038,8 @@ struct ProjectView: View {
 
     @MainActor private func execute(_ kind: WorkflowKind) {
         guard !busy, kind == .down || confirmAllowed() else { return }
+        // Another button was pressed since, also when it stops below before it starts.
+        if kind != .up { waitingRun = nil }
         // What is stopped is the last run, also when the window has chosen the other platform since.
         let ran = kind == .down && platform.isEmpty
             ? startedPlatform ?? selectedCandidate.flatMap { LastRunStore.user.platform(of: directory, app: $0.id) } : nil
@@ -1046,7 +1048,7 @@ struct ProjectView: View {
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
             // First, because a port error is the main action. The headline already says it while the device is all that is missing.
             error = nil
-            if kind == .up { waitForChoice() } else { waitingRun = nil }
+            if kind == .up { waitForChoice() }
             switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
             say(runDevice.title ?? "")
