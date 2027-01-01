@@ -20,6 +20,7 @@ struct ExpoPrebuildSection: View {
     let titled: Bool
     /// What the window's headline says while this section works.
     @Binding var activity: ProjectHeadline.Activity?
+    let voice: ScreenVoice
     /// The person allowed this folder's code, read again right before the prebuild.
     let isAllowed: () -> Bool
     @Binding var result: ExpoPrebuildResult?
@@ -117,7 +118,7 @@ struct ExpoPrebuildSection: View {
             result = output
             nextFocus = output.plan == nil ? .plan : .approve
             region = output.plan == nil ? .preparation : .plan
-            announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
+            voice.say(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.plan == nil ? output.operation.nextAction : nil].map { $0.map(GUIText.projectText) }))
             if !output.waitsForApproval { onFinished(false) }
         }
@@ -144,7 +145,7 @@ struct ExpoPrebuildSection: View {
             default: nextFocus = .plan
             }
             region = .preparation
-            announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
+            voice.say(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error.map(GUIText.projectText), GUIText.prebuildNextStep(output.operation)]))
             if !output.waitsForApproval { onFinished(output.operation.changes != nil) }
         }

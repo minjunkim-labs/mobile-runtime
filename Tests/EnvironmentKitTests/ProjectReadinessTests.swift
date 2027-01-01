@@ -124,9 +124,10 @@ struct ProjectReadinessTests {
         #expect(ProjectMainAction(readiness: next, applied: done.stopped, approvable: true, needsCheck: true) == .recheck)
         // Judged with the check it started from; without one, or with other work left, it is a stopped preparation.
         let stopped = AppliedPreparation(partial, report: nil)
-        // Checked again since: it no longer leads, but what it did and left stays readable.
+        // Checked again since: what it did stays readable, and the new check alone says what is left.
         let rechecked = AppliedPreparation(partial, report: nil, isRechecked: true)
-        #expect(rechecked.stopped == nil && !rechecked.isDone && rechecked.summary != nil)
+        #expect(rechecked.stopped == nil && !rechecked.isDone && rechecked.summary == nil && rechecked.leavesRestToCheck)
+        #expect(!stopped.leavesRestToCheck)
         #expect(!stopped.isDone && stopped.stopped?.outdatesPlan == true && stopped.summary?.kind == .manual)
         #expect(AppliedPreparation(try result(state: "succeeded"), report: nil).isDone)
     }

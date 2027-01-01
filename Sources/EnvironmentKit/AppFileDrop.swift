@@ -36,11 +36,16 @@ public struct AppFileDrop: Equatable, Sendable {
         return found
     }
 
-    /// The device to plan for. nil when none was named for the file's platform: then the person chooses it.
-    public func device(for operation: AppFileOperation) -> String? {
-        guard let artifact = operation.artifact, let target = targets[artifact.metadata.platform], !Self.isForPhysicalDevice(artifact),
-              operation.devices.contains(where: { $0.id == target.id }) else { return nil }
-        return target.id
+    /// The virtual device to plan for: where this file's app runs already, then the one that was named before the drop, then
+    /// one that is only `suggested`. Only the named one can be approved by the drop (`approves`); for another one the plan is
+    /// shown and asked about. nil when there is none, and for a physical device: then the person chooses it.
+    public func device(for operation: AppFileOperation, suggested: [ProjectPlatform: Target] = [:], leases: ResourceLeases = .user) -> String? {
+        guard let artifact = operation.artifact, !Self.isForPhysicalDevice(artifact) else { return nil }
+        let platform = artifact.metadata.platform, virtual = operation.devices.filter { $0.pairing == nil }
+        let used = Set(((try? leases.claims(project: artifact.project, platform: platform)) ?? []).map(\.device))
+        if let again = virtual.first(where: { used.contains(.device(platform, $0.id)) }) { return again.id }
+        let named = [targets[platform]?.id, suggested[platform]?.id].compactMap { $0 }
+        return named.first { id in virtual.contains { $0.id == id } }
     }
 
     /// The plan is what the drop approved. An app that is there already, an older or unknown build, a physical device and a
@@ -55,6 +60,11 @@ public struct AppFileDrop: Equatable, Sendable {
     }
 }
 
+extension AppFileArtifact {
+    /// Names the app of this file in the device's claim, so a later run of the same file finds its device again.
+    var project: String { ResourceKey.appFile(file).rawValue + ":app:" + metadata.appID }
+}
+
 private extension AppFileDrop {
     static func isForPhysicalDevice(_ artifact: AppFileArtifact) -> Bool { artifact.file.path.lowercased().hasSuffix(".ipa") }
 }
@@ -64,9 +74,31 @@ public enum DroppedItem: Equatable, Sendable {
     case folder(URL), appFile(URL), other(URL)
 
     public init(_ url: URL) {
+        // A web address has a path too, and that path may exist here.
+        guard url.isFileURL else { self = .other(url); return }
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), kind = url.pathExtension.lowercased()
         self = !exists ? .other(url) : ["app", "apk", "ipa"].contains(kind) ? .appFile(url) : isDirectory.boolValue ? .folder(url) : .other(url)
+    }
+}
+
+/// Everything of one drop. Only an app file that came alone goes on to its install.
+public struct DropContents: Equatable, Sendable {
+    public private(set) var folders: [URL] = []
+    public private(set) var appFiles: [URL] = []
+    public private(set) var unknown: [String] = []
+    /// The app file that was dropped alone.
+    public let single: URL?
+
+    public init(_ urls: [URL]) {
+        for url in urls {
+            switch DroppedItem(url) {
+            case .folder(let url): folders.append(url)
+            case .appFile(let url): appFiles.append(url)
+            case .other(let url): unknown.append(url.isFileURL ? url.lastPathComponent : url.absoluteString)
+            }
+        }
+        single = urls.count == 1 ? appFiles.first : nil
     }
 }
 

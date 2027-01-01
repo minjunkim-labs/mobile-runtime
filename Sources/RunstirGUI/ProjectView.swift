@@ -15,6 +15,7 @@ struct ProjectView: View {
     let entry: ProjectEntry
     /// On screen now. The view also stays while another one is, and its task goes on.
     let isShown: Bool
+    let voice: ScreenVoice
     private var session: GUIOperationSession { entry.session }
     @State private var app = ""
     @State private var platform = ""
@@ -138,7 +139,7 @@ struct ProjectView: View {
                         workflowResult
                         if let applied { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
-                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
+                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
                                 runIsLatest = false
                                 refreshAfterIdle = checks
@@ -168,8 +169,11 @@ struct ProjectView: View {
             actionBar
         }.font(RunstirFont.body)
             // Once: the view may come back on screen with a result or a task of its own.
-            .task { if entry.request != nil { serveRequest() } else if result == nil { inspect(withPlan: false) } }
-            .onChange(of: entry.request) { _, request in if request != nil, result != nil || busy { serveRequest() } }
+            .task {
+                session.onIdle = { goOn() }
+                if entry.request != nil { serveRequest() } else if result == nil { inspect(withPlan: false) }
+            }
+            .onChange(of: entry.request) { _, request in if request != nil { serveRequest() } }
             .onChange(of: headline.title, initial: true) { _, title in entry.status = title; entry.tone = headline.tone }
             .onChange(of: headline.tone) { _, tone in entry.tone = tone }
             .onChange(of: platform) { _, _ in
@@ -203,15 +207,28 @@ struct ProjectView: View {
                 // Only Flutter inspection depends on this choice; RN keeps its selected device.
                 if result?.selection.selected?.framework == .flutter { refreshTargets() }
             }
-            .onChange(of: busy) { _, busy in
-                guard !busy else { return }
-                if session.wasCancelled { continuation = nil }
-                if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
-                let goesOn = continuation?.runs(mainAction) == true
-                continuation = nil
-                if goesOn { execute(.up); return }
-                if let next = nextFocus { nextFocus = nil; moveFocus(to: next) }
+            .onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                guard shown else { return }
+                if nextFocus == nil { nextFocus = .recheck }
+                takeFocus()
             }
+    }
+
+    /// The session calls it, not a change of the view: a hidden window may not update its views, and the run must still go on.
+    @MainActor private func goOn() {
+        if session.wasCancelled { continuation = nil }
+        if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
+        let goesOn = continuation?.runs(mainAction) == true
+        continuation = nil
+        if goesOn { execute(.up) }
+    }
+
+    /// A control takes no focus while it is disabled or its screen is hidden, so the focus waits for both.
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        moveFocus(to: next)
     }
 
     /// What the list's row asked for. A run starts only where 실행 would be the filled button; anything else that comes first is
@@ -229,10 +246,7 @@ struct ProjectView: View {
         }
     }
 
-    /// Names the project while another view is on screen.
-    @MainActor private func say(_ text: String) {
-        if isShown { announceAfterFocus(text) } else { announce("\(directory.lastPathComponent): \(text)") }
-    }
+    @MainActor private func say(_ text: String) { voice.say(text) }
 
     /// Stands under its field, where the focus goes.
     private static let portError = "포트는 1부터 65535까지의 정수로 입력하세요."
@@ -317,16 +331,22 @@ struct ProjectView: View {
             Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("허용하면 환경을 확인합니다. 승인하거나 직접 할 일이 없으면 기기를 골라 앱을 실행하고, 있으면 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                .accessibilityHint("허용한 뒤 환경을 확인합니다. 승인하거나 직접 할 일이 없으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다.")
+                .accessibilityHint("허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
         }
     }
 
     /// `thenRun`: after the check the window goes on as if `실행` were pressed. An install still waits for its own approval.
     @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
+        // Only the folder of this item: another one at its path would keep the permission after the item left the list.
+        if allow, !entry.item.isStillThere {
+            self.error = "이 경로의 폴더가 목록에 추가한 폴더와 다릅니다. 프로젝트 목록에서 폴더를 다시 추가하세요."
+            say(self.error ?? "")
+            return
+        }
         do {
             if allow { try permissions.allow(directory) } else { try permissions.forget(directory) }
         } catch {
@@ -443,7 +463,7 @@ struct ProjectView: View {
                     ProgressView().controlSize(.small).accessibilityHidden(true)
                     // Before the growing status text, so the button does not move while it is aimed at.
                     Button("작업 취소") { cancel() }.disabled(cancelling)
-                        .accessibilityHint("이 창의 작업에서 새 단계를 시작하지 않습니다. 완료한 변경과 다른 창의 작업은 유지합니다.")
+                        .accessibilityHint("이 프로젝트의 작업에서 새 단계를 시작하지 않습니다. 완료한 변경과 다른 프로젝트의 작업은 유지합니다.")
                     Text(session.statusText).lineLimit(2).help(session.statusText)
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
@@ -485,10 +505,10 @@ struct ProjectView: View {
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
                 FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                          // Warnings that the check shows under the headline do not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
+                          // What the check shows under the headline or in its plan does not stand here again.
+                          preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [applied.leavesOnlyWarnings ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
+                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
                        preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
             }
         }.textSelection(.enabled)

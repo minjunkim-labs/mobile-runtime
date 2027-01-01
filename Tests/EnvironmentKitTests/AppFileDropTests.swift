@@ -59,19 +59,60 @@ struct AppFileDropTests {
         #expect(!AppFileDrop(targets: [:]).approves(try plan()))
     }
 
-    @Test("a device is planned for only when it was named for the file's platform and is still there")
+    @Test("the named device is planned for, then a suggested one that is asked about, and never a physical one")
     func device() throws {
+        let home = try FixtureRepo(), leases = ResourceLeases(directory: home.url("leases"))
         var operation = AppFileOperation(id: "o", command: "app run")
-        let drop = AppFileDrop(targets: [.ios: .init(id: "A", name: "iPhone 17", os: "iOS 27.0", boots: false)])
-        #expect(drop.device(for: operation) == nil)
+        let a = AppFileDrop.Target(id: "A", name: "iPhone 17", os: "iOS 27.0", boots: false)
+        let named = AppFileDrop(targets: [.ios: a]), unnamed = AppFileDrop(targets: [:])
+        #expect(named.device(for: operation, leases: leases) == nil)
         let made = try plan()
         operation.artifact = made.artifact
-        #expect(drop.device(for: operation) == nil)
+        #expect(named.device(for: operation, leases: leases) == nil)
         operation.devices = [made.device]
-        #expect(drop.device(for: operation) == "A")
-        #expect(AppFileDrop(targets: [.android: .init(id: "A", name: "P", os: "API 36", boots: false)]).device(for: operation) == nil)
+        #expect(named.device(for: operation, leases: leases) == "A")
+        #expect(AppFileDrop(targets: [.android: a]).device(for: operation, leases: leases) == nil)
+        // Nothing was named on screen: the suggested device is shown with its plan, and that plan is not approved yet.
+        #expect(unnamed.device(for: operation, leases: leases) == nil)
+        #expect(unnamed.device(for: operation, suggested: [.ios: a], leases: leases) == "A" && !unnamed.approves(made))
+        operation.devices = [try plan(pairing: "paired").device]
+        #expect(named.device(for: operation, suggested: [.ios: a], leases: leases) == nil)
+        operation.devices = [made.device]
         operation.artifact = try plan(file: "App.ipa").artifact
-        #expect(drop.device(for: operation) == nil)
+        #expect(named.device(for: operation, suggested: [.ios: a], leases: leases) == nil)
+    }
+
+    @Test("a file that was installed before goes back to its device and is asked about, instead of starting another one")
+    func again() throws {
+        let home = try FixtureRepo(), leases = ResourceLeases(directory: home.url("leases"))
+        var operation = AppFileOperation(id: "o", command: "app run")
+        let first = try plan("B"), other = try plan("A")
+        operation.artifact = first.artifact
+        operation.devices = [other.device, first.device]
+        let drop = AppFileDrop(targets: [.ios: .init(id: "A", name: "iPhone 17", os: "iOS 27.0", boots: true)])
+        #expect(drop.device(for: operation, leases: leases) == "A")
+        let device = ResourceKey.device(.ios, "B")
+        let owner = LeaseOwner(operationId: "op", command: "app run", project: first.artifact.project)
+        let lease = try leases.acquire([device], owner: owner)
+        try leases.record(ResourceClaim(device: device, platform: .ios, handle: "B", appID: "dev.app", owner: owner))
+        lease.release()
+        #expect(drop.device(for: operation, leases: leases) == "B" && !drop.approves(first))
+        // Another file has nothing there.
+        operation.artifact = other.artifact
+        #expect(drop.device(for: operation, leases: leases) == "A")
+    }
+
+    @Test("only an app file that came alone goes on, and a web address is no file here")
+    func contents() throws {
+        let repo = try FixtureRepo()
+        let app = try repo.directory("My.app"), symbols = try repo.directory("My.app.dSYM")
+        try repo.write("a.apk", "x"); try repo.write("notes.txt", "x")
+        #expect(DropContents([app]).single == app)
+        #expect(DropContents([app, symbols]).single == nil && DropContents([app, symbols]).folders == [symbols])
+        #expect(DropContents([repo.url("a.apk"), repo.url("notes.txt")]).single == nil)
+        #expect(DropContents([app, repo.url("a.apk")]).single == nil && DropContents([app, repo.url("a.apk")]).appFiles.count == 2)
+        let web = try #require(URL(string: "https://example.com\(repo.url("a.apk").path)"))
+        #expect(DropContents([web]).appFiles.isEmpty && DropContents([web]).unknown == [web.absoluteString])
     }
 
     @Test("an app bundle is an app file, and a folder is only listed")

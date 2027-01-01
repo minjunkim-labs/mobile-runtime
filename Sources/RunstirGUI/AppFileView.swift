@@ -13,6 +13,11 @@ struct AppFileView: View {
     let entry: AppFileEntry
     private var file: URL { entry.file }
     private var session: GUIOperationSession { entry.session }
+    /// On screen now. The view also stays while another one is.
+    let isShown: Bool
+    let voice: ScreenVoice
+    /// The devices that would be named for a drop now. One of them is shown and asked about when none was named before the drop.
+    let suggested: @MainActor () -> [ProjectPlatform: AppFileDrop.Target]
     /// The plan for the dropped file's device was asked for, so the next result is that plan.
     @State private var dropIsPlanned = false
     /// The app runs, but its Simulator could not be brought to the front.
@@ -82,13 +87,26 @@ struct AppFileView: View {
                 }
             }
             actionBar
-        }.font(RunstirFont.body).task { if result == nil, !busy { execute(.checking) } }
+        }.font(RunstirFont.body).task {
+            // The session calls it, not a change of the view: a hidden window may not update its views.
+            session.onIdle = { continueDrop() }
+            if result == nil, !busy { execute(.checking) }
+        }
             .onChange(of: device) { _, _ in downgradeAcknowledged = false }
             .onChange(of: entry.drop) { _, drop in if drop != nil, result != nil { execute(.checking) } }
-            .onChange(of: busy) { _, busy in
-                if !busy, continueDrop() { return }
-                if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }
+            .onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                guard shown else { return }
+                if nextFocus == nil { nextFocus = .recheck }
+                takeFocus()
             }
+    }
+
+    /// A control takes no focus while it is disabled or its screen is hidden, so the focus waits for both.
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        focus = next
     }
 
     private var secondary: Color { RunstirPalette.textSecondary.color }
@@ -309,7 +327,7 @@ struct AppFileView: View {
                         ProgressView().controlSize(.small).accessibilityHidden(true)
                         // Before the growing status text, so the button does not move while it is aimed at.
                         Button("작업 취소") { session.cancel(); announce(session.statusText) }.disabled(session.cancelling)
-                            .accessibilityHint("이 창의 새 단계를 막습니다. 완료한 설치와 다른 창의 작업은 보존합니다.")
+                            .accessibilityHint("이 앱 파일의 새 단계를 막습니다. 완료한 설치와 다른 작업은 보존합니다.")
                         Text(session.statusText).lineLimit(2).help(session.statusText)
                             .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                     } else if let plan {
@@ -336,32 +354,31 @@ struct AppFileView: View {
     // MARK: Actions
 
     /// A dropped file: its check, then the plan for the device that was named, then the install only when the drop approved
-    /// exactly that plan. Otherwise the plan stays on screen and waits, as for a chosen file.
-    @MainActor private func continueDrop() -> Bool {
-        guard let drop = entry.drop else { return false }
+    /// exactly that plan. Otherwise the plan stays on screen with its device and waits, as for a chosen file.
+    @MainActor private func continueDrop() {
+        guard let drop = entry.drop else { return }
         if !session.wasCancelled, let operation {
-            if !dropIsPlanned, let target = drop.device(for: operation) {
+            if !dropIsPlanned, let target = drop.device(for: operation, suggested: suggested()) {
                 dropIsPlanned = true
                 device = target
                 execute(.planning)
-                return true
+                return
             }
             if dropIsPlanned, let plan = progress.plan, drop.approves(plan) {
                 entry.drop = nil
                 dropIsPlanned = false
                 execute(.installing, approval: plan.approval)
-                return true
+                return
             }
         }
         entry.drop = nil
         dropIsPlanned = false
-        return false
     }
 
     @MainActor private func checkPlan() {
         guard device.isEmpty else { execute(.planning); return }
         focus = .device
-        announceAfterFocus(headline.title)
+        voice.say(headline.title)
     }
 
     @MainActor private func execute(_ kind: AppFileHeadline.Activity, approval: String? = nil) {
@@ -405,7 +422,7 @@ struct AppFileView: View {
             }
             reveal = true
             resultFocus = .headline
-            announceAfterFocus(GUIText.appFileSpoken(operation, device: selectedDevice))
+            voice.say(GUIText.appFileSpoken(operation, device: selectedDevice))
         }
     }
 }

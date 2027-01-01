@@ -102,7 +102,7 @@ public enum ProjectReadiness: Equatable, Sendable {
     }
 }
 
-/// The last approved preparation, judged once with the check it started from: a later check may find other warnings.
+/// The last approved preparation. It is judged with the check it started from, or with the one the window made right after it.
 public struct AppliedPreparation: Sendable {
     public let result: PreparationResult
     /// It did all it could, so the window goes on as after a success, but its result still reads partly done.
@@ -120,8 +120,9 @@ public struct AppliedPreparation: Sendable {
     public var isDone: Bool { leavesOnlyWarnings || result.operation.state == "succeeded" }
     /// The result that describes the environment better than the plan it started from. nil once it is done or checked again.
     public var stopped: PreparationResult? { isDone || isRechecked ? nil : result }
-    /// nil also when only warnings are left: they stand under the headline and are no manual step.
-    public var summary: FailureSummary? { isDone ? nil : FailureSummary(preparation: result) }
+    /// What it left is not said again: warnings stand under the headline, and after another check its plan says the rest.
+    public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
+    public var summary: FailureSummary? { isDone || isRechecked ? nil : FailureSummary(preparation: result) }
 }
 
 /// The dependency declarations and lockfiles as the plan's own content digests: what an alignment is made from.

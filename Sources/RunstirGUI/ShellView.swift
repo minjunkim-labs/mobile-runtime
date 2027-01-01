@@ -28,11 +28,13 @@ struct ShellView: View {
                     home
                     ForEach(model.projects.filter(\.isOpen)) { entry in
                         let isShown = model.page == .project(entry.id)
-                        detail(isShown: isShown) { ProjectView(directory: URL(fileURLWithPath: entry.item.path), entry: entry, isShown: isShown) }
+                        detail(isShown: isShown) { ProjectView(directory: URL(fileURLWithPath: entry.item.path), entry: entry, isShown: isShown,
+                            voice: ScreenVoice(name: entry.item.name) { model.page == .project(entry.id) }) }
                     }
-                    ForEach(model.files) { entry in
+                    ForEach(model.files.filter(\.isOpen)) { entry in
                         let isShown = model.page == .appFile(entry.id)
-                        detail(isShown: isShown) { AppFileView(entry: entry) }
+                        detail(isShown: isShown) { AppFileView(entry: entry, isShown: isShown,
+                            voice: ScreenVoice(name: entry.file.lastPathComponent) { model.page == .appFile(entry.id) }, suggested: { dropTargets }) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if case .home = model.page { footer }
@@ -41,13 +43,16 @@ struct ShellView: View {
             .dropDestination(for: URL.self) { urls, _ in
                 let named = named
                 self.named = [:]
-                model.drop(urls, targets: named)
-                return !urls.isEmpty
+                // Elsewhere than on the list the devices may be read long ago. They are only suggested then.
+                if model.page != .home(.projects) { devices.load(announcing: false) }
+                return model.drop(urls, targets: named)
             } isTargeted: { targeted in
                 if targeted, !isTargeted { named = model.page == .home(.projects) ? dropTargets : [:] }
                 isTargeted = targeted
             }
             .onChange(of: model.page) { _, page in
+                // The button that was pressed is gone. An opened screen takes the focus itself.
+                if case .home = page { focus = page.sidebar }
                 // The focus move speaks first and would cut a plain announcement off.
                 announceAfterFocus(title(of: page))
             }
@@ -67,7 +72,9 @@ struct ShellView: View {
 
     @ViewBuilder private var home: some View {
         switch model.page {
-        case .home(.projects): ProjectsView(model: model, devices: devices, targets: dropTargets, isTargeted: isTargeted, addFolder: addFolder, openAppFile: openAppFile)
+        case .home(.projects): ProjectsView(model: model, devices: devices,
+            // What a drop approves stays on screen as it was when the drag came in, also when a newer list arrives meanwhile.
+            targets: isTargeted ? named : dropTargets, isTargeted: isTargeted, addFolder: addFolder, openAppFile: openAppFile)
         case .home(.devices): DevicesView(model: devices, power: power, session: model.deviceSession, openProject: addFolder)
         case .project, .appFile: EmptyView()
         }

@@ -127,7 +127,7 @@ private struct AppFileRowView: View {
     var body: some View {
         let name = entry.file.lastPathComponent, busy = entry.session.task != nil
         HStack(spacing: RunstirMetrics.spacing) {
-            Button { model.page = .appFile(entry.id) } label: {
+            Button { model.show(entry) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "shippingbox").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {

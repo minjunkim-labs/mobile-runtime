@@ -48,6 +48,7 @@ struct RunContinuationTests {
         let named = FakeProcessRunner(responses: ["xcodebuild -version": .ok("Xcode 27.0\nBuild version 27A1\n"),
             "/usr/bin/open -a /X.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID UDID": .ok("")])
         let app = await SimulatorWindow.show(device: "UDID", environment: ["DEVELOPER_DIR": "/X.app"], runner: named)
-        #expect(app)
+        let slashed = await SimulatorWindow.show(device: "UDID", environment: ["DEVELOPER_DIR": "/X.app/"], runner: named)
+        #expect(app && slashed)
     }
 }

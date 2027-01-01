@@ -42,10 +42,13 @@ struct ProjectListTests {
         let moved = repo.url("moved")
         try FileManager.default.moveItem(at: app, to: moved)
         #expect(try list.items().map(\.isFound) == [false])
+        #expect(item.isStillThere == false)
         try repo.directory("app")
         #expect(try list.items().map(\.isFound) == [false])
+        // What was read before the other folder came is asked again before that one is allowed.
+        #expect(item.isFound && !item.isStillThere)
         let found = try list.add(moved)
-        #expect(found.id == item.id && found.isFound && found.name == "moved")
+        #expect(found.id == item.id && found.isFound && found.isStillThere && found.name == "moved")
         #expect(try list.items() == [found])
     }
 

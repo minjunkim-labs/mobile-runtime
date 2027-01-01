@@ -20,6 +20,8 @@ final class WorkspaceModel {
     /// The device screen's start and stop run in this one.
     let deviceSession = GUIOperationSession()
     private let list = ProjectList.user
+    /// False once Runstir waits to quit: a project or file that comes in then would start a task nobody waits for.
+    private var acceptsWork = true
 
     init() { reload() }
 
@@ -30,6 +32,7 @@ final class WorkspaceModel {
     }
 
     func stopAcceptingNewOperations() {
+        acceptsWork = false
         (projects.map(\.session) + files.map(\.session) + [deviceSession]).forEach { $0.stopAcceptingNewOperations() }
     }
 
@@ -49,6 +52,7 @@ final class WorkspaceModel {
 
     /// Adds the folder and opens its view. Nothing in it runs before the person allows it there.
     func open(folder: URL) {
+        guard acceptsWork else { return }
         do {
             let item = try list.add(folder)
             reload()
@@ -69,7 +73,7 @@ final class WorkspaceModel {
     /// Its own view goes on from here: it shows the permission, the approval and the result.
     func request(_ request: ProjectRequest, of entry: ProjectEntry) {
         show(entry)
-        guard entry.isOpen else { return }
+        guard entry.item.isFound else { return }
         entry.request = request
     }
 
@@ -80,49 +84,74 @@ final class WorkspaceModel {
             try list.remove(entry.item)
             if page == .project(entry.id) { page = .home(.projects) }
             projects.removeAll { $0.id == entry.id }
+            entry.session.onIdle = nil
             listError = nil
         } catch { fail(error) }
     }
 
-    /// Folders only join the list. One app file alone goes on to its install when the devices were on screen before the drop
-    /// (`targets`); several are listed and opened one by one.
-    func drop(_ urls: [URL], targets: [ProjectPlatform: AppFileDrop.Target]) {
-        let items = urls.map(DroppedItem.init)
-        var unknown: [String] = [], appFiles: [URL] = []
-        for item in items {
-            switch item {
-            case .folder(let url): do { try list.add(url) } catch { fail(error) }
-            case .appFile(let url): appFiles.append(url)
-            case .other(let url): unknown.append(url.lastPathComponent)
-            }
+    /// Folders and files only join the list. An app file that came alone is opened and goes on to its install when its device was
+    /// on screen before the drop (`targets`). False when nothing was taken.
+    func drop(_ urls: [URL], targets: [ProjectPlatform: AppFileDrop.Target]) -> Bool {
+        guard acceptsWork, !urls.isEmpty else { return false }
+        let contents = DropContents(urls)
+        dropError = contents.unknown.isEmpty ? nil : GUIText.dropUnknown(contents.unknown)
+        if let file = contents.single { open(file: file, drop: AppFileDrop(targets: targets)); return true }
+        do {
+            try contents.folders.forEach { try list.add($0) }
+            if !contents.folders.isEmpty { reload() }
+        } catch {
+            reload()
+            fail(error)
         }
-        if items.contains(where: { if case .folder = $0 { true } else { false } }), listError == nil { reload() }
-        dropError = unknown.isEmpty ? nil : GUIText.dropUnknown(unknown)
-        appFiles.forEach { open(file: $0, drop: appFiles.count == 1 ? AppFileDrop(targets: targets) : nil) }
-        if appFiles.count != 1 { page = .home(.projects) }
+        for file in contents.appFiles {
+            do { _ = try add(file) } catch { dropError = "\(file.lastPathComponent): \(error.localizedDescription)" }
+        }
+        page = .home(.projects)
+        return true
     }
 
     func open(file: URL, drop: AppFileDrop? = nil) {
+        guard acceptsWork else { return }
         do {
-            let identity = try AppFileIdentity(url: file)
-            // Each listed path is read again: an atomic replacement must not leave a stale mapping that merges two now-distinct files.
-            let existing = files.first { $0.id == identity.path } ?? files.first { (try? AppFileIdentity(url: $0.file)) == identity }
-            let entry = existing ?? AppFileEntry(URL(fileURLWithPath: identity.path))
-            if existing == nil { files.insert(entry, at: 0) }
+            let entry = try add(file)
             if entry.session.task == nil { entry.drop = drop }
-            page = .appFile(entry.id)
+            show(entry)
         } catch { NSAlert(error: error).runModal() }
+    }
+
+    /// Its view checks the file once it is on screen for the first time.
+    func show(_ entry: AppFileEntry) {
+        entry.isOpen = true
+        page = .appFile(entry.id)
+    }
+
+    private func add(_ file: URL) throws -> AppFileEntry {
+        let identity = try AppFileIdentity(url: file)
+        // Each listed path is read again: an atomic replacement must not leave a stale mapping that merges two now-distinct files.
+        if let existing = files.first(where: { $0.id == identity.path }) ?? files.first(where: { (try? AppFileIdentity(url: $0.file)) == identity }) { return existing }
+        let entry = AppFileEntry(URL(fileURLWithPath: identity.path))
+        files.insert(entry, at: 0)
+        return entry
     }
 
     func remove(_ entry: AppFileEntry) {
         guard entry.session.task == nil else { return }
         if page == .appFile(entry.id) { page = .home(.projects) }
+        entry.session.onIdle = nil
         files.removeAll { $0.id == entry.id }
     }
 
     private func fail(_ error: any Error) {
-        listError = "프로젝트 목록을 읽거나 쓰지 못했습니다. \(list.file.path)을 확인하세요. Runstir는 이 파일을 고치거나 덮어쓰지 않았습니다."
+        let reason = GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription)
+        listError = "프로젝트 목록을 읽거나 쓰지 못했습니다. \(reason) \(list.file.deletingLastPathComponent().path) 폴더의 기록 파일을 확인하세요. Runstir는 읽지 못한 파일을 고치거나 덮어쓰지 않습니다."
     }
+}
+
+/// Names the screen while another one is in front. Its task may have started while it was still shown, so it asks at that moment.
+@MainActor struct ScreenVoice {
+    let name: String
+    let isShown: @MainActor () -> Bool
+    func say(_ text: String) { if isShown() { announceAfterFocus(text) } else { announce("\(name): \(text)") } }
 }
 
 /// What a row asks of the project's own view.
@@ -167,6 +196,8 @@ final class ProjectEntry: Identifiable {
 final class AppFileEntry: Identifiable {
     let file: URL
     let session = GUIOperationSession()
+    /// Its view was opened and is kept.
+    var isOpen = false
     /// The file was dropped, and this is what the drop approved. Used once, by its view.
     var drop: AppFileDrop?
     nonisolated let id: String

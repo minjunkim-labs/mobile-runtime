@@ -11,6 +11,9 @@ public struct ProjectList: Sendable {
         public let isFound: Bool
         public var id: String { "\(folder.volume)/\(folder.file)/\(folder.created.timeIntervalSinceReferenceDate)" }
         public var name: String { URL(fileURLWithPath: path).lastPathComponent }
+        /// Read again now. Another folder may have taken the path since the list was read, and a permission given to that one
+        /// would not leave with this item.
+        public var isStillThere: Bool { ProjectList.holds(folder, path) }
     }
 
     struct Record: Codable, Sendable {
@@ -51,8 +54,10 @@ public struct ProjectList: Sendable {
     }
 
     private static func item(_ record: Record) -> Item {
-        Item(folder: record.folder, path: record.path, isFound: (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder)
+        Item(folder: record.folder, path: record.path, isFound: holds(record.folder, record.path))
     }
+
+    private static func holds(_ folder: RecordedFolder, _ path: String) -> Bool { (try? RecordedFolder(URL(fileURLWithPath: path))) == folder }
 }
 
 /// What a row of the list offers. One button at most: the rest is in the project's own view.
