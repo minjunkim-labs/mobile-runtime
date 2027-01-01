@@ -1,12 +1,51 @@
 #!/usr/bin/env bash
-# TEMPORARY experiment on this branch only; removed before the pull request.
-set -uo pipefail
-exec 3>&1 1>&2
-cd "$(dirname "$0")/.."
-scripts/package-release.sh 0.1.0-beta.1 "$RUNNER_TEMP/rel" > "$RUNNER_TEMP/pkg.log" 2>&1; echo "package status $?"; tail -12 "$RUNNER_TEMP/pkg.log"
-mkdir "$RUNNER_TEMP/m"; hdiutil attach -quiet -readonly -nobrowse -mountpoint "$RUNNER_TEMP/m" "$RUNNER_TEMP/rel/Runstir-0.1.0-beta.1-macos-arm64.dmg"
-cp -R "$RUNNER_TEMP/m/Runstir.app" /Applications/; codesign -dv /Applications/Runstir.app 2>&1 | grep -i 'signature\|sealed'; lipo -archs /Applications/Runstir.app/Contents/MacOS/Runstir
-open /Applications/Runstir.app; sleep 6; osascript -e 'tell application "System Events" to get name of windows of process "Runstir"'; pkill -x Runstir
-xattr -w com.apple.quarantine "0081;00000000;Safari;" /Applications/Runstir.app; spctl -a -vv /Applications/Runstir.app; ls -lh "$RUNNER_TEMP/rel"
-echo /nonexistent >&3
-exit 1
+# Build the smallest iOS Simulator app the real-simulator smoke installs and launches.
+# No Xcode project, CocoaPods or Node: the smoke checks simctl, not a React Native build.
+set -euo pipefail
+
+output="${1:?usage: build-simulator-smoke-app.sh <output-directory>}"
+app="$output/RunstirSmoke.app"
+source_dir="$(mktemp -d)"
+trap 'rm -rf "$source_dir"' EXIT
+
+rm -rf "$app"
+mkdir -p "$app"
+
+cat > "$source_dir/main.swift" <<'SWIFT'
+import SwiftUI
+
+@main
+struct RunstirSmoke: App {
+    var body: some Scene {
+        WindowGroup { Text("Runstir simulator smoke") }
+    }
+}
+SWIFT
+
+xcrun --sdk iphonesimulator swiftc -parse-as-library \
+  -target "$(uname -m)-apple-ios17.0-simulator" \
+  "$source_dir/main.swift" -o "$app/RunstirSmoke"
+
+cat > "$app/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>RunstirSmoke</string>
+  <key>CFBundleIdentifier</key><string>dev.runstir.simulator-smoke</string>
+  <key>CFBundleName</key><string>RunstirSmoke</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+  <key>MinimumOSVersion</key><string>17.0</string>
+  <key>UIDeviceFamily</key><array><integer>1</integer></array>
+  <key>UILaunchScreen</key><dict/>
+  <key>UIApplicationSceneManifest</key>
+  <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+</dict>
+</plist>
+PLIST
+
+codesign --force --sign - "$app" >/dev/null
+echo "$app"
