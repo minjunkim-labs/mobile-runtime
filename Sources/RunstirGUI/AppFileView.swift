@@ -10,8 +10,13 @@ import SwiftUI
 struct AppFileView: View {
     private enum Field: Hashable { case recheck, device, plan, risk, approve }
     private enum Region: Hashable { case headline }
-    let file: URL
-    let session: GUIOperationSession
+    let entry: AppFileEntry
+    private var file: URL { entry.file }
+    private var session: GUIOperationSession { entry.session }
+    /// The plan for the dropped file's device was asked for, so the next result is that plan.
+    @State private var dropIsPlanned = false
+    /// The app runs, but its Simulator could not be brought to the front.
+    @State private var windowFailed = false
     @State private var result: AppFileResult?
     @State private var device = ""
     /// The last devices that were read, so a chosen one keeps its name after a check that read none.
@@ -79,7 +84,9 @@ struct AppFileView: View {
             actionBar
         }.font(RunstirFont.body).task { if result == nil, !busy { execute(.checking) } }
             .onChange(of: device) { _, _ in downgradeAcknowledged = false }
+            .onChange(of: entry.drop) { _, drop in if drop != nil, result != nil { execute(.checking) } }
             .onChange(of: busy) { _, busy in
+                if !busy, continueDrop() { return }
                 if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }
             }
     }
@@ -186,7 +193,8 @@ struct AppFileView: View {
                           .init(name: "설치", value: GUIText.state(settled.installation)),
                           settled.installed.map { .init(name: "지금 설치된 앱", value: GUIText.existingApp($0)) },
                           .init(name: "실행 요청", value: GUIText.state(settled.launch)),
-                          .init(name: "앱 실행 상태", value: GUIText.appRunning(settled.running))])
+                          .init(name: "앱 실행 상태", value: GUIText.appRunning(settled.running)),
+                          windowFailed ? .init(name: "Simulator", value: GUIText.simulatorWindowFailed) : nil])
                 Text("개발 서버는 연결하지 않습니다.")
                     .font(RunstirFont.caption).foregroundStyle(secondary)
             }
@@ -327,6 +335,29 @@ struct AppFileView: View {
 
     // MARK: Actions
 
+    /// A dropped file: its check, then the plan for the device that was named, then the install only when the drop approved
+    /// exactly that plan. Otherwise the plan stays on screen and waits, as for a chosen file.
+    @MainActor private func continueDrop() -> Bool {
+        guard let drop = entry.drop else { return false }
+        if !session.wasCancelled, let operation {
+            if !dropIsPlanned, let target = drop.device(for: operation) {
+                dropIsPlanned = true
+                device = target
+                execute(.planning)
+                return true
+            }
+            if dropIsPlanned, let plan = progress.plan, drop.approves(plan) {
+                entry.drop = nil
+                dropIsPlanned = false
+                execute(.installing, approval: plan.approval)
+                return true
+            }
+        }
+        entry.drop = nil
+        dropIsPlanned = false
+        return false
+    }
+
     @MainActor private func checkPlan() {
         guard device.isEmpty else { execute(.planning); return }
         focus = .device
@@ -339,6 +370,7 @@ struct AppFileView: View {
         let generation = UUID()
         executionID = generation
         events = []
+        windowFailed = false
         activity = kind
         session.progress = kind.title
         session.start {
@@ -360,6 +392,11 @@ struct AppFileView: View {
             device = AppFileProgress.selection(device, after: operation)
             if device.isEmpty || !operation.devices.isEmpty { devices = operation.devices }
             resultDevice = device
+            if kind == .installing, operation.state == "succeeded", let target = operation.plan?.device, target.pairing == nil,
+               operation.artifact?.metadata.platform == .ios {
+                let shown = await SimulatorWindow.show(device: target.id, environment: input.environment)
+                windowFailed = !shown && !Task.isCancelled
+            }
             // Only a plan that waits for approval earns approval focus; a finished run must not be one key from a repeat.
             if let plan = AppFileProgress(operation, current: true).plan {
                 nextFocus = plan.requiresRiskApproval ? .risk : .approve

@@ -1,4 +1,5 @@
 #if os(macOS)
+import Core
 import EnvironmentKit
 import RunstirDesign
 import SwiftUI
@@ -12,6 +13,9 @@ struct ShellView: View {
     let openAppFile: () -> Void
     @State private var devices = DevicesModel()
     @State private var power = DevicePowerModel()
+    /// The devices that were named on screen when the drag came in. A drop approves an install on those only.
+    @State private var named: [ProjectPlatform: AppFileDrop.Target] = [:]
+    @State private var isTargeted = false
     /// Keeps keyboard focus on the chosen row; the screen change itself is announced.
     @FocusState private var focus: SidebarItem?
 
@@ -28,16 +32,29 @@ struct ShellView: View {
                     }
                     ForEach(model.files) { entry in
                         let isShown = model.page == .appFile(entry.id)
-                        detail(isShown: isShown) { AppFileView(file: entry.file, session: entry.session) }
+                        detail(isShown: isShown) { AppFileView(entry: entry) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if case .home = model.page { footer }
             }
         }.runstirTheme().onAppear { focus = model.page.sidebar }
+            .dropDestination(for: URL.self) { urls, _ in
+                let named = named
+                self.named = [:]
+                model.drop(urls, targets: named)
+                return !urls.isEmpty
+            } isTargeted: { targeted in
+                if targeted, !isTargeted { named = model.page == .home(.projects) ? dropTargets : [:] }
+                isTargeted = targeted
+            }
             .onChange(of: model.page) { _, page in
                 // The focus move speaks first and would cut a plain announcement off.
                 announceAfterFocus(title(of: page))
             }
+    }
+
+    private var dropTargets: [ProjectPlatform: AppFileDrop.Target] {
+        if case .loaded(let list) = devices.phase { AppFileDrop.targets(in: list) } else { [:] }
     }
 
     private func title(of page: ShellPage) -> String {
@@ -50,7 +67,7 @@ struct ShellView: View {
 
     @ViewBuilder private var home: some View {
         switch model.page {
-        case .home(.projects): ProjectsView(model: model, addFolder: addFolder, openAppFile: openAppFile)
+        case .home(.projects): ProjectsView(model: model, devices: devices, targets: dropTargets, isTargeted: isTargeted, addFolder: addFolder, openAppFile: openAppFile)
         case .home(.devices): DevicesView(model: devices, power: power, session: model.deviceSession, openProject: addFolder)
         case .project, .appFile: EmptyView()
         }

@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Core
 import EnvironmentKit
 import RunstirDesign
 import SwiftUI
@@ -7,6 +8,10 @@ import SwiftUI
 /// The first screen: each project on one row with its state and one button. Nothing is checked or run until a row is used.
 struct ProjectsView: View {
     let model: WorkspaceModel
+    let devices: DevicesModel
+    /// Where a dropped app file goes. Named here before the drop, because the drop is the approval.
+    let targets: [ProjectPlatform: AppFileDrop.Target]
+    let isTargeted: Bool
     let addFolder: () -> Void
     let openAppFile: () -> Void
 
@@ -22,6 +27,9 @@ struct ProjectsView: View {
             }
             if let error = model.listError {
                 Label(error, systemImage: statusMark("error").symbol).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled)
+            }
+            if let error = model.dropError {
+                Label(error, systemImage: statusMark("warning").symbol).foregroundStyle(RunstirPalette.warning.color)
             }
             if model.projects.isEmpty, model.files.isEmpty {
                 Text("프로젝트 폴더를 추가하세요").font(RunstirFont.heading)
@@ -43,7 +51,24 @@ struct ProjectsView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
+            dropArea
         }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
+            .task { devices.load(announcing: false) }
+    }
+
+    /// Never scrolled away: a drop on a device that is not on screen would be no approval.
+    private var dropArea: some View {
+        let lines = GUIText.dropTargets(targets)
+        return VStack(alignment: .leading, spacing: 4) {
+            Label("앱 파일 놓기", systemImage: "arrow.down.app").font(RunstirFont.emphasis)
+            Text(lines.isEmpty ? GUIText.dropWithoutTarget : GUIText.dropRule)
+            ForEach(lines, id: \.self) { Text($0) }
+            Text("폴더를 놓으면 목록에 더하기만 합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(RunstirMetrics.spacing)
+            .background(RunstirPalette.panel.color, in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius)
+                .strokeBorder((isTargeted ? RunstirPalette.accent : RunstirPalette.border).color, style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: [5, 4])))
+            .accessibilityElement(children: .combine)
     }
 }
 

@@ -14,6 +14,8 @@ final class WorkspaceModel {
     private(set) var files: [AppFileEntry] = []
     /// The list could not be read or written. What is on screen stays usable.
     private(set) var listError: String?
+    /// What could not be taken from the last drop.
+    private(set) var dropError: String?
     var page: ShellPage = .home(.projects)
     /// The device screen's start and stop run in this one.
     let deviceSession = GUIOperationSession()
@@ -82,13 +84,32 @@ final class WorkspaceModel {
         } catch { fail(error) }
     }
 
-    func open(file: URL) {
+    /// Folders only join the list. One app file alone goes on to its install when the devices were on screen before the drop
+    /// (`targets`); several are listed and opened one by one.
+    func drop(_ urls: [URL], targets: [ProjectPlatform: AppFileDrop.Target]) {
+        let items = urls.map(DroppedItem.init)
+        var unknown: [String] = [], appFiles: [URL] = []
+        for item in items {
+            switch item {
+            case .folder(let url): do { try list.add(url) } catch { fail(error) }
+            case .appFile(let url): appFiles.append(url)
+            case .other(let url): unknown.append(url.lastPathComponent)
+            }
+        }
+        if items.contains(where: { if case .folder = $0 { true } else { false } }), listError == nil { reload() }
+        dropError = unknown.isEmpty ? nil : GUIText.dropUnknown(unknown)
+        appFiles.forEach { open(file: $0, drop: appFiles.count == 1 ? AppFileDrop(targets: targets) : nil) }
+        if appFiles.count != 1 { page = .home(.projects) }
+    }
+
+    func open(file: URL, drop: AppFileDrop? = nil) {
         do {
             let identity = try AppFileIdentity(url: file)
             // Each listed path is read again: an atomic replacement must not leave a stale mapping that merges two now-distinct files.
             let existing = files.first { $0.id == identity.path } ?? files.first { (try? AppFileIdentity(url: $0.file)) == identity }
             let entry = existing ?? AppFileEntry(URL(fileURLWithPath: identity.path))
             if existing == nil { files.insert(entry, at: 0) }
+            if entry.session.task == nil { entry.drop = drop }
             page = .appFile(entry.id)
         } catch { NSAlert(error: error).runModal() }
     }
@@ -146,6 +167,8 @@ final class ProjectEntry: Identifiable {
 final class AppFileEntry: Identifiable {
     let file: URL
     let session = GUIOperationSession()
+    /// The file was dropped, and this is what the drop approved. Used once, by its view.
+    var drop: AppFileDrop?
     nonisolated let id: String
     init(_ file: URL) { self.file = file; id = file.path }
 }
