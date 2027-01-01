@@ -14,6 +14,12 @@ struct ProjectView: View {
     let session: GUIOperationSession
     @State private var app = ""
     @State private var platform = ""
+    /// What the window chose while `platform` is empty and the app has both.
+    @State private var automatic: PlatformSelection?
+    /// The platform that the run settings on screen were read for.
+    @State private var settingsPlatform: ProjectPlatform?
+    /// The platform of the last run this window started, also one that failed: that is what 종료 stops.
+    @State private var startedPlatform: ProjectPlatform?
     @State private var result: EnvironmentInspection?
     @State private var error: String?
     @State private var checking = false
@@ -21,6 +27,11 @@ struct ProjectView: View {
     @State private var checked = false
     @State private var checkFailed = false
     @State private var device = ""
+    /// The device the person picked. It is never replaced by another one: when it is gone, the window asks.
+    @State private var pickedDevice: String?
+    @State private var automaticDevice: DeviceSelection?
+    /// The port the window chose for the run on screen, because the default one was taken.
+    @State private var automaticPort: Int?
     @State private var scheme = ""
     @State private var configuration = ""
     @State private var module = ""
@@ -154,6 +165,7 @@ struct ProjectView: View {
             actionBar
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
+                automatic = nil; pickedDevice = nil; automaticDevice = nil
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; aligned = nil
                 scheme = ""; configuration = ""; module = ""; variant = ""
@@ -162,7 +174,7 @@ struct ProjectView: View {
                 inspect(withPlan: false)
             }
             .onChange(of: app) { _, _ in
-                platform = ""
+                platform = ""; automatic = nil; settingsPlatform = nil; startedPlatform = nil; pickedDevice = nil; automaticDevice = nil
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; aligned = nil
@@ -226,7 +238,7 @@ struct ProjectView: View {
 
     private var devicePicker: some View {
         fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
-            Picker("기기", selection: $device) {
+            Picker("기기", selection: Binding(get: { device }, set: { device = $0; pickedDevice = $0.isEmpty ? nil : $0; automaticDevice = nil })) {
                 Text("기기를 선택하세요").tag("")
                 ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
             }.disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
@@ -235,6 +247,14 @@ struct ProjectView: View {
 
     private static func deviceTitle(_ candidate: RuntimeDeviceCandidate) -> String {
         "\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")"
+    }
+
+    /// The person's choice, else the window's, else the only one the app has.
+    private var runPlatform: ProjectPlatform? { ProjectPlatform(rawValue: platform) ?? automatic?.platform ?? result?.selection.platform }
+    /// The app's other platform. Nothing on screen is about it.
+    private var otherPlatform: ProjectPlatform? {
+        guard let runPlatform, let platforms = selectedCandidate?.platforms, platforms.contains(runPlatform) else { return nil }
+        return platforms.first { $0 != runPlatform }
     }
 
     private var canRun: Bool { allowed && readiness?.allowsRun ?? true }
@@ -317,7 +337,7 @@ struct ProjectView: View {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
                         applied: applied?.stopped, latestRun: runIsLatest ? workflow : nil, action: mainAction,
                         prebuildWaits: prebuild?.waitsForApproval == true, portInvalid: error == Self.portError,
-                        latestPrebuild: prebuild)
+                        latestPrebuild: prebuild, notChecked: otherPlatform)
     }
 
     private var readinessHeadline: some View {
@@ -504,6 +524,7 @@ struct ProjectView: View {
             if let next = workflow.unsaidNextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
             lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
+        if let automaticPort { lines.append(.init(name: "Metro 포트", value: GUIText.automaticPort(automaticPort))) }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
         if !failed, let log = workflow.up?.context.buildLog { lines.append(.init(name: "빌드 로그", value: log, mono: true, oneLine: true)) }
@@ -512,11 +533,15 @@ struct ProjectView: View {
 
     // MARK: Run settings
 
-    private var settingsAreAndroid: Bool { platform == "android" || (platform.isEmpty && result?.selection.platform == .android) }
+    private var settingsAreAndroid: Bool { runPlatform == .android }
 
     private var runSettings: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
+                if let platforms = selectedCandidate?.platforms, platforms.count > 1 { platformPicker(platforms) }
+                ForEach(device.isEmpty || pickedDevice == nil ? GUIText.deviceNotes(automaticDevice) : [], id: \.self) {
+                    Text($0).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
+                }
                 if settingsAreAndroid {
                     choicePicker("모듈", selection: $module, options: targets?.modules ?? [], defaultValue: targets?.module, field: .module)
                     choicePicker("빌드 변형", selection: $variant, options: targets?.variants ?? [], defaultValue: targets?.variant, field: .variant)
@@ -531,28 +556,34 @@ struct ProjectView: View {
         } label: { Text("실행 설정").font(RunstirFont.heading).accessibilityAddTraits(.isHeader) }
     }
 
+    /// The run prepares this platform only, so it stands unfolded and can be changed at any time.
+    private func platformPicker(_ platforms: [ProjectPlatform]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Picker("플랫폼", selection: $platform) {
+                Text(GUIText.automaticPlatform(automatic?.platform, needed: readiness)).tag("")
+                ForEach(platforms, id: \.rawValue) { Text(GUIText.platformName($0)).tag($0.rawValue) }
+            }.focused($focus, equals: .platform).id(Field.platform).accessibilityLabel("플랫폼")
+                .accessibilityHint("고른 플랫폼만 확인하고 준비합니다.")
+            if platform.isEmpty, let reason = automatic?.reason {
+                Text(GUIText.platformReason(reason)).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
+            }
+        }
+    }
+
     // MARK: Collapsed areas
 
     private var detailSelection: some View {
         DisclosureGroup(isExpanded: $detailsOpen) {
             VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-                HStack {
-                    Picker("앱", selection: $app) {
-                        Text(GUIText.automaticChoice("--app", needed: readiness)).tag("")
-                        ForEach(result?.selection.candidates ?? [], id: \.id) { candidate in
-                            Text("\(candidate.id) · \(GUIText.framework(candidate.framework))").tag(candidate.id)
-                        }
-                    }.disabled(busy).focused($focus, equals: .app).accessibilityLabel("앱")
-                    Picker("플랫폼", selection: $platform) {
-                        Text(GUIText.automaticChoice("--platform", needed: readiness)).tag("")
-                        ForEach(selectedCandidate?.platforms ?? [], id: \.rawValue) { candidate in
-                            Text(candidate == .ios ? "iOS" : "Android").tag(candidate.rawValue)
-                        }
-                    }.disabled(busy || selectedCandidate == nil).focused($focus, equals: .platform).accessibilityLabel("플랫폼")
-                }
+                Picker("앱", selection: $app) {
+                    Text(GUIText.automaticChoice("--app", needed: readiness)).tag("")
+                    ForEach(result?.selection.candidates ?? [], id: \.id) { candidate in
+                        Text("\(candidate.id) · \(GUIText.framework(candidate.framework))").tag(candidate.id)
+                    }
+                }.disabled(busy).focused($focus, equals: .app).accessibilityLabel("앱")
                 if result?.selection.selected?.framework == .reactNative {
                     inputField("Metro 포트", prompt: "기본값: 8081", text: $port, field: .port)
-                        .help("1부터 65535까지 입력하세요. 비워 두면 8081을 사용합니다.")
+                        .help("1부터 65535까지 입력하세요. 비워 두면 8081을 사용하고, 다른 작업이 쓰고 있으면 빈 포트를 고릅니다.")
                 } else if result?.selection.selected?.framework == .flutter {
                     inputField("Flutter 실행 파일 경로", prompt: "기본값: lib/main.dart", text: $entrypoint, field: .entrypoint)
                         .help("선택한 Flutter 앱 안에 있는 Dart 파일의 상대 경로를 입력하세요.")
@@ -678,7 +709,7 @@ struct ProjectView: View {
 
     /// A control inside the collapsed 세부 선택 exists only once it is open. The body scrolls to a field that is in it.
     private func moveFocus(to field: Field) {
-        let inDetails: Set<Field> = [.app, .platform, .entrypoint, .port, .preparedDependencies, .build]
+        let inDetails: Set<Field> = [.app, .entrypoint, .port, .preparedDependencies, .build]
         guard inDetails.contains(field), !detailsOpen else { reveal = field; focus = field; return }
         detailsOpen = true
         Task { @MainActor in
@@ -705,10 +736,12 @@ struct ProjectView: View {
             // A choice checks without a plan, and the headline may have asked for it: what the prebuild changed stays readable.
             if withPlan { prebuild = prebuild?.lasting }
         }
+        // A new plan may find the other platform prepared. A lighter check, and the one right after an approval, keep the
+        // platform: what was approved for one is not followed by a plan for the other.
+        if withPlan, !keepApplied { automatic = nil }
         let environment = ProcessInfo.processInfo.environment
-        let input = ProjectInspectionInput(directory: directory, environment: environment,
-                                           app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
-                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+        let kept = automatic
+        let chosen = ProjectPlatform(rawValue: platform)
         // Inspect the same Flutter inputs that build/up will accept with this toggle.
         let prepared = result?.selection.selected?.framework == .flutter && preparedDependencies
         let planModule = module.isEmpty ? nil : module
@@ -719,13 +752,35 @@ struct ProjectView: View {
         session.start {
             defer { checking = false; reveal = Region.readiness }
             do {
+                @MainActor func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
+                    ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app, platform: platform,
+                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+                }
+                var selected = kept
+                if permitted, chosen == nil, kept == nil {
+                    // Nothing runs in the folder before it is allowed, so until then no platform is chosen either.
+                    session.progress = "실행할 플랫폼 확인 중"
+                    selected = try await PlatformSelection.run(input: projectInput(nil), module: planModule, variant: planVariant)
+                    session.progress = "환경 확인 중"
+                    // What was chosen for the other platform is not a choice for this one.
+                    if let platform = selected?.platform, let before = settingsPlatform, platform != before {
+                        scheme = ""; configuration = ""; module = ""; variant = ""
+                        device = ""; pickedDevice = nil; automaticDevice = nil
+                        targets = nil; workflow = nil; aligned = nil
+                    }
+                }
+                // Choosing takes time, and another window may have taken the permission back meanwhile.
+                let checksCode = permitted && permissions.isAllowed(directory)
+                let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
                     scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
-                    preparedDependencies: prepared, allowsRepositoryCode: permitted) { detail in
+                    preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
                 }
+                automatic = selected
                 result = inspection
+                if let platform = inspection.selection.platform { settingsPlatform = platform }
                 // What the preparation left is judged by the check after it, not by the one from before it.
                 if keepApplied, let earlier = applied, !earlier.isDone, earlier.goesOnToCheck {
                     applied = AppliedPreparation(earlier.result, report: inspection.report, isRechecked: true)
@@ -733,7 +788,7 @@ struct ProjectView: View {
                 }
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
-                if !device.isEmpty && !devices.contains(where: { $0.id == device }) { device = "" }
+                chooseDevice(inspection)
                 if let targets = inspection.targets {
                     if !scheme.isEmpty && !targets.schemes.contains(scheme) { scheme = "" }
                     if !configuration.isEmpty && !targets.configurations.contains(configuration) { configuration = "" }
@@ -742,13 +797,20 @@ struct ProjectView: View {
                 }
                 let state: ProjectReadiness
                 // Another window may have taken the permission back while the check ran.
-                let stillPermitted = permitted && permissions.isAllowed(directory)
+                let stillPermitted = checksCode && permissions.isAllowed(directory)
                 allowed = stillPermitted
-                if withPlan, stillPermitted {
-                    session.progress = "필요한 변경 계획 확인 중"
-                    // Plan only: the same read-only plan that `mobile setup --plan` returns.
-                    let plan = await PreparationExecution.run(input: input, planOnly: true, module: planModule, variant: planVariant)
-                    try Task.checkCancellation()
+                // The choice already made the plan of its platform. Without a choice the person is asked before any plan.
+                let made = kept == nil ? selected?.preparation : nil
+                if stillPermitted, made != nil || withPlan, selected == nil || selected?.platform != nil {
+                    let plan: PreparationResult
+                    if let made { plan = made } else {
+                        session.progress = "필요한 변경 계획 확인 중"
+                        // Plan only: the same read-only plan that `mobile setup --plan` returns, for the platform to run.
+                        let platform = inspection.selection.platform
+                        plan = await PreparationExecution.run(input: input, planOnly: true, module: platform == .ios ? nil : planModule,
+                                                              variant: platform == .ios ? nil : planVariant, only: platform)
+                        try Task.checkCancellation()
+                    }
                     preparation = plan
                     try await readLicenses(plan.plan, input: input)
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
@@ -777,6 +839,19 @@ struct ProjectView: View {
                 nextFocus = .recheck
                 announceAfterFocus("환경 확인 실패: \(reason)")
             }
+        }
+    }
+
+    @MainActor private func chooseDevice(_ inspection: EnvironmentInspection) {
+        automaticDevice = nil
+        if let pickedDevice {
+            device = devices.contains { $0.id == pickedDevice } ? pickedDevice : ""
+        } else if let app = inspection.selection.selected, let platform = inspection.selection.platform {
+            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app, directory: directory, platform: platform)
+            automaticDevice = selection
+            device = selection.device ?? ""
+        } else {
+            device = ""
         }
     }
 
@@ -817,7 +892,10 @@ struct ProjectView: View {
 
     @MainActor private func execute(_ kind: WorkflowKind) {
         guard !busy, kind == .down || confirmAllowed() else { return }
-        let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
+        // What is stopped is the last run, also when the window has chosen the other platform since.
+        let ran = kind == .down && platform.isEmpty
+            ? startedPlatform ?? selectedCandidate.flatMap { LastRunStore.user.platform(of: directory, app: $0.id) } : nil
+        let selectedPlatform = ran ?? runPlatform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
             // First, because a port error is the main action. The headline already says it while the device is all that is missing.
@@ -835,27 +913,36 @@ struct ProjectView: View {
         }
         error = nil
         workflow = nil
+        automaticPort = nil
         prebuild = prebuild?.lasting
         events = []
         session.progress = "선택과 환경 확인"
         let generation = UUID()
         executionID = generation
-        let input = WorkflowInput(project: ProjectInspectionInput(directory: directory,
-            environment: ProcessInfo.processInfo.environment, app: app.isEmpty ? nil : app,
-            platform: ProjectPlatform(rawValue: platform), entrypoint: entrypoint.isEmpty ? nil : entrypoint),
+        let typedPort = usesPort && !port.isEmpty ? Int(port) : nil
+        let project = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment, app: app.isEmpty ? nil : app,
+            platform: selectedPlatform, entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+        let input = WorkflowInput(project: project,
             device: (kind == .up || (kind == .build && selectedPlatform == .ios)) && !device.isEmpty ? device : nil,
             scheme: kind != .down && !scheme.isEmpty ? scheme : nil,
             configuration: kind != .down && !configuration.isEmpty ? configuration : nil,
             module: kind != .down && !module.isEmpty ? module : nil,
             variant: kind != .down && !variant.isEmpty ? variant : nil,
-            port: usesPort && !port.isEmpty ? Int(port) : nil,
+            port: typedPort,
             preparedDependencies: kind != .down && (result?.selection.selected?.framework == .reactNative || result?.selection.selected?.framework == .flutter) && preparedDependencies)
+        if kind == .up { startedPlatform = selectedPlatform }
         activity = .workflow(kind)
         session.start {
             defer { activity = nil }
             let selected = kind == .up ? result?.selection.selected : nil
             var dependencies: DependencyInput?
             if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
+            var input = input
+            input.choosesPort = kind == .up && input.port == nil
+            if input.choosesPort, let free = try? await PortSelection.run(input: project) {
+                input.port = free
+                automaticPort = free
+            }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -868,6 +955,11 @@ struct ProjectView: View {
             runIsLatest = true
             if let selected, output.operation.state == "succeeded" {
                 aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
+            }
+            // Also a run that failed once its app had a device. Only the default of a later choice, so a record that cannot be
+            // written changes nothing here.
+            if let selected, let selectedPlatform, output.operation.state == "succeeded" || output.deviceApp != nil {
+                try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, appID: output.deviceApp, of: directory, app: selected.id)
             }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
@@ -892,11 +984,11 @@ struct ProjectView: View {
     @MainActor private func prepare(_ plan: PreparationPlan) {
         guard !busy, confirmAllowed() else { return }
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
-            app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
+            app: app.isEmpty ? nil : app, platform: runPlatform,
             entrypoint: entrypoint.isEmpty ? nil : entrypoint)
-        let trust = allowed
-        let module = module.isEmpty ? nil : module
-        let variant = variant.isEmpty ? nil : variant
+        let trust = allowed, only = runPlatform
+        let module = module.isEmpty || only == .ios ? nil : module
+        let variant = variant.isEmpty || only == .ios ? nil : variant
         let generation = UUID()
         executionID = generation
         error = nil
@@ -907,7 +999,7 @@ struct ProjectView: View {
         events = []; session.progress = "준비 조건 확인"
         session.start {
             defer { activity = nil }
-            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant) { event in
+            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant, only: only) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
                     events.append(event)

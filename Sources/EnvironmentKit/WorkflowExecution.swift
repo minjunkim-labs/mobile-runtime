@@ -10,7 +10,10 @@ public struct WorkflowInput: Sendable {
     public let configuration: String?
     public let module: String?
     public let variant: String?
-    public let port: Int?
+    public var port: Int?
+    /// The window chose the port, or kept the default, because the person typed none (ADR-0050 decision 8). Then an earlier port
+    /// of this project that is free, or that another project's Metro serves now, does not hold the run back.
+    public var choosesPort = false
     public let preparedDependencies: Bool
 
     public init(project: ProjectInspectionInput, device: String? = nil, scheme: String? = nil,
@@ -34,6 +37,9 @@ public struct WorkflowResult: Sendable {
     /// Whether this run read the device candidates, so an empty list means none rather than not read.
     /// Only the GUI uses it; the public document leaves it out.
     public let devicesLoaded: Bool
+
+    /// The app that the run left on its device, also when a later stage failed. nil when it ended before it had one.
+    public var deviceApp: String? { up.flatMap { WorkflowExecution.deviceApp($0.context) } }
 
     public var exitCode: Int32 { operation.state == "cancelled" ? 130 : up?.exitCode ?? down?.exitCode ?? 1 }
 
@@ -204,9 +210,22 @@ public enum WorkflowExecution {
             let folderLease = try leases.acquire([.folder(folder)], owner: owner)
             defer { folderLease.release() }
             let logs = RunLogs(project: anchor.directory)
-            let recordedPort = try anchor.framework == .reactNative ? logs.metroPort(platform: platform) : nil
+            var recordedPort = try anchor.framework == .reactNative ? logs.metroPort(platform: platform) : nil
             let metroPort = anchor.framework == .reactNative
                 ? (kind == .down ? recordedPort ?? MetroVerdict.port : input.port ?? MetroVerdict.port) : nil
+            // Nothing of this project is left on its earlier port, so the new one takes its place in the record. An Android run
+            // that is still recorded keeps its own port and must be stopped first.
+            var replacedPort: Int?
+            if kind == .up, input.choosesPort, let earlier = recordedPort, let metroPort, earlier != metroPort,
+               try platform == .ios || !androidRunIsRecorded(anchor: anchor) {
+                switch try await MetroVerdict.ask(anchor: anchor.directory, runner: wiring.projectRunner, port: earlier) {
+                case .empty, .another: replacedPort = metroPort; recordedPort = nil
+                case .unidentifiable, .notMetro:
+                    guard try await MetroLaunch.isOutside(URL(fileURLWithPath: folder.path), port: earlier, runner: wiring.projectRunner) else { break }
+                    replacedPort = metroPort; recordedPort = nil
+                case .mine: break
+                }
+            }
             let device: ResourceKey?
             switch kind {
             case .up: device = operation.device.map { .device(platform, $0) }
@@ -236,6 +255,7 @@ public enum WorkflowExecution {
                 + (kind == .build ? [] : [metroPort, recordedPort].compactMap { $0 }.map(ResourceKey.port))
             let resourceLease = try leases.acquire(resources + (flutterPort.map { [.port($0)] } ?? []), owner: owner)
             defer { resourceLease.release() }
+            if let replacedPort { try logs.recordMetroPort(replacedPort, platform: platform) }
             if kind == .up, let recordedPort, let metroPort, recordedPort != metroPort {
                 guard try await MetroVerdict.ask(anchor: anchor.directory, runner: wiring.projectRunner, port: recordedPort) == .empty else {
                     throw selectionFailure("The previously selected Metro port \(recordedPort) remains occupied or unconfirmed. Run mobile down for this project before selecting a different port.")
@@ -540,6 +560,11 @@ public enum WorkflowExecution {
         let settled = !context.androidRequiresTeardown
             && rollback.allSatisfy { $0.status == .stopped || $0.status == .skipped }
         return settled ? .settleEarlierUnconfirmed : .restore
+    }
+
+    static func deviceApp(_ context: UpContext) -> String? {
+        if context.device?.udid != nil, let app = context.product?.bundleIdentifier { return app }
+        return context.androidProduct.flatMap { $0.device?.serial == nil ? nil : $0.applicationId }
     }
 
     private static func claim(_ context: UpContext, device: ResourceKey, platform: ProjectPlatform, owner: LeaseOwner) -> ResourceClaim? {

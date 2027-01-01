@@ -83,6 +83,44 @@ public enum GUIText {
         if case .needsSelection(let fields)? = needed, fields.contains(field) { "선택하세요" } else { "자동 선택" }
     }
 
+    public static func platformName(_ platform: ProjectPlatform) -> String { platform == .ios ? "iOS" : "Android" }
+
+    /// The platform picker's first row: what the window chose, so the person sees it before anything is prepared for it.
+    public static func automaticPlatform(_ chosen: ProjectPlatform?, needed: ProjectReadiness?) -> String {
+        chosen.map { "자동 선택: \(platformName($0))" } ?? automaticChoice("--platform", needed: needed)
+    }
+
+    public static func platformReason(_ reason: PlatformSelection.Reason) -> String {
+        switch reason {
+        case .prepared: "이미 준비된 플랫폼입니다."
+        case .approvalOnly: "승인만 하면 준비할 수 있는 플랫폼입니다. 다른 플랫폼은 직접 할 일이 있거나 받을 크기를 확인하지 못했습니다."
+        case .smaller: "지금까지 확인한 받을 크기가 더 작은 플랫폼입니다."
+        case .lastRun: "마지막에 실행한 플랫폼입니다."
+        case .running: "지금 켜진 기기가 있는 플랫폼입니다."
+        }
+    }
+
+    /// Why the window chose this device, and which expected one it passed over. nil when the person picked it.
+    public static func deviceNotes(_ selection: DeviceSelection?) -> [String] {
+        guard let selection else { return [] }
+        let reason: String? = switch selection.reason {
+        case .lastRun?: "기기: 마지막에 실행한 기기를 골랐습니다."
+        case .declared?: "기기: 프로젝트가 정한 기기를 골랐습니다."
+        case .suitable?: "기기: 앱을 실행할 수 있고 다른 작업이 쓰지 않는 기기를 골랐습니다."
+        case nil: nil
+        }
+        let held = selection.held.map { held in
+            let user = held.project.map { URL(fileURLWithPath: $0).lastPathComponent }
+            return "\(held.name): " + (user.map { "다른 프로젝트 \($0)에서 쓰고 있어 고르지 않았습니다." } ?? "쓰는 작업을 확인할 수 없어 고르지 않았습니다.")
+        }
+        return [reason, held].compactMap { $0 }
+    }
+
+    /// The fact beside a run whose port the window chose.
+    public static func automaticPort(_ port: Int) -> String {
+        port == MetroVerdict.port ? "\(port)" : "\(port) · 기본 포트 \(MetroVerdict.port) 대신 골랐습니다. 다른 작업이 쓰고 있거나, 이 프로젝트의 서버가 이 포트에서 실행 중입니다."
+    }
+
     /// A picker of the run settings without anything to choose. `checked`: the last check finished. A list that could not
     /// be read is not an empty one, and without a platform nobody tried to read it.
     public static func emptyChoice(checked: Bool, targets: WorkflowOperation?, platformKnown: Bool) -> String {

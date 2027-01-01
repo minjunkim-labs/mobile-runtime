@@ -41,6 +41,7 @@ public struct ApprovalScope: Sendable {
     /// `completed`: the steps this approval already finished. An install or a new device is covered once.
     func covers(_ next: PreparationPlan, completed: Set<String>, settled: SettledAlignments = SettledAlignments()) -> Bool {
         guard next.project == plan.project, next.app == plan.app, next.projectKind == plan.projectKind, next.files == plan.files,
+              next.platforms.map(\.platform) == plan.platforms.map(\.platform),
               next.androidModule == plan.androidModule, next.androidVariant == plan.androidVariant else { return false }
         return next.changes(after: settled).allSatisfy { covers($0, completed: completed) }
     }

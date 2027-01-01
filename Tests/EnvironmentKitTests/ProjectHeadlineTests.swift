@@ -169,7 +169,7 @@ struct ProjectHeadlineTests {
         #expect(!ProjectReadiness.needsPermission.allowsRun)
         #expect(action(.needsPermission, approvable: true) == .allow)
         #expect(ProjectMainAction(readiness: .needsPermission, applied: nil, approvable: false, prebuildWaits: true, prebuildOffered: true, device: .open) == .allow)
-        #expect(ProjectMainAction(readiness: .needsPermission, applied: nil, approvable: false, needsCheck: true) == .recheck)
+        #expect(ProjectMainAction(readiness: .needsPermission, applied: nil, approvable: false, needsCheck: true) == .allow)
         let permission = ProjectHeadline(readiness: .needsPermission, action: .allow, prebuildWaits: true)
         #expect(permission.title == "이 폴더의 코드 실행 허용 필요" && permission.tone == .warning)
         #expect(ProjectProgress(readiness: .needsPermission, report: nil, action: .allow).check == nil)

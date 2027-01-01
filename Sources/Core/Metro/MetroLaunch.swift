@@ -216,6 +216,24 @@ public enum MetroLaunch {
             .compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
     }
 
+    /// Every listener on the port works in a folder outside this one, so none of them is a server of this project. false when one
+    /// of them cannot be placed. A Metro of the project works inside it, whatever it answers.
+    public static func isOutside(_ folder: URL, port: Int, runner: any ProcessRunner) async throws -> Bool {
+        // The letter case may differ from the one on disk, and a folder that may be this one counts as inside.
+        func comparable(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path.lowercased() }
+        let pids = try await listeners(runner: runner, port: port), inside = comparable(folder.path)
+        for pid in pids {
+            let result = try await runner.run(ProcessCommand("lsof", ["-a", "-p", "\(pid)", "-d", "cwd", "-Fn"], timeout: .seconds(10)))
+            guard result.terminationStatus.isSuccess,
+                  let line = result.standardOutput.split(separator: "\n").first(where: { $0.hasPrefix("n/") }),
+                  // Without a UTF-8 locale lsof spells other letters as \x…, and that is no path to compare.
+                  !line.contains("\\") else { return false }
+            let directory = comparable(String(line.dropFirst()))
+            if directory == inside || directory.hasPrefix(inside + "/") { return false }
+        }
+        return !pids.isEmpty
+    }
+
     public static func isRunning(_ pid: Int32, runner: any ProcessRunner) async throws -> Bool {
         try await runner.run(
             ProcessCommand("kill", ["-0", "\(pid)"], timeout: .seconds(10))

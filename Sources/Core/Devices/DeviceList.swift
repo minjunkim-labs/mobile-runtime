@@ -72,7 +72,7 @@ public struct DeviceUsage: Codable, Sendable, Equatable {
 
     public static let free = DeviceUsage(status: .free, project: nil, command: nil, appID: nil, detail: nil)
 
-    init(hold: DeviceHold) {
+    public init(hold: DeviceHold) {
         switch hold {
         case .operation(let owner):
             self.init(status: .inUse, project: owner.project, command: owner.command, appID: nil,

@@ -498,8 +498,9 @@ public struct SystemProcessRunner: ProcessRunner {
         guard let directory = command.workingDirectory else {
             return (command.executable, command.arguments)
         }
+        // The system's own shell, not one that PATH names: what judged the command did not judge another shell.
         return (
-            "sh",
+            "/bin/sh",
             ["-c", #"cd -- "$1" && shift 1 && exec "$@""#, "sh", directory.path, command.executable]
                 + command.arguments
         )
