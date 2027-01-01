@@ -15,8 +15,9 @@ struct AndroidLicenseConsentTests {
         let runner = fixture.runner()
         let result = await PreparationExecution.run(input: fixture.input, planOnly: true, runner: runner)
         let plan = try #require(result.plan)
-        let waiting = AndroidLicenseConsent.steps(in: plan)
-        let documents = try await AndroidLicenseConsent.documents(for: plan, runner: runner)
+        let waiting = plan.steps.filter(AndroidLicenseConsent.isWaiting)
+        let reading = try await AndroidLicenseConsent.read(for: plan, runner: runner)
+        let documents = reading.documents(for: plan)
         let document = try #require(documents.first)
         #expect(documents.count == 1 && document.license.text == SDKFixture.licenseText && document.license.sha1 == SDKFixture.licenseHash)
         #expect(document.steps == Set(waiting.map(\.id)) && document.packages.contains("platforms;android-36") && document.packages.contains("build-tools;35.0.0"))
@@ -26,28 +27,57 @@ struct AndroidLicenseConsentTests {
         try AndroidLicenseConsent.accept(document, leases: leases(fixture.repo))
         let again = await PreparationExecution.run(input: fixture.input, planOnly: true, runner: runner)
         let next = try #require(again.plan)
-        #expect(AndroidLicenseConsent.steps(in: next).isEmpty && next.steps.filter { $0.kind == "install" }.count == 2)
-        let none = try await AndroidLicenseConsent.documents(for: next, runner: runner)
-        #expect(none.isEmpty && runner.downloads.isEmpty)
+        #expect(!next.steps.contains(where: AndroidLicenseConsent.isWaiting) && next.steps.filter { $0.kind == "install" }.count == 2)
+        // What was read for the plan before says nothing about this one.
+        #expect(reading.documents(for: next).isEmpty && reading.documents(for: nil).isEmpty && runner.downloads.isEmpty)
     }
 
-    @Test("a package list that changed since the plan shows no text for it")
+    @Test("a package list that changed since the plan, or cannot be read, shows no text for it and says why")
     func changed() async throws {
         let fixture = try await SDKFixture(licensed: false)
         let result = await PreparationExecution.run(input: fixture.input, planOnly: true, runner: fixture.runner())
         let plan = try #require(result.plan)
-        await #expect(throws: DomainError.self) {
-            _ = try await AndroidLicenseConsent.documents(for: plan, runner: fixture.runner(repositorySuffix: "<!-- later -->"))
+        for runner in [fixture.runner(repositorySuffix: "<!-- later -->"), FakeProcessRunner()] as [any ProcessRunner] {
+            let reading = try await AndroidLicenseConsent.read(for: plan, runner: runner)
+            #expect(reading.documents(for: plan).allSatisfy { !$0.packages.contains("platforms;android-36") } && reading.failure(for: plan) != nil)
         }
+    }
+
+    private func installed(_ name: String, in repo: FixtureRepo, reason: String = "SDK root /sdk; license acceptance missing: x") -> PreparationStep {
+        PreparationStep(id: "android.sdk.package.\(name)", platform: .android, kind: "license", target: repo.url("sdk/\(name)").path,
+            observed: nil, required: nil, source: CheckSource(origin: "test"), command: nil, remediation: Remediation(summary: reason))
+    }
+
+    private func plan(_ steps: [PreparationStep], in repo: FixtureRepo) throws -> PreparationPlan {
+        PreparationPlan(id: "p", project: try FolderIdentity(directory: repo.root), app: "app", projectKind: "native", platforms: [],
+                        steps: steps, files: [:], installed: [:])
+    }
+
+    @Test("one package that cannot be read leaves the others, and a broken one keeps its own reason listed")
+    func partly() async throws {
+        let repo = try FixtureRepo()
+        _ = try await document(repo)
+        try repo.write("sdk/platform-tools/package.xml", "not xml")
+        let broken = try plan([installed("platform-tools", in: repo), installed("emulator", in: repo, reason: "Existing package content is incomplete; setup preserves it")], in: repo)
+        let reading = try await AndroidLicenseConsent.read(for: broken, runner: FakeProcessRunner())
+        #expect(reading.failure(for: broken) != nil && reading.documents(for: broken).map(\.packages) == [["emulator"]])
+        #expect(reading.documents(for: broken).first?.steps.isEmpty == true)
+    }
+
+    @Test("the SDK check does not ask again by hand for what the consent settles")
+    func sdkCheck() throws {
+        let repo = try FixtureRepo()
+        let check = PreparationStep(id: "android.android.sdk", platform: .android, kind: "provider", target: "host", observed: nil,
+            required: "accepted licenses for the selected SDK packages", source: CheckSource(origin: "test"), command: nil, remediation: nil)
+        let both = try plan([check, installed("emulator", in: repo)], in: repo), alone = try plan([check], in: repo)
+        #expect(EnvironmentInstallPlan(both).humanSteps.map(\.id) == ["android.sdk.package.emulator"])
+        #expect(EnvironmentInstallPlan(alone).humanSteps.map(\.id) == ["android.android.sdk"])
     }
 
     private func document(_ repo: FixtureRepo, text: String = "Terms\n\nAll of them.") async throws -> AndroidLicenseConsent.Document {
         try repo.write("sdk/emulator/package.xml", "<repository><license id=\"some-license\">\(text)</license><localPackage><uses-license ref=\"some-license\"/></localPackage></repository>")
-        let step = PreparationStep(id: "android.sdk.package.emulator", platform: .android, kind: "license", target: repo.url("sdk/emulator").path,
-            observed: nil, required: nil, source: CheckSource(origin: "test"), command: nil, remediation: nil)
-        let plan = PreparationPlan(id: "p", project: try FolderIdentity(directory: repo.root), app: "app", projectKind: "native", platforms: [],
-                                   steps: [step], files: [:], installed: [:])
-        let documents = try await AndroidLicenseConsent.documents(for: plan, runner: FakeProcessRunner())
+        let plan = try plan([installed("emulator", in: repo)], in: repo)
+        let documents = try await AndroidLicenseConsent.read(for: plan, runner: FakeProcessRunner()).documents(for: plan)
         return try #require(documents.first)
     }
 
@@ -75,6 +105,24 @@ struct AndroidLicenseConsentTests {
         #expect(throws: DomainError.self) { try AndroidLicenseConsent.accept(document, leases: leases(repo)) }
         let written = try FileManager.default.contentsOfDirectory(atPath: elsewhere.path)
         #expect(written.isEmpty)
+        try FileManager.default.removeItem(at: repo.url("sdk/licenses"))
+        try repo.write("elsewhere/file", "kept")
+        try repo.directory("sdk/licenses")
+        try FileManager.default.createSymbolicLink(at: repo.url("sdk/licenses/some-license"), withDestinationURL: repo.url("elsewhere/file"))
+        #expect(throws: DomainError.self) { try AndroidLicenseConsent.accept(document, leases: leases(repo)) }
+        #expect(try String(contentsOf: repo.url("elsewhere/file"), encoding: .utf8) == "kept")
+    }
+
+    @Test("while another work holds the SDK nothing is recorded")
+    func held() async throws {
+        let repo = try FixtureRepo()
+        let document = try await document(repo), leases = leases(repo)
+        let lease = try leases.acquire([.destination(document.sdk)], owner: LeaseOwner(operationId: "op", command: "setup", project: "/other"))
+        #expect(throws: ResourceConflict.self) { try AndroidLicenseConsent.accept(document, leases: leases) }
+        #expect(!document.license.isAccepted(in: document.sdk))
+        lease.release()
+        try AndroidLicenseConsent.accept(document, leases: leases)
+        #expect(document.license.isAccepted(in: document.sdk))
     }
 
     @Test("a name that is no plain file name is no license")

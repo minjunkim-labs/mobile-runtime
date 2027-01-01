@@ -16,50 +16,67 @@ public enum AndroidLicenseConsent {
         public var id: String { "\(sdk.path)/\(license.id)/\(license.sha1)" }
     }
 
-    private static let prefix = "android.sdk.package."
+    /// What was read for one plan. Another plan may wait for other texts, so it gets none of these.
+    public struct Reading: Sendable {
+        let planID: String
+        let documents: [Document]
+        let failure: DomainError?
 
-    public static func steps(in plan: PreparationPlan) -> [PreparationStep] {
-        plan.steps.filter { $0.kind == "license" && $0.id.hasPrefix(prefix) }
+        public func documents(for plan: PreparationPlan?) -> [Document] { plan?.id == planID ? documents : [] }
+        /// Why a text that the plan waits for is not shown. Its step stays in the list of what the person does by hand.
+        public func failure(for plan: PreparationPlan?) -> DomainError? { plan?.id == planID ? failure : nil }
     }
 
+    private static let prefix = "android.sdk.package."
+
+    public static func isWaiting(_ step: PreparationStep) -> Bool { step.kind == "license" && step.id.hasPrefix(prefix) }
+
     /// Reads the texts again from where the plan found them: the official repository for a package to install, the package
-    /// itself for one that is installed. A text that is not the one the plan names is not shown for it.
-    public static func documents(for plan: PreparationPlan, runner: any ProcessRunner) async throws -> [Document] {
-        var repositories: [URL: AndroidSDKRepository] = [:]
-        var documents: [Document] = []
-        for step in steps(in: plan) {
-            let package = String(step.id.dropFirst(prefix.count)), sdk: URL, licenses: [AndroidSDKLicense]
-            if let metadata = step.installation {
-                guard let source = [AndroidSDKRepositorySource.sdk, .googleAPIs].first(where: { $0.url == metadata.repositoryURL }) else { throw changed }
-                if repositories[source.url] == nil {
-                    let result = try await runner.run(source.command)
+    /// itself for one that is installed. A repository text that is not the one the plan names is not shown for it. Only a
+    /// cancellation throws.
+    public static func read(for plan: PreparationPlan, runner: any ProcessRunner) async throws -> Reading {
+        var repositories: [URL: Result<AndroidSDKRepository, DomainError>] = [:]
+        var documents: [Document] = [], failure: DomainError?
+        for step in plan.steps where isWaiting(step) {
+            let package = String(step.id.dropFirst(prefix.count))
+            do {
+                let sdk: URL, licenses: [AndroidSDKLicense]
+                if let metadata = step.installation {
+                    guard let source = [AndroidSDKRepositorySource.sdk, .googleAPIs].first(where: { $0.url == metadata.repositoryURL }) else { throw changed }
+                    if repositories[source.url] == nil { repositories[source.url] = await repository(source, runner: runner) }
                     try Task.checkCancellation()
-                    guard result.terminationStatus.isSuccess else { throw unread }
-                    repositories[source.url] = try AndroidSDKRepository(data: Data(result.standardOutput.utf8), source: source)
-                }
-                guard let repository = repositories[source.url], repository.sha256 == metadata.repositorySHA256 else { throw changed }
-                let found = try repository.package(package)
-                guard let license = AndroidSDKLicense(id: found.licenseID, text: found.licenseText),
-                      license.id == metadata.licenseID, license.sha1 == metadata.licenseSHA1 else { throw changed }
-                sdk = metadata.resourceRoot
-                licenses = [license]
-            } else {
-                let path = "/" + package.replacingOccurrences(of: ";", with: "/")
-                guard step.target.hasSuffix(path), let installed = AndroidSDKLicense.installed(in: URL(fileURLWithPath: step.target)) else { throw unread }
-                sdk = URL(fileURLWithPath: String(step.target.dropLast(path.count)))
-                licenses = installed.filter { !$0.isAccepted(in: sdk) }
-            }
-            for license in licenses {
-                let document = Document(license: license, sdk: sdk, packages: [package], steps: [step.id])
-                if let index = documents.firstIndex(where: { $0.id == document.id }) {
-                    documents[index].packages.append(package)
-                    documents[index].steps.insert(step.id)
+                    guard let repository = try repositories[source.url]?.get(), repository.sha256 == metadata.repositorySHA256,
+                          let found = try? repository.package(package), let license = AndroidSDKLicense(id: found.licenseID, text: found.licenseText),
+                          license.id == metadata.licenseID, license.sha1 == metadata.licenseSHA1 else { throw changed }
+                    sdk = metadata.resourceRoot
+                    licenses = [license]
                 } else {
-                    documents.append(document)
+                    let path = "/" + package.replacingOccurrences(of: ";", with: "/")
+                    guard step.target.hasSuffix(path), let installed = AndroidSDKLicense.installed(in: URL(fileURLWithPath: step.target)) else { throw unread }
+                    let root = URL(fileURLWithPath: String(step.target.dropLast(path.count)))
+                    sdk = root
+                    licenses = installed.filter { !$0.isAccepted(in: root) }
                 }
-            }
+                // An installed package may be broken too. That reason stays listed beside its license.
+                let settles = step.installation != nil || step.remediation?.summary.contains("license acceptance missing") == true
+                for license in licenses {
+                    let document = Document(license: license, sdk: sdk, packages: [package], steps: settles ? [step.id] : [])
+                    if let index = documents.firstIndex(where: { $0.id == document.id }) {
+                        documents[index].packages.append(package)
+                        documents[index].steps.formUnion(document.steps)
+                    } else {
+                        documents.append(document)
+                    }
+                }
+            } catch let error as DomainError { failure = failure ?? error }
         }
-        return documents
+        return Reading(planID: plan.id, documents: documents, failure: failure)
+    }
+
+    private static func repository(_ source: AndroidSDKRepositorySource, runner: any ProcessRunner) async -> Result<AndroidSDKRepository, DomainError> {
+        guard let result = try? await runner.run(source.command), result.terminationStatus.isSuccess,
+              let repository = try? AndroidSDKRepository(data: Data(result.standardOutput.utf8), source: source) else { return .failure(unread) }
+        return .success(repository)
     }
 
     /// Records the consent the way the SDK's own tools do: the hash of this text on a line of `licenses/<id>`. Lines that are
@@ -75,9 +92,13 @@ public enum AndroidLicenseConsent {
             // A link could put the record somewhere else.
             guard [nil, .typeDirectory].contains(kind(of: folder)), [nil, .typeRegular].contains(kind(of: record)) else { throw unwritten }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let before = kind(of: record) == nil ? "" : try String(contentsOf: record, encoding: .utf8)
-            try (before + "\n" + license.sha1).write(to: record, atomically: true, encoding: .utf8)
         } catch { throw unwritten }
+        // Only added to: the SDK's own tools may write a line at the same moment.
+        let descriptor = open(record.path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o644)
+        guard descriptor >= 0 else { throw unwritten }
+        let line = Array("\n\(license.sha1)".utf8), written = write(descriptor, line, line.count)
+        close(descriptor)
+        guard written == line.count else { throw unwritten }
         guard license.isAccepted(in: document.sdk) else { throw unwritten }
     }
 

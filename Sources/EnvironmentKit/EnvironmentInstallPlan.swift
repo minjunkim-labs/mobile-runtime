@@ -116,6 +116,9 @@ extension PreparationPlan {
             if step.id == "android.android.sdk", step.required?.hasPrefix("all SDK packages required by ") == true {
                 return !step.missingSDKPackages.allSatisfy { name in name.map { packages.contains($0) } == true }
             }
+            // The SDK check repeats the licenses of installed packages. What else it misses is listed once those are settled.
+            if step.id == "android.android.sdk", step.required == "accepted licenses for the selected SDK packages",
+               steps.contains(where: { AndroidLicenseConsent.isWaiting($0) && $0.installation == nil }) { return false }
             if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
             if isRecheckedByApproval(step) { return false }
