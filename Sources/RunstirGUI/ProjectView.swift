@@ -16,6 +16,10 @@ struct ProjectView: View {
     @State private var platform = ""
     /// What the window chose while `platform` is empty and the app has both.
     @State private var automatic: PlatformSelection?
+    /// The platform that the run settings on screen were read for.
+    @State private var settingsPlatform: ProjectPlatform?
+    /// The platform of the last run this window started, also one that failed: that is what 종료 stops.
+    @State private var startedPlatform: ProjectPlatform?
     @State private var result: EnvironmentInspection?
     @State private var error: String?
     @State private var checking = false
@@ -165,7 +169,7 @@ struct ProjectView: View {
                 inspect(withPlan: false)
             }
             .onChange(of: app) { _, _ in
-                platform = ""; automatic = nil; pickedDevice = nil; automaticDevice = nil
+                platform = ""; automatic = nil; settingsPlatform = nil; startedPlatform = nil; pickedDevice = nil; automaticDevice = nil
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; aligned = nil
@@ -722,7 +726,6 @@ struct ProjectView: View {
         }
         // A new plan may find the other platform prepared. A lighter check, and the one right after an approval, keep the
         // platform: what was approved for one is not followed by a plan for the other.
-        let before = runPlatform
         if withPlan, !keepApplied { automatic = nil }
         let environment = ProcessInfo.processInfo.environment
         let kept = automatic
@@ -748,7 +751,7 @@ struct ProjectView: View {
                     selected = try await PlatformSelection.run(input: projectInput(nil), module: planModule, variant: planVariant)
                     session.progress = "환경 확인 중"
                     // What was chosen for the other platform is not a choice for this one.
-                    if let platform = selected?.platform, let before, platform != before {
+                    if let platform = selected?.platform, let before = settingsPlatform, platform != before {
                         scheme = ""; configuration = ""; module = ""; variant = ""
                         device = ""; pickedDevice = nil; automaticDevice = nil
                         targets = nil; workflow = nil; aligned = nil
@@ -765,6 +768,7 @@ struct ProjectView: View {
                 }
                 automatic = selected
                 result = inspection
+                if let platform = inspection.selection.platform { settingsPlatform = platform }
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
                 chooseDevice(inspection)
@@ -825,8 +829,7 @@ struct ProjectView: View {
         if let pickedDevice {
             device = devices.contains { $0.id == pickedDevice } ? pickedDevice : ""
         } else if let app = inspection.selection.selected, let platform = inspection.selection.platform {
-            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app,
-                                                sharesWorkspace: inspection.selection.candidates.count > 1, directory: directory, platform: platform)
+            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app, directory: directory, platform: platform)
             automaticDevice = selection
             device = selection.device ?? ""
         } else {
@@ -848,7 +851,8 @@ struct ProjectView: View {
     @MainActor private func execute(_ kind: WorkflowKind) {
         guard !busy, kind == .down || confirmAllowed() else { return }
         // What is stopped is the last run, also when the window has chosen the other platform since.
-        let ran = kind == .down && platform.isEmpty ? selectedCandidate.flatMap { LastRunStore.user.platform(of: directory, app: $0.id) } : nil
+        let ran = kind == .down && platform.isEmpty
+            ? startedPlatform ?? selectedCandidate.flatMap { LastRunStore.user.platform(of: directory, app: $0.id) } : nil
         let selectedPlatform = ran ?? runPlatform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
@@ -884,6 +888,7 @@ struct ProjectView: View {
             variant: kind != .down && !variant.isEmpty ? variant : nil,
             port: typedPort,
             preparedDependencies: kind != .down && (result?.selection.selected?.framework == .reactNative || result?.selection.selected?.framework == .flutter) && preparedDependencies)
+        if kind == .up { startedPlatform = selectedPlatform }
         activity = .workflow(kind)
         session.start {
             defer { activity = nil }

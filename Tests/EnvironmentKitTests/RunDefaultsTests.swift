@@ -59,9 +59,9 @@ struct RunDefaultsTests {
         let path = try #require(member.workspace?.path), new = LastRunStore(directory: records.url("new"), leases: leases)
         let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op", command: "up", project: path))
         defer { lease.release() }
-        for (runs, shares, expected) in [(store, true, "A"), (new, true, "B"), (new, false, "A")] {
-            let choice = DeviceSelection.run([device("A", "iPhone 17"), device("B", "iPhone 16")], declared: nil, app: member, sharesWorkspace: shares,
-                                             directory: repo.root, platform: .ios, lastRuns: runs, leases: leases)
+        for (runs, expected) in [(store, "A"), (new, "B")] {
+            let choice = DeviceSelection.run([device("A", "iPhone 16"), device("B", "iPhone 17")], declared: nil, app: member, directory: repo.root,
+                                             platform: .ios, lastRuns: runs, leases: leases)
             #expect(choice.device == expected)
         }
     }
@@ -83,6 +83,8 @@ struct RunDefaultsTests {
         #expect(try await PortSelection.choose(recorded: [8090], isHeld: { _ in false }, isBindable: { _ in true }, ask: { _ in .empty }) == nil)
         // The server that the other platform's run started is the same one.
         #expect(try await PortSelection.choose(recorded: [8085, 8082], isHeld: { _ in false }, isBindable: { _ in true }, ask: { $0 == 8082 ? .mine : .empty }) == 8082)
+        // This platform's own server comes first, also on the default port.
+        #expect(try await PortSelection.choose(recorded: [8081, 8090], isHeld: { _ in false }, isBindable: { _ in true }, ask: { _ in .mine }) == nil)
         // Nothing free: the run itself stops with the reason.
         #expect(try await PortSelection.choose(recorded: [], isHeld: { _ in false }, isBindable: { _ in false }, ask: { _ in .notMetro(observed: "x") }) == nil)
     }

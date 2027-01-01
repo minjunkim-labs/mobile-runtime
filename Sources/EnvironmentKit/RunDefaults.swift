@@ -17,18 +17,17 @@ public struct DeviceSelection: Equatable, Sendable {
     public let held: Held?
 
     /// `candidates` are the virtual devices that fit the app. A physical device is never among them.
-    /// `sharesWorkspace`: the folder has other apps. Their runs are recorded for the whole workspace, so only the device this
-    /// app ran on last is surely its own.
-    public static func run(_ candidates: [RuntimeDeviceCandidate], declared: String?, app: ProjectCandidate, sharesWorkspace: Bool = false,
-                           directory: URL, platform: ProjectPlatform,
+    /// A run is recorded for the whole workspace, so there only the device this app ran on last is surely its own.
+    public static func run(_ candidates: [RuntimeDeviceCandidate], declared: String?, app: ProjectCandidate, directory: URL, platform: ProjectPlatform,
                            lastRuns: LastRunStore = .user, leases: ResourceLeases = .user) -> Self {
         let last = lastRuns.device(of: directory, app: app.id, platform: platform)
         return choose(candidates, last: last, declared: declared) { id in
             guard let hold = leases.hold(on: .device(platform, id)) else { return .free }
             let project = DeviceUsage(hold: hold).project
-            guard let project else { return .held(by: nil) }
-            let isOwn = project == app.app.path || (project == app.workspace?.path && (!sharesWorkspace || id == last))
-            return isOwn ? .free : .held(by: project)
+            if project == app.app.path { return .free }
+            // Another app of the workspace may be the one that uses it.
+            if project == app.workspace?.path { return id == last ? .free : .held(by: nil) }
+            return .held(by: project)
         }
     }
 
@@ -73,7 +72,7 @@ public enum PortSelection {
               anchor.framework == .reactNative else { return nil }
         let runner = runner ?? SystemProcessRunner(environment: input.environment, workingDirectory: anchor.directory)
         // A record that cannot be read stops the run itself, with its own reason.
-        // Both platforms use one server, so the other platform's port counts too.
+        // Both platforms use one server, so the other platform's port counts too, after this one's.
         let logs = RunLogs(project: anchor.directory)
         let recorded = [platform, platform == .ios ? .android : .ios].compactMap { try? logs.metroPort(platform: $0) }
         return try await choose(recorded: recorded, isHeld: { leases.hold(on: .port($0)) != nil },
@@ -84,7 +83,7 @@ public enum PortSelection {
     static func choose(recorded: [Int], isHeld: (Int) -> Bool, isBindable: (Int) -> Bool, ask: (Int) async throws -> MetroVerdict) async throws -> Int? {
         let standard = MetroVerdict.port
         // This project's own server still runs there.
-        for port in recorded where port != standard { if try await ask(port) == .mine { return port } }
+        for port in recorded { if try await ask(port) == .mine { return port == standard ? nil : port } }
         if !isHeld(standard), [.mine, .empty].contains(try await ask(standard)) { return nil }
         for port in others where !isHeld(port) && isBindable(port) {
             try Task.checkCancellation()
