@@ -5,7 +5,7 @@ import SimulatorKit
 /// One approval in the window goes on until the app is up (ADR-0050 decision 5): it prepares, checks again and runs.
 /// Nothing new is allowed by it: the run starts only where `실행` would be the filled button.
 public struct RunContinuation: Equatable, Sendable {
-    /// The device on screen when the person approved. nil when there was none yet.
+    /// The device on screen when the person approved. nil when none could be chosen yet; then the approval says so.
     let device: String?
 
     public init(device: String) { self.device = device.isEmpty ? nil : device }
@@ -27,12 +27,16 @@ public enum SimulatorWindow {
         let runner = supplied ?? SystemProcessRunner(environment: environment)
         // The same Xcode as the run.
         guard let xcode = try? await XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"]).locate() else { return false }
-        let app = xcode.developerDirectory + "/Applications/Simulator.app"
+        // `DEVELOPER_DIR` may name the app itself.
+        let developer = xcode.developerDirectory.hasSuffix(".app") ? xcode.developerDirectory + "/Contents/Developer" : xcode.developerDirectory
+        let app = developer + "/Applications/Simulator.app"
         let opened = try? await runner.run(ProcessCommand("/usr/bin/open", ["-a", app, "--args", "-CurrentDeviceUDID", device], timeout: .seconds(30)))
         return opened?.terminationStatus.isSuccess == true
     }
 }
 
 public extension GUIText {
+    /// Beside an approval that goes on to the run: where the app will be installed.
+    static func runDevice(_ name: String?) -> String { "실행할 기기: " + (name ?? "준비한 뒤 고릅니다") }
     static let simulatorWindowFailed = "Simulator 창을 앞으로 가져오지 못했습니다. 앱은 실행 중입니다. Simulator를 직접 여세요."
 }

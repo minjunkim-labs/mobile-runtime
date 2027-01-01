@@ -44,6 +44,19 @@ struct GUIOperationSessionTests {
         await second.cancelAndWait()
     }
 
+    @Test("a cancelled operation is remembered until the next one starts, also when it finished its work")
+    func remembersCancellation() async {
+        let session = GUIOperationSession(), gate = SessionGate()
+        session.start { await gate.wait() }
+        await gate.entered()
+        session.cancel()
+        await gate.release()
+        await session.cancelAndWait()
+        #expect(session.task == nil && !session.cancelling && session.wasCancelled)
+        session.start {}
+        #expect(!session.wasCancelled)
+    }
+
     @Test("termination prevents new work and waits for every cancellation")
     func terminationBarrier() async {
         let first = GUIOperationSession()

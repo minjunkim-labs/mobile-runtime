@@ -84,7 +84,7 @@ struct ProjectView: View {
         if let result, !allowed, result.selection.error == nil, !result.selection.candidates.isEmpty { return .needsPermission }
         let source = applied?.stopped ?? preparation
         if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report, aligned: aligned) }
-        // Opening a folder runs the environment check; the plan waits for 다시 확인.
+        // Opening a folder runs the environment check. Its plan waits for 다시 확인, unless the check found errors.
         return result.map { opened($0) }
     }
 
@@ -196,13 +196,14 @@ struct ProjectView: View {
             }
             .onChange(of: busy) { _, busy in
                 guard !busy else { return }
+                if session.wasCancelled { continuation = nil }
                 if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
                 let goesOn = continuation?.runs(mainAction) == true
                 continuation = nil
                 if goesOn { execute(.up); return }
                 if let next = nextFocus { nextFocus = nil; moveFocus(to: next) }
             }
-            .onDisappear { continuation = nil; session.cancel() }
+            .onDisappear { session.cancel() }
     }
 
     /// Stands under its field, where the focus goes.
@@ -288,10 +289,10 @@ struct ProjectView: View {
             Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("허용하면 환경을 확인하고, 바꿀 것이 없으면 앱을 실행합니다. 설치할 것이 있으면 먼저 보이고 승인받습니다.")
+            Text("허용하면 환경을 확인하고, 이 Mac에 설치할 도구가 없으면 기기를 골라 앱을 실행합니다. 이때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다. 설치할 도구가 있으면 먼저 보이고 승인받습니다.")
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                .accessibilityHint("허용한 뒤 환경을 확인합니다. 바꿀 것이 없으면 고른 기기에 앱을 빌드해 설치하고 실행합니다. 설치할 것이 있으면 먼저 승인받습니다.")
+                .accessibilityHint("허용한 뒤 환경을 확인합니다. 이 Mac에 설치할 도구가 없으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 설치할 도구가 있으면 먼저 승인받습니다.")
         }
     }
 
@@ -420,6 +421,7 @@ struct ProjectView: View {
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(GUIText.approvalScope(EnvironmentInstallPlan(plan), thenRuns: thenRuns)).font(RunstirFont.emphasis)
+                        if thenRuns { Text(GUIText.runDevice(devices.first { $0.id == device }.map(Self.deviceTitle))) }
                         // Whole: a value that is approved is never cut.
                         Text("plan-id \(plan.id)").font(RunstirFont.mono)
                     }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -435,7 +437,8 @@ struct ProjectView: View {
     }
 
     private func leadsToRun(_ plan: PreparationPlan) -> Bool {
-        !prebuildIsOffered && EnvironmentInstallPlan(plan, shown: openChecks).leadsToRun
+        // What is still to be chosen would stop it, so the button does not promise the run.
+        !prebuildIsOffered && requiredInput.isEmpty && runDevice != .open && EnvironmentInstallPlan(plan, shown: openChecks).leadsToRun
     }
 
     private func preparationResult(_ applied: AppliedPreparation) -> some View {
@@ -729,7 +732,7 @@ struct ProjectView: View {
         }
     }
 
-    /// Only `withPlan` runs the planning tools. Once the folder is allowed, the environment check runs its build tools too
+    /// Only `withPlan`, a choice of platform and a check with errors run the planning tools. Once the folder is allowed, the environment check runs its build tools too
     /// (doctor's offline Gradle model). Before that it runs no code of the folder and makes no plan.
     @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
         guard !busy else { return }
@@ -790,6 +793,12 @@ struct ProjectView: View {
                 }
                 automatic = selected
                 result = inspection
+                // What the tools left is judged by the check after them, not by the one from before they were there.
+                if keepApplied, let earlier = applied, !earlier.isDone {
+                    let again = AppliedPreparation(earlier.result, report: inspection.report)
+                    applied = again.isDone ? again : nil
+                    if again.isDone { aligned = earlier.result.plan?.dependencyInput }
+                }
                 if let platform = inspection.selection.platform { settingsPlatform = platform }
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
@@ -870,7 +879,6 @@ struct ProjectView: View {
     }
 
     @MainActor private func cancel() {
-        continuation = nil
         session.cancel()
         announce(session.statusText)
     }
@@ -940,6 +948,7 @@ struct ProjectView: View {
             workflow = output
             runIsLatest = true
             if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
+                session.progress = "Simulator 창을 여는 중"
                 let shown = await SimulatorWindow.show(device: device, environment: project.environment)
                 windowFailed = !shown && !Task.isCancelled
             }
@@ -963,7 +972,7 @@ struct ProjectView: View {
             resultFocus = headline(during: nil).asks(for: output) ? .readiness : .workflow
             announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
-                 output.unsaidNextAction.map(GUIText.projectText)]))
+                 output.unsaidNextAction.map(GUIText.projectText), windowFailed ? GUIText.simulatorWindowFailed : nil]))
         }
     }
 
@@ -999,8 +1008,9 @@ struct ProjectView: View {
             guard executionID == generation else { return }
             let outcome = AppliedPreparation(output, report: result?.report)
             if outcome.isDone { aligned = output.plan?.dependencyInput }
-            // Only the warnings the window already shows are left, so it checks again as after a success.
-            if outcome.leavesOnlyWarnings {
+            // Only the warnings the window already shows are left, so it checks again as after a success. An approval that goes on
+            // to the run also checks what else is left: with its tools there, it may be warnings only.
+            if outcome.leavesOnlyWarnings || (thenRun && output.operation.state == "partial" && output.operation.error == nil) {
                 applied = outcome
                 refreshAfterIdle = true
                 announceAfterFocus("환경 준비: \(GUIText.state(output.operation.state))")
