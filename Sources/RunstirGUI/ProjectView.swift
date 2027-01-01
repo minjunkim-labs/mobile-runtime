@@ -373,10 +373,10 @@ struct ProjectView: View {
     /// Never folded: it says what will run on this Mac before anything of the folder does.
     private var permissionSection: some View {
         group("이 폴더의 코드 실행 허용", symbol: "exclamationmark.shield") {
-            Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
+            Text("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
-            Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            Text("코드 실행 허용은 한 번만 묻고 이 폴더에만 적용합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+            Text("실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
             if let forecast, !allowed {
                 Divider()
                 Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
@@ -902,7 +902,7 @@ struct ProjectView: View {
                     configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
-                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
+                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중: \(GUIText.projectText(detail))" } }
                 }
                 automatic = selected
                 result = inspection

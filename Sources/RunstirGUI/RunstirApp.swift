@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "시뮬레이터 .app · 실기기 .app/.ipa(Development·Ad Hoc) · 단일 .apk — 승인하기 전에는 설치하지 않습니다."
+        panel.message = "시뮬레이터 .app, 실기기 .app/.ipa(Development·Ad Hoc), 단일 .apk를 열 수 있습니다. 승인하기 전에는 설치하지 않습니다."
         guard panel.runModal() == .OK, let file = panel.url else { return }
         model.open(file: file)
         showWindow()
