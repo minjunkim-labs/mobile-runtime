@@ -84,6 +84,24 @@ struct ProjectListTests {
         #expect(try String(contentsOf: list.file, encoding: .utf8) == "not json")
     }
 
+    @Test("a project with a task stays when the list file no longer has it, and goes once the task ended")
+    func kept() throws {
+        for name in ["one", "two", "three"] { try list.add(repo.directory(name)) }
+        let shown = try list.items()
+        func kept(busy: Set<String>) throws -> [String] {
+            ProjectList.kept(shown, besides: try list.items()) { busy.contains($0.name) }.map(\.name)
+        }
+        #expect(try kept(busy: ["one", "three"]).isEmpty)
+        // A list file that is gone reads as an empty list and not as an error.
+        try FileManager.default.removeItem(at: list.file)
+        #expect(try list.items().isEmpty)
+        #expect(try kept(busy: ["one", "three"]) == ["three", "one"])
+        #expect(try kept(busy: []).isEmpty)
+        // One that is listed again is not there twice.
+        try list.add(repo.url("three"))
+        #expect(try kept(busy: ["one", "three"]) == ["one"])
+    }
+
     @Test("a row has one button at most", arguments: [
         (true, false, false, false, ProjectRowAction.run), (true, true, false, false, .cancel), (true, true, true, false, .none),
         (true, false, false, true, .stop), (true, true, false, true, .cancel), (false, false, false, false, .none), (false, true, false, false, .cancel),
@@ -130,6 +148,8 @@ struct ProjectListTests {
         (["/Users/me2/app", "/Users/me/work/app"], ["app (me2)", "app (work)"]),
         // A folder that is gone, and another one that took its path.
         (["/work/app", "/work/app"], ["app", "app"]),
+        (["/work/app", "/work/app", "/b/app"], ["app (work)", "app (work)", "app (b)"]),
+        (["/"], ["/"]),
         ([], []),
     ] as [([String], [String])])
     func menuNames(_ paths: [String], _ names: [String]) {

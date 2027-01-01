@@ -55,15 +55,19 @@ final class WorkspaceModel {
         (projects.map(\.session) + files.map(\.session) + [deviceSession, toolSession]).forEach { $0.stopAcceptingNewOperations() }
     }
 
-    /// Entries that are listed already keep their session and what they show.
+    /// Entries that are listed already keep their session and what they show. One that left the list file while its task runs
+    /// comes last, because the file gives it no place.
     func reload() {
         do {
             let items = try list.items()
-            projects = items.map { item in
+            let kept = ProjectList.kept(projects, besides: items) { $0.session.task != nil }
+            projects = items.map { item -> ProjectEntry in
                 let entry = projects.first { $0.id == item.id } ?? ProjectEntry(item)
                 entry.item = item
                 return entry
-            }
+            } + kept
+            // The screen of an entry that is gone would stay empty.
+            if case .project(let id) = page, !projects.contains(where: { $0.id == id }) { page = .home(.projects) }
             listError = nil
         } catch { fail(error) }
         projects.forEach { $0.readFramework() }
@@ -84,7 +88,7 @@ final class WorkspaceModel {
 
     func show(_ entry: ProjectEntry) {
         reload()
-        guard entry.item.isFound else { return }
+        guard entry.item.isFound, projects.contains(where: { $0.id == entry.id }) else { return }
         entry.isOpen = true
         page = .project(entry.id)
     }

@@ -50,6 +50,14 @@ public struct ProjectList: Sendable {
         try records.change { $0.removeAll { $0.folder == item.folder } }
     }
 
+    /// The entries on screen that stay although `items` no longer has them, in their order. A task that still runs must be seen and
+    /// cancelled, and waited for before quitting, also when the list file is gone. Without a task an entry goes at the next read.
+    public static func kept<Entry: Identifiable>(_ entries: [Entry], besides items: [Item], isBusy: (Entry) -> Bool) -> [Entry]
+    where Entry.ID == String {
+        let listed = Set(items.map(\.id))
+        return entries.filter { !listed.contains($0.id) && isBusy($0) }
+    }
+
     private static func item(_ record: Record) -> Item {
         Item(folder: record.folder, path: record.path, isFound: (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder)
     }
