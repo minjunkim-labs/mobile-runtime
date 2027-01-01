@@ -76,11 +76,32 @@ struct ToolCleanupTests {
         try repo.write("lts/.nvmrc", "lts/*")
         try repo.write("local/mise.local.toml", "[tools]\nnode = \"22\"\n")
         try repo.write("home/.config/mise/conf.d/tools.toml", "[tools]\nnode = \"22\"\n")
-        for folder in ["lts", "local", "home"] {
+        try repo.write("range/.nvmrc", "20.x")
+        for (folder, file) in [("one", "mise.test.toml"), ("two", ".config/mise.local.toml"), ("three", ".mise/config.local.toml"), ("four", "mise/conf.d/a.toml"), ("five", ".config/mise/mise.toml")] {
+            try repo.write("\(folder)/\(file)", "[tools]\nnode = \"22\"\n")
+        }
+        for folder in ["lts", "local", "home", "range", "one", "two", "three", "four", "five"] {
             var use = ProjectUse(name: folder)
             use.add(declaredIn: [repo.url(folder)])
             #expect(use.toolGap != nil)
         }
+    }
+
+    @Test("a tool that a generated file of the app names is in use, also after the project declares another")
+    func generated() throws {
+        try repo.write("app/ios/.xcode.env", "export NODE_BINARY=$(command -v node)\n")
+        var use = ProjectUse(name: "app")
+        use.add(generatedIn: repo.url("app"))
+        #expect(use.paths.isEmpty)
+        try repo.write("app/ios/.xcode.env.local", "export NODE_BINARY=\"/tools/installs/node/22.1.0/bin/node\"\n")
+        try repo.write("app/ios/Flutter/Generated.xcconfig", "// made by Flutter\nFLUTTER_ROOT=/tools/versions/one\n")
+        try repo.write("app/android/local.properties", "sdk.dir=/sdk\nflutter.sdk=/tools/versions/two\n")
+        use.add(generatedIn: repo.url("app"))
+        for folder in ["/tools/installs/node/22.1.0", "/tools/versions/one", "/tools/versions/two"] { #expect(use.uses(folder)) }
+        #expect(use.toolGap == nil)
+        try repo.directory("other/android/local.properties")
+        use.add(generatedIn: repo.url("other"))
+        #expect(use.toolGap != nil)
     }
 
     @Test("what other things on this Mac depend on stays, whoever made them")
@@ -109,6 +130,12 @@ struct ToolCleanupTests {
         uses[0].platforms = [.android]
         for package in ["platforms;android-34", "ndk;27.1.12297006", "tools.java"] { #expect(try judge(package, .init()) != nil) }
         for package in ["system-images;android-35;google_apis;arm64-v8a", "tools.node", "flutter;3.41.0;stable;arm64"] { #expect(try judge(package, .init()) == nil) }
+        // It would make a device from an image, and which one is not known.
+        uses[0].deviceGaps = [.android: "까닭"]
+        #expect(try judge("system-images;android-35;google_apis;arm64-v8a", .init()) == .unconfirmed(["shop: 까닭"]))
+        #expect(try judge("tools.node", .init()) == nil)
+        uses[0].toolGap = "까닭"
+        #expect(try judge("system-images;android-35;google_apis;arm64-v8a", .init()) == .unconfirmed(["shop: 까닭"]))
     }
 
     @Test("a device stays while it runs, while something holds it, and while a project uses it")
@@ -383,6 +410,8 @@ struct ToolCleanupTests {
         try repo.write("documents/bin/tool", "mine")
         let artifact = InstallationArtifact(url: URL(string: "https://example.com/tool.tar.gz")!, checksumAlgorithm: "sha256", checksum: "00", size: 1)
         try store.record(InstallationMetadata(package: "tools.ruby", revision: "3", destination: repo.url("documents"), resourceRoot: repo.url("mise"), artifact: artifact, requiredFile: "bin/tool"))
+        // A root that holds more than tools does not make the folder one.
+        try store.record(InstallationMetadata(package: "tools.java", revision: "17", destination: repo.url("documents"), resourceRoot: repo.root, artifact: artifact, requiredFile: "bin/tool"))
         #expect(try store.installed().map(\.package) == ["tools.node"])
     }
 
