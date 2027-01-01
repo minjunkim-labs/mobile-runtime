@@ -31,6 +31,7 @@ struct RunContinuationTests {
         #expect(continuation.waitsForChoice(.recheck, requiredInput: ["--scheme"]))
         #expect(continuation.waitsForChoice(.choose, requiredInput: []))
         #expect(continuation.waitsForChoice(.device(.open), requiredInput: []))
+        #expect(!continuation.waitsForChoice(.allow, requiredInput: ["--platform"]))
         for action: ProjectMainAction in [.approve, .recheck, .allow, .consent, .device(.absent), .prebuild, .fixPort(next: .run)] {
             #expect(!continuation.waitsForChoice(action, requiredInput: []))
         }

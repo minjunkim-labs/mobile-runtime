@@ -53,6 +53,8 @@ struct NativeIOSPreparationReadinessTests {
 
     @Test("the window takes the only scheme that launches an app, and its plan measures that one")
     func defaultScheme() async throws {
+        let single = try Fixture(config: nil)
+        #expect(SchemeDefault.choose(single.input) == "App")
         let fixture = try Fixture(config: nil, schemes: ["App", "Timing"])
         #expect(SchemeDefault.choose(fixture.input) == nil)
         try fixture.repo.write("App.xcodeproj/xcshareddata/xcschemes/Timing.xcscheme", """

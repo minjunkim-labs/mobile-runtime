@@ -20,7 +20,8 @@ public struct RunContinuation: Equatable, Sendable {
 
     /// Only a choice of the person is missing, so the run goes on once it is made. `requiredInput`: what must be chosen.
     public func waitsForChoice(_ action: ProjectMainAction, requiredInput: [String]) -> Bool {
-        !requiredInput.isEmpty || action == .choose || action == .device(.open)
+        // A folder that is not allowed yet needs its button first.
+        action != .allow && (!requiredInput.isEmpty || action == .choose || action == .device(.open))
     }
 }
 

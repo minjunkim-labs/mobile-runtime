@@ -197,6 +197,8 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
+                // The device on screen was of the other choice.
+                if waitingRun != nil { waitingRun = RunContinuation(device: "") }
                 inspectAfterChoice()
             }
             .onChange(of: app) { _, _ in
@@ -207,6 +209,8 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
+                // The device on screen was of the other choice.
+                if waitingRun != nil { waitingRun = RunContinuation(device: "") }
                 inspectAfterChoice()
             }
             // The only error that choosing a device settles.
@@ -320,7 +324,9 @@ struct ProjectView: View {
         fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
             Picker("기기", selection: Binding(get: { device }, set: { picked in
                 device = picked; pickedDevice = picked.isEmpty ? nil : picked; automaticDevice = nil
-                if waitingRun != nil, mainAction == .run { execute(.up) }
+                guard waitingRun != nil else { return }
+                waitingRun = RunContinuation(device: picked)
+                if mainAction == .run { execute(.up) }
             })) {
                 Text("기기를 선택하세요").tag("")
                 ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
@@ -1040,7 +1046,7 @@ struct ProjectView: View {
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
             // First, because a port error is the main action. The headline already says it while the device is all that is missing.
             error = nil
-            if kind == .up { waitForChoice() }
+            if kind == .up { waitForChoice() } else { waitingRun = nil }
             switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
             say(runDevice.title ?? "")
