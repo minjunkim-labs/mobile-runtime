@@ -18,6 +18,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         /// Where it comes from and how it is checked, for who wants to see it.
         public var source: String?
         public var checksum: String?
+        /// The name of the device that it makes. The project may choose which one.
+        public var device: String?
     }
 
     /// Runs the project's code. The window makes a plan only for a folder whose code is allowed (`RepositoryPermissionStore`).
@@ -79,8 +81,9 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         let followUps = ApprovalScope.followUps(of: plan, environment: environment, forecast: forecast)
         self.followUps = followUps
         let waiting = Set(followUps.alignments.map(\.id))
+        let bringsRuntime = expected.contains { $0.id == "ios.runtime.install" }
         humanSteps = plan.listedSteps.filter { step in
-            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !shown.contains { $0.isNamed(by: step.id) }
+            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !(bringsRuntime && step.id == "ios.simulator.runtime") && !shown.contains { $0.isNamed(by: step.id) }
                 && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
@@ -109,6 +112,11 @@ extension EnvironmentInstallPlan.Install {
         download = installation?.downloadSize
         source = installation?.artifact?.url.absoluteString ?? installation?.repositoryURL?.absoluteString
         checksum = installation?.artifact.map { "\($0.checksumAlgorithm) \($0.checksum)" }
+        device = switch installation?.managed {
+        case .iosSimulator(let request)?: request.name
+        case .androidAVD(let request)?: request.name
+        default: nil
+        }
     }
 }
 
@@ -120,10 +128,17 @@ extension PreparationPlan {
             || step.id == "flutter.workspace" && installs.contains("flutter.sdk")
     }
 
+    /// The check of the runtime that this plan installs, and the device that can be named only once it is there.
+    private func waitsForRuntime(_ step: PreparationStep) -> Bool {
+        guard steps.contains(where: { $0.id == "ios.runtime.install" && $0.kind == "install" }) else { return false }
+        return step.id == "ios.simulator.runtime"
+            || step.id == "ios.resources" && step.observed?.hasPrefix("The runtime's supported device types are unknown") == true
+    }
+
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
     /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
     /// of its own (`android.tools.java` beside `tools.java`), the SDK preparation while the check asks for the SDK's
-    /// location, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
+    /// location, what only waits for the runtime that the plan installs, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
     /// person to do.
     var listedSteps: [PreparationStep] {
         let packages = Set(steps.filter { $0.target.hasPrefix("/") }.compactMap(\.sdkPackage))
@@ -136,7 +151,7 @@ extension PreparationPlan {
                steps.contains(where: { AndroidLicenseConsent.isWaiting($0) && $0.installation == nil }) { return false }
             if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
-            if isRecheckedByApproval(step) { return false }
+            if isRecheckedByApproval(step) || waitsForRuntime(step) { return false }
             return step.source.origin != "iOS preparation"
                 || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
         }
@@ -213,8 +228,6 @@ public extension GUIText {
     }
 
     /// What one approval downloads in all. nil when it downloads nothing.
-    static func plannedTotal(_ plan: EnvironmentInstallPlan) -> String? { plannedTotal(plan.installs + plan.expected) }
-
     static func plannedTotal(_ installs: [EnvironmentInstallPlan.Install]) -> String? {
         let known = installs.compactMap(\.download).reduce(0, +), unknown = installs.filter { $0.download == nil }.count
         let parts = [known > 0 ? "최대 \(downloadSize(known))" : nil, unknown > 0 ? "크기를 확인하지 못한 것 \(unknown)개" : nil].compactMap { $0 }
@@ -249,7 +262,7 @@ public extension GUIText {
         return order.map { blocker in "\(projectItem(blocker)) 뒤에 확인: " + projectItems(steps.filter { $0.waitsFor == blocker }.map(\.id)) }
     }
 
-    /// Exactly what one approval does. The plan-id stands under it, next to the approve button.
+    /// Exactly what one approval does. The plan-id stands in the technical details.
     /// `thenRuns`: the same approval goes on to the run.
     static func approvalScope(_ plan: EnvironmentInstallPlan, thenRuns: Bool = false) -> String {
         var parts: [String] = []

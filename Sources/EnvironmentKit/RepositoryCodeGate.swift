@@ -33,6 +33,8 @@ struct RepositoryCodeGate: ProcessRunner {
         case "xcrun": return ["simctl", "devicectl", "--find", "--show-sdk-path"].contains(arguments.first)
         // With a project it resolves that project's Swift packages.
         case "xcodebuild": return ["-version", "-checkFirstLaunchStatus"].contains(arguments.first) && arguments.count == 1
+        // macOS's own, by its whole path: a `ruby` of another name may be a shim. It prints its version before it reads anything.
+        case "ruby": return command.executable == "/usr/bin/ruby" && arguments == ["--version"]
         // Everything else may follow the folder it starts in. Git runs commands from the repository's own config, even to list
         // files. `mise exec` trusts a config by itself. `node`, `ruby` and `java` may be shims of a version manager that
         // reads the folder. Package managers, Bundler, CocoaPods, Dart and Gradle are made to run the project's code.

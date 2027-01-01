@@ -39,6 +39,7 @@ struct InstallRows: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(package.name).font(RunstirFont.emphasis)
+                if let device = install.device { Text(device) }
                 Text(GUIText.plannedVersion(install)).font(RunstirFont.mono)
                 if let purpose = package.purpose { Text(purpose).foregroundStyle(RunstirPalette.textSecondary.color) }
                 if let size = GUIText.plannedSize(install) { Text(size) }

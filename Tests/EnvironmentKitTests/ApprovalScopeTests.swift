@@ -240,10 +240,36 @@ struct ApprovalScopeTests {
         #expect(!forecast.covers(try plan([step("tools.node", "install", tool(revision: "22.23.3"))])))
         #expect(!forecast.covers(try plan([node, step("tools.ruby", "install", tool("ruby"))])))
         #expect(!forecast.covers(try plan([align("dependencies.node", "yarn install", "/elsewhere/node_modules")])))
-        let other = try FixtureRepo()
-        #expect(!forecast.covers(try plan([node], folder: other.root)))
+        // A command that waits for Node is in the same approval, so its place counts as well, also behind a link.
+        let locked = files(["yarn.lock": "1", "Gemfile.lock": "1"]), outside = try FixtureRepo()
+        try FileManager.default.createSymbolicLink(at: repo.url("linked"), withDestinationURL: outside.root)
+        let modules = waiting("dependencies.node", "yarn install --frozen-lockfile", folder + "/node_modules")
+        for (place, isCovered) in [(folder + "/vendor/bundle", true), (outside.root.path, false), (folder + "/linked/gems", false), ("/store/node/22.23.2/gems", true)] {
+            let gems = waiting("dependencies.gems", "bundle install", place)
+            #expect(forecast.covers(try plan([node, modules, gems], files: locked)) == isCovered, Comment(rawValue: place))
+            #expect(forecast.covers(try plan([align(gems.id, "bundle install", place)])) == isCovered, Comment(rawValue: place))
+        }
+        #expect(!forecast.covers(try plan([node], folder: outside.root)))
         #expect(forecast.applies(to: try plan([node])))
         #expect(try !self.forecast(after: "other").applies(to: try plan([node])))
+    }
+
+    @Test("a runtime that the approval installs leaves no task for the person", arguments: [false, true])
+    func runtimeLeadsOn(_ isExpected: Bool) throws {
+        func resources(_ reason: String) -> PreparationStep {
+            PreparationStep(id: "ios.resources", platform: .ios, kind: "provider", target: "CoreSimulator", observed: reason, required: nil,
+                            source: CheckSource(origin: "iOS preparation"), command: nil, remediation: Remediation(summary: reason))
+        }
+        let device = resources("The runtime's supported device types are unknown or do not match its observed identity")
+        let check = step("ios.simulator.runtime", "provider"), node = step("tools.node", "install", tool())
+        let made = try plan(isExpected ? [node, check] : [step("ios.runtime.install", "install", runtime()), check, device])
+        let shown = EnvironmentInstallPlan(made, forecast: isExpected ? try forecast(after: "p") : nil)
+        #expect(shown.humanSteps.isEmpty)
+        #expect(shown.leadsToRun)
+        // Without the runtime in it both stay, and so does another reason.
+        #expect(EnvironmentInstallPlan(try plan([node, check, device])).manualCount == 2)
+        let taken = resources("A Simulator already uses the planned name.")
+        #expect(EnvironmentInstallPlan(try plan([step("ios.runtime.install", "install", runtime()), taken])).manualCount == 1)
     }
 
     @Test("an install that was shown beside the plan needs no second approval, and its device follows")

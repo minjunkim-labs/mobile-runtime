@@ -159,6 +159,12 @@ public struct ApprovalScope: Sendable {
         }
     }
 
+    /// Also once every link in the path is followed.
+    static func isInside(_ path: String, roots: [String]) -> Bool {
+        guard let path = resolved(path) else { return false }
+        return roots.contains { root in resolved(root).map { path == $0 || path.hasPrefix($0 + "/") } == true }
+    }
+
     /// The real location of a path whose last parts may not exist yet. nil when a link in it leads nowhere known.
     static func resolved(_ path: String) -> String? {
         guard path.hasPrefix("/") else { return nil }
@@ -192,10 +198,7 @@ extension ApprovalScope.Alignment {
         return isInside(step.target) && step.environment["BUNDLE_PATH"].map(isInside) != false
     }
 
-    func isInside(_ path: String) -> Bool {
-        guard let path = ApprovalScope.resolved(path) else { return false }
-        return roots.contains { root in ApprovalScope.resolved(root).map { path == $0 || path.hasPrefix($0 + "/") } == true }
-    }
+    func isInside(_ path: String) -> Bool { ApprovalScope.isInside(path, roots: roots) }
 }
 
 extension PreparationPlan {

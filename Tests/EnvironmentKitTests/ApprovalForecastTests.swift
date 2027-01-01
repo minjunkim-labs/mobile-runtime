@@ -28,6 +28,28 @@ struct ApprovalForecastTests {
         for step in later.steps { #expect(forecast.expects(step)) }
     }
 
+    @Test("macOS's own Ruby is enough when it satisfies the project", arguments: [("2.6.10", false), ("3.1.0", true)])
+    func systemRuby(_ least: String, _ installs: Bool) async throws {
+        let (input, runner, _) = try await project()
+        try "source 'https://rubygems.org'\nruby \">= \(least)\"\n".write(to: input.directory.appendingPathComponent("Gemfile"), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: input.directory.appendingPathComponent("ios"), withIntermediateDirectories: true)
+        let forecast = try #require(try await ApprovalForecast.read(input: input, platform: .ios, runner: MacRuby(base: runner)))
+        #expect(forecast.installs.contains { $0.id == "tools.node" })
+        #expect(forecast.installs.contains { $0.id == "tools.ruby" } == installs)
+    }
+
+    /// The Ruby 2.6.10 that macOS has.
+    private struct MacRuby: ProcessRunner {
+        let base: ToolPreparationFixtureRunner
+        func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
+            func ok(_ text: String) -> ProcessResult { ProcessResult(terminationStatus: .exited(0), standardOutput: text, standardError: "") }
+            if command.executable == "/usr/bin/which", command.arguments == ["ruby"] { return ok("/usr/bin/ruby\n") }
+            if command.executable == "/usr/bin/ruby" { return ok("ruby 2.6.10p210 (2022-04-12 revision 67958) [universal.arm64e-darwin26]\n") }
+            return try await base.run(command, onLine: onLine)
+        }
+        func spawnDetached(_ command: ProcessCommand, logFile: URL) async throws -> Int32 { try await base.spawnDetached(command, logFile: logFile) }
+    }
+
     @Test("a whole plan has nothing more to expect, and a cancelled reading says so")
     func wholeOrCancelled() async throws {
         let (input, runner, _) = try await project()

@@ -229,9 +229,9 @@ struct ProjectView: View {
     /// The session calls it, not a change of the view: a hidden window may not update its views, and the run must still go on.
     @MainActor private func goOn() {
         if session.wasCancelled { continuation = nil }
-        let approved = approvedForecast, plan = planApprovedAhead
+        let approved = approvedForecast, plan = planApprovedAhead, started = continuation
         approvedForecast = nil
-        if let plan, let approved { prepare(plan, thenRun: true, forecast: approved); return }
+        if let plan, let approved { prepare(plan, thenRun: true, forecast: approved, continuing: started); return }
         if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
         let goesOn = continuation?.runs(mainAction) == true
         continuation = nil
@@ -362,11 +362,11 @@ struct ProjectView: View {
             }
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                .accessibilityHint("허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
+                .accessibilityHint((forecast == nil ? "" : "위 목록의 설치를 함께 승인합니다. ") + "허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
         }
     }
 
-    /// `thenRun`: after the check the window goes on as if `실행` were pressed. An install still waits for its own approval.
+    /// `thenRun`: after the check the window goes on as if `실행` were pressed. What was listed beside the button is installed first; another install waits for its own approval.
     @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
         do {
@@ -1093,10 +1093,12 @@ struct ProjectView: View {
     /// Runs only after the user approved this exact plan-id. Later plans run only within what its approval showed.
     /// `thenRun`: once it is done and checked again, the window goes on as if `실행` were pressed.
     /// `forecast`: what was shown and approved beside this plan.
-    @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool, forecast: ApprovalForecast?) {
-        guard !busy, confirmAllowed() else { return }
+    /// `continuing`: the permission that approved it ahead. Only a device that the person picked there is kept.
+    @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool, forecast: ApprovalForecast?, continuing: RunContinuation? = nil) {
+        guard !busy else { return }
+        guard confirmAllowed() else { continuation = nil; return }
         let forecast = forecast.flatMap { $0.applies(to: plan) ? $0 : nil }
-        continuation = thenRun ? RunContinuation(device: device) : nil
+        continuation = thenRun ? continuing ?? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: runPlatform,
             entrypoint: entrypoint.isEmpty ? nil : entrypoint)

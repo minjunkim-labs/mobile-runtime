@@ -12,7 +12,8 @@ enum ToolRequirements {
     private struct Declaration { let value: String; let origin: String }
 
     /// `only`: this tool alone, which the Mac does not have, so no command asks for its version.
-    static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner, only: PreparedTool? = nil) async throws -> [ToolPreparationRequirement] {
+    static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner, only: PreparedTool? = nil,
+                        observed known: String? = nil) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
         let podfile = anchor.directory.appendingPathComponent(anchor.framework == .nativeIOS ? "Podfile" : "ios/Podfile")
         if platforms.contains(.ios), anchor.hasGemfile || !anchor.rubyPins.isEmpty || FileManager.default.fileExists(atPath: podfile.path) {
@@ -51,7 +52,7 @@ enum ToolRequirements {
             let android = anchor.framework == .nativeAndroid ? anchor.directory : anchor.directory.appendingPathComponent("android")
             let hasBuildInputs = ["build.gradle", "build.gradle.kts", "app/build.gradle", "app/build.gradle.kts", "gradle/wrapper/gradle-wrapper.properties"].contains { FileManager.default.fileExists(atPath: android.appendingPathComponent($0).path) }
             let unknownJava = tool == .java && !hasBuildInputs && ["An exact Gradle", "One exact AGP", "The bundled"].contains { preflight?.hasPrefix($0) == true }
-            let existing = unknownJava || only != nil ? nil : try await observedVersion(tool, directory: anchor.directory, runner: runner)
+            let existing = unknownJava ? nil : only != nil ? known : try await observedVersion(tool, directory: anchor.directory, runner: runner)
             observedIdentity = existing
             let selected = existing.flatMap { compatible($0) ? $0 : nil } ?? (compatible(fixed) ? fixed : nil)
             var origins = declarations.map { "\($0.origin) declares \($0.value)" }
@@ -151,6 +152,12 @@ enum ToolRequirements {
         return VersionPin(declaration.replacingOccurrences(of: "ruby-", with: ""))?.matches(version) == true
     }
 
+    /// macOS's own Ruby tells its version without a look at the project.
+    static func systemRuby(runner: any ProcessRunner) async throws -> String? {
+        let result = try await runner.run(ProcessCommand("/usr/bin/ruby", ["--version"], workingDirectory: URL(fileURLWithPath: "/"), timeout: .seconds(15)))
+        return result.terminationStatus.isSuccess ? version(of: .ruby, in: result.combinedOutput) : nil
+    }
+
     private static func observedVersion(_ tool: PreparedTool, directory: URL, runner: any ProcessRunner) async throws -> String? {
         if tool == .java {
             do { return try await ToolJavaObservation.observe(directory: directory, runner: runner)?.identity }
@@ -160,10 +167,14 @@ enum ToolRequirements {
         do { result = try await runner.run(ProcessCommand(tool.rawValue, tool == .java ? ["-version"] : ["--version"], workingDirectory: directory, timeout: .seconds(15))) }
         catch let error as ProcessError { guard case .spawnFailed = error else { throw error }; return nil }
         guard result.terminationStatus.isSuccess else { return nil }
+        return version(of: tool, in: result.combinedOutput)
+    }
+
+    private static func version(of tool: PreparedTool, in output: String) -> String? {
         switch tool {
-        case .node: return captures(#"(?m)^v([0-9]+\.[0-9]+\.[0-9]+)\r?$"#, in: result.combinedOutput).first
-        case .ruby: return captures(#"(?m)^ruby ([0-9]+\.[0-9]+\.[0-9]+)(?:p[0-9]+)?(?:\s|$)"#, in: result.combinedOutput).first
-        case .java: return captures(#"Temurin-([0-9]+\.[0-9]+\.[0-9]+\+[0-9]+)(?:\s|\)|$)"#, in: result.combinedOutput).first.map { "temurin-" + $0 }
+        case .node: captures(#"(?m)^v([0-9]+\.[0-9]+\.[0-9]+)\r?$"#, in: output).first
+        case .ruby: captures(#"(?m)^ruby ([0-9]+\.[0-9]+\.[0-9]+)(?:p[0-9]+)?(?:\s|$)"#, in: output).first
+        case .java: captures(#"Temurin-([0-9]+\.[0-9]+\.[0-9]+\+[0-9]+)(?:\s|\)|$)"#, in: output).first.map { "temurin-" + $0 }
         }
     }
 

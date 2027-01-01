@@ -169,7 +169,7 @@ public struct ToolPreparation: Sendable {
                     observed: "absent; \(plan.activeTools["mise"] == nil ? "pinned mise bootstrap proposed" : "reuse existing mise")",
                     required: "\(version); arm64; staged Mach-O minimum OS and contained/system libraries; owned scratch under \(root.path); no shared manager cache writes",
                     source: request.source, command: nil,
-                    remediation: Remediation(summary: "Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved."))
+                    remediation: Remediation(summary: installNote))
                 step.installation = metadata
                 plan.checks.append(step)
                 plan.actions[step.id] = InstallationAction(metadata: metadata) { runner, beforeCommit in
@@ -189,7 +189,7 @@ public struct ToolPreparation: Sendable {
             var step = PreparationStep(id: "tools.00.mise", platform: nil, kind: "install", target: destination.path,
                 observed: "no supported manager", required: "mise \(release.version); exact official raw macos-arm64 binary; owned scratch under \(root.path)",
                 source: CheckSource(origin: release.repository.absoluteString), command: nil,
-                remediation: Remediation(summary: "Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed."))
+                remediation: Remediation(summary: managerNote))
             step.installation = metadata
             plan.installed[destination.path] = FileManager.default.fileExists(atPath: destination.path)
             plan.checks.append(step)
@@ -202,6 +202,9 @@ public struct ToolPreparation: Sendable {
         }
         return plan
     }
+
+    static let installNote = "Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved."
+    static let managerNote = "Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed."
 
     static func metadata(_ release: ToolReleaseCatalog.Release, package: String, destination: URL, root: URL) -> InstallationMetadata {
         InstallationMetadata(package: package, revision: release.version, destination: destination, resourceRoot: root,
