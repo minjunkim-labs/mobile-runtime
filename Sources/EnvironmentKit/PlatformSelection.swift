@@ -128,12 +128,11 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
-    /// The hold on this device is from this app. Its last run must be the newest one that the window made there, and the app that
-    /// is there now must be its own. A run that ended before it installed leaves no app, so then the order alone tells.
-    func owns(_ usage: DeviceUsage, on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
+    /// The app that a run left on this device is this one: its last run is the newest one that the window made there, and left that ID.
+    func owns(_ claim: ResourceClaim, on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
         guard let folder = try? RecordedFolder(directory),
               let last = try? records.all().last(where: { $0.platform == platform && $0.device == device }) else { return false }
-        return last.folder == folder && last.app == app && (usage.appID == nil || usage.appID == last.appID)
+        return last.folder == folder && last.app == app && last.appID == claim.appID
     }
 
     /// The newest run is the last one.

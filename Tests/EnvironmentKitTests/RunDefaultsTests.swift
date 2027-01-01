@@ -72,9 +72,12 @@ struct RunDefaultsTests {
         // Another app of the workspace ran on it since, also when the window has no record of that run.
         try run("com.test.two")
         #expect(chosen() == "B")
-        // A build that failed leaves only the reservation.
+        // A build that failed leaves only the reservation. An operation that runs now uses it.
         try leases.reserve(device: .device(.ios, "A"), owner: LeaseOwner(operationId: "op", command: "up", project: path))
         #expect(chosen() == "A")
+        let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op2", command: "up", project: path))
+        #expect(chosen() == "B")
+        lease.release()
         // Two apps may have the same ID, and then the newest run in the window tells.
         try run("com.test.one")
         try store.record(.ios, device: "A", of: repo.root, app: "apps/other")

@@ -225,7 +225,9 @@ public enum MetroLaunch {
         for pid in pids {
             let result = try await runner.run(ProcessCommand("lsof", ["-a", "-p", "\(pid)", "-d", "cwd", "-Fn"], timeout: .seconds(10)))
             guard result.terminationStatus.isSuccess,
-                  let line = result.standardOutput.split(separator: "\n").first(where: { $0.hasPrefix("n/") }) else { return false }
+                  let line = result.standardOutput.split(separator: "\n").first(where: { $0.hasPrefix("n/") }),
+                  // Without a UTF-8 locale lsof spells other letters as \x…, and that is no path to compare.
+                  !line.contains("\\") else { return false }
             let directory = comparable(String(line.dropFirst()))
             if directory == inside || directory.hasPrefix(inside + "/") { return false }
         }

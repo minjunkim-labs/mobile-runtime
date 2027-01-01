@@ -233,7 +233,7 @@ struct WorkflowExecutionTests {
     }
 
     @Test("a window's port replaces one that a server of another folder uses, and not one that may be this project's", arguments: [
-        ("/elsewhere", true), ("/", true), ("", false), (nil, false),
+        ("/elsewhere", true), ("/", true), ("", false), (nil, false), (#"/\xea\xb0\x9c/app"#, false),
     ] as [(String?, Bool)])
     func otherServerOnEarlierPort(folder: String?, replaced: Bool) async throws {
         let repo = try iosProject(), logs = RunLogs(project: repo.root)
