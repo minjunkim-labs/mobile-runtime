@@ -372,7 +372,7 @@ public enum InstallationExecution {
         return String(cString: path)
     }
 
-    private static func normalizedRevision(_ value: String) -> [Int]? {
+    static func normalizedRevision(_ value: String) -> [Int]? {
         let components = value.split(separator: ".", omittingEmptySubsequences: false)
         guard !components.isEmpty, components.count <= 3 else { return nil }
         let numbers = components.compactMap { Int($0) }

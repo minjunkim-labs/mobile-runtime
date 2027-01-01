@@ -3,7 +3,8 @@ import Foundation
 
 /// One change plan read as "what one approval installs" and "what a person must do". The GUI shows it; the
 /// CLI prints the same `PreparationPlan`. Execution stays in `PreparationExecution`, which runs only the plan's
-/// `install` and `align` steps after the exact plan-id is approved; `approvalScope` names exactly those steps.
+/// `install` and `align` steps after the exact plan-id is approved; `approvalScope` names exactly those steps. In the window
+/// the approval also covers `followUps`, which a later plan makes exact (`ApprovalScope`).
 public struct EnvironmentInstallPlan: Equatable, Sendable {
     public struct Install: Equatable, Sendable {
         public let id: String
@@ -43,10 +44,15 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     public let planID: String
     public let installs: [Install]
     public let alignments: [Alignment]
+    public let followUps: [ApprovalScope.FollowUp]
     public let humanSteps: [HumanStep]
 
     /// Step ids an approval of `planID` may change. Nothing else is installed or aligned.
     public var approvalScope: Set<String> { Set(installs.map(\.id) + alignments.map(\.id)) }
+    /// Dependency commands that also need repository trust and run only after a tool of this plan is installed.
+    public var waitingAlignments: [ApprovalScope.Alignment] {
+        followUps.compactMap { if case .alignment(let alignment) = $0 { alignment } else { nil } }
+    }
     /// The approval runs this command and the plan shows it.
     public func aligns(with command: String) -> Bool { alignments.contains { $0.command == command } }
     public var isApprovable: Bool { !approvalScope.isEmpty }
@@ -63,14 +69,17 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
                     destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
         }
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
+        let followUps = ApprovalScope.followUps(of: plan)
+        self.followUps = followUps
+        let waiting = Set(followUps.compactMap { if case .alignment(let alignment) = $0 { alignment.id } else { nil } })
         let manual = plan.listedSteps.filter { step in
-            !["install", "align"].contains(step.kind) && !shown.contains { $0.isNamed(by: step.id) }
+            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !shown.contains { $0.isNamed(by: step.id) }
                 && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
                       target: step.place, required: step.required, command: step.remediation?.command ?? step.command)
         }
-        let trust = alignments.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
+        let trust = alignments.isEmpty && waiting.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
         humanSteps = trust + manual
     }
 
@@ -196,8 +205,10 @@ public extension GUIText {
         var parts: [String] = []
         if !plan.installs.isEmpty { parts.append("도구 \(plan.installs.count)개 설치") }
         if !plan.alignments.isEmpty { parts.append("의존성 정렬 \(plan.alignments.count)단계") }
+        if !plan.followUps.isEmpty { parts.append("이어서 할 일 \(plan.followUps.count)개") }
         return "승인하면 \(parts.joined(separator: " · "))만 합니다."
     }
 
-    static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 계획이 달라지면 다시 승인받습니다."
+    static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 여기 없는 변경이 필요하면 다시 승인받습니다."
+    static let waitingAlignmentNote = "저장소 스크립트 실행을 허용하지 않으면 의존성은 설치한 뒤에 다시 승인받습니다."
 }

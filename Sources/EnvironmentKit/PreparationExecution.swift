@@ -80,6 +80,8 @@ public struct PreparationResult: Sendable {
     public var selection: ProjectSelection?
     public var operation: PreparationOperation
     public var exitCode: Int32
+    /// The plans one approval started, in order. More than one only from `runApproved`; not part of the public JSON.
+    public var startedPlanIDs: [String] = []
 
     public func encoded(toolVersion: String) throws -> String {
         struct Document: Encodable {
@@ -118,6 +120,7 @@ public enum PreparationExecution {
         module: String? = nil, variant: String? = nil,
         runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
         flutterFactory: @escaping FlutterAndroidWorkflow.Factory,
+        settled: Set<String> = [],
         onEvent: (@Sendable (WorkflowEvent) -> Void)? = nil
     ) async -> PreparationResult {
         let events = PreparationEvents(onEvent)
@@ -153,7 +156,9 @@ public enum PreparationExecution {
                 result.operation.nextAction = "Review the new plan and approve its new plan-id."
                 return finish(result, events)
             }
-            let actions = plan.steps.filter { $0.kind == "align" }
+            let actions = plan.alignments(after: settled)
+            // Dependency steps that an earlier plan of the same approval finished and this one does not repeat.
+            let skipped = actions.isEmpty ? settled : []
             let installations = plan.steps.filter { $0.kind == "install" }
             guard actions.isEmpty || trustRepository else {
                 result.operation.state = "waiting-manual"
@@ -335,15 +340,14 @@ public enum PreparationExecution {
             }
             result.plan = after.plan
             result.operation.manual = after.plan?.steps.filter { $0.kind != "align" && $0.kind != "install" } ?? []
-            result.operation.remaining = after.plan?.steps.filter {
-                $0.kind != "align" || !result.operation.completed.contains($0.id)
-            }.map(\.id) ?? []
+            let done = skipped.union(result.operation.completed)
+            result.operation.remaining = after.plan?.steps.filter { $0.kind != "align" || !done.contains($0.id) }.map(\.id) ?? []
             // Only executed alignment is measured by its successful frozen/locked command.
             if var updated = result.plan {
                 for index in updated.platforms.indices {
                     let platform = updated.platforms[index].platform
                     let pending = updated.steps.filter {
-                        !result.operation.completed.contains($0.id) && ($0.platform == nil || $0.platform == platform)
+                        !done.contains($0.id) && ($0.platform == nil || $0.platform == platform)
                     }
                     updated.platforms[index].state = pending.isEmpty ? "succeeded"
                         : pending.contains { $0.kind == "install" || $0.kind == "align" } ? "needs-approval" : "waiting-manual"

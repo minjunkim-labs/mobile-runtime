@@ -1,0 +1,241 @@
+import AndroidKit
+import Core
+@testable import EnvironmentKit
+import Foundation
+import SimulatorKit
+import TestSupport
+import Testing
+
+@Suite("one approval covers later plans only within its scope")
+struct ApprovalScopeTests {
+    private let repo: FixtureRepo
+    init() throws {
+        repo = try FixtureRepo()
+        try repo.directory("ios")
+    }
+
+    // MARK: Installs
+
+    @Test("a remaining install is covered only as the exact approved one", arguments: [
+        "same", "revision", "url", "checksum", "size", "destination", "unknown", "id",
+    ])
+    func installs(_ change: String) throws {
+        let scope = ApprovalScope(try plan([step("tools.node", "install", tool()), step("tools.ruby", "install", tool("ruby"))]), trustsRepository: true)
+        let later: PreparationStep = switch change {
+        case "revision": step("tools.node", "install", tool(revision: "22.23.3"))
+        case "url": step("tools.node", "install", tool(url: "https://example.com/other.tar.gz"))
+        case "checksum": step("tools.node", "install", tool(checksum: String(repeating: "b", count: 64)))
+        case "size": step("tools.node", "install", tool(size: 11))
+        case "destination": step("tools.node", "install", tool(destination: "/store/elsewhere"))
+        case "unknown": step("tools.node", "install")
+        case "id": step("tools.java", "install", tool())
+        default: step("tools.node", "install", tool())
+        }
+        #expect(scope.covers(try plan([later]), completed: []) == (change == "same"))
+    }
+
+    @Test("an install that is done is not covered again, and one change outside the scope stops the whole plan")
+    func onceAndWhole() throws {
+        let node = step("tools.node", "install", tool()), ruby = step("tools.ruby", "install", tool("ruby"))
+        let scope = ApprovalScope(try plan([node, ruby]), trustsRepository: true)
+        #expect(!scope.covers(try plan([node]), completed: ["tools.node"]))
+        #expect(scope.covers(try plan([ruby]), completed: ["tools.node"]))
+        #expect(!scope.covers(try plan([ruby, step("tools.java", "install", tool("java"))]), completed: ["tools.node"]))
+        // Steps for the person change nothing, so they neither stop nor widen the approval.
+        #expect(scope.covers(try plan([ruby, step("xcode", "license")]), completed: ["tools.node"]))
+    }
+
+    @Test("another folder, app, kind, Android target or declaration is outside", arguments: ["folder", "app", "kind", "module", "file", "new file"])
+    func conditions(_ change: String) throws {
+        let ruby = step("tools.ruby", "install", tool("ruby"))
+        let scope = ApprovalScope(try plan([ruby]), trustsRepository: true)
+        #expect(scope.covers(try plan([ruby]), completed: []))
+        let other = try FixtureRepo()
+        var later = try plan([ruby], folder: change == "folder" ? other.root : nil, app: change == "app" ? "other" : ".",
+                             kind: change == "kind" ? "flutter" : "react-native",
+                             files: change == "file" ? files(["yarn.lock": "2"]) : change == "new file" ? files(["yarn.lock": "1", "package.json": "1"]) : nil)
+        if change == "module" { later.androidModule = ":other" }
+        #expect(!scope.covers(later, completed: []))
+    }
+
+    // MARK: New devices
+
+    @Test("the runtime's approval covers one iPhone on exactly that runtime", arguments: [
+        "same", "build", "version", "runtime", "architecture", "deviceSet", "xcode", "iPad",
+    ])
+    func simulator(_ change: String) throws {
+        let approved = try plan([step("ios.runtime.install", "install", runtime()), step("ios.resources", "provider")])
+        let scope = ApprovalScope(approved, trustsRepository: false)
+        let create = step("ios.simulator.create", "install", simulator(
+            type: change == "iPad" ? "iPad-Pro-11-inch-M5" : "iPhone-17", runtime: change == "runtime" ? "iOS-26-0" : "iOS-27-0",
+            version: change == "version" ? "26.0" : "27.0", build: change == "build" ? "24A999" : "24A434",
+            architecture: change == "architecture" ? "x86_64" : "arm64", xcodeBuild: change == "xcode" ? "18A999" : "18A100",
+            deviceSet: change == "deviceSet" ? "/other/Devices" : "/home/Devices"))
+        #expect(scope.covers(try plan([create]), completed: ["ios.runtime.install"]) == (change == "same"))
+        #expect(!scope.covers(try plan([create]), completed: ["ios.runtime.install", "ios.simulator.create"]))
+        // Without the runtime in the approval, a new device is always asked about.
+        #expect(!ApprovalScope(try plan([step("tools.node", "install", tool())]), trustsRepository: true).covers(try plan([create]), completed: []))
+    }
+
+    @Test("the system image's approval covers one Pixel 7 on exactly that image", arguments: ["same", "image", "revision", "sdk", "profile", "no wait"])
+    func emulator(_ change: String) throws {
+        let image = "system-images;android-35;google_apis;arm64-v8a"
+        let metadata = InstallationMetadata(package: image, revision: "9", destination: URL(fileURLWithPath: "/sdk/image"),
+                                            resourceRoot: URL(fileURLWithPath: "/sdk"), requiredFile: "system.img")
+        let wait = change == "no wait" ? [] : [step("android.emulator.preparation", "provider")]
+        let scope = ApprovalScope(try plan([step("android.sdk.package.\(image)", "install", metadata)] + wait), trustsRepository: false)
+        let request = AndroidAVDRequest(name: "Runstir_API_35_google_apis_arm64", sdkRoot: URL(fileURLWithPath: change == "sdk" ? "/other" : "/sdk"),
+            avdHome: URL(fileURLWithPath: "/avd"), imagePackage: change == "image" ? "system-images;android-36;google_apis;arm64-v8a" : image,
+            imageRevision: change == "revision" ? "10" : "9.0.0", imageMetadataSHA256: "", deviceProfile: change == "profile" ? "pixel_9" : "pixel_7",
+            profileSHA256: "", avdManager: URL(fileURLWithPath: "/sdk/avdmanager"), avdManagerRevision: "1", emulatorRevision: "1", repositorySHA256: "")
+        let create = step("android.virtual-device.create", "install", InstallationMetadata(package: "android.avd", revision: request.imageRevision,
+            destination: request.directory, resourceRoot: request.avdHome, managed: .androidAVD(request), requiredFile: "config.ini"))
+        #expect(scope.covers(try plan([create]), completed: []) == (change == "same"))
+    }
+
+    // MARK: Dependencies
+
+    @Test("a dependency step is covered only as shown, and only with the repository allowed", arguments: ["same", "untrusted", "command", "target", "environment"])
+    func alignment(_ change: String) throws {
+        let node = align("dependencies.node", "yarn install --frozen-lockfile", repo.url("node_modules").path)
+        // Listed by the approved plan, or waiting there for Node.
+        let waiting = PreparationStep(id: node.id, platform: nil, kind: "migration", target: node.target, observed: nil, required: nil,
+                                      source: node.source, command: node.command, remediation: nil)
+        for approved in [[node], [waiting, step("tools.node", "install", tool())]] {
+            let scope = ApprovalScope(try plan(approved), trustsRepository: change != "untrusted")
+            var later = align(node.id, change == "command" ? "yarn install" : node.command!, change == "target" ? "/elsewhere" : node.target)
+            if change == "environment" { later.environment = ["A": "b"] }
+            #expect(scope.covers(try plan([later]), completed: []) == (change == "same"))
+        }
+    }
+
+    @Test("dependency steps that ran in this approval are no work to approve again")
+    func settled() throws {
+        let node = align("dependencies.node", "npm ci", "/p/node_modules"), pods = align("dependencies.pods", "pod install --deployment", "/p/ios/Pods")
+        let later = try plan([node, pods])
+        #expect(later.changes(after: ["dependencies.node", "dependencies.pods"]).isEmpty)
+        // A new one needs the others in its order.
+        #expect(later.changes(after: ["dependencies.node"]).map(\.id) == ["dependencies.node", "dependencies.pods"])
+    }
+
+    @Test("Bundler may write only into this folder or the Ruby that the approval installs", arguments: [
+        ("ruby", true), ("vendor", true), ("home", false), ("sibling", false), ("link", false), ("unknown", false), ("path", false), ("unfrozen", false), ("extra", false),
+    ])
+    func gems(_ place: String, _ covered: Bool) throws {
+        let outside = try FixtureRepo()
+        try FileManager.default.createSymbolicLink(at: repo.url("linked"), withDestinationURL: outside.root)
+        let ruby = outside.url("store/ruby/3.3.0").path
+        let approved = try plan([
+            step("tools.ruby", "install", tool("ruby", destination: ruby)),
+            waiting("dependencies.node", "yarn install --frozen-lockfile", repo.url("node_modules").path),
+            waiting("dependencies.gems", "bundle install", "unknown Bundler destination"),
+        ], files: files(["yarn.lock": "1", "Gemfile.lock": "1"]))
+        let target = switch place {
+        case "vendor": repo.url("vendor/bundle/ruby/3.3.0").path
+        case "home": outside.url("gems").path
+        case "sibling": repo.root.path + "-other/gems"
+        case "link": repo.url("linked/gems").path
+        case "unknown": "unknown Bundler destination"
+        default: ruby + "/lib/ruby/gems/3.3.0"
+        }
+        var gems = align("dependencies.gems", "bundle install", target)
+        gems.environment = ["BUNDLE_FROZEN": place == "unfrozen" ? "false" : "true", "BUNDLE_PATH__SYSTEM": "true"]
+        if place == "path" { gems.environment["BUNDLE_PATH"] = outside.root.path }
+        if place == "extra" { gems.environment["BUNDLE_WITHOUT"] = "test" }
+        let scope = ApprovalScope(approved, trustsRepository: true)
+        #expect(scope.covers(try plan([gems], files: approved.files), completed: ["tools.ruby"]) == covered)
+    }
+
+    @Test("the new Flutter SDK's approval covers the locked command of this folder only", arguments: ["same", "workspace", "sdk", "cache", "no lock"])
+    func flutter(_ change: String) throws {
+        let root = URL(fileURLWithPath: "/home/flutter"), sdk = root.appendingPathComponent("versions/3.41.9")
+        let metadata = InstallationMetadata(package: "flutter;3.41.9;stable;arm64", revision: "abc", destination: sdk, resourceRoot: root,
+                                            requiredFile: "bin/cache/dart-sdk/bin/dart", executable: true)
+        let locks = change == "no lock" ? [:] : files(["pubspec.lock": "1"])
+        let scope = ApprovalScope(try plan([step("flutter.sdk", "install", metadata)], kind: "flutter", files: locks), trustsRepository: true)
+        let used = change == "sdk" ? root.appendingPathComponent("versions/other") : sdk
+        let cache = change == "cache" ? "/home/.pub-cache" : root.appendingPathComponent("pub-cache").path
+        let environment = ["FLUTTER_ROOT": used.path, "PUB_CACHE": cache]
+        let workspace = change == "workspace" ? repo.root.deletingLastPathComponent() : repo.root
+        let command = FlutterPreparation.alignment(sdk: used, environment: environment, workspace: workspace)
+        var later = align("dependencies.flutter", command.description, cache, origin: workspace.appendingPathComponent("pubspec.lock").path)
+        later.environment = environment
+        #expect(scope.covers(try plan([later], kind: "flutter", files: locks), completed: ["flutter.sdk"]) == (change == "same"))
+    }
+
+    // MARK: What the window shows
+
+    @Test("the approval names every later change it covers, and none that would still wait for a person")
+    func shown() throws {
+        let node = waiting("dependencies.node", "yarn install --frozen-lockfile", repo.url("node_modules").path)
+        let pods = waiting("dependencies.pods", "pod install --deployment", repo.url("ios/Pods").path)
+        let installs = [step("tools.node", "install", tool()), step("ios.runtime.install", "install", runtime())]
+        let locked = files(["yarn.lock": "1", "ios/Podfile.lock": "1"])
+        let shown = EnvironmentInstallPlan(try plan(installs + [node, pods], files: locked))
+        #expect(shown.followUps.map { GUIText.followUp($0).title } == ["iOS 27.0 시뮬레이터 만들기", "Node 의존성", "CocoaPods 의존성"])
+        #expect(shown.waitingAlignments.map(\.target) == [node.target, pods.target])
+        #expect(GUIText.approvalScope(shown) == "승인하면 도구 2개 설치 · 이어서 할 일 3개만 합니다.")
+        // They run repository scripts, so the window asks for that too, and they are no task for the person.
+        #expect(shown.humanSteps.map(\.kind) == [.repositoryTrust])
+
+        // Without its lockfile, or with a tool that a person must prepare, the step stays with the person.
+        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: files(["yarn.lock": "1"]))).waitingAlignments.map(\.id) == ["dependencies.node"])
+        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: [:])).waitingAlignments.isEmpty)
+        let manualRuby = EnvironmentInstallPlan(try plan(installs + [node, pods, step("tools.ruby", "provider")], files: locked))
+        #expect(manualRuby.waitingAlignments.map(\.id) == ["dependencies.node"])
+        #expect(manualRuby.humanSteps.map(\.id) == ["repository.trust", "dependencies.pods", "tools.ruby"])
+        // Nothing is installed, so nothing follows.
+        #expect(EnvironmentInstallPlan(try plan([node, pods], files: locked)).followUps.isEmpty)
+    }
+
+    // MARK: Fixtures
+
+    private func files(_ values: [String: String]) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: values.map { (repo.url($0.key).path, $0.value) })
+    }
+
+    private func plan(_ steps: [PreparationStep], folder: URL? = nil, app: String = ".", kind: String = "react-native",
+                      files: [String: String]? = nil) throws -> PreparationPlan {
+        PreparationPlan(id: "p", project: try FolderIdentity(directory: folder ?? repo.root), app: app, projectKind: kind, platforms: [],
+                        steps: steps, files: files ?? self.files(["yarn.lock": "1"]), installed: [:])
+    }
+
+    private func step(_ id: String, _ kind: String, _ installation: InstallationMetadata? = nil) -> PreparationStep {
+        PreparationStep(id: id, platform: nil, kind: kind, target: "/target/\(id)", observed: nil, required: nil,
+                        source: CheckSource(origin: "test"), command: nil, remediation: nil, installation: installation)
+    }
+
+    private func align(_ id: String, _ command: String, _ target: String, origin: String = "lock") -> PreparationStep {
+        PreparationStep(id: id, platform: nil, kind: "align", target: target, observed: nil, required: nil,
+                        source: CheckSource(origin: origin), command: command, remediation: nil)
+    }
+
+    private func waiting(_ id: String, _ command: String, _ target: String) -> PreparationStep {
+        PreparationStep(id: id, platform: nil, kind: "migration", target: target, observed: nil, required: nil,
+                        source: CheckSource(origin: "lock"), command: command, remediation: nil)
+    }
+
+    private func tool(_ name: String = "node", revision: String = "22.23.2", url: String = "https://example.com/tool.tar.gz",
+                      checksum: String = String(repeating: "a", count: 64), size: Int64 = 10, destination: String? = nil) -> InstallationMetadata {
+        InstallationMetadata(package: "tools.\(name)", revision: revision, destination: URL(fileURLWithPath: destination ?? "/store/\(name)/\(revision)"),
+            resourceRoot: URL(fileURLWithPath: "/store"),
+            artifact: InstallationArtifact(url: URL(string: url)!, checksumAlgorithm: "sha256", checksum: checksum, size: size),
+            requiredFile: "bin/\(name)", executable: true)
+    }
+
+    private func runtime() -> InstallationMetadata {
+        let root = URL(fileURLWithPath: "/Library/Developer/CoreSimulator")
+        let pin = IOSRuntimePin(identifier: "com.apple.CoreSimulator.SimRuntime.iOS-27-0", version: "27.0", build: "24A434", architecture: "arm64",
+            assetIdentifier: "asset", downloadSize: 12, catalogURL: URL(string: "https://example.com/index")!, catalogSHA256: "",
+            developerDirectory: "/test/Xcode", xcodeVersion: "27.0", xcodeBuild: "18A100", existingDeviceIDs: [], deviceSet: URL(fileURLWithPath: "/home/Devices"))
+        return InstallationMetadata(package: "ios.runtime", revision: pin.build, destination: root, resourceRoot: root, managed: .iosRuntime(pin), requiredFile: "")
+    }
+
+    private func simulator(type: String, runtime: String, version: String, build: String, architecture: String, xcodeBuild: String, deviceSet: String) -> InstallationMetadata {
+        let request = IOSSimulatorRequest(name: "iPhone 17 - Runstir - iOS \(version)", deviceTypeIdentifier: "com.apple.CoreSimulator.SimDeviceType.\(type)",
+            runtimeIdentifier: "com.apple.CoreSimulator.SimRuntime.\(runtime)", runtimeVersion: version, runtimeBuild: build, architecture: architecture,
+            developerDirectory: "/test/Xcode", xcodeVersion: "27.0", xcodeBuild: xcodeBuild, deviceSet: URL(fileURLWithPath: deviceSet))
+        return InstallationMetadata(package: "ios.simulator", revision: build, destination: request.deviceSet, resourceRoot: request.deviceSet,
+                                    managed: .iosSimulator(request), requiredFile: "")
+    }
+}

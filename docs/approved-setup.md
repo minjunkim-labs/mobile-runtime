@@ -2,7 +2,9 @@
 
 > [ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md) changes the GUI rules for approval, repository trust, Android SDK licenses, platform scope,
 > and the use of device origin for cleanup.
-> It is not implemented yet. Until then, this document describes the current app.
+> Only the approval scope of decision 1 is implemented: the window continues with later plans through
+> `PreparationExecution.runApproved`, as [project windows](./project-windows.md#한-번의-승인으로-이어-가기) describes.
+> For the other rules, this document describes the current app.
 > The CLI rules stay the same.
 
 `mobile setup` and the GUI use `PreparationExecution` in EnvironmentKit. Setup

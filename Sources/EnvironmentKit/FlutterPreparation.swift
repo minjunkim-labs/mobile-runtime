@@ -159,6 +159,12 @@ struct FlutterPreparation {
         })
     }
 
+    /// The locked Dart command of an SDK, also named before that SDK is installed (`ApprovalScope`).
+    static func alignment(sdk: URL, environment: [String: String], workspace: URL) -> ProcessCommand {
+        ProcessCommand(FlutterSDK.dart(in: sdk).path, ["pub", "--suppress-analytics", "get", "--enforce-lockfile"],
+            environment: environment, workingDirectory: workspace, timeout: .seconds(1800))
+    }
+
     private mutating func inspectDependencies(_ project: FlutterProject, sdk: FlutterSDK, cache: URL,
                                               runner: any ProcessRunner) async throws {
         guard cache.standardizedFileURL.resolvingSymlinksInPath().path == cache.path else {
@@ -201,8 +207,7 @@ struct FlutterPreparation {
                     "The dependency workspace needs its existing pubspec.lock. Setup does not create a lockfile or upgrade dependency versions."))
                 return
             }
-            let alignment = ProcessCommand(sdk.dart.path, ["pub", "--suppress-analytics", "get", "--enforce-lockfile"],
-                environment: activeEnvironment, workingDirectory: workspace.directory, timeout: .seconds(1800))
+            let alignment = Self.alignment(sdk: sdk.root, environment: activeEnvironment, workspace: workspace.directory)
             dependencyCommand = alignment
             var step = PreparationStep(id: "dependencies.flutter", platform: nil, kind: "align", target: cache.path,
                 observed: "workspace: \(workspace.directory.path); \(workspace.packages.count) packages; existing pubspec.lock",
@@ -484,7 +489,8 @@ struct FlutterSDK: Sendable {
     let dartVersion: String
     let revision: String
     let fingerprint: String
-    var dart: URL { root.appendingPathComponent("bin/cache/dart-sdk/bin/dart") }
+    var dart: URL { Self.dart(in: root) }
+    static func dart(in root: URL) -> URL { root.appendingPathComponent("bin/cache/dart-sdk/bin/dart") }
 
     /// Never runs bin/flutter, which may bootstrap, download, update or rewrite cache files.
     static func read(_ root: URL) throws -> Self {
