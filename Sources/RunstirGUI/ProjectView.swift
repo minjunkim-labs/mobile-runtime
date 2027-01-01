@@ -737,6 +737,7 @@ struct ProjectView: View {
         }
         // A new plan may find the other platform prepared. A lighter check, and the one right after an approval, keep the
         // platform: what was approved for one is not followed by a plan for the other.
+        let before = runPlatform
         if withPlan, !keepApplied { automatic = nil }
         let environment = ProcessInfo.processInfo.environment
         let kept = automatic
@@ -761,7 +762,15 @@ struct ProjectView: View {
                     session.progress = "실행할 플랫폼 확인 중"
                     selected = try await PlatformSelection.run(input: projectInput(nil), module: planModule, variant: planVariant)
                     session.progress = "환경 확인 중"
+                    // What was chosen for the other platform is not a choice for this one.
+                    if let platform = selected?.platform, let before, platform != before {
+                        scheme = ""; configuration = ""; module = ""; variant = ""
+                        device = ""; pickedDevice = nil; automaticDevice = nil
+                        targets = nil; workflow = nil; aligned = nil
+                    }
                 }
+                // Choosing takes time, and another window may have taken the permission back meanwhile.
+                let permitted = permitted && permissions.isAllowed(directory)
                 let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
                     scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
@@ -835,7 +844,8 @@ struct ProjectView: View {
         if let pickedDevice {
             device = devices.contains { $0.id == pickedDevice } ? pickedDevice : ""
         } else if let app = inspection.selection.selected, let platform = inspection.selection.platform {
-            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app, directory: directory, platform: platform)
+            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app,
+                                                sharesWorkspace: inspection.selection.candidates.count > 1, directory: directory, platform: platform)
             automaticDevice = selection
             device = selection.device ?? ""
         } else {
@@ -857,7 +867,9 @@ struct ProjectView: View {
 
     @MainActor private func execute(_ kind: WorkflowKind) {
         guard !busy, kind == .down || confirmAllowed() else { return }
-        let selectedPlatform = runPlatform
+        // What is stopped is the last run, also when the window has chosen the other platform since.
+        let ran = kind == .down && platform.isEmpty ? selectedCandidate.flatMap { LastRunStore.user.platform(of: directory, app: $0.id) } : nil
+        let selectedPlatform = ran ?? runPlatform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
             // First, because a port error is the main action. The headline already says it while the device is all that is missing.
@@ -900,7 +912,8 @@ struct ProjectView: View {
             var dependencies: DependencyInput?
             if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             var input = input
-            if kind == .up, input.port == nil, let free = try? await PortSelection.run(input: project) {
+            input.choosesPort = kind == .up && input.port == nil
+            if input.choosesPort, let free = try? await PortSelection.run(input: project) {
                 input.port = free
                 automaticPort = free
             }

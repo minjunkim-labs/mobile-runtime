@@ -218,6 +218,33 @@ struct WorkflowExecutionTests {
         #expect(!runner.log.all.contains { $0.arguments.contains("-RCT_jsLocation") })
     }
 
+    @Test("another project's server on an earlier port holds back a typed port, not one that the window chose", arguments: [false, true])
+    func earlierPort(chosen: Bool) async throws {
+        let repo = try iosProject(), logs = RunLogs(project: repo.root)
+        try logs.recordMetroPort(8097)
+        var runner = try iosUpRunner(repo)
+        runner.responses["curl -s -i -m 2 http://localhost:8097/status"] = .ok(MetroStatus.running(projectRoot: URL(fileURLWithPath: "/another-project")))
+        var input = WorkflowInput(project: ProjectInspectionInput(directory: repo.root, environment: [:]))
+        input.choosesPort = chosen
+        let result = await WorkflowExecution.run(.up, input: input, runner: runner, leases: temporaryLeases())
+        #expect(result.exitCode == (chosen ? 0 : 1), Comment(rawValue: result.up?.failure?.message ?? ""))
+        #expect(try logs.metroPort() == (chosen ? 8081 : 8097))
+        #expect(!runner.log.all.contains { $0.executable == "kill" })
+    }
+
+    @Test("a window's port does not replace one whose user is unknown")
+    func unknownEarlierPort() async throws {
+        let repo = try iosProject(), logs = RunLogs(project: repo.root)
+        try logs.recordMetroPort(8097)
+        var runner = try iosUpRunner(repo)
+        runner.responses["curl -s -i -m 2 http://localhost:8097/status"] = .failed(28, "timed out")
+        var input = WorkflowInput(project: ProjectInspectionInput(directory: repo.root, environment: [:]))
+        input.choosesPort = true
+        let result = await WorkflowExecution.run(.up, input: input, runner: runner, leases: temporaryLeases())
+        #expect(result.exitCode == 1)
+        #expect(try logs.metroPort() == 8097)
+    }
+
     @Test("the shared input forwards every explicit RN endpoint and preserves it after build failure", arguments: [false, true], [8081, 8097])
     func selectedPort(buildFails: Bool, port: Int) async throws {
         let repo = try iosProject()
