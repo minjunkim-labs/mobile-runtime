@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Alpha version without v, e.g. 0.1.0-alpha.5'
+        description: 'Alpha or beta version without v, e.g. 0.1.0-beta.1'
         required: true
         type: string
       source_sha:
@@ -103,7 +103,7 @@ jobs:
           Source SHA: $SOURCE_SHA
           Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
 
-          공개하지 않은 검증 대기 draft다. 실제 배포 archive를 내려받아 ADR-0019의 실행 검증을 완료한 뒤 공개를 판단한다.
+          공개하지 않은 검증 대기 draft다. 실제 배포 파일을 내려받아 ADR-0019의 실행 검증을 완료한 뒤 공개를 판단한다. 베타는 ADR-0051의 조건도 확인한다.
           CLI와 GUI 후보는 CANDIDATE.json의 같은 source/version/Core build를 사용한다.
           서명·공증 상태를 CANDIDATE.json에서 확인한다. unsigned 후보는 Gatekeeper/공개 게이트를 통과하지 않았다.
           This draft does not establish device compatibility or release readiness.
