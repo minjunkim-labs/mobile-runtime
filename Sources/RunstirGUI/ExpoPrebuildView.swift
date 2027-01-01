@@ -21,6 +21,7 @@ struct ExpoPrebuildSection: View {
     /// What the window's headline says while this section works.
     @Binding var activity: ProjectHeadline.Activity?
     let voice: ScreenVoice
+    let isShown: Bool
     /// The person allowed this folder's code, read again right before the prebuild.
     let isAllowed: () -> Bool
     @Binding var result: ExpoPrebuildResult?
@@ -44,11 +45,14 @@ struct ExpoPrebuildSection: View {
             if let result { resultView(result) }
             // Once the folders are made, the window's own check is next.
             if !waits, offered || result?.operation.state != "succeeded" { planButton }
-        }.onChange(of: busy) { _, busy in
-            guard !busy, let next = nextFocus else { return }
-            nextFocus = nil
-            focus = next
-        }
+        }.onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, _ in takeFocus() }
+    }
+
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        focus = next
     }
 
     private var planButton: some View {

@@ -15,6 +15,8 @@ final class WorkspaceModel {
     /// The list could not be read or written. What is on screen stays usable.
     private(set) var listError: String?
     var page: ShellPage = .home(.projects)
+    /// False while the window is closed. Its tasks go on.
+    var windowIsOpen = true
     /// The device screen's start and stop run in this one.
     let deviceSession = GUIOperationSession()
     private let list = ProjectList.user
@@ -26,6 +28,8 @@ final class WorkspaceModel {
         (projects.map { ($0.item.name, $0.session) } + files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession)])
             .filter { $0.1.task != nil }
     }
+
+    func isOnScreen(_ page: ShellPage) -> Bool { windowIsOpen && self.page == page }
 
     func stopAcceptingNewOperations() {
         (projects.map(\.session) + files.map(\.session) + [deviceSession]).forEach { $0.stopAcceptingNewOperations() }
