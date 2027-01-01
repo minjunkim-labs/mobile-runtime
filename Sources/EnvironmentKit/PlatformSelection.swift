@@ -98,13 +98,14 @@ extension InstallationMetadata {
     }
 }
 
-/// The platform each app last ran on from the window, for each real folder. A record that cannot be read or written only
+/// The platform each app last ran on from the window, and the device on each platform, for each real folder. A record that cannot be read or written only
 /// costs the default, so it never stops a run.
 public struct LastRunStore: Sendable {
     private struct Record: Codable, Sendable {
         let folder: RecordedFolder
         let app: String
         let platform: ProjectPlatform
+        let device: String?
     }
     private let records: FolderRecords<Record>
 
@@ -116,16 +117,23 @@ public struct LastRunStore: Sendable {
                 remediation: Remediation(summary: "Inspect the last-run record manually. Runstir did not repair or overwrite it.")))
     }
 
-    public func platform(of directory: URL, app: String) -> ProjectPlatform? {
-        guard let folder = try? RecordedFolder(directory) else { return nil }
-        return (try? records.all())?.last { $0.folder == folder && $0.app == app }?.platform
+    public func platform(of directory: URL, app: String) -> ProjectPlatform? { runs(of: directory, app: app).last?.platform }
+
+    public func device(of directory: URL, app: String, platform: ProjectPlatform) -> String? {
+        runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
-    public func record(_ platform: ProjectPlatform, of directory: URL, app: String) throws {
+    /// The newest run is the last one.
+    private func runs(of directory: URL, app: String) -> [Record] {
+        guard let folder = try? RecordedFolder(directory) else { return [] }
+        return ((try? records.all()) ?? []).filter { $0.folder == folder && $0.app == app }
+    }
+
+    public func record(_ platform: ProjectPlatform, device: String?, of directory: URL, app: String) throws {
         let folder = try RecordedFolder(directory)
         try records.change { all in
-            all.removeAll { $0.folder == folder && $0.app == app }
-            all.append(Record(folder: folder, app: app, platform: platform))
+            all.removeAll { $0.folder == folder && $0.app == app && $0.platform == platform }
+            all.append(Record(folder: folder, app: app, platform: platform, device: device))
         }
     }
 }

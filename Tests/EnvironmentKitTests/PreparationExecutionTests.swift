@@ -67,7 +67,7 @@ struct PreparationExecutionTests {
         try repo.write("android/build.gradle", "")
         #expect(try await PlatformSelection.run(input: ProjectInspectionInput(directory: repo.root, environment: [:], platform: .ios), lastRuns: store, runner: runner) == nil)
         for last in [ProjectPlatform.android, .ios] {
-            try store.record(last, of: repo.root, app: ".")
+            try store.record(last, device: "D", of: repo.root, app: ".")
             let choice = try #require(try await PlatformSelection.run(input: input, lastRuns: store, runner: runner))
             #expect(choice.platform != nil)
             if choice.reason == .lastRun { #expect(choice.platform == last) }

@@ -23,6 +23,11 @@ struct ProjectView: View {
     @State private var checked = false
     @State private var checkFailed = false
     @State private var device = ""
+    /// The device the person picked. It is never replaced by another one: when it is gone, the window asks.
+    @State private var pickedDevice: String?
+    @State private var automaticDevice: DeviceSelection?
+    /// The port the window chose for the run on screen, because the default one was taken.
+    @State private var automaticPort: Int?
     @State private var scheme = ""
     @State private var configuration = ""
     @State private var module = ""
@@ -151,7 +156,7 @@ struct ProjectView: View {
             actionBar
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
-                automatic = nil
+                automatic = nil; pickedDevice = nil; automaticDevice = nil
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; aligned = nil
                 scheme = ""; configuration = ""; module = ""; variant = ""
@@ -160,7 +165,7 @@ struct ProjectView: View {
                 inspect(withPlan: false)
             }
             .onChange(of: app) { _, _ in
-                platform = ""; automatic = nil
+                platform = ""; automatic = nil; pickedDevice = nil; automaticDevice = nil
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
                 preparation = nil; applied = nil; aligned = nil
@@ -224,7 +229,7 @@ struct ProjectView: View {
 
     private var devicePicker: some View {
         fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
-            Picker("기기", selection: $device) {
+            Picker("기기", selection: Binding(get: { device }, set: { device = $0; pickedDevice = $0.isEmpty ? nil : $0; automaticDevice = nil })) {
                 Text("기기를 선택하세요").tag("")
                 ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
             }.disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
@@ -503,6 +508,7 @@ struct ProjectView: View {
             if let next = workflow.unsaidNextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
             lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
+        if let automaticPort { lines.append(.init(name: "Metro 포트", value: GUIText.automaticPort(automaticPort))) }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
         if !failed, let log = workflow.up?.context.buildLog { lines.append(.init(name: "빌드 로그", value: log, mono: true, oneLine: true)) }
@@ -517,6 +523,9 @@ struct ProjectView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 if let platforms = selectedCandidate?.platforms, platforms.count > 1 { platformPicker(platforms) }
+                ForEach(device.isEmpty || pickedDevice == nil ? GUIText.deviceNotes(automaticDevice) : [], id: \.self) {
+                    Text($0).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
+                }
                 if settingsAreAndroid {
                     choicePicker("모듈", selection: $module, options: targets?.modules ?? [], defaultValue: targets?.module, field: .module)
                     choicePicker("빌드 변형", selection: $variant, options: targets?.variants ?? [], defaultValue: targets?.variant, field: .variant)
@@ -558,7 +567,7 @@ struct ProjectView: View {
                 }.disabled(busy).focused($focus, equals: .app).accessibilityLabel("앱")
                 if result?.selection.selected?.framework == .reactNative {
                     inputField("Metro 포트", prompt: "기본값: 8081", text: $port, field: .port)
-                        .help("1부터 65535까지 입력하세요. 비워 두면 8081을 사용합니다.")
+                        .help("1부터 65535까지 입력하세요. 비워 두면 8081을 사용하고, 다른 작업이 쓰고 있으면 빈 포트를 고릅니다.")
                 } else if result?.selection.selected?.framework == .flutter {
                     inputField("Flutter 실행 파일 경로", prompt: "기본값: lib/main.dart", text: $entrypoint, field: .entrypoint)
                         .help("선택한 Flutter 앱 안에 있는 Dart 파일의 상대 경로를 입력하세요.")
@@ -749,7 +758,7 @@ struct ProjectView: View {
                 result = inspection
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
-                if !device.isEmpty && !devices.contains(where: { $0.id == device }) { device = "" }
+                chooseDevice(inspection)
                 if let targets = inspection.targets {
                     if !scheme.isEmpty && !targets.schemes.contains(scheme) { scheme = "" }
                     if !configuration.isEmpty && !targets.configurations.contains(configuration) { configuration = "" }
@@ -802,6 +811,19 @@ struct ProjectView: View {
         }
     }
 
+    @MainActor private func chooseDevice(_ inspection: EnvironmentInspection) {
+        automaticDevice = nil
+        if let pickedDevice {
+            device = devices.contains { $0.id == pickedDevice } ? pickedDevice : ""
+        } else if let app = inspection.selection.selected, let platform = inspection.selection.platform {
+            let selection = DeviceSelection.run(devices, declared: inspection.targets?.device, app: app, directory: directory, platform: platform)
+            automaticDevice = selection
+            device = selection.device ?? ""
+        } else {
+            device = ""
+        }
+    }
+
     private func field(for input: [String]) -> Field? {
         let fields: [String: Field] = ["--app": .app, "--platform": .platform, "--device": .device, "--scheme": .scheme,
             "--configuration": .configuration, "--entrypoint": .entrypoint, "--port": .port, "--module": .module, "--variant": .variant, "--trust-repository": .trust]
@@ -833,20 +855,22 @@ struct ProjectView: View {
         }
         error = nil
         workflow = nil
+        automaticPort = nil
         prebuild = prebuild?.lasting
         events = []
         session.progress = "선택과 환경 확인"
         let generation = UUID()
         executionID = generation
-        let input = WorkflowInput(project: ProjectInspectionInput(directory: directory,
-            environment: ProcessInfo.processInfo.environment, app: app.isEmpty ? nil : app,
-            platform: selectedPlatform, entrypoint: entrypoint.isEmpty ? nil : entrypoint),
+        let typedPort = usesPort && !port.isEmpty ? Int(port) : nil
+        let project = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment, app: app.isEmpty ? nil : app,
+            platform: selectedPlatform, entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+        let input = WorkflowInput(project: project,
             device: (kind == .up || (kind == .build && selectedPlatform == .ios)) && !device.isEmpty ? device : nil,
             scheme: kind != .down && !scheme.isEmpty ? scheme : nil,
             configuration: kind != .down && !configuration.isEmpty ? configuration : nil,
             module: kind != .down && !module.isEmpty ? module : nil,
             variant: kind != .down && !variant.isEmpty ? variant : nil,
-            port: usesPort && !port.isEmpty ? Int(port) : nil,
+            port: typedPort,
             preparedDependencies: kind != .down && (result?.selection.selected?.framework == .reactNative || result?.selection.selected?.framework == .flutter) && preparedDependencies)
         activity = .workflow(kind)
         session.start {
@@ -854,6 +878,11 @@ struct ProjectView: View {
             let selected = kind == .up ? result?.selection.selected : nil
             var dependencies: DependencyInput?
             if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
+            var input = input
+            if kind == .up, input.port == nil, let free = try? await PortSelection.run(input: project) {
+                input.port = free
+                automaticPort = free
+            }
             let output = await WorkflowExecution.run(kind, input: input) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
@@ -867,7 +896,7 @@ struct ProjectView: View {
             if let selected, output.operation.state == "succeeded" {
                 aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
                 // Only the default of a later choice, so a record that cannot be written changes nothing here.
-                if let selectedPlatform { try? LastRunStore.user.record(selectedPlatform, of: directory, app: selected.id) }
+                if let selectedPlatform { try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, of: directory, app: selected.id) }
             }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)

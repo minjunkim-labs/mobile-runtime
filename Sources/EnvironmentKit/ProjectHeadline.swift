@@ -153,7 +153,7 @@ public struct ProjectHeadline: Equatable, Sendable {
     }
 }
 
-/// The device a run needs. The user chooses it in the picker; the window never chooses one in advance.
+/// The device a run needs. The window chooses one in advance where it can (`DeviceSelection`), and the person may change it.
 public enum RunDevice: Equatable, Sendable {
     case chosen
     /// The list has devices and none is chosen.

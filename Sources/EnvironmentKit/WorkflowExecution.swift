@@ -10,7 +10,7 @@ public struct WorkflowInput: Sendable {
     public let configuration: String?
     public let module: String?
     public let variant: String?
-    public let port: Int?
+    public var port: Int?
     public let preparedDependencies: Bool
 
     public init(project: ProjectInspectionInput, device: String? = nil, scheme: String? = nil,

@@ -75,15 +75,15 @@ struct PlatformSelectionTests {
         let store = LastRunStore(directory: home.root, leases: ResourceLeases(directory: home.url("leases")))
         let project = try repo.directory("project")
         #expect(store.platform(of: project, app: ".") == nil)
-        try store.record(.ios, of: project, app: ".")
-        try store.record(.android, of: project, app: ".")
-        try store.record(.ios, of: project, app: "apps/other")
+        try store.record(.ios, device: "D", of: project, app: ".")
+        try store.record(.android, device: "D", of: project, app: ".")
+        try store.record(.ios, device: "D", of: project, app: "apps/other")
         #expect(store.platform(of: project, app: ".") == .android)
         #expect(store.platform(of: project, app: "apps/other") == .ios)
         #expect(store.platform(of: repo.root, app: ".") == nil)
         try home.write("last-runs.json", "not json")
         #expect(store.platform(of: project, app: ".") == nil)
-        #expect(throws: (any Error).self) { try store.record(.ios, of: project, app: ".") }
+        #expect(throws: (any Error).self) { try store.record(.ios, device: "D", of: project, app: ".") }
         #expect(try String(contentsOf: home.url("last-runs.json"), encoding: .utf8) == "not json")
     }
 
