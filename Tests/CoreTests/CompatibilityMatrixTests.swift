@@ -200,8 +200,10 @@ struct MatrixLookupTests {
         let repo = try FixtureRepo()
         let lookup = MatrixLookup.resolve(anchor: try anchor(repo, installed: installed))
 
-        let (_, xcodeSource) = try #require(lookup.xcode.requirement)
-        let (_, runtimeSource) = try #require(lookup.runtime.requirement)
+        let (xcode, xcodeSource) = try #require(lookup.xcode.requirement)
+        let (runtime, runtimeSource) = try #require(lookup.runtime.requirement)
+        #expect(xcode.text == "26.0")
+        #expect(runtime.text == "15.1")
         #expect(xcodeSource.origin.contains("react-native \(installed)"))
         #expect(runtimeSource.origin.contains("react-native \(installed)"))
     }
