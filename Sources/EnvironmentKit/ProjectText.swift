@@ -513,6 +513,8 @@ extension GUIText {
         ("The Android SDK license or its package list changed since the plan was made.", "계획을 만든 뒤 Android SDK 라이선스나 패키지 목록이 바뀌었습니다."),
         ("Check again to read the current license.", "다시 확인해 지금 전문을 읽으세요."),
         ("The license consent could not be recorded in the Android SDK.", "라이선스 동의를 Android SDK에 기록하지 못했습니다."),
+        ("The license record in the Android SDK could not be read, so the consent was not added.", "Android SDK에 있는 라이선스 기록을 읽을 수 없어 동의를 더하지 않았습니다."),
+        ("Inspect the file with the license's name in the SDK's licenses folder manually. Runstir did not change it.", "SDK의 licenses 폴더에서 라이선스 이름과 같은 파일을 직접 확인하세요. Runstir는 그 파일을 바꾸지 않았습니다."),
         ("Check write access to the SDK's licenses folder.", "SDK의 licenses 폴더에 쓸 수 있는지 확인하세요."),
         ("Verify destination write access separately. Setup never requests administrator privileges. Inspect and re-plan.",
          "설치 위치의 쓰기 권한을 직접 확인하고 다시 확인하세요. 관리자 권한은 요청하지 않습니다."),

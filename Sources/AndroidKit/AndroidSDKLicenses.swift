@@ -16,11 +16,13 @@ public struct AndroidSDKLicense: Equatable, Hashable, Sendable {
     /// nil for an id that is no plain file name, an empty text, or a host that cannot hash it.
     public init?(id: String, text: String) {
         #if canImport(CryptoKit)
-        guard id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil else { return nil }
+        guard id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options: .regularExpression) != nil else { return nil }
         let normalized = AndroidSDKLicenses.normalizedText(text)
-        guard !normalized.isEmpty else { return nil }
+        let shown = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Also nothing to read: a text of blanks that only the hash keeps.
+        guard !normalized.isEmpty, !shown.isEmpty else { return nil }
         self.id = id
-        self.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.text = shown
         sha1 = Insecure.SHA1.hash(data: Data(normalized.utf8)).map { String(format: "%02x", $0) }.joined()
         #else
         return nil
@@ -60,7 +62,7 @@ enum AndroidSDKLicenses {
             guard let data = try? Data(contentsOf: metadata), let document = SDKLicenseDocument.read(data)
             else { unresolved.append(metadata.path); continue }
             for reference in document.references {
-                guard reference.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil,
+                guard reference.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options: .regularExpression) != nil,
                     let text = document.licenses[reference]
                 else { unresolved.append(metadata.path); continue }
                 #if canImport(CryptoKit)

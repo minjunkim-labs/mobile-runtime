@@ -99,22 +99,26 @@ public enum ProjectReadiness: Equatable, Sendable {
     }
 }
 
-/// The last approved preparation, judged once with the check it started from: a later check may find other warnings.
+/// The last approved preparation. It is judged with the check it started from, or with the one the window made right after it.
 public struct AppliedPreparation: Sendable {
     public let result: PreparationResult
     /// It did all it could, so the window goes on as after a success, but its result still reads partly done.
     public let leavesOnlyWarnings: Bool
+    /// A check was made after it, so that check and its plan say what comes next. The result only keeps what was done.
+    public let isRechecked: Bool
 
-    public init(_ result: PreparationResult, report: DoctorReport?) {
+    public init(_ result: PreparationResult, report: DoctorReport?, isRechecked: Bool = false) {
         self.result = result
+        self.isRechecked = isRechecked
         leavesOnlyWarnings = ProjectReadiness.leavesOnlyWarnings(result, report: report)
     }
 
     /// Nothing is left to approve, so the next check and its plan say what comes next.
     public var isDone: Bool { leavesOnlyWarnings || result.operation.state == "succeeded" }
-    /// The result that describes the environment better than the plan it started from. nil once it is done.
-    public var stopped: PreparationResult? { isDone ? nil : result }
-    /// nil also when only warnings are left: they stand under the headline and are no manual step.
+    /// The result that describes the environment better than the plan it started from. nil once it is done or checked again.
+    public var stopped: PreparationResult? { isDone || isRechecked ? nil : result }
+    /// What it left is not said again: warnings stand under the headline, and after another check its plan says the rest.
+    public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
     public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
 
     /// The window checks again by itself. Only warnings are left, as after a success; or a license came up, which the next plan
