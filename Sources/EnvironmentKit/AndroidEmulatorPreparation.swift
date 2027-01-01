@@ -19,7 +19,7 @@ struct AndroidEmulatorPreparation {
         var plan = Self()
         do {
             let state = try await AndroidEmulatorEnvironment.inspect(context: context, readsRunning: !choosesDevice)
-            if state.compatible.count > 1, state.declaredAVD == nil {
+            if !choosesDevice, state.compatible.count > 1, state.declaredAVD == nil {
                 let runtime = try await AndroidSDKPreparation.inspect(state.sdkRequirements(includeImage: false, includeManager: false), runner: runner)
                 if !runtime.checks.allSatisfy({ $0.kind == "reuse" }) {
                     plan.checks = runtime.checks + [blocker("Prepare the runtime tools before inspecting running AVD identities. Re-plan afterward; no AVD was selected or created.")]
