@@ -497,7 +497,8 @@ extension GUIText {
         ("Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed.",
          "mise 실행 파일만 설치합니다. 전역 설정은 바꾸지 않습니다."),
         ("exact declared/compatible version", "선언했거나 맞는 정확한 버전"),
-        // RepositoryPermissionStore, ProjectList
+        // RepositoryPermissionStore, ProjectList, ToolOriginStore
+        ("The record of installed tools could not be read.", "설치한 도구의 기록을 읽지 못했습니다."),
         ("The folder could not be identified.", "폴더를 구분할 정보를 읽지 못했습니다."),
         ("The folder's permission could not be recorded.", "코드 실행 허용을 기록하지 못했습니다."),
         ("The project list could not be read.", "목록 파일을 읽지 못했습니다."),

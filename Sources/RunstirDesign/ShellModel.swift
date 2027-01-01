@@ -1,13 +1,14 @@
 import Foundation
 
-/// One row of the sidebar. 도구 joins with the screen that cleans up tools.
+/// One row of the sidebar.
 public enum SidebarItem: String, CaseIterable, Sendable {
-    case projects, devices
+    case projects, devices, tools
 
     public var title: String {
         switch self {
         case .projects: "프로젝트"
         case .devices: "기기"
+        case .tools: "도구"
         }
     }
 
@@ -15,6 +16,7 @@ public enum SidebarItem: String, CaseIterable, Sendable {
         switch self {
         case .projects: "folder"
         case .devices: "iphone"
+        case .tools: "wrench.and.screwdriver"
         }
     }
 

@@ -268,6 +268,8 @@ public enum PreparationExecution {
                         }
                     } catch is CancellationError { throw CancellationError() }
                     catch { originError = error }
+                    // The tool works without it. It then counts as installed by something else, and the cleanup leaves it.
+                    try? ToolOriginStore(leases: leases).record(metadata)
                 } catch let failure as InstallationActionFailure {
                     result.operation.resources += failure.result.resources
                     if !failure.result.androidResources.isEmpty {

@@ -103,6 +103,25 @@ public struct ResourceLeases: Sendable {
             .appendingPathComponent("Library/Caches/dev.runstir/leases"))
     }
 
+    /// What holds any lease now, of every client of this user. nil for a holder whose record cannot be read. It only looks: an
+    /// operation may start right after.
+    public func activeOperations() throws -> [LeaseOwner?] {
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: directory.path) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return [] }
+        return try names.filter { $0.hasSuffix(".lock") }.sorted().compactMap { name -> LeaseOwner?? in
+            let location = directory.appendingPathComponent(name)
+            let descriptor = open(location.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+            guard descriptor >= 0 else {
+                if errno == ENOENT { return nil }
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            defer { close(descriptor) }
+            if flock(descriptor, LOCK_SH | LOCK_NB) == 0 { _ = flock(descriptor, LOCK_UN); return nil }
+            return .some((try? Data(contentsOf: location)).flatMap { try? JSONDecoder().decode(LeaseOwner.self, from: $0) })
+        }
+    }
+
     /// Takes every key or none: a conflict releases only the keys this call took.
     public func acquire(_ keys: [ResourceKey], owner: LeaseOwner) throws -> ResourceLease {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

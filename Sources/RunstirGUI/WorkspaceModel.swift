@@ -21,6 +21,9 @@ final class WorkspaceModel {
     var windowIsOpen = true
     /// The device screen's start and stop run in this one.
     let deviceSession = GUIOperationSession()
+    /// The tools screen's check and removal run in this one.
+    let toolSession = GUIOperationSession()
+    let tools = ToolsModel()
     private let list = ProjectList.user
     /// False once Runstir waits to quit: a project or file that comes in then would start a task nobody waits for.
     private var acceptsWork = true
@@ -29,7 +32,7 @@ final class WorkspaceModel {
 
     /// The name and the session of each task that runs now, in the order of the screens.
     var active: [(name: String, session: GUIOperationSession)] {
-        (projects.map { ($0.item.name, $0.session) } + files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession)])
+        (projects.map { ($0.item.name, $0.session) } + files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession), ("도구 정리", toolSession)])
             .filter { $0.1.task != nil }
     }
 
@@ -37,7 +40,7 @@ final class WorkspaceModel {
 
     func stopAcceptingNewOperations() {
         acceptsWork = false
-        (projects.map(\.session) + files.map(\.session) + [deviceSession]).forEach { $0.stopAcceptingNewOperations() }
+        (projects.map(\.session) + files.map(\.session) + [deviceSession, toolSession]).forEach { $0.stopAcceptingNewOperations() }
     }
 
     /// Entries that are listed already keep their session and what they show.

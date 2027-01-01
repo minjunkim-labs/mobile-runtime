@@ -49,8 +49,8 @@ struct DesignTokensTests {
 struct ShellModelTests {
     @Test("projects come first, and what is opened from them keeps them selected")
     func sidebar() {
-        #expect(SidebarItem.allCases == [.projects, .devices])
-        #expect(SidebarItem.allCases.map(\.key) == ["1", "2"])
+        #expect(SidebarItem.allCases == [.projects, .devices, .tools])
+        #expect(SidebarItem.allCases.map(\.key) == ["1", "2", "3"])
         #expect(ShellPage.home(.devices).sidebar == .devices)
         #expect([ShellPage.home(.projects), .project("a"), .appFile("/b.apk")].allSatisfy { $0.sidebar == .projects })
         #expect(ShellPage.project("a") != .project("b") && ShellPage.project("a") != .appFile("a"))
