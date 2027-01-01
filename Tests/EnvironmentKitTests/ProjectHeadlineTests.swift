@@ -357,8 +357,8 @@ struct ProjectHeadlineTests {
         func prebuild(_ state: String, _ changes: ExpoPrebuildChanges?, during activity: ProjectHeadline.Activity? = .workflow(.up)) -> Bool {
             ExpoPrebuildResult(plan: nil, selection: nil, operation: ExpoPrebuildOperation(id: "op", state: state, changes: changes), exitCode: 0).folds(during: activity)
         }
-        #expect(prebuild("succeeded", .init(added: ["ios/a"], modified: ["app.json"])))
-        #expect(!prebuild("succeeded", .init(modified: ["App.js"], unplanned: ["App.js"])))
+        #expect(prebuild("succeeded", ExpoPrebuildChanges(added: ["ios/a"], modified: ["app.json"])))
+        #expect(!prebuild("succeeded", ExpoPrebuildChanges(modified: ["App.js"], unplanned: ["App.js"])))
         // Without the difference nobody knows.
         #expect(!prebuild("succeeded", nil))
         for state in ["failed", "partial", "cancelled", "needs-approval"] { #expect(!prebuild(state, ExpoPrebuildChanges())) }
