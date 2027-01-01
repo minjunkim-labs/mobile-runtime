@@ -54,16 +54,44 @@ struct RunDefaultsTests {
                                              lastRuns: store, leases: leases)
             #expect(choice.device == expected)
         }
-        // A run is recorded for the whole workspace. Another app in it may be the one that uses the device, unless this app ran on it last.
+        // A run holds its device for the whole workspace, so there the app on the device says whose hold it is.
         let workspace = try FixtureRepo(), member = app.resolvingWorkspace(try FolderIdentity(directory: workspace.root))
-        let path = try #require(member.workspace?.path), new = LastRunStore(directory: records.url("new"), leases: leases)
-        let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op", command: "up", project: path))
-        defer { lease.release() }
-        for (runs, expected) in [(store, "A"), (new, "B")] {
-            let choice = DeviceSelection.run([device("A", "iPhone 16"), device("B", "iPhone 17")], declared: nil, app: member, directory: repo.root,
-                                             platform: .ios, lastRuns: runs, leases: leases)
-            #expect(choice.device == expected)
+        let path = try #require(member.workspace?.path)
+        func run(_ appID: String) throws {
+            try leases.record(ResourceClaim(device: .device(.ios, "A"), platform: .ios, handle: "A", appID: appID,
+                                            owner: LeaseOwner(operationId: "op", command: "up", project: path)))
         }
+        func chosen() -> String? {
+            DeviceSelection.run([device("A", "iPhone 16"), device("B", "iPhone 17")], declared: nil, app: member, directory: repo.root,
+                                platform: .ios, lastRuns: store, leases: leases).device
+        }
+        func reserve() throws {
+            try leases.reserve(device: .device(.ios, "A"), owner: LeaseOwner(operationId: "op", command: "up", project: path))
+        }
+        // The run above left no app, so this one is from elsewhere.
+        try run("com.test.one")
+        #expect(chosen() == "B")
+        try store.record(.ios, device: "A", appID: "com.test.one", of: repo.root, app: app.id)
+        #expect(chosen() == "A")
+        // A build that failed leaves only the reservation. An operation that runs now uses the device.
+        try reserve()
+        #expect(chosen() == "A")
+        let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op2", command: "up", project: path))
+        #expect(chosen() == "B")
+        lease.release()
+        // Another app of the workspace ran on it since, also when the window has no record of that run.
+        try run("com.test.two")
+        #expect(chosen() == "B")
+        // Two apps may have the same ID, and a build of the other one may have failed since. Then the newest run tells.
+        try store.record(.ios, device: "A", appID: "com.test.one", of: repo.root, app: "apps/other")
+        try run("com.test.one")
+        #expect(chosen() == "B")
+        try reserve()
+        #expect(chosen() == "B")
+        // A first build that failed is no reason to leave the device.
+        let first = DeviceSelection.run([device("A", "iPhone 16")], declared: nil, app: member, directory: repo.root, platform: .ios,
+                                        lastRuns: LastRunStore(directory: records.url("new"), leases: leases), leases: leases)
+        #expect(first.device == "A")
     }
 
     @Test("a device whose user cannot be read is not taken, also the one of the last run")
