@@ -17,6 +17,8 @@ final class WorkspaceModel {
     /// What could not be taken from the last drop.
     private(set) var dropError: String?
     var page: ShellPage = .home(.projects)
+    /// False while the window is closed. Its tasks go on.
+    var windowIsOpen = true
     /// The device screen's start and stop run in this one.
     let deviceSession = GUIOperationSession()
     private let list = ProjectList.user
@@ -30,6 +32,8 @@ final class WorkspaceModel {
         (projects.map { ($0.item.name, $0.session) } + files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession)])
             .filter { $0.1.task != nil }
     }
+
+    func isOnScreen(_ page: ShellPage) -> Bool { windowIsOpen && self.page == page }
 
     func stopAcceptingNewOperations() {
         acceptsWork = false
@@ -90,24 +94,23 @@ final class WorkspaceModel {
     }
 
     /// Folders and files only join the list. An app file that came alone is opened and goes on to its install when its device was
-    /// on screen before the drop (`targets`). False when nothing was taken.
+    /// on screen before the drop (`targets`). False when there was nothing that can be taken.
     func drop(_ urls: [URL], targets: [ProjectPlatform: AppFileDrop.Target]) -> Bool {
         guard acceptsWork, !urls.isEmpty else { return false }
         let contents = DropContents(urls)
         dropError = contents.unknown.isEmpty ? nil : GUIText.dropUnknown(contents.unknown)
         if let file = contents.single { open(file: file, drop: AppFileDrop(targets: targets)); return true }
-        do {
-            try contents.folders.forEach { try list.add($0) }
-            if !contents.folders.isEmpty { reload() }
-        } catch {
-            reload()
-            fail(error)
+        var failed: [String] = []
+        for folder in contents.folders {
+            do { try list.add(folder) } catch { failed.append("\(folder.lastPathComponent): \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))") }
         }
+        if !contents.folders.isEmpty { reload() }
         for file in contents.appFiles {
-            do { _ = try add(file) } catch { dropError = "\(file.lastPathComponent): \(error.localizedDescription)" }
+            do { _ = try add(file) } catch { failed.append("\(file.lastPathComponent): \(error.localizedDescription)") }
         }
+        if !failed.isEmpty { dropError = ([dropError].compactMap { $0 } + ["목록에 더하지 못했습니다: " + failed.joined(separator: ", ")]).joined(separator: "\n") }
         page = .home(.projects)
-        return true
+        return !contents.folders.isEmpty || !contents.appFiles.isEmpty
     }
 
     func open(file: URL, drop: AppFileDrop? = nil) {

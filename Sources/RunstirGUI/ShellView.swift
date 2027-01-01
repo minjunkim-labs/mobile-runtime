@@ -28,13 +28,16 @@ struct ShellView: View {
                     home
                     ForEach(model.projects.filter(\.isOpen)) { entry in
                         let isShown = model.page == .project(entry.id)
-                        detail(isShown: isShown) { ProjectView(directory: URL(fileURLWithPath: entry.item.path), entry: entry, isShown: isShown,
-                            voice: ScreenVoice(name: entry.item.name) { model.page == .project(entry.id) }) }
+                        detail(isShown: isShown) { ProjectView(entry: entry, isShown: isShown,
+                            voice: ScreenVoice(name: entry.item.name) { model.isOnScreen(.project(entry.id)) }) }
                     }
                     ForEach(model.files.filter(\.isOpen)) { entry in
                         let isShown = model.page == .appFile(entry.id)
                         detail(isShown: isShown) { AppFileView(entry: entry, isShown: isShown,
-                            voice: ScreenVoice(name: entry.file.lastPathComponent) { model.page == .appFile(entry.id) }, suggested: { dropTargets }) }
+                            voice: ScreenVoice(name: entry.file.lastPathComponent) { model.isOnScreen(.appFile(entry.id)) }, suggested: {
+                                await devices.settled()
+                                return dropTargets
+                            }) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if case .home = model.page { footer }

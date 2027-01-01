@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func showWindow() {
+        hidesAfterFullScreen = false
+        model.windowIsOpen = true
         window?.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
@@ -53,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Closing only hides the window. Its tasks go on, and the menu bar shows them (ADR-0050 decision 11).
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        model.windowIsOpen = false
         // A full screen window that is ordered out leaves its empty Space behind.
         if sender.styleMask.contains(.fullScreen) { hidesAfterFullScreen = true; sender.toggleFullScreen(nil) } else { sender.orderOut(nil) }
         return false
@@ -62,6 +65,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard hidesAfterFullScreen else { return }
         hidesAfterFullScreen = false
         window?.orderOut(nil)
+    }
+
+    func windowDidFailToExitFullScreen(_ window: NSWindow) {
+        hidesAfterFullScreen = false
+        model.windowIsOpen = true
     }
 
     // MARK: Menu bar
