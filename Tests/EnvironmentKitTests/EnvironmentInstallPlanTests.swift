@@ -46,6 +46,13 @@ struct EnvironmentInstallPlanTests {
         #expect(!manualOnly.isApprovable)
     }
 
+    @Test("a size is never understated, and an unknown one is said", arguments: [
+        (1, "최대 1MB"), (41_200_001, "최대 42MB"), (999_000_001, "최대 1.0GB"), (8_310_000_000, "최대 8.4GB"), (0, nil), (nil, "크기 확인 불가"),
+    ] as [(Int64?, String?)])
+    func size(_ bytes: Int64?, _ expected: String?) {
+        #expect(GUIText.plannedSize(.init(id: "i", package: "p", version: "1", destinations: [], note: nil, download: bytes)) == expected)
+    }
+
     @Test("a manual step is listed only for what the approval does not do, and one that waits for another is no task yet")
     func listedOnce() throws {
         func item(_ id: String, _ kind: String, target: String, origin: String = "test", observed: String? = nil, required: String? = nil, _ summary: String) -> PreparationStep {

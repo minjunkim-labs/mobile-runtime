@@ -19,7 +19,7 @@ struct EnvironmentInstallPlanView: View {
     var body: some View {
         let plan = EnvironmentInstallPlan(source, shown: shown, prebuildOffered: prebuildOffered)
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-            if !plan.installs.isEmpty { installGroup(plan.installs) }
+            if !plan.installs.isEmpty { installGroup(plan.installs, total: GUIText.plannedTotal(plan)) }
             if !plan.alignments.isEmpty {
                 group("의존성 정렬 \(plan.alignments.count)단계", symbol: "arrow.triangle.2.circlepath", focus: plan.installs.isEmpty ? headingFocus : nil) {
                     ForEach(plan.alignments, id: \.id) { alignment in
@@ -38,13 +38,14 @@ struct EnvironmentInstallPlanView: View {
     private var secondary: Color { RunstirPalette.textSecondary.color }
 
     /// A note that several installs share stands once under them, with their names unless it holds for all.
-    private func installGroup(_ installs: [EnvironmentInstallPlan.Install]) -> some View {
+    private func installGroup(_ installs: [EnvironmentInstallPlan.Install], total: String?) -> some View {
         let notes = Dictionary(grouping: installs.filter { $0.note != nil }) { $0.note! }.filter { $0.value.count > 1 }
         return group("설치할 도구 \(installs.count)개", symbol: "arrow.down.circle", focus: headingFocus) {
             ForEach(installs, id: \.id) { install in
                 if install.id != installs.first?.id { Divider() }
                 installRow(install, note: install.note.flatMap { notes[$0] == nil ? $0 : nil })
             }
+            if let total { Divider(); Text(total).font(RunstirFont.emphasis) }
             if !notes.isEmpty { Divider() }
             ForEach(notes.keys.sorted(), id: \.self) { note in
                 let names = notes[note]!.count == installs.count ? "" : notes[note]!.map { GUIText.plannedPackage($0.package).name }.joined(separator: ", ") + ": "
@@ -60,6 +61,7 @@ struct EnvironmentInstallPlanView: View {
                 Text(package.name).font(RunstirFont.emphasis)
                 Text(GUIText.plannedVersion(install)).font(RunstirFont.mono)
                 if let purpose = package.purpose { Text(purpose).foregroundStyle(secondary) }
+                if let size = GUIText.plannedSize(install) { Text(size) }
             }
             // The approval rests on these too, so they wrap instead of being cut.
             HStack(alignment: .firstTextBaseline, spacing: 6) {

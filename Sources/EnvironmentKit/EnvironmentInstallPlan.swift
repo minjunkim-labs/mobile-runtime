@@ -13,6 +13,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         /// Every place the install writes (an AVD also writes its pointer file); existing versions beside it are kept.
         public let destinations: [String]
         public let note: String?
+        /// The bytes it downloads at most. 0 for a new device, nil when unknown.
+        public var download: Int64?
     }
 
     /// Runs the project's code. The window makes a plan only for a folder whose code is allowed (`RepositoryPermissionStore`).
@@ -66,7 +68,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
         installs = plan.steps.filter { $0.kind == "install" }.map { step in
             Install(id: step.id, package: step.installation?.package ?? step.id, version: step.installation?.revision ?? step.required ?? "",
-                    destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
+                    destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary,
+                    download: step.installation?.downloadSize)
         }
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
         let followUps = ApprovalScope.followUps(of: plan, environment: environment)
@@ -175,6 +178,27 @@ public extension GUIText {
     /// An SDK package has a revision of its own beside the version in its name (`platforms;android-36`, revision 2).
     static func plannedVersion(_ install: EnvironmentInstallPlan.Install) -> String {
         install.id.hasPrefix("android.sdk.package.") ? "리비전 \(install.version)" : install.version
+    }
+
+    /// The most that is downloaded, rounded up so it is never understated.
+    static func downloadSize(_ bytes: Int64) -> String {
+        let megabytes = (bytes + 999_999) / 1_000_000
+        guard megabytes >= 1000 else { return "\(megabytes)MB" }
+        let tenths = (megabytes + 99) / 100
+        return "\(tenths / 10).\(tenths % 10)GB"
+    }
+
+    /// The size beside a planned install. A new device downloads nothing, so it has none.
+    static func plannedSize(_ install: EnvironmentInstallPlan.Install) -> String? {
+        guard let download = install.download else { return "크기 확인 불가" }
+        return download > 0 ? "최대 \(downloadSize(download))" : nil
+    }
+
+    /// What one approval downloads in all. nil when it downloads nothing.
+    static func plannedTotal(_ plan: EnvironmentInstallPlan) -> String? {
+        let known = plan.installs.compactMap(\.download).reduce(0, +), unknown = plan.installs.filter { $0.download == nil }.count
+        let parts = [known > 0 ? "최대 \(downloadSize(known))" : nil, unknown > 0 ? "크기를 확인하지 못한 것 \(unknown)개" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : "내려받는 크기: " + parts.joined(separator: ", ")
     }
 
     /// What the person does for each kind of human step. Runstir never accepts, grants or trusts on their behalf.
