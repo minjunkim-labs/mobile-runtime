@@ -264,8 +264,8 @@ class ReleaseInputTests(unittest.TestCase):
             mobile.write_text(
                 '#!/bin/sh\ncase "$*" in *--help*) exit 0;; esac\n'
                 'case "$*" in *--project*)\n'
-                '  test -z "$FIXTURE_CRASH" || exit 133\n'
-                '  echo "compatibility matrix (react-native ${FIXTURE_MATRIX-0.85.3})"; exit 1;; esac\n'
+                '  case "$0" in $FIXTURE_CRASH_AT) exit 133;; $FIXTURE_NO_MATRIX_AT) exit 1;; esac\n'
+                '  echo "compatibility matrix (react-native 0.85.3)"; exit 1;; esac\n'
                 'printf \'{"toolVersion":"%s","command":"doctor"}\\n\' "${FIXTURE_VERSION-wrong-version}"\n'
             )
             mobile.chmod(0o755)
@@ -340,7 +340,8 @@ class ReleaseInputTests(unittest.TestCase):
                     self.assertIn("sealed resource", result.stderr)
                 finally:
                     codesign.write_text('#!/bin/sh\nexit 0\n')
-            for failure in [{"FIXTURE_CRASH": "1"}, {"FIXTURE_MATRIX": ""}]:
+            # Where the binary runs from decides where it looks, so each check must run it from its own place.
+            for failure in [{"FIXTURE_CRASH_AT": "*.app/*"}, {"FIXTURE_NO_MATRIX_AT": "*.app/*"}]:
                 with self.subTest(app_resources=failure):
                     result = subprocess.run(
                         ["bash", str(scripts / "verify-candidate.sh"), str(output)],
@@ -426,7 +427,7 @@ class ReleaseInputTests(unittest.TestCase):
             self.assertNotEqual(smoke_result.returncode, 0,
                                 "candidate metadata passed but optimized smoke accepted wrong doctor JSON")
             self.assertIn("Archive doctor JSON differs from release metadata", smoke_result.stderr)
-            for failure in [{}, {"FIXTURE_CRASH": "1"}, {"FIXTURE_MATRIX": ""}]:
+            for failure in [{}, {"FIXTURE_CRASH_AT": "*/bin/mobile"}, {"FIXTURE_NO_MATRIX_AT": "*/bin/mobile"}]:
                 with self.subTest(cli_resources=failure):
                     result = subprocess.run(
                         ["bash", str(scripts / "verify-release.sh"), str(archive)],

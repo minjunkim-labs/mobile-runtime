@@ -1,6 +1,7 @@
 #!/bin/bash
-# Proves that a packaged `mobile` can read its resource bundles from where it now sits. Where the compiled code looks
+# Proves that a packaged `mobile` can read a resource bundle from where it now sits. Where the compiled code looks
 # depends on the build system, and a miss ends the process, so finding the files on disk is not enough.
+# It reads only mobile_Core.bundle. The same build makes mobile_AndroidKit.bundle, and its lookup is the same.
 set -euo pipefail
 if [[ $# != 1 ]]; then
   echo 'Usage: scripts/verify-bundled-resources.sh <mobile>' >&2
