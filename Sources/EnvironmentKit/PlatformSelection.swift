@@ -101,7 +101,8 @@ extension InstallationMetadata {
 /// The platform each app last ran on from the window, for each real folder. A record that cannot be read or written only
 /// costs the default, so it never stops a run.
 public struct LastRunStore: Sendable {
-    private struct Record: Codable, Sendable {
+    /// Not private: the GUI module could not be compiled with a stored value of a private type (a fault of the Swift 6.3 compiler).
+    struct Record: Codable, Sendable {
         let folder: RecordedFolder
         let app: String
         let platform: ProjectPlatform
