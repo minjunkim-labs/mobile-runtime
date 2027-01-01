@@ -112,9 +112,13 @@ final class WorkspaceModel {
 
 /// Names the screen while another one is in front. Its task may have started while it was still shown, so it asks at that moment.
 @MainActor struct ScreenVoice {
-    let name: String
-    let isShown: @MainActor () -> Bool
-    func say(_ text: String) { if isShown() { announceAfterFocus(text) } else { announce("\(name): \(text)") } }
+    private let name: @MainActor () -> String
+    private let isShown: @MainActor () -> Bool
+
+    /// The name is read when something is said: a folder may be renamed while its task goes on.
+    init(name: @autoclosure @escaping @MainActor () -> String, isShown: @escaping @MainActor () -> Bool) { self.name = name; self.isShown = isShown }
+
+    func say(_ text: String) { if isShown() { announceAfterFocus(text) } else { announce("\(name()): \(text)") } }
 }
 
 /// What a row asks of the project's own view.
