@@ -46,7 +46,10 @@ struct ExpoPrebuildSection: View {
             // Once the folders are made, the window's own check is next.
             if !waits, offered || result?.operation.state != "succeeded" { planButton }
         }.onChange(of: busy) { _, _ in takeFocus() }
-            .onChange(of: isShown) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                if shown, titled, !busy, nextFocus == nil { nextFocus = waits ? .approve : .plan }
+                takeFocus()
+            }
     }
 
     private func takeFocus() {

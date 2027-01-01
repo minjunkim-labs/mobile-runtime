@@ -20,7 +20,8 @@ public struct RepositoryPermissionStore: Sendable {
         return folders.contains(folder)
     }
 
-    public func allow(_ directory: URL) throws {
+    /// By path. The window allows an item of its list instead, which another folder cannot stand in for.
+    func allow(_ directory: URL) throws {
         let folder = try RecordedFolder(directory)
         try records.change { folders in if !folders.contains(folder) { folders.append(folder) } }
     }
@@ -34,8 +35,10 @@ public struct RepositoryPermissionStore: Sendable {
         try records.change { folders in if !folders.contains(item.folder) { folders.append(item.folder) } }
     }
 
-    /// Also for a folder that was never allowed.
-    public func forget(_ directory: URL) throws { try forget(RecordedFolder(directory)) }
+    /// The item's own folder, wherever it is now, and not one that took its path. Also for one that was never allowed.
+    public func forget(_ item: ProjectList.Item) throws { try forget(item.folder) }
+
+    func forget(_ directory: URL) throws { try forget(RecordedFolder(directory)) }
 
     /// By its record, so a folder that was moved or deleted is forgotten too.
     func forget(_ folder: RecordedFolder) throws {
