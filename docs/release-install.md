@@ -1,63 +1,131 @@
 # Runstir 설치
 
-macOS Apple Silicon(arm64)용 CLI다. CLI 명령어는 `mobile`이다.
-실행 파일과 두 `.bundle` 디렉터리를 같은 디렉터리에 유지한다.
+Runstir는 모바일 프로젝트의 환경을 준비하고 앱을 실행해 주는 Mac 앱입니다. 지금은 베타입니다.
 
-## Homebrew 설치
+베타 버전은 `0.1.0-beta.1`처럼 표시합니다. [공개한 버전 목록](https://github.com/minjunkim-labs/mobile-runtime/releases)에 베타가 없으면 아직 공개하기 전이고, 아래의 Mac 앱 설치는 되지 않습니다.
 
-1. 기존 GitHub 저장소를 tap으로 등록한다.
+- **필요한 것:** Apple Silicon Mac, macOS 14 이상
+- **실행할 수 있는 것:** iOS 앱을 실행하려면 Xcode 27 이상이 필요합니다.
+
+## 먼저 알아 둘 것
+
+**이 베타는 Apple의 서명과 공증을 받지 않았습니다.** 서명은 만든 사람을 Apple이 확인했다는 표시이고, 공증은 Apple이 알려진 악성 코드가 있는지 검사했다는 표시입니다. 둘 다 정식판부터 받습니다.
+
+그래서 만든 사람을 믿을지는 직접 정해야 합니다. 소스는 [모두 공개](https://github.com/minjunkim-labs/mobile-runtime)되어 있습니다. Runstir는 승인을 받고 이 Mac에 개발 도구를 설치하며, 고른 프로젝트의 빌드 코드를 실행합니다. 회사가 관리하는 Mac이라면 먼저 관리자에게 물어보세요.
+
+## 설치 방법 고르기
+
+| | Homebrew | DMG |
+| --- | --- | --- |
+| 이런 분께 | Xcode가 있는 분(추천) | Xcode나 Homebrew가 없는 분 |
+| 하는 일 | 공개된 소스를 내 Mac에서 앱으로 만듭니다 | 만들어 둔 앱을 내려받습니다 |
+| 첫 실행 | 경고 없이 열립니다 | macOS가 한 번 막습니다. 직접 허용해야 합니다 |
+| 업데이트 | 명령 한 줄 | 새로 내려받고 다시 허용합니다 |
+
+## Homebrew로 설치하기
+
+[Homebrew](https://brew.sh)와 Xcode 26 이상이 필요합니다. Xcode를 한 번도 열지 않았다면 먼저 열어 라이선스에 동의하세요.
+
+1. 터미널에서 Runstir의 설치 목록을 등록합니다.
 
    ```sh
    brew tap minjunkim-dev/runstir https://github.com/minjunkim-labs/mobile-runtime
    ```
 
-   조직으로 옮기기 전 주소로 이미 tap했고 Homebrew가 아직 remote를 바꾸지 않았다면, 위 명령은 `remote mismatch`로 끝난다. 그때는 다음 명령으로 tap의 remote를 바꾼다.
+2. 설치합니다. 내 Mac에서 빌드하므로 몇 분 걸립니다.
 
    ```sh
-   brew tap --custom-remote minjunkim-dev/runstir https://github.com/minjunkim-labs/mobile-runtime
+   brew install minjunkim-dev/runstir/runstir-app
    ```
 
-2. Runstir를 설치한다.
+3. 엽니다.
 
    ```sh
-   brew install minjunkim-dev/runstir/runstir
-   mobile --version
+   open "$(brew --prefix)/opt/runstir-app/Runstir.app"
    ```
 
-formula는 배포 archive의 SHA-256을 고정한다. 실행 파일과 두 resource bundle을 함께 설치한다.
-Node·Ruby·JDK·Xcode·Android SDK는 프로젝트별 버전이 다르므로 formula 의존성으로 설치하지 않는다.
-기존 공개 배포는 CLI다. 공동 CLI·GUI 후보는 아래 제한 검증 경로를 사용한다.
+4. 응용 프로그램 폴더에서도 열고 싶으면 연결해 둡니다. 이미 DMG로 설치한 Runstir가 있으면 그 앱을 먼저 휴지통에 넣으세요.
 
-## archive 설치
+   ```sh
+   ln -s "$(brew --prefix)/opt/runstir-app/Runstir.app" /Applications/Runstir.app
+   ```
 
-1. GitHub Releases에서 `runstir-<version>-macos-arm64.tar.gz`와 같은 이름의 `.sha256` 파일을 다운로드한다.
-2. 다운로드한 디렉터리에서 checksum을 확인한다.
+**경고가 없는 이유:** macOS는 인터넷에서 내려받은 앱을 처음 열 때 검사합니다. 이 앱은 내 Mac에서 만들었으므로 그 검사 대상이 아닙니다. Apple이 확인했다는 뜻은 아닙니다.
+
+업데이트:
+
+```sh
+brew update
+brew upgrade minjunkim-dev/runstir/runstir-app
+```
+
+빌드가 실패하면 [문제를 알려 주세요](#문제가-생기면). 그동안은 DMG로 설치할 수 있습니다.
+
+## DMG로 설치하기
+
+1. [공개한 버전 목록](https://github.com/minjunkim-labs/mobile-runtime/releases)에서 `Runstir-<버전>-macos-arm64.dmg`와 이름이 같은 `.sha256` 파일을 내려받습니다.
+
+2. 파일이 바뀌지 않았는지 확인합니다. 터미널에서 아래 명령을 실행하고 `OK`가 나오는지 보세요. 버전은 내려받은 파일에 맞춥니다.
+
+   ```sh
+   cd ~/Downloads
+   version=0.1.0-beta.1
+   shasum -a 256 -c "Runstir-$version-macos-arm64.dmg.sha256"
+   ```
+
+   `OK`가 아니면 열지 말고 지운 뒤 다시 내려받으세요. 이 확인은 공개한 파일과 같다는 것만 보여 줍니다. 안전하다는 보증은 아닙니다.
+
+3. DMG를 열고 `Runstir`를 `Applications` 폴더로 끌어다 놓습니다.
+
+4. `Runstir`를 엽니다. macOS가 악성 소프트웨어가 있는지 확인할 수 없다고 알리며 막습니다. 공증을 받지 않은 앱이라서 나오는 경고입니다. `완료`를 누르세요.
+
+5. 파일을 확인했고 열기로 정했으면 `시스템 설정` → `개인정보 보호 및 보안`에서 아래로 내려 `그래도 열기`를 누릅니다. 버튼은 막힌 뒤 약 1시간 동안만 보입니다. 사라졌으면 Runstir를 다시 열어 보세요.
+
+6. 다시 확인하는 창에서 열기를 고르고 로그인 암호를 입력합니다. 다음부터는 바로 열립니다.
+
+**`손상되었기 때문에 열 수 없습니다`가 나오면** 여는 방법을 찾지 말고 지운 뒤 [알려 주세요](#문제가-생기면). 파일이 바뀌었거나 저희가 잘못 만든 것입니다. macOS의 보안 기능을 끄거나 터미널 명령으로 경고를 없애라는 글은 따르지 마세요.
+
+업데이트할 때는 새 DMG로 1번부터 다시 하고 기존 앱을 바꿉니다. 한 번 더 허용해야 합니다.
+
+## 명령줄 도구만 설치하기
+
+터미널에서 쓰는 `mobile` 명령입니다. Mac 앱에는 들어 있지 않고, Mac 앱에 필요하지도 않습니다.
+
+```sh
+brew tap minjunkim-dev/runstir https://github.com/minjunkim-labs/mobile-runtime
+brew install minjunkim-dev/runstir/runstir
+mobile --version
+```
+
+`brew tap`이 `remote mismatch`로 끝나면 예전 주소로 등록되어 있는 것입니다. 주소를 바꾸세요.
+
+```sh
+brew tap --custom-remote minjunkim-dev/runstir https://github.com/minjunkim-labs/mobile-runtime
+```
+
+Homebrew 없이 설치하기:
+
+1. [공개한 버전 목록](https://github.com/minjunkim-labs/mobile-runtime/releases)에서 `runstir-<버전>-macos-arm64.tar.gz`와 이름이 같은 `.sha256` 파일을 내려받아 확인합니다.
 
    ```sh
    version=0.1.0-alpha.4
    shasum -a 256 -c "runstir-$version-macos-arm64.tar.gz.sha256"
    ```
 
-3. archive를 풀고 전체 디렉터리를 설치한다. 실행 파일만 옮기지 않는다.
+2. 압축을 풀고 폴더째 옮깁니다. 실행 파일과 두 `.bundle` 폴더가 같은 곳에 있어야 합니다.
 
    ```sh
    tar -xzf "runstir-$version-macos-arm64.tar.gz"
    mkdir -p "$HOME/.local/lib/runstir" "$HOME/.local/bin"
    mv "runstir-$version-macos-arm64" "$HOME/.local/lib/runstir/"
    ln -s "$HOME/.local/lib/runstir/runstir-$version-macos-arm64/mobile" "$HOME/.local/bin/mobile"
-   ```
-
-4. `PATH`를 설정하고 실행한다.
-
-   ```sh
    export PATH="$HOME/.local/bin:$PATH"
    mobile --version
-   mobile --help
    ```
 
-## 환경 확인과 실행
+   macOS가 막으면 checksum을 먼저 확인하고 위의 DMG 5번과 같은 방법으로 허용하세요.
 
-신뢰한 프로젝트에서 원하는 플랫폼을 실행한다.
+믿는 프로젝트 폴더에서 실행합니다. `mobile`은 프로젝트의 Gradle, package manager, Podfile 코드를 실행합니다. 검토하지 않은 프로젝트를 민감한 환경값이 있는 곳에서 실행하지 마세요.
 
 ```sh
 mobile doctor --json
@@ -69,81 +137,35 @@ mobile up --platform android
 mobile down --platform android
 ```
 
-`mobile`은 프로젝트의 Gradle·package manager·Podfile 코드를 실행한다.
-SDK·Simulator·Emulator·Node·Ruby·JDK는 사람이 준비한다.
-부족한 환경의 확인과 복구 절차는 [환경 준비 안내](environment-setup.md)를 따른다.
-검토하지 않은 프로젝트를 민감한 환경값이 있는 환경에서 실행하지 않는다.
+부족한 것이 있으면 [환경 준비 안내](environment-setup.md)를 보세요.
 
-## 버전과 실행 범위
+## 확인한 범위
 
-### Draft Release 생성
+배포마다 실제로 실행해 본 macOS, 도구, 프로젝트 조합을 릴리스 노트에 적습니다. 적지 않은 조합은 확인하지 않은 것입니다. macOS 14부터 열 수 있게 만들었지만 모든 버전에서 실행해 보지는 않았습니다.
 
-공개 전 후보 생성은 `.github/workflows/draft-release.yml`로 실행한다.
-workflow는 `main`에서 수동 실행한다. 버전은 `v` 없는 alpha 형식이다.
-source SHA는 `main`에 포함된 전체 40자리 SHA다. 해당 SHA의 `main` push CI가 성공해야 한다.
+## 지우기
 
-```sh
-gh workflow run draft-release.yml --repo minjunkim-labs/mobile-runtime --ref main \
-  -f version=0.1.0-alpha.5 -f source_sha=<full-40-character-main-SHA>
-```
+먼저 Runstir를 완전히 종료합니다.
 
-workflow는 잠근 의존성으로 macOS arm64 CLI archive·GUI DMG·checksum·`CANDIDATE.json`을 만들고 검증한다.
-workflow는 구조 검증용 unsigned 후보를 만든다.
-GitHub에 `draft=true`, `prerelease=true`인 Release만 생성한다.
-기존 Release와 태그가 있는 버전은 거절한다. 기존 asset을 덮어쓰지 않는다.
-Draft 생성 직전에 입력을 다시 검증한다. 생성 후 같은 태그가 생겼으면 실패로 처리하고 Draft를 공개하지 않는다.
-이 검사는 외부 태그 변경을 원자적으로 잠그지 않는다. 실패한 Draft는 검토 후 처리한다.
-빌드 job은 읽기 권한만 사용한다. Draft 생성 job만 `contents: write`를 사용한다.
-공개 전환과 Homebrew formula 갱신은 실행하지 않는다.
-workflow 등록은 권한 확대다. 병합 전에 사람이 최종 head를 승인한다.
+| 설치한 방법 | 지우는 방법 |
+| --- | --- |
+| Homebrew의 Mac 앱 | `brew uninstall minjunkim-dev/runstir/runstir-app`. 응용 프로그램 폴더에 연결해 뒀으면 `/Applications/Runstir.app`도 휴지통에 넣습니다 |
+| DMG의 Mac 앱 | 응용 프로그램 폴더의 `Runstir`를 휴지통에 넣습니다 |
+| Homebrew의 `mobile` | `brew uninstall minjunkim-dev/runstir/runstir` |
+| archive의 `mobile` | `~/.local/bin/mobile` 링크와 `~/.local/lib/runstir` 폴더를 지웁니다 |
 
-Draft를 만들기 전에 [실제 Simulator 스모크](ci-reproducibility.md#실제-simulator-스모크는-수동으로-실행한다)를 같은 SHA에서 수동 실행한다.
-결과 URL을 릴리스 티켓에 기록한다.
+Homebrew에서 다 지웠으면 `brew untap minjunkim-dev/runstir`로 설치 목록도 지웁니다.
 
-Draft의 archive를 내려받아 [ADR-0019](adr/0019-first-external-pre-release.md)의 실제 실행 검증을 완료한다.
-archive smoke와 CI는 그 실행 검증을 대체하지 않는다. 공개는 별도 승인으로 처리한다.
+앱을 지워도 아래는 남습니다. 필요 없으면 직접 지우세요.
 
-### 배포 파일의 근거
+- `~/Library/Application Support/dev.runstir`: Runstir가 받은 Flutter SDK
+- `~/Library/Caches/dev.runstir`: 작업 기록과 Runstir가 만든 기기의 목록. 지우면 Runstir가 만든 기기를 구분하지 못합니다
+- `~/Library/Logs/dev.runstir`: 로그
+- 승인하고 설치한 도구와 기기: Node, Ruby, JDK, Android SDK, Simulator, Emulator. 다른 프로젝트에서도 쓸 수 있으니 확인하고 지우세요
 
-`BUILD.json`에 release version, source SHA, CLI version, 빌드 도구·의존성·Core object digest를 기록한다.
-새 후보는 disposable source의 공유 버전 상수만 입력 버전으로 고정한 뒤 CLI와 GUI를 한 번에 빌드한다.
-`sourceRevision`과 `sourceSHA`는 `git archive`의 입력 commit이다. 제품 버전은 복사본의 `Sources/Core/ProductVersion.swift`에 적용한 version stamp 입력이다.
-CLI·GUI·Core는 이 입력 commit과 제품 버전을 공유한다. 기존 공개 `0.1.0-alpha.4`의 내부 CLI version은 `0.1.0`이다.
+프로젝트 파일은 지우지 않습니다.
 
-Package.swift의 macOS 최소 버전 선언은 14다. 첫 실행 검증 범위는 macOS 27.0.1 arm64다.
-릴리스 노트의 BlueWallet iOS·FreeKiosk Android 검증 조합을 확인한다.
-그 결과로 다른 프로젝트·도구 버전의 호환성을 보증하지 않는다.
+## 문제가 생기면
 
-첫 archive는 Apple Developer ID 서명과 notarization을 제공하지 않는다.
-macOS가 다운로드한 실행 파일을 차단하면 checksum을 먼저 확인한다.
-macOS의 시스템 설정에서 제공하는 보안 승인 절차를 따른다.
-보안 정책을 바꾸거나 quarantine 속성을 일괄 삭제하지 않는다.
-
-### 제한 CLI·GUI 후보
-
-1. 같은 source SHA의 필수 CI를 확인한다. `Draft Release` 또는 로컬 `scripts/package-release.sh <alpha-version> <새-output-directory>`로 후보를 만든다.
-2. 이 저장소는 public이다. `Draft Release` run의 `draft-release` Actions artifact는 7일간 보관하지만 제한 후보 배포 위치로 취급하지 않는다. 제한 후보 배포 위치와 검증자 접근 권한은 별도로 확정한다.
-3. 후보 디렉터리에서 두 `.sha256` 파일을 확인한다. `scripts/verify-candidate.sh <candidate-directory>`로 archive·DMG의 source/version/Core identity, resource bundle과 앱 아이콘([브랜드 자산](brand-assets.md))을 확인한다.
-4. 후보 Homebrew formula는 `runstir-candidate.rb`다. 제한 위치의 archive는 brew 밖에서 내려받고 `.sha256`을 확인한다. brew는 받은 URL을 로그에 출력하므로 인증값이 있는 URL을 brew에 넘기지 않는다. 내려받은 archive의 절대 `file://` URL을 `HOMEBREW_RUNSTIR_CANDIDATE_URL`에 지정한다. Homebrew는 tap 밖의 formula 파일을 설치하지 않는다. `brew tap-new --no-git <user>/runstir-candidate`로 만든 로컬 tap의 `Formula/`에 formula를 복사한 뒤 `brew install <user>/runstir-candidate/runstir-candidate`를 실행한다. 같은 셸에서 이 변수를 유지한 채 검증하고, 끝나면 `brew uninstall`과 `brew untap`으로 후보와 로컬 tap을 지운다. 후보는 keg-only다. `brew --prefix runstir-candidate` 아래의 `bin/mobile`로 검증한다. 기존 CLI를 link하거나 교체하지 않는다. 이 설치 검사는 AC16의 제한 위치 다운로드·설치 검증을 대체하지 않는다.
-5. `Runstir.app`을 검증용 Applications 경로로 복사한다. GUI에 제품 버전과 공식 다운로드 링크가 표시된다. 새 DMG의 앱으로 수동 교체한다. GUI bundle에는 `mobile`이 없고 별도 CLI 경로를 변경하지 않는다.
-
-제작기는 unsigned 후보만 만든다. Developer ID 서명·공증 제작과 Gatekeeper 실행 검증은 기능 게이트 뒤 #222의 최종 후보에서 추가한다. `verify-candidate.sh`는 `CANDIDATE.json`이 서명 상태를 주장할 때만 그 서명을 확인한다.
-
-`CANDIDATE.json`은 artifact SHA-256·source SHA·제품 버전·Core build identity와 서명·공증 상태를 고정한다.
-`ciRun`은 후보를 제작한 Actions workflow의 `GITHUB_RUN_ID`다. 로컬 제작에서는 `null`이다.
-같은 source의 필수 `ci` run URL과 최종 head는 별도 검증 근거에 기록한다.
-PR CI의 source SHA는 합성 merge commit일 수 있다. `CANDIDATE.json`의 `sourceSHA`를 확인한다. PR head와 같다고 추정하지 않는다.
-`distributionReady`는 자동으로 참이 되지 않는다. 실제 다운로드·설치·CLI 없는 GUI·Gatekeeper·후보 간 수동 업데이트는 AC16의 별도 실제 검증이다.
-CLI·GUI의 실제 실행, 알려진 성공 표본, tuple, 화면 증거를 같은 후보에 연결한다. 기능이 바뀌면 새 버전의 후보와 증거를 만든다.
-후보 제작은 공식 제품 공개를 수행하지 않는다.
-
-## 제거
-
-Homebrew 설치는 다음 명령으로 제거한다.
-
-```sh
-brew uninstall minjunkim-dev/runstir/runstir
-```
-
-archive 설치는 `~/.local/bin/mobile` symlink와 설치한 버전의 Runstir 디렉터리를 제거한다.
-프로젝트 파일·SDK·Simulator·Emulator는 유지한다.
+[GitHub Issue](https://github.com/minjunkim-labs/mobile-runtime/issues/new)에 Runstir 버전, 설치 방법, macOS와 Xcode 버전, 화면에 나온 문구를 적어 주세요. Issue는 누구나 볼 수 있으니 로그 전체나 비밀값은 붙이지 마세요.
+보안 문제는 [비공개로 알려 주세요](https://github.com/minjunkim-labs/mobile-runtime/security/advisories/new).

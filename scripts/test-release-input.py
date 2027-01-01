@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -22,11 +23,13 @@ SHA = "a" * 40
 
 
 class ReleaseInputTests(unittest.TestCase):
-    def test_alpha_version_and_full_sha_are_accepted(self):
-        release_input.validate_inputs("0.1.0-alpha.5", SHA)
+    def test_pre_release_versions_and_full_sha_are_accepted(self):
+        for version in ["0.1.0-alpha.5", "0.1.0-beta.1"]:
+            with self.subTest(version=version):
+                release_input.validate_inputs(version, SHA)
 
     def test_unsupported_versions_and_shell_text_are_rejected(self):
-        for version in ["v0.1.0-alpha.5", "0.1.0", "0.1.0-beta.1", "01.1.0-alpha.5",
+        for version in ["v0.1.0-alpha.5", "0.1.0", "1.0.0-rc.1", "0.1.0-beta", "0.1.0-alphabeta.1", "01.1.0-alpha.5",
                         "0.1.0-alpha.5; touch /tmp/unwanted", "0.1.0-alpha.5\n"]:
             with self.subTest(version=version), self.assertRaises(ValueError):
                 release_input.validate_inputs(version, SHA)
@@ -35,6 +38,23 @@ class ReleaseInputTests(unittest.TestCase):
         for source in ["main", "abcdef1", "A" * 40, SHA + "\n", SHA + ";echo bad"]:
             with self.subTest(source=source), self.assertRaises(ValueError):
                 release_input.validate_inputs("0.1.0-alpha.5", source)
+
+    def test_app_formula_pins_the_requested_commit_and_rejects_invalid_input(self):
+        script = Path(__file__).with_name("render-app-formula.py")
+
+        def render(version, source):
+            return subprocess.run([sys.executable, "-I", str(script), version, source],
+                                  capture_output=True, text=True, timeout=15)
+        formula = render("0.1.0-beta.1", SHA)
+        self.assertEqual(formula.returncode, 0, formula.stderr)
+        self.assertIn(f'revision: "{SHA}"', formula.stdout)
+        self.assertIn('version "0.1.0-beta.1"', formula.stdout)
+        self.assertNotRegex(formula.stdout, r"@[A-Z_]+@")
+        for version, source in [("1.0.0", SHA), ("0.1.0-beta.1", "main"), ('0.1.0-beta.1"', SHA)]:
+            with self.subTest(version=version, source=source):
+                rejected = render(version, source)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertEqual(rejected.stdout, "")
 
     def test_only_successful_main_push_ci_for_the_exact_source_passes(self):
         run = {"head_sha": SHA, "head_branch": "main", "event": "push",
@@ -283,6 +303,9 @@ class ReleaseInputTests(unittest.TestCase):
             (tools / "hdiutil").chmod(0o755)
             (tools / "ruby").write_text('#!/bin/sh\nexit 0\n')
             (tools / "ruby").chmod(0o755)
+            codesign = tools / "codesign"
+            codesign.write_text('#!/bin/sh\nexit 0\n')
+            codesign.chmod(0o755)
             dmg, formula = output / f"Runstir-{version}-macos-arm64.dmg", output / "runstir-candidate.rb"
             dmg.write_text("fixture, not a real disk image")
             formula.write_text("# fixture\n")
@@ -301,6 +324,19 @@ class ReleaseInputTests(unittest.TestCase):
             )
             with self.subTest(layout="Contents/Resources"):
                 self.assertEqual(candidate_result.returncode, 0, candidate_result.stderr)
+            with self.subTest(app_seal="broken"):
+                codesign.write_text(
+                    '#!/bin/sh\ncase "$*" in *--verify*/Runstir.app)'
+                    ' echo "a sealed resource is missing or invalid" >&2; exit 1;; esac\n')
+                try:
+                    result = subprocess.run(
+                        ["bash", str(scripts / "verify-candidate.sh"), str(output)], env=env,
+                        capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("sealed resource", result.stderr)
+                finally:
+                    codesign.write_text('#!/bin/sh\nexit 0\n')
             bundles = ["mobile_Core.bundle", "mobile_AndroidKit.bundle"]
             for layout in ["legacy-app-root", "extra-top-level"]:
                 with self.subTest(layout=layout):
