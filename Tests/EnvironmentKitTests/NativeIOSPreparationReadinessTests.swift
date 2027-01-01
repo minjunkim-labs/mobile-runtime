@@ -51,6 +51,44 @@ struct NativeIOSPreparationReadinessTests {
         fixture.assertNoMutations(runner)
     }
 
+    @Test("the window takes the only scheme that launches an app, and its plan measures that one")
+    func defaultScheme() async throws {
+        let single = try Fixture(config: nil)
+        #expect(SchemeDefault.choose(single.input) == "App")
+        let fixture = try Fixture(config: nil, schemes: ["App", "Timing"])
+        #expect(SchemeDefault.choose(fixture.input) == nil)
+        // The one that was picked for the last run is not asked about again, as long as it is there.
+        let records = try FixtureRepo(), store = LastRunStore(directory: records.root, leases: ResourceLeases(directory: records.url("leases")))
+        let app = try #require(try fixture.input.selection().selected)
+        try store.record(.ios, device: "A", scheme: "Gone", of: fixture.repo.root, app: app.id)
+        #expect(SchemeDefault.choose(fixture.input, lastRuns: store) == nil)
+        try store.record(.ios, device: "A", scheme: "Timing", of: fixture.repo.root, app: app.id)
+        #expect(SchemeDefault.choose(fixture.input, lastRuns: store) == "Timing")
+        try fixture.repo.write("App.xcodeproj/xcshareddata/xcschemes/Timing.xcscheme", """
+            <Scheme><LaunchAction><BuildableProductRunnable>
+            <BuildableReference BlueprintIdentifier="TIMING" BuildableName="Timing" BlueprintName="Timing"/>
+            </BuildableProductRunnable></LaunchAction></Scheme>
+            """)
+        #expect(SchemeDefault.choose(fixture.input) == "App")
+        let runner = try fixture.runner()
+        // `mobile setup` names no scheme, so it still asks.
+        let asked = await PreparationExecution.run(input: fixture.input, planOnly: true, runner: runner)
+        #expect(asked.plan?.steps.isEmpty == false)
+        #expect(!runner.log.all.contains { $0.arguments.contains("-showBuildSettings") })
+        let chosen = ProjectInspectionInput(directory: fixture.repo.root, environment: fixture.input.environment, app: fixture.input.app, scheme: "App")
+        let planned = await PreparationExecution.run(input: chosen, planOnly: true, runner: runner)
+        #expect(planned.plan?.steps.isEmpty == true)
+        let checked = try await EnvironmentInspection.run(input: chosen, runner: runner)
+        #expect(checked.report.checks.first { $0.id == "simulator.runtime" }?.status == .pass)
+        // Only a plain file is read: the folder may not be allowed yet.
+        let file = fixture.repo.url("App.xcodeproj/xcshareddata/xcschemes/App.xcscheme")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: URL(fileURLWithPath: "/dev/zero"))
+        #expect(SchemeDefault.choose(fixture.input) == nil)
+        try fixture.repo.write("mobile.yml", "ios:\n  scheme: Timing\n")
+        #expect(SchemeDefault.choose(fixture.input, lastRuns: store) == nil)
+    }
+
     @Test("a mobile.yml iOS runtime override still outranks the measured scheme")
     func declaredRuntimeWins() async throws {
         let fixture = try Fixture(config: "ios:\n  scheme: App\noverrides:\n  iosRuntime: '26.0'\n")

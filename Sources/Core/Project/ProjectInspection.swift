@@ -80,13 +80,20 @@ public struct ProjectInspectionInput: Sendable {
     public let platform: ProjectPlatform?
     /// Explicit Flutter entrypoint. Nil keeps the existing lib/main.dart default.
     public let entrypoint: String?
+    /// The iOS scheme that the window takes, also while it only prepares. nil leaves it to `mobile.yml` and the only one there is.
+    public let scheme: String?
+    /// The window chooses the device of each run itself, so several AVDs that fit are no question while it prepares.
+    public let choosesDevice: Bool
 
-    public init(directory: URL, environment: [String: String], app: String? = nil, platform: ProjectPlatform? = nil, entrypoint: String? = nil) {
+    public init(directory: URL, environment: [String: String], app: String? = nil, platform: ProjectPlatform? = nil, entrypoint: String? = nil,
+                scheme: String? = nil, choosesDevice: Bool = false) {
         self.directory = directory
         self.environment = environment
         self.app = app
         self.platform = platform
         self.entrypoint = entrypoint
+        self.scheme = scheme
+        self.choosesDevice = choosesDevice
     }
 
     public func selection() throws -> ProjectSelection {

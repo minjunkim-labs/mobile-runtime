@@ -102,7 +102,7 @@ struct ProjectReadinessTests {
         #expect(try !done([]))
     }
 
-    @Test("the window checks again by itself for a license that came up, but not after an error")
+    @Test("the window checks again by itself after warnings, for the run, and for a license that came up, but not after an error")
     func goesOn() throws {
         func outcome(_ state: String, _ manual: [PreparationStep], error: String? = nil) throws -> AppliedPreparation {
             var made = try result(state: state, steps: manual)
@@ -110,9 +110,10 @@ struct ProjectReadinessTests {
             return AppliedPreparation(made, report: nil)
         }
         let license = step("android.sdk.package.emulator", "license"), xcode = step("ios.xcode.ready", "provider")
-        #expect(try outcome("partial", [license]).goesOnToCheck)
-        #expect(try !outcome("partial", [license], error: "boom").goesOnToCheck)
-        #expect(try !outcome("partial", [xcode]).goesOnToCheck)
+        #expect(try outcome("partial", [license]).goesOnToCheck(thenRun: false))
+        #expect(try !outcome("partial", [license], error: "boom").goesOnToCheck(thenRun: true))
+        #expect(try !outcome("partial", [xcode]).goesOnToCheck(thenRun: false))
+        #expect(try outcome("partial", [xcode]).goesOnToCheck(thenRun: true))
         #expect(try outcome("needs-approval", [license]).isReplanned)
         #expect(try !outcome("partial", [license]).isReplanned)
     }
@@ -123,9 +124,15 @@ struct ProjectReadinessTests {
         var partial = try result(state: "partial", steps: [java, license])
         partial.operation.completed = [java.id]; partial.operation.remaining = [license.id]; partial.operation.manual = [license]
         let stopped = AppliedPreparation(partial, report: nil), rechecked = AppliedPreparation(partial, report: nil, isRechecked: true)
-        #expect(stopped.goesOnToCheck && stopped.stopped?.outdatesPlan == true && !stopped.leavesRestToCheck)
+        #expect(stopped.goesOnToCheck(thenRun: false) && stopped.stopped?.outdatesPlan == true && !stopped.leavesRestToCheck)
         #expect(rechecked.stopped == nil && !rechecked.isDone && rechecked.summary == nil && rechecked.leavesRestToCheck)
         #expect(rechecked.result.operation.completed == [java.id])
+        // Dependencies that it aligned are not offered again only because a license is left.
+        #expect(rechecked.settledInput == nil)
+        let align = step("dependencies.node", "align")
+        var aligned = try result(state: "partial", steps: [align, license])
+        aligned.operation.completed = [align.id]; aligned.operation.remaining = [license.id]; aligned.operation.manual = [license]
+        #expect(AppliedPreparation(aligned, report: nil).settledInput == aligned.plan?.dependencyInput)
         let plan = try result(state: "needs-approval", steps: [license])
         let next = ProjectReadiness.judge(rechecked.stopped ?? plan, report: nil)
         #expect(next == .manual(steps: 1))
@@ -154,6 +161,10 @@ struct ProjectReadinessTests {
         #expect(ProjectMainAction(readiness: next, applied: done.stopped, approvable: true, needsCheck: true) == .recheck)
         // Judged with the check it started from; without one, or with other work left, it is a stopped preparation.
         let stopped = AppliedPreparation(partial, report: nil)
+        // Checked again since: what it did stays readable, and the new check alone says what is left.
+        let rechecked = AppliedPreparation(partial, report: nil, isRechecked: true)
+        #expect(rechecked.stopped == nil && !rechecked.isDone && rechecked.summary == nil && rechecked.leavesRestToCheck)
+        #expect(!stopped.leavesRestToCheck)
         #expect(!stopped.isDone && stopped.stopped?.outdatesPlan == true && stopped.summary?.kind == .manual)
         #expect(AppliedPreparation(try result(state: "succeeded"), report: nil).isDone)
     }

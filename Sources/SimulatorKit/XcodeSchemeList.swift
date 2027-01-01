@@ -82,16 +82,24 @@ struct XcodeSchemeList: Decodable {
     /// Reuse the same references for shared schemes and app-project metadata queries.
     static func projects(in target: XcodeBuildTarget) -> [URL] {
         guard target.kind == .workspace,
-              let data = try? Data(contentsOf: target.url.appendingPathComponent("contents.xcworkspacedata")) else { return [] }
+              let data = plainFile(target.url.appendingPathComponent("contents.xcworkspacedata")) else { return [] }
         let references = WorkspaceReferences(root: target.url.deletingLastPathComponent())
         let parser = XMLParser(data: data)
         parser.delegate = references
         return parser.parse() ? references.projects : []
     }
 
+    /// Nothing but a plain file of a usual size: the window reads it before the folder is allowed.
+    private static func plainFile(_ file: URL) -> Data? {
+        let real = file.resolvingSymlinksInPath()
+        guard let found = try? FileManager.default.attributesOfItem(atPath: real.path), found[.type] as? FileAttributeType == .typeRegular,
+              let size = found[.size] as? NSNumber, size.intValue <= 10_000_000 else { return nil }
+        return try? Data(contentsOf: real)
+    }
+
     static func runnable(scheme: String, in target: XcodeBuildTarget) -> [String: String]? {
         guard let file = sharedSchemes(in: target).filter({ $0.deletingPathExtension().lastPathComponent == scheme }).only,
-            let data = try? Data(contentsOf: file) else { return nil }
+            let data = plainFile(file) else { return nil }
         let runnable = SchemeRunnable()
         let parser = XMLParser(data: data)
         parser.delegate = runnable
@@ -111,6 +119,17 @@ struct XcodeSchemeList: Decodable {
         // read as the path the project is actually rooted at.
         let names = (try? fileManager.contentsOfDirectory(atPath: ios.path)) ?? []
         return names.filter { $0.hasSuffix(".xcodeproj") }.only.map(ios.appendingPathComponent)
+    }
+}
+
+public enum SharedSchemes {
+    /// `last` while it is still shared and launches an app, otherwise the only one that launches an app. It reads files and runs nothing.
+    public static func choose(in anchor: ProjectAnchor, last: String?) -> String? {
+        guard let target = XcodeBuildTarget.locate(inIOSDirectoryOf: anchor) else { return nil }
+        let container = XcodeSchemeList.target(inIOSDirectoryOf: anchor, buildTarget: target)
+        let names = XcodeSchemeList.sharedSchemes(in: container).map { $0.deletingPathExtension().lastPathComponent }
+        let apps = names.filter { XcodeSchemeList.runnable(scheme: $0, in: container)?["BuildableName"]?.hasSuffix(".app") == true }
+        return last.flatMap { apps.contains($0) ? $0 : nil } ?? apps.only
     }
 }
 

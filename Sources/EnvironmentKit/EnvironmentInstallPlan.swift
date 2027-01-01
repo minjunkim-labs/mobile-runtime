@@ -13,6 +13,13 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         /// Every place the install writes (an AVD also writes its pointer file); existing versions beside it are kept.
         public let destinations: [String]
         public let note: String?
+        /// The bytes it downloads at most. 0 for a new device, nil when unknown.
+        public var download: Int64?
+        /// Where it comes from and how it is checked, for who wants to see it.
+        public var source: String?
+        public var checksum: String?
+        /// The name of the device that it makes. The project may choose which one.
+        public var device: String?
     }
 
     /// Runs the project's code. The window makes a plan only for a folder whose code is allowed (`RepositoryPermissionStore`).
@@ -44,6 +51,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     public let planID: String
     public let installs: [Install]
     public let alignments: [Alignment]
+    /// Installs that a later plan of this approval is expected to list (`ApprovalForecast`).
+    public let expected: [Install]
     public let followUps: [ApprovalScope.FollowUp]
     public let humanSteps: [HumanStep]
 
@@ -54,24 +63,27 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     public var isApprovable: Bool { !approvalScope.isEmpty }
     /// Steps done by hand. A step that waits has nothing to do yet.
     public var manualCount: Int { humanSteps.filter { $0.waitsFor == nil }.count }
+    /// Nothing is left for the person after the approval, so it can go on to the run.
+    public var leadsToRun: Bool { isApprovable && manualCount == 0 }
 
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
     /// `prebuildOffered`: the window's prebuild makes the native folders, so they are no step for the person.
     /// `environment`: the one the window prepares with.
-    public init(_ plan: PreparationPlan, shown: [CheckResult] = [], prebuildOffered: Bool = false,
+    /// `forecast`: counts only when it was made for this plan.
+    public init(_ plan: PreparationPlan, forecast: ApprovalForecast? = nil, shown: [CheckResult] = [], prebuildOffered: Bool = false,
                 environment: [String: String] = ProcessInfo.processInfo.environment) {
         planID = plan.id
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
-        installs = plan.steps.filter { $0.kind == "install" }.map { step in
-            Install(id: step.id, package: step.installation?.package ?? step.id, version: step.installation?.revision ?? step.required ?? "",
-                    destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary)
-        }
+        installs = plan.steps.filter { $0.kind == "install" }.map(Install.init)
+        let forecast = forecast?.isFor(plan) == true ? forecast : nil
+        expected = forecast?.installs ?? []
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
-        let followUps = ApprovalScope.followUps(of: plan, environment: environment)
+        let followUps = ApprovalScope.followUps(of: plan, environment: environment, forecast: forecast)
         self.followUps = followUps
         let waiting = Set(followUps.alignments.map(\.id))
+        let bringsRuntime = expected.contains { $0.id == "ios.runtime.install" }
         humanSteps = plan.listedSteps.filter { step in
-            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !shown.contains { $0.isNamed(by: step.id) }
+            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !(bringsRuntime && step.id == "ios.simulator.runtime") && !shown.contains { $0.isNamed(by: step.id) }
                 && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
@@ -92,6 +104,22 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     }
 }
 
+extension EnvironmentInstallPlan.Install {
+    init(_ step: PreparationStep) {
+        let installation = step.installation
+        id = step.id; package = installation?.package ?? step.id; version = installation?.revision ?? step.required ?? ""
+        destinations = installation?.mutationTargets.map(\.path) ?? [step.target]; note = step.remediation?.summary
+        download = installation?.downloadSize
+        source = installation?.artifact?.url.absoluteString ?? installation?.repositoryURL?.absoluteString
+        checksum = installation?.artifact.map { "\($0.checksumAlgorithm) \($0.checksum)" }
+        device = switch installation?.managed {
+        case .iosSimulator(let request)?: request.name
+        case .androidAVD(let request)?: request.name
+        default: nil
+        }
+    }
+}
+
 extension PreparationPlan {
     /// A step that only asks to check again after this plan's own tools. The window's approval does that itself.
     func isRecheckedByApproval(_ step: PreparationStep) -> Bool {
@@ -100,10 +128,17 @@ extension PreparationPlan {
             || step.id == "flutter.workspace" && installs.contains("flutter.sdk")
     }
 
+    /// The check of the runtime that this plan installs, and the device that can be named only once it is there.
+    private func waitsForRuntime(_ step: PreparationStep) -> Bool {
+        guard steps.contains(where: { $0.id == "ios.runtime.install" && $0.kind == "install" }) else { return false }
+        return step.id == "ios.simulator.runtime"
+            || step.id == "ios.resources" && step.observed?.hasPrefix("The runtime's supported device types are unknown") == true
+    }
+
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
     /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
     /// of its own (`android.tools.java` beside `tools.java`), the SDK preparation while the check asks for the SDK's
-    /// location, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
+    /// location, what only waits for the runtime that the plan installs, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
     /// person to do.
     var listedSteps: [PreparationStep] {
         let packages = Set(steps.filter { $0.target.hasPrefix("/") }.compactMap(\.sdkPackage))
@@ -116,7 +151,7 @@ extension PreparationPlan {
                steps.contains(where: { AndroidLicenseConsent.isWaiting($0) && $0.installation == nil }) { return false }
             if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
-            if isRecheckedByApproval(step) { return false }
+            if isRecheckedByApproval(step) || waitsForRuntime(step) { return false }
             return step.source.origin != "iOS preparation"
                 || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
         }
@@ -178,6 +213,27 @@ public extension GUIText {
         install.id.hasPrefix("android.sdk.package.") ? "리비전 \(install.version)" : install.version
     }
 
+    /// The most that is downloaded, rounded up so it is never understated.
+    static func downloadSize(_ bytes: Int64) -> String {
+        let megabytes = (bytes + 999_999) / 1_000_000
+        guard megabytes >= 1000 else { return "\(megabytes)MB" }
+        let tenths = (megabytes + 99) / 100
+        return "\(tenths / 10).\(tenths % 10)GB"
+    }
+
+    /// The size beside a planned install. A new device downloads nothing, so it has none.
+    static func plannedSize(_ install: EnvironmentInstallPlan.Install) -> String? {
+        guard let download = install.download else { return "크기 확인 불가" }
+        return download > 0 ? "최대 \(downloadSize(download))" : nil
+    }
+
+    /// What one approval downloads in all. nil when it downloads nothing.
+    static func plannedTotal(_ installs: [EnvironmentInstallPlan.Install]) -> String? {
+        let known = installs.compactMap(\.download).reduce(0, +), unknown = installs.filter { $0.download == nil }.count
+        let parts = [known > 0 ? "최대 \(downloadSize(known))" : nil, unknown > 0 ? "크기를 확인하지 못한 것 \(unknown)개" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : "내려받는 크기: " + parts.joined(separator: ", ")
+    }
+
     /// What the person does for each kind of human step. Runstir never accepts, grants or trusts on their behalf.
     static func humanStep(_ kind: EnvironmentInstallPlan.HumanKind) -> (title: String, guidance: String) {
         switch kind {
@@ -206,13 +262,15 @@ public extension GUIText {
         return order.map { blocker in "\(projectItem(blocker)) 뒤에 확인: " + projectItems(steps.filter { $0.waitsFor == blocker }.map(\.id)) }
     }
 
-    /// Exactly what one approval does. The plan-id stands under it, next to the approve button.
-    static func approvalScope(_ plan: EnvironmentInstallPlan) -> String {
+    /// Exactly what one approval does. The plan-id stands in the technical details.
+    /// `thenRuns`: the same approval goes on to the run.
+    static func approvalScope(_ plan: EnvironmentInstallPlan, thenRuns: Bool = false) -> String {
         var parts: [String] = []
         if !plan.installs.isEmpty { parts.append("도구 \(plan.installs.count)개 설치") }
         if !plan.alignments.isEmpty { parts.append("의존성 정렬 \(plan.alignments.count)단계") }
+        if !plan.expected.isEmpty { parts.append("이어서 설치 \(plan.expected.count)개") }
         if !plan.followUps.isEmpty { parts.append("이어서 할 일 \(plan.followUps.count)개") }
-        return "승인하면 \(parts.joined(separator: " · "))만 합니다."
+        return "승인하면 \(parts.joined(separator: " · "))만 \(thenRuns ? "하고 앱을 실행합니다" : "합니다")."
     }
 
     static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 여기 없는 변경이 필요하면 다시 승인받습니다."

@@ -176,7 +176,7 @@ public enum AppFileExecution {
             }
 
             let owner = LeaseOwner(operationId: operation.id, command: "app run \(artifact.file.path)",
-                project: ResourceKey.appFile(artifact.file).rawValue + ":app:" + artifact.metadata.appID)
+                project: artifact.project)
             let deviceKey = ResourceKey.device(artifact.metadata.platform, device.id)
             lease = try leases.acquire([.appFile(artifact.file), .appFileObject(artifact.file), deviceKey,
                 .app(artifact.metadata.platform, device: device.handle, appID: artifact.metadata.appID)], owner: owner)

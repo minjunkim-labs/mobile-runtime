@@ -169,7 +169,7 @@ public struct ToolPreparation: Sendable {
                     observed: "absent; \(plan.activeTools["mise"] == nil ? "pinned mise bootstrap proposed" : "reuse existing mise")",
                     required: "\(version); arm64; staged Mach-O minimum OS and contained/system libraries; owned scratch under \(root.path); no shared manager cache writes",
                     source: request.source, command: nil,
-                    remediation: Remediation(summary: "Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved."))
+                    remediation: Remediation(summary: installNote))
                 step.installation = metadata
                 plan.checks.append(step)
                 plan.actions[step.id] = InstallationAction(metadata: metadata) { runner, beforeCommit in
@@ -189,7 +189,7 @@ public struct ToolPreparation: Sendable {
             var step = PreparationStep(id: "tools.00.mise", platform: nil, kind: "install", target: destination.path,
                 observed: "no supported manager", required: "mise \(release.version); exact official raw macos-arm64 binary; owned scratch under \(root.path)",
                 source: CheckSource(origin: release.repository.absoluteString), command: nil,
-                remediation: Remediation(summary: "Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed."))
+                remediation: Remediation(summary: managerNote))
             step.installation = metadata
             plan.installed[destination.path] = FileManager.default.fileExists(atPath: destination.path)
             plan.checks.append(step)
@@ -203,7 +203,10 @@ public struct ToolPreparation: Sendable {
         return plan
     }
 
-    private static func metadata(_ release: ToolReleaseCatalog.Release, package: String, destination: URL, root: URL) -> InstallationMetadata {
+    static let installNote = "Install this pinned archive beside existing versions. Global PATH, manager selections and repository declarations are preserved."
+    static let managerNote = "Install only the proposed mise binary. No activation script, default packages, plugins, manager cache or global configuration is executed."
+
+    static func metadata(_ release: ToolReleaseCatalog.Release, package: String, destination: URL, root: URL) -> InstallationMetadata {
         InstallationMetadata(package: package, revision: release.version, destination: destination, resourceRoot: root,
             artifact: release.artifact, repositoryURL: release.repository, repositorySHA256: release.identity,
             requiredFile: release.executable, executable: true)
@@ -240,7 +243,7 @@ public struct ToolPreparation: Sendable {
         return ToolInstallationValidation.versionMatches(result.combinedOutput, version: version, tool: request.tool.rawValue)
     }
 
-    private static func which(_ tool: String, directory: URL, runner: any ProcessRunner) async throws -> URL? {
+    static func which(_ tool: String, directory: URL, runner: any ProcessRunner) async throws -> URL? {
         do {
             let result = try await runner.run(ProcessCommand("/usr/bin/which", [tool], workingDirectory: directory, timeout: .seconds(15)))
             let value = result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -252,7 +255,7 @@ public struct ToolPreparation: Sendable {
         }
     }
 
-    private static func existingManager(_ tool: PreparedTool, directory: URL, environment: [String: String], runner: any ProcessRunner) async throws -> String? {
+    static func existingManager(_ tool: PreparedTool, directory: URL, environment: [String: String], runner: any ProcessRunner) async throws -> String? {
         if tool == .node, environment["NVM_DIR"] != nil { return "nvm" }
         if tool == .java, environment["SDKMAN_DIR"] != nil { return "SDKMAN" }
         let names: [String] = switch tool { case .node: ["fnm", "asdf"]; case .ruby: ["rbenv", "rvm", "asdf"]; case .java: ["asdf"] }
@@ -262,7 +265,7 @@ public struct ToolPreparation: Sendable {
         return nil
     }
 
-    private static func dataRoot(_ environment: [String: String]) -> URL? {
+    static func dataRoot(_ environment: [String: String]) -> URL? {
         let value = environment["MISE_DATA_DIR"] ?? environment["XDG_DATA_HOME"].map { $0 + "/mise" }
             ?? environment["HOME"].map { $0 + "/.local/share/mise" }
         guard let value, value.hasPrefix("/"), !value.contains(":"), !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }

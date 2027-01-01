@@ -73,6 +73,8 @@ struct RepositoryPermissionTests {
         (["ruby", "-rbundler", "-e", "print 1"], false), (["xcodebuild", "-list", "-json"], false), (["xcodebuild", "-version", "-project", "A.xcodeproj"], false),
         (["xcrun", "xcodebuild", "-list"], false), (["git", "-C", "/p", "status"], false), (["sh", "-c", "true"], false), (["/usr/bin/env", "node"], false),
         (["something-new", "--version"], false),
+        // Only macOS's own, which nothing else can stand for.
+        (["/usr/bin/ruby", "--version"], true), (["/usr/bin/ruby", "script.rb"], false), (["/opt/ruby", "--version"], false),
     ] as [([String], Bool)])
     func commands(_ line: [String], _ allowed: Bool) async throws {
         let base = FakeProcessRunner(responses: [line.joined(separator: " "): .ok("")])

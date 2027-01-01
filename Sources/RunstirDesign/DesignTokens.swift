@@ -73,11 +73,11 @@ public enum RunstirPalette {
 
 /// Window geometry and spacing, in points.
 public enum RunstirMetrics {
-    public static let windowWidth = 1000.0
+    public static let windowWidth = 1160.0
     public static let windowHeight = 660.0
-    public static let windowMinWidth = 840.0
+    public static let windowMinWidth = 1024.0
     public static let windowMinHeight = 560.0
-    public static let sidebarWidth = 220.0
+    public static let sidebarWidth = 184.0
     public static let cornerRadius = 10.0
     public static let spacing = 12.0
     public static let padding = 20.0

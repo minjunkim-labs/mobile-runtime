@@ -18,29 +18,116 @@ struct RunstirApp {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    private var windows: [FolderIdentity: NSWindow] = [:]
-    private var fileWindows: [String: NSWindow] = [:]
-    private var sessions: [ObjectIdentifier: GUIOperationSession] = [:]
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    private let model = WorkspaceModel()
+    private var window: NSWindow?
+    private var statusItem: NSStatusItem?
     private var terminating = false
-    private var welcome: NSWindow?
-    /// Set once a project or an app file opened in a window. Until then the start window opens on 프로젝트.
-    private static let hasOpenedItemKey = "hasOpenedItem"
+    private var hidesAfterFullScreen = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
-        let window = makeWindow(title: "Runstir")
-        // The device home's start and stop run in this session, so the close and quit sheets list them.
-        let session = GUIOperationSession()
-        sessions[ObjectIdentifier(window)] = session
+        installStatusItem()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: RunstirMetrics.windowWidth, height: RunstirMetrics.windowHeight),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "Runstir"
+        window.isReleasedWhenClosed = false
+        window.center()
         window.delegate = self
-        window.contentView = NSHostingView(rootView: ShellView(version: runstirProductVersion,
-            openProject: { self.openProject() }, openAppFile: { self.openAppFile() }, session: session,
-            state: ShellState(selection: UserDefaults.standard.bool(forKey: Self.hasOpenedItemKey) ? .devices : .projects)))
-        welcome = window
-        window.makeKeyAndOrderFront(nil)
+        let content = NSHostingView(rootView: ShellView(version: runstirProductVersion, model: model,
+            addFolder: { self.openProject() }, openAppFile: { self.openAppFile() }))
+        // As the window's own content view it would set the smallest size by itself, which is too small for the list. Inside a
+        // plain view it leaves the window alone, and the constraints hold the size for every way to resize.
+        content.sizingOptions = []
+        content.translatesAutoresizingMaskIntoConstraints = false
+        let container = NSView()
+        container.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: container.leadingAnchor), content.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            content.topAnchor.constraint(equalTo: container.topAnchor), content.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            content.widthAnchor.constraint(greaterThanOrEqualToConstant: RunstirMetrics.windowMinWidth),
+            content.heightAnchor.constraint(greaterThanOrEqualToConstant: RunstirMetrics.windowMinHeight),
+        ])
+        window.contentView = container
+        window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
+        self.window = window
+        showWindow()
+    }
+
+    @objc private func showWindow() {
+        hidesAfterFullScreen = false
+        model.windowIsOpen = true
+        window?.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { showWindow() }
+        return true
+    }
+
+    /// Closing only hides the window. Its tasks go on, and the menu bar shows them (ADR-0050 decision 11).
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        model.windowIsOpen = false
+        // A full screen window that is ordered out leaves its empty Space behind.
+        if sender.styleMask.contains(.fullScreen) { hidesAfterFullScreen = true; sender.toggleFullScreen(nil) } else { sender.orderOut(nil) }
+        return false
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        guard hidesAfterFullScreen else { return }
+        hidesAfterFullScreen = false
+        window?.orderOut(nil)
+    }
+
+    func windowDidFailToExitFullScreen(_ window: NSWindow) {
+        hidesAfterFullScreen = false
+        model.windowIsOpen = true
+    }
+
+    // MARK: Menu bar
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+        showActivity()
+    }
+
+    /// The symbol and its name say whether something runs, also while the menu is closed.
+    private func showActivity() {
+        let count = withObservationTracking { model.active.count } onChange: { [weak self] in
+            Task { @MainActor in self?.showActivity() }
+        }
+        let name = count == 0 ? "Runstir" : "Runstir, 작업 \(count)개 진행 중"
+        statusItem?.button?.image = NSImage(systemSymbolName: count == 0 ? "play.circle" : "play.circle.fill", accessibilityDescription: name)
+        statusItem?.button?.toolTip = name
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let active = model.active
+        if active.isEmpty { menu.addItem(withTitle: "진행 중인 작업 없음", action: nil, keyEquivalent: "").isEnabled = false }
+        for task in active {
+            menu.addItem(withTitle: "\(task.name): \(task.session.statusText)", action: nil, keyEquivalent: "").isEnabled = false
+            let cancel = menu.addItem(withTitle: "\(task.name) 작업 취소", action: #selector(cancelTask), keyEquivalent: "")
+            cancel.target = self
+            cancel.representedObject = task.session
+            cancel.isEnabled = !task.session.cancelling
+        }
+        menu.autoenablesItems = false
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Runstir 열기", action: #selector(showWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApplication.shared
+    }
+
+    @objc private func cancelTask(_ sender: NSMenuItem) {
+        (sender.representedObject as? GUIOperationSession)?.cancel()
+    }
+
+    // MARK: Main menu
 
     private func installMainMenu() {
         let main = NSMenu()
@@ -61,10 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         app.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let file = addMenu("파일")
-        file.addItem(withTitle: "프로젝트 폴더 열기…", action: #selector(openProject), keyEquivalent: "o").target = self
+        file.addItem(withTitle: "프로젝트 폴더 추가…", action: #selector(openProject), keyEquivalent: "o").target = self
         file.addItem(withTitle: "앱 파일 열기…", action: #selector(openAppFile), keyEquivalent: "O").target = self
         file.addItem(.separator())
-        // The key window receives performClose, so Cmd-W reaches the same close sheet as the title bar.
+        // The key window receives performClose, so Cmd-W hides it like the title bar's button.
         file.addItem(withTitle: "윈도우 닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
 
         // No target: each command goes to the focused text field through the responder chain.
@@ -76,6 +163,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         edit.addItem(withTitle: "복사하기", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: "붙여넣기", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "전체 선택", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        let view = addMenu("보기")
+        for item in SidebarItem.allCases {
+            let entry = view.addItem(withTitle: item.title, action: #selector(showScreen), keyEquivalent: item.key)
+            entry.target = self
+            entry.representedObject = item.rawValue
+        }
 
         let window = addMenu("윈도우")
         window.addItem(withTitle: "최소화", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
@@ -97,6 +191,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApplication.shared.orderFrontStandardAboutPanel(options: [.applicationVersion: runstirProductVersion])
     }
 
+    @objc func showScreen(_ sender: NSMenuItem) {
+        guard let item = (sender.representedObject as? String).flatMap(SidebarItem.init) else { return }
+        model.page = .home(item)
+        showWindow()
+    }
+
     @objc func openProject() {
         guard !terminating else { return }
         let panel = NSOpenPanel()
@@ -104,21 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let directory = panel.url else { return }
-        do {
-            let identity = try FolderIdentity(directory: directory)
-            if let existing = windows[identity] { existing.makeKeyAndOrderFront(nil); return }
-            let window = makeWindow(title: "Runstir — \(directory.lastPathComponent)")
-            let session = GUIOperationSession()
-            sessions[ObjectIdentifier(window)] = session
-            window.delegate = self
-            window.contentView = NSHostingView(rootView: ProjectView(directory: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
-            windows[identity] = window
-            UserDefaults.standard.set(true, forKey: Self.hasOpenedItemKey)
-            window.makeKeyAndOrderFront(nil)
-        } catch {
-            let alert = NSAlert(error: error)
-            alert.runModal()
-        }
+        model.open(folder: directory)
+        showWindow()
     }
 
     @objc func openAppFile() {
@@ -130,85 +217,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.allowsMultipleSelection = false
         panel.message = "시뮬레이터 .app · 실기기 .app/.ipa(Development·Ad Hoc) · 단일 .apk — 승인하기 전에는 설치하지 않습니다."
         guard panel.runModal() == .OK, let file = panel.url else { return }
-        do {
-            let identity = try AppFileIdentity(url: file)
-            // Re-read each window's selected path: an atomic replacement must not
-            // leave a stale inode mapping that merges two now-distinct files.
-            if let existing = fileWindows[identity.path] ?? fileWindows.first(where: {
-                (try? AppFileIdentity(url: URL(fileURLWithPath: $0.key))) == identity
-            })?.value { existing.makeKeyAndOrderFront(nil); return }
-            let window = makeWindow(title: "Runstir — \(file.lastPathComponent)")
-            let session = GUIOperationSession()
-            sessions[ObjectIdentifier(window)] = session
-            window.delegate = self
-            window.contentView = NSHostingView(rootView: AppFileView(file: URL(fileURLWithPath: identity.path), session: session).runstirTheme())
-            fileWindows[identity.path] = window
-            UserDefaults.standard.set(true, forKey: Self.hasOpenedItemKey)
-            window.makeKeyAndOrderFront(nil)
-        } catch {
-            NSAlert(error: error).runModal()
-        }
-    }
-
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard let session = sessions[ObjectIdentifier(sender)], session.task != nil else { return true }
-        guard sender.attachedSheet == nil else { return false }
-        // A requested cancellation cannot be withdrawn, so a second close only waits for it.
-        if session.cancelling {
-            session.cancel { sender.close() }
-            announce("취소가 끝나면 창을 닫습니다. \(session.statusText)")
-            return false
-        }
-        let alert = NSAlert()
-        alert.messageText = "작업을 취소하고 닫을까요?"
-        alert.informativeText = """
-            \(session.statusText)
-            실행 중인 도구가 끝나야 닫힙니다. 완료한 설치와 실행한 앱·기기는 그대로 둡니다.
-            """
-        alert.addButton(withTitle: "작업 계속")
-        alert.addButton(withTitle: "취소 후 닫기")
-        alert.beginSheetModal(for: sender) { response in
-            Task { @MainActor in
-                if response == .alertSecondButtonReturn { session.cancel { sender.close() } }
-            }
-        }
-        return false
+        model.open(file: file)
+        showWindow()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if terminating { return .terminateLater }
-        let active = sessions.values.filter { $0.task != nil }
+        let active = model.active
         guard !active.isEmpty else { return .terminateNow }
+        // The menu bar can ask while another app is in front.
+        NSApplication.shared.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "작업 \(active.count)개를 취소하고 종료할까요?"
-        let lines = sender.windows.compactMap { window in
-            sessions[ObjectIdentifier(window)].flatMap { $0.task == nil ? nil : "\(window.title) — \($0.statusText)" }
-        }
+        let lines = active.map { "\($0.name) — \($0.session.statusText)" }
         alert.informativeText = lines.joined(separator: "\n")
             + "\n실행 중인 도구가 모두 끝나야 종료됩니다. 완료한 설치와 실행한 앱·기기는 그대로 둡니다."
         alert.addButton(withTitle: "작업 계속")
         alert.addButton(withTitle: "모두 취소 후 종료")
         guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
         terminating = true
-        sessions.values.forEach { $0.stopAcceptingNewOperations() }
+        model.stopAcceptingNewOperations()
         Task { @MainActor in
             await withTaskGroup(of: Void.self) { group in
-                for session in active { group.addTask { await session.cancelAndWait() } }
+                for session in active.map(\.session) { group.addTask { await session.cancelAndWait() } }
                 await group.waitForAll()
             }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
-    }
-
-    private func makeWindow(title: String) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: RunstirMetrics.windowWidth, height: RunstirMetrics.windowHeight),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = title
-        window.contentMinSize = NSSize(width: RunstirMetrics.windowMinWidth, height: RunstirMetrics.windowMinHeight)
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
     }
 }
 

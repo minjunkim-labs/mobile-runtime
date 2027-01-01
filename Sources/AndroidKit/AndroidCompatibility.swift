@@ -10,7 +10,7 @@ struct AndroidCompatibilityEvaluation: Sendable, Equatable {
 public enum AndroidCompatibility {
     static let source = CheckSource(
         tier: 2,
-        origin: "Android AGP compatibility table + Gradle Java compatibility table (2026-10-15); https://developer.android.com/build/releases/about-agp; https://docs.gradle.org/current/userguide/compatibility.html"
+        origin: "Android AGP compatibility table + Gradle Java compatibility table (2027-01-01); https://developer.android.com/build/releases/about-agp; https://docs.gradle.org/current/userguide/compatibility.html"
     )
 
     /// Preparation uses the same official tables as the evaluated build checks.
@@ -41,7 +41,7 @@ public enum AndroidCompatibility {
             8: [0: "30.0.3", 1: "33.0.1", 2: "34.0.0", 3: "34.0.0", 4: "34.0.0",
                 5: "34.0.0", 6: "34.0.0", 7: "34.0.0", 8: "35.0.0", 9: "35.0.0",
                 10: "35.0.0", 11: "35.0.0", 12: "35.0.0", 13: "35.0.0"],
-            9: [0: "36.0.0", 1: "36.0.0", 2: "36.0.0", 3: "36.0.0", 4: "36.0.0"],
+            9: [0: "36.0.0", 1: "36.0.0", 2: "36.0.0", 3: "36.0.0", 4: "36.0.0", 5: "36.0.0"],
         ]
         guard let minimumText = table[agp.major]?[agp.minor],
               let minimum = SemanticVersion(minimumText) else { return declared }
@@ -150,7 +150,7 @@ public enum AndroidCompatibility {
                 6: "8.7", 7: "8.9", 8: "8.10.2", 9: "8.11.1", 10: "8.11.1",
                 11: "8.13", 12: "8.13", 13: "8.13",
             ],
-            9: [0: "9.1.0", 1: "9.3.1", 2: "9.4.1", 3: "9.5.0", 4: "9.6.0"],
+            9: [0: "9.1.0", 1: "9.3.1", 2: "9.4.1", 3: "9.5.0", 4: "9.6.0", 5: "9.6.0"],
         ]
         return table[agp.major]?[agp.minor].flatMap(SemanticVersion.init(_:))
     }
@@ -168,13 +168,15 @@ public enum AndroidCompatibility {
             8: "2.0", 9: "4.3", 10: "4.7", 11: "5.0", 12: "5.4", 13: "6.0",
             14: "6.3", 15: "6.7", 16: "7.0", 17: "7.3", 18: "7.5", 19: "7.6",
             20: "8.3", 21: "8.5", 22: "8.8", 23: "8.10", 24: "8.14",
-            25: "9.1.0", 26: "9.4.0",
+            25: "9.1.0", 26: "9.4.0", 27: "9.8.0",
         ]
         return table[java].flatMap(SemanticVersion.init(_:))
     }
 
     private static func minimumAGP(for api: Double) -> SemanticVersion? {
         switch api {
+        case 37.2...: SemanticVersion("9.4.0")
+        case 37.1...: SemanticVersion("9.3.1")
         case 37...: SemanticVersion("9.1.1")
         case 36.1...: SemanticVersion("8.13.0")
         case 36...: SemanticVersion("8.9.1")

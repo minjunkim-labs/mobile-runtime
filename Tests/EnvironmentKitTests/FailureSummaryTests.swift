@@ -154,6 +154,20 @@ struct FailureSummaryTests {
         #expect(summary.spoken.contains("성공으로 확인되지 않았습니다"))
     }
 
+    @Test("which AVD fits is no open question once the app runs on one")
+    func unknownAVD() {
+        func summary(_ reason: String, _ state: String = "succeeded") -> FailureSummary? {
+            var context = UpContext()
+            context.validation = DoctorReport(checks: [CheckResult(id: "android.avd", category: "t", title: "t", outcome: .unknown(reason: reason))])
+            return FailureSummary(workflow: workflow(state: state, up: UpReport(stages: [stage("build", .pass)], context: context)))
+        }
+        let waits = "the evaluated variant exposes no pre-build ABI evidence; the APK will be authoritative after build"
+        #expect(summary(waits) == nil)
+        #expect(summary(waits, "cancelled")?.findings.map(\.id) == ["android.avd"])
+        // Any other open question of the same check stays.
+        #expect(summary("SDK license metadata or records could not be verified: x")?.kind == .caution)
+    }
+
     @Test("a down that exits 0 with an unknown item is not shown as plain success")
     func downWithUnknown() throws {
         let down = TeardownReport(items: [.stopped("metro", "stopped"), .unknown("android.claim", "could not observe")])

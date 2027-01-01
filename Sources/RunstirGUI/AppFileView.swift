@@ -4,14 +4,26 @@ import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
-/// An app file window, laid out like `ProjectView`: the device choice and the steps until the app runs on top, what to
+/// An app file's view, laid out like `ProjectView`: the device choice and the steps until the app runs on top, what to
 /// do now below, and the approval or the running task at the bottom. Opening the file checks it and lists devices only;
-/// nothing is booted, installed or run before the shown plan is approved.
+/// nothing is booted, installed or run before the shown plan is approved. A dropped file may have been approved by the drop
+/// (`AppFileDrop`).
 struct AppFileView: View {
     private enum Field: Hashable { case recheck, device, plan, risk, approve }
     private enum Region: Hashable { case headline }
-    let file: URL
-    let session: GUIOperationSession
+    let entry: AppFileEntry
+    private var file: URL { entry.file }
+    private var session: GUIOperationSession { entry.session }
+    /// On screen now. The view also stays while another one is.
+    let isShown: Bool
+    let voice: ScreenVoice
+    /// The devices that would be named for a drop now. One of them is shown and asked about when none was named before the drop.
+    let suggested: @MainActor () async -> [ProjectPlatform: AppFileDrop.Target]
+    /// The plan for the dropped file's device was asked for, so the next result is that plan.
+    @State private var dropIsPlanned = false
+    @State private var dropSuggestion: [ProjectPlatform: AppFileDrop.Target] = [:]
+    /// The app runs, but its Simulator could not be brought to the front.
+    @State private var windowFailed = false
     @State private var result: AppFileResult?
     @State private var device = ""
     /// The last devices that were read, so a chosen one keeps its name after a check that read none.
@@ -77,11 +89,26 @@ struct AppFileView: View {
                 }
             }
             actionBar
-        }.font(RunstirFont.body).task { execute(.checking) }
+        }.font(RunstirFont.body).task {
+            // The session calls it, not a change of the view: a hidden window may not update its views.
+            session.onIdle = { continueDrop() }
+            if result == nil, !busy { execute(.checking) }
+        }
             .onChange(of: device) { _, _ in downgradeAcknowledged = false }
-            .onChange(of: busy) { _, busy in
-                if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }
+            .onChange(of: entry.drop) { _, drop in if drop != nil, result != nil { execute(.checking) } }
+            .onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                guard shown else { return }
+                if nextFocus == nil { nextFocus = .recheck }
+                takeFocus()
             }
+    }
+
+    /// A control takes no focus while it is disabled or its screen is hidden, so the focus waits for both.
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        focus = next
     }
 
     private var secondary: Color { RunstirPalette.textSecondary.color }
@@ -186,7 +213,8 @@ struct AppFileView: View {
                           .init(name: "설치", value: GUIText.state(settled.installation)),
                           settled.installed.map { .init(name: "지금 설치된 앱", value: GUIText.existingApp($0)) },
                           .init(name: "실행 요청", value: GUIText.state(settled.launch)),
-                          .init(name: "앱 실행 상태", value: GUIText.appRunning(settled.running))])
+                          .init(name: "앱 실행 상태", value: GUIText.appRunning(settled.running)),
+                          windowFailed ? .init(name: "Simulator", value: GUIText.simulatorWindowFailed) : nil])
                 Text("개발 서버는 연결하지 않습니다.")
                     .font(RunstirFont.caption).foregroundStyle(secondary)
             }
@@ -301,7 +329,7 @@ struct AppFileView: View {
                         ProgressView().controlSize(.small).accessibilityHidden(true)
                         // Before the growing status text, so the button does not move while it is aimed at.
                         Button("작업 취소") { session.cancel(); announce(session.statusText) }.disabled(session.cancelling)
-                            .accessibilityHint("이 창의 새 단계를 막습니다. 완료한 설치와 다른 창의 작업은 보존합니다.")
+                            .accessibilityHint("이 앱 파일의 새 단계를 막습니다. 완료한 설치와 다른 작업은 보존합니다.")
                         Text(session.statusText).lineLimit(2).help(session.statusText)
                             .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                     } else if let plan {
@@ -327,10 +355,38 @@ struct AppFileView: View {
 
     // MARK: Actions
 
+    private enum DropStep { case plan(String), install(String) }
+
+    /// A dropped file: its check, then the plan for the device that was named, then the install only when the drop approved
+    /// exactly that plan. nil: the plan stays on screen with its device and waits, as for a chosen file.
+    private var dropStep: DropStep? {
+        guard let drop = entry.drop, !session.wasCancelled, let operation else { return nil }
+        if !dropIsPlanned { return drop.device(for: operation, suggested: dropSuggestion).map(DropStep.plan) }
+        guard let plan = AppFileProgress(operation, current: true).plan, drop.approves(plan) else { return nil }
+        return .install(plan.approval)
+    }
+
+    @MainActor private func continueDrop() {
+        let step = dropStep
+        switch step {
+        case .plan(let target)?:
+            dropIsPlanned = true
+            device = target
+            execute(.planning)
+        case .install(let approval)?:
+            entry.drop = nil
+            dropIsPlanned = false
+            execute(.installing, approval: approval)
+        case nil:
+            entry.drop = nil
+            dropIsPlanned = false
+        }
+    }
+
     @MainActor private func checkPlan() {
         guard device.isEmpty else { execute(.planning); return }
         focus = .device
-        announceAfterFocus(headline.title)
+        voice.say(headline.title)
     }
 
     @MainActor private func execute(_ kind: AppFileHeadline.Activity, approval: String? = nil) {
@@ -339,6 +395,7 @@ struct AppFileView: View {
         let generation = UUID()
         executionID = generation
         events = []
+        windowFailed = false
         activity = kind
         session.progress = kind.title
         session.start {
@@ -354,21 +411,35 @@ struct AppFileView: View {
                     }
                 }
             guard executionID == generation else { return }
+            // Only a file that was read, for a platform whose device had no name on screen, needs the list.
+            if kind == .checking, !Task.isCancelled, let drop = entry.drop, let artifact = output.operation.artifact,
+               drop.targets[artifact.metadata.platform] == nil, file.pathExtension.lowercased() != "ipa" {
+                session.progress = "기기 목록 확인 중"
+                dropSuggestion = await suggested()
+            }
             let operation = output.operation
             if result?.operation.plan?.id != operation.plan?.id { downgradeAcknowledged = false }
             result = output
             device = AppFileProgress.selection(device, after: operation)
             if device.isEmpty || !operation.devices.isEmpty { devices = operation.devices }
             resultDevice = device
+            if kind == .installing, operation.state == "succeeded", let target = operation.plan?.device, target.pairing == nil,
+               operation.artifact?.metadata.platform == .ios {
+                let shown = await SimulatorWindow.show(device: target.id, environment: input.environment)
+                windowFailed = !shown && !Task.isCancelled
+            }
             // Only a plan that waits for approval earns approval focus; a finished run must not be one key from a repeat.
             if let plan = AppFileProgress(operation, current: true).plan {
                 nextFocus = plan.requiresRiskApproval ? .risk : .approve
             } else {
                 nextFocus = device.isEmpty && !operation.devices.isEmpty ? .device : .recheck
             }
-            reveal = true
-            resultFocus = .headline
-            announceAfterFocus(GUIText.appFileSpoken(operation, device: selectedDevice))
+            // What goes on by itself asks for nothing, so only its last result is read out and takes the focus.
+            if dropStep == nil {
+                reveal = true
+                resultFocus = .headline
+                voice.say(GUIText.appFileSpoken(operation, device: selectedDevice))
+            }
         }
     }
 }

@@ -20,6 +20,8 @@ struct ExpoPrebuildSection: View {
     let titled: Bool
     /// What the window's headline says while this section works.
     @Binding var activity: ProjectHeadline.Activity?
+    let voice: ScreenVoice
+    let isShown: Bool
     /// The person allowed this folder's code, read again right before the prebuild.
     let isAllowed: () -> Bool
     @Binding var result: ExpoPrebuildResult?
@@ -43,11 +45,17 @@ struct ExpoPrebuildSection: View {
             if let result { resultView(result) }
             // Once the folders are made, the window's own check is next.
             if !waits, offered || result?.operation.state != "succeeded" { planButton }
-        }.onChange(of: busy) { _, busy in
-            guard !busy, let next = nextFocus else { return }
-            nextFocus = nil
-            focus = next
-        }
+        }.onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                if shown, titled, !busy, nextFocus == nil { nextFocus = waits ? .approve : .plan }
+                takeFocus()
+            }
+    }
+
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        focus = next
     }
 
     private var planButton: some View {
@@ -117,7 +125,7 @@ struct ExpoPrebuildSection: View {
             result = output
             nextFocus = output.plan == nil ? .plan : .approve
             region = output.plan == nil ? .preparation : .plan
-            announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
+            voice.say(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error, output.plan == nil ? output.operation.nextAction : nil].map { $0.map(GUIText.projectText) }))
             if !output.waitsForApproval { onFinished(false) }
         }
@@ -144,7 +152,7 @@ struct ExpoPrebuildSection: View {
             default: nextFocus = .plan
             }
             region = .preparation
-            announceAfterFocus(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
+            voice.say(GUIText.spoken("prebuild: \(GUIText.state(output.operation.state))",
                 [output.operation.error.map(GUIText.projectText), GUIText.prebuildNextStep(output.operation)]))
             if !output.waitsForApproval { onFinished(output.operation.changes != nil) }
         }

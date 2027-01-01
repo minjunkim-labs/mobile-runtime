@@ -88,7 +88,9 @@ public struct FailureSummary: Equatable, Sendable {
                 stage = report.failedStageID ?? (report.stages.isEmpty && report.context.validation != nil ? "validate" : nil)
             }
             // Worst first: an error is read before a warning, and a warning before "could not tell".
-            findings = (report.context.validation?.checks ?? []).filter { $0.status != .pass }
+            // Which AVD fits could not be told before the build. The app then ran on one.
+            let ran = operation.kind == .up && state == "succeeded"
+            findings = (report.context.validation?.checks ?? []).filter { $0.status != .pass && !(ran && $0.outcome.reason?.hasPrefix(Self.awaitsBuild) == true) }
                 .sorted { Self.severity($0.status.rawValue) > Self.severity($1.status.rawValue) }.map {
                 Finding(id: $0.id, status: $0.status.rawValue, detail: $0.outcome.observed ?? $0.outcome.reason,
                         remediation: $0.outcome.remediation?.summary, command: $0.outcome.remediation?.command)
@@ -137,6 +139,8 @@ public struct FailureSummary: Equatable, Sendable {
                   logs: logs, completed: operation.completed, remaining: operation.remaining.filter { !shown.contains($0) }, changedFiles: [], state: state)
     }
 
+    /// What the AVD check says when the project names no ABI.
+    static let awaitsBuild = "the evaluated variant exposes no pre-build ABI evidence"
     /// What the iOS and the Android build stage say when the build tool failed; `{}` is the log's path.
     static let logSentences = ["The whole build log is at {}.", "The whole Gradle log is at {}."]
 

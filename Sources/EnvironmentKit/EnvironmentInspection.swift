@@ -69,7 +69,8 @@ public struct EnvironmentInspection: Sendable {
                     remediation: Remediation(summary: "Omit --scheme and --configuration for Android. No tool was run.")))])
             return Self(selection: selection, report: report)
         }
-        let config = ConfigContext.detect(anchor: anchor, workingDirectory: input.directory).selecting(scheme: scheme, module: module, variant: variant)
+        let appScheme = scheme ?? (selection.platform == .ios ? input.scheme : nil)
+        let config = ConfigContext.detect(anchor: anchor, workingDirectory: input.directory).selecting(scheme: appScheme, module: module, variant: variant)
         func finish(selection: ProjectSelection, report: DoctorReport, context: WorkflowContext) async throws -> Self {
             guard includeTargets, let anchor, let platform = selection.platform else {
                 return Self(selection: selection, report: report)
@@ -79,7 +80,7 @@ public struct EnvironmentInspection: Sendable {
             var devicesLoaded = false
             do {
                 _ = try await WorkflowExecution.selectTargets(input: WorkflowInput(project: input,
-                    scheme: scheme, configuration: configuration, module: module, variant: variant),
+                    scheme: appScheme, configuration: configuration, module: module, variant: variant),
                     kind: .up, anchor: anchor, platform: platform, config: config, wiring: context,
                     runner: runner, operation: &targets, devicesLoaded: &devicesLoaded)
                 if !targets.requiredInput.isEmpty { targets.state = "needs-selection" }

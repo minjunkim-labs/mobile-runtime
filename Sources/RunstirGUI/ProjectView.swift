@@ -4,14 +4,20 @@ import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
-/// A project window: the run controls and the steps until the app runs on top, what to do now below, and the approval
+/// A project's view: the run controls and the steps until the app runs on top, what to do now below, and the approval
 /// or the running task at the bottom. The change plan opens by itself only when something must change.
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
     enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
     enum Region: Hashable { case readiness, plan, preparation, workflow }
-    let directory: URL
-    let session: GUIOperationSession
+    /// Its row in the list. It carries the task and what the row says.
+    let entry: ProjectEntry
+    /// On screen now. The view also stays while another one is, and its task goes on.
+    let isShown: Bool
+    let voice: ScreenVoice
+    private var session: GUIOperationSession { entry.session }
+    /// Read from the row each time: the folder may have been moved and added again while this view is kept.
+    private var directory: URL { URL(fileURLWithPath: entry.item.path) }
     @State private var app = ""
     @State private var platform = ""
     /// What the window chose while `platform` is empty and the app has both.
@@ -23,6 +29,14 @@ struct ProjectView: View {
     @State private var result: EnvironmentInspection?
     @State private var error: String?
     @State private var checking = false
+    /// Set by an approval that goes on to the run, until that run starts or something stops it.
+    @State private var continuation: RunContinuation?
+    /// A run that was started and waits only for a choice of the person. Any other work drops it.
+    @State private var waitingRun: RunContinuation?
+    /// Taken while nobody picked or declared one.
+    @State private var automaticScheme: String?
+    /// The app runs, but its Simulator could not be brought to the front.
+    @State private var windowFailed = false
     /// `result` describes the current selection: false while a check runs and after one that failed or was cancelled.
     @State private var checked = false
     @State private var checkFailed = false
@@ -54,6 +68,10 @@ struct ProjectView: View {
     @State private var preparation: PreparationResult?
     /// The Android SDK licenses that the plan waits for, in full. Read with the plan.
     @State private var licenseReading: AndroidLicenseConsent.Reading?
+    /// What is approved together with the folder's permission, or goes on after the tools of the plan on screen.
+    @State private var forecast: ApprovalForecast?
+    /// The one on screen when the person allowed the folder. It approves the next plan, once.
+    @State private var approvedForecast: ApprovalForecast?
     /// A consent that could not be recorded.
     @State private var licenseError: String?
     private var licenses: [AndroidLicenseConsent.Document] { licenseReading?.documents(for: shownPlan) ?? [] }
@@ -85,7 +103,7 @@ struct ProjectView: View {
         if let result, !allowed, result.selection.error == nil, !result.selection.candidates.isEmpty { return .needsPermission }
         let source = applied?.stopped ?? preparation
         if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report, aligned: aligned) }
-        // Opening a folder runs the environment check; the plan waits for 다시 확인.
+        // Opening a folder runs the environment check. Its plan waits for 다시 확인, unless the check found errors.
         return result.map { opened($0) }
     }
 
@@ -135,7 +153,7 @@ struct ProjectView: View {
                         workflowResult
                         if let applied { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
-                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
+                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice, isShown: isShown,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
                                 runIsLatest = false
                                 refreshAfterIdle = checks
@@ -163,7 +181,15 @@ struct ProjectView: View {
                 }
             }
             actionBar
-        }.font(RunstirFont.body).task { inspect(withPlan: false) }
+        }.font(RunstirFont.body)
+            // Once: the view may come back on screen with a result or a task of its own.
+            .task {
+                session.onIdle = { goOn() }
+                if entry.request != nil { serveRequest() } else if result == nil { inspect(withPlan: false) }
+            }
+            .onChange(of: entry.request) { _, request in if request != nil { serveRequest() } }
+            .onChange(of: headline.title, initial: true) { _, title in entry.status = title; entry.tone = headline.tone }
+            .onChange(of: headline.tone) { _, tone in entry.tone = tone }
             .onChange(of: platform) { _, _ in
                 automatic = nil; pickedDevice = nil; automaticDevice = nil
                 device = ""; devices = []; targets = nil; workflow = nil
@@ -171,7 +197,9 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
-                inspect(withPlan: false)
+                // The device on screen was of the other choice.
+                if waitingRun != nil { waitingRun = RunContinuation(device: "") }
+                inspectAfterChoice()
             }
             .onChange(of: app) { _, _ in
                 platform = ""; automatic = nil; settingsPlatform = nil; startedPlatform = nil; pickedDevice = nil; automaticDevice = nil
@@ -181,7 +209,9 @@ struct ProjectView: View {
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
-                inspect(withPlan: false)
+                // The device on screen was of the other choice.
+                if waitingRun != nil { waitingRun = RunContinuation(device: "") }
+                inspectAfterChoice()
             }
             // The only error that choosing a device settles.
             .onChange(of: device) { _, device in if !device.isEmpty, error == RunDevice.open.title { error = nil } }
@@ -195,13 +225,67 @@ struct ProjectView: View {
                 // Only Flutter inspection depends on this choice; RN keeps its selected device.
                 if result?.selection.selected?.framework == .flutter { refreshTargets() }
             }
-            .onChange(of: busy) { _, busy in
-                guard !busy else { return }
-                if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
-                if let next = nextFocus { nextFocus = nil; moveFocus(to: next) }
+            .onChange(of: busy) { _, _ in takeFocus() }
+            .onChange(of: isShown) { _, shown in
+                guard shown else { return }
+                // The prebuild section takes the focus itself when its result leads the screen.
+                if nextFocus == nil, !busy, headline.source != .prebuild { nextFocus = .recheck }
+                takeFocus()
             }
-            .onDisappear { session.cancel() }
     }
+
+    /// The session calls it, not a change of the view: a hidden window may not update its views, and the run must still go on.
+    @MainActor private func goOn() {
+        if session.wasCancelled { continuation = nil }
+        let approved = approvedForecast, plan = planApprovedAhead, started = continuation
+        approvedForecast = nil
+        if let plan, let approved { prepare(plan, thenRun: true, forecast: approved, continuing: started); return }
+        if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
+        let goesOn = continuation?.runs(mainAction) == true
+        // A run that stopped to ask something waits for that answer in the same way.
+        let asked = runIsLatest && workflow?.operation.kind == .up && workflow?.operation.state == "needs-selection"
+        waitingRun = goesOn ? nil : (continuation ?? (asked ? RunContinuation(device: device) : nil)).flatMap {
+            $0.waitsForChoice(mainAction, requiredInput: requiredInput + (asked ? workflow?.operation.requiredInput ?? [] : [])) ? $0 : nil
+        }
+        continuation = nil
+        if goesOn { execute(.up) }
+    }
+
+    /// The plan that the permission already approved: it installs nothing that was not shown there, and leads to the run.
+    private var planApprovedAhead: PreparationPlan? {
+        guard continuation != nil, let plan = approvablePlan, leadsToRun(plan), approvedForecast?.covers(plan) == true else { return nil }
+        return plan
+    }
+
+    /// A control takes no focus while it is disabled or its screen is hidden, so the focus waits for both.
+    private func takeFocus() {
+        guard isShown, !busy, let next = nextFocus else { return }
+        nextFocus = nil
+        moveFocus(to: next)
+    }
+
+    /// What the list's row asked for. A run starts only where 실행 would be the filled button; anything else that comes first is
+    /// on screen now.
+    @MainActor private func serveRequest() {
+        guard let request = entry.request else { return }
+        entry.request = nil
+        guard !busy else { return }
+        switch request {
+        case .stop: execute(.down)
+        case .run where result == nil || needsCheck:
+            continuation = RunContinuation(device: pickedDevice ?? "")
+            inspect(withPlan: false)
+        case .run: if mainAction == .run { execute(.up) } else { waitForChoice() }
+        }
+    }
+
+    /// A run was asked for, but something must be chosen before it can start.
+    private func waitForChoice() {
+        let run = RunContinuation(device: pickedDevice ?? "")
+        waitingRun = run.waitsForChoice(mainAction, requiredInput: requiredInput) ? run : nil
+    }
+
+    @MainActor private func say(_ text: String) { voice.say(text) }
 
     /// Stands under its field, where the focus goes.
     private static let portError = "포트는 1부터 65535까지의 정수로 입력하세요."
@@ -238,7 +322,12 @@ struct ProjectView: View {
 
     private var devicePicker: some View {
         fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
-            Picker("기기", selection: Binding(get: { device }, set: { device = $0; pickedDevice = $0.isEmpty ? nil : $0; automaticDevice = nil })) {
+            Picker("기기", selection: Binding(get: { device }, set: { picked in
+                device = picked; pickedDevice = picked.isEmpty ? nil : picked; automaticDevice = nil
+                guard waitingRun != nil else { return }
+                waitingRun = RunContinuation(device: picked)
+                if mainAction == .run { execute(.up) }
+            })) {
                 Text("기기를 선택하세요").tag("")
                 ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
             }.disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
@@ -287,26 +376,40 @@ struct ProjectView: View {
             Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Button("이 폴더 허용") { setAllowed(true) }.primary(mainAction == .allow, enabled: !busy)
+            Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            if let forecast, !allowed {
+                Divider()
+                Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
+                InstallRows(installs: forecast.installs)
+                FollowUpRows(followUps: forecast.followUps)
+                Text(GUIText.forecastNote)
+            }
+            Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                .accessibilityHint("허용한 뒤 환경과 필요한 변경 계획을 다시 확인합니다. 설치나 빌드는 시작하지 않습니다.")
+                // The group's title would stand for it.
+                .accessibilityLabel("허용하고 실행")
+                .accessibilityHint((forecast == nil ? "" : "위 목록의 설치를 함께 승인합니다. ") + "허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
         }
     }
 
-    @MainActor private func setAllowed(_ allow: Bool) {
+    /// `thenRun`: after the check the window goes on as if `실행` were pressed. What was listed beside the button is installed first; another install waits for its own approval.
+    @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
         do {
-            if allow { try permissions.allow(directory) } else { try permissions.forget(directory) }
+            if allow { try permissions.allow(entry.item) } else { try permissions.forget(entry.item) }
         } catch {
             self.error = "허용 기록을 바꾸지 못했습니다. \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))"
-            announceAfterFocus(self.error ?? "")
+            say(self.error ?? "")
             return
         }
         preparation = nil
+        approvedForecast = allow && thenRun ? forecast : nil
+        // The choice of the person only: the platform, and with it the device, is chosen after the folder is allowed.
+        continuation = thenRun ? RunContinuation(device: pickedDevice ?? "") : nil
         inspect(withPlan: allow)
     }
 
-    /// The record may have changed since the last check, e.g. in another window.
+    /// The record may have changed since the last check: another Runstir, or the folder at this path.
     @MainActor private func confirmAllowed() -> Bool {
         allowed = permissions.isAllowed(directory)
         if !allowed {
@@ -321,7 +424,7 @@ struct ProjectView: View {
                 try? await Task.sleep(for: .milliseconds(150))
                 moveFocus(to: mainAction == .allow ? .trust : .recheck)
             }
-            announceAfterFocus(headline(during: nil).spoken)
+            say(headline(during: nil).spoken)
         }
         return allowed
     }
@@ -398,7 +501,7 @@ struct ProjectView: View {
             }
             if let licenseError { Text(licenseError).foregroundStyle(RunstirPalette.warning.color) }
             if !licenses.isEmpty { LicenseSection(documents: licenses, busy: busy) { accept($0) } }
-            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered,
+            EnvironmentInstallPlanView(source: plan, forecast: forecast, shown: openChecks, prebuildOffered: prebuildIsOffered,
                                        consents: licenses.reduce(into: []) { $0.formUnion($1.steps) }, busy: busy, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
@@ -407,6 +510,7 @@ struct ProjectView: View {
 
     @ViewBuilder private var actionBar: some View {
         let plan = approvablePlan
+        let thenRuns = plan.map { leadsToRun($0) } ?? false
         if running != nil || plan != nil {
             Divider()
             HStack(spacing: RunstirMetrics.spacing) {
@@ -414,24 +518,28 @@ struct ProjectView: View {
                     ProgressView().controlSize(.small).accessibilityHidden(true)
                     // Before the growing status text, so the button does not move while it is aimed at.
                     Button("작업 취소") { cancel() }.disabled(cancelling)
-                        .accessibilityHint("이 창의 작업에서 새 단계를 시작하지 않습니다. 완료한 변경과 다른 창의 작업은 유지합니다.")
+                        .accessibilityHint("이 프로젝트의 작업에서 새 단계를 시작하지 않습니다. 완료한 변경과 다른 프로젝트의 작업은 유지합니다.")
                     Text(session.statusText).lineLimit(2).help(session.statusText)
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis)
-                        // Whole: a value that is approved is never cut.
-                        Text("plan-id \(plan.id)").font(RunstirFont.mono)
+                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan, forecast: forecast), thenRuns: thenRuns)).font(RunstirFont.emphasis)
+                        if thenRuns { Text(GUIText.runDevice(devices.first { $0.id == device }.map(Self.deviceTitle))) }
                     }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let plan {
-                    Button("계획 승인하고 준비") { prepare(plan) }
+                    Button(thenRuns ? "승인하고 실행" : "승인하고 준비") { prepare(plan, thenRun: thenRuns, forecast: forecast) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits)
+                        .accessibilityHint(GUIText.approvalScope(EnvironmentInstallPlan(plan, forecast: forecast), thenRuns: thenRuns) + " " + GUIText.approvalLimits)
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
+    }
+
+    private func leadsToRun(_ plan: PreparationPlan) -> Bool {
+        // What is still to be chosen would stop it, so the button does not promise the run.
+        !prebuildIsOffered && requiredInput.isEmpty && runDevice != .open && EnvironmentInstallPlan(plan, forecast: forecast, shown: openChecks).leadsToRun
     }
 
     private func preparationResult(_ applied: AppliedPreparation) -> some View {
@@ -450,7 +558,7 @@ struct ProjectView: View {
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
                 FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                          // Warnings that the check shows under the headline do not stand here again.
+                          // What the check shows under the headline or in its plan does not stand here again.
                           preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
                     + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
@@ -524,6 +632,7 @@ struct ProjectView: View {
             if let next = workflow.unsaidNextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
             lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
+        if windowFailed { lines.append(.init(name: "Simulator", value: GUIText.simulatorWindowFailed)) }
         if let automaticPort { lines.append(.init(name: "Metro 포트", value: GUIText.automaticPort(automaticPort))) }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
@@ -538,6 +647,7 @@ struct ProjectView: View {
     private var runSettings: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
+                if waitingRun != nil, !busy { Text(GUIText.choiceGoesOn).font(RunstirFont.emphasis) }
                 if let platforms = selectedCandidate?.platforms, platforms.count > 1 { platformPicker(platforms) }
                 ForEach(device.isEmpty || pickedDevice == nil ? GUIText.deviceNotes(automaticDevice) : [], id: \.self) {
                     Text($0).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
@@ -601,7 +711,12 @@ struct ProjectView: View {
                 if allowed {
                     Button("이 폴더 허용 취소") { setAllowed(false) }.disabled(busy).accessibilityIdentifier("project.permission.forget")
                         .accessibilityHint("이 폴더의 코드를 실행하기 전에 다시 묻습니다. 이미 설치하거나 실행한 것은 그대로 둡니다.")
+                } else if shownReadiness == .needsPermission {
+                    Button("실행하지 않고 허용만 하기") { setAllowed(true) }.disabled(busy).accessibilityIdentifier("project.permission.only")
+                        .accessibilityHint("허용한 뒤 환경과 필요한 변경 계획을 확인합니다. 설치, 빌드, 실행은 시작하지 않습니다.")
                 }
+                Button("준비만 하기") { if let plan = approvablePlan { prepare(plan, thenRun: false, forecast: forecast) } }.disabled(busy || approvablePlan == nil)
+                    .accessibilityHint("화면에 보이는 변경 계획을 승인하고 환경만 준비합니다. 앱을 빌드하거나 실행하지 않습니다.")
                 Button("빌드만 하기") { execute(.build) }.disabled(busy || !allowed).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
@@ -704,6 +819,13 @@ struct ProjectView: View {
 
     private func refreshTargets() {
         device = ""; devices = []; targets = nil; workflow = nil
+        inspectAfterChoice()
+    }
+
+    /// A run that waited for this choice goes on. A check with errors makes a plan, which is approved first as always.
+    private func inspectAfterChoice() {
+        guard !busy else { return }
+        continuation = waitingRun
         inspect(withPlan: false)
     }
 
@@ -719,9 +841,10 @@ struct ProjectView: View {
         }
     }
 
-    /// Only `withPlan` runs the planning tools. Once the folder is allowed, the environment check runs its build tools too
+    /// Only `withPlan`, a choice of platform and a check with errors run the planning tools. Once the folder is allowed, the environment check runs its build tools too
     /// (doctor's offline Gradle model). Before that it runs no code of the folder and makes no plan.
-    @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
+    /// `keepsPlatform`: the person just agreed to a license of the platform on screen.
+    @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool, keepsPlatform: Bool = false) {
         guard !busy else { return }
         let permitted = permissions.isAllowed(directory)
         allowed = permitted
@@ -738,7 +861,7 @@ struct ProjectView: View {
         }
         // A new plan may find the other platform prepared. A lighter check, and the one right after an approval, keep the
         // platform: what was approved for one is not followed by a plan for the other.
-        if withPlan, !keepApplied { automatic = nil }
+        if withPlan, !keepApplied, !keepsPlatform { automatic = nil }
         let environment = ProcessInfo.processInfo.environment
         let kept = automatic
         let chosen = ProjectPlatform(rawValue: platform)
@@ -752,9 +875,12 @@ struct ProjectView: View {
         session.start {
             defer { checking = false; reveal = Region.readiness }
             do {
+                automaticScheme = nil
+                if scheme.isEmpty { automaticScheme = await Self.defaultScheme(ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app)) }
+                let planScheme = scheme.isEmpty ? automaticScheme : scheme
                 @MainActor func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
                     ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app, platform: platform,
-                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: planScheme, choosesDevice: true)
                 }
                 var selected = kept
                 if permitted, chosen == nil, kept == nil {
@@ -769,26 +895,31 @@ struct ProjectView: View {
                         targets = nil; workflow = nil; aligned = nil
                     }
                 }
-                // Choosing takes time, and another window may have taken the permission back meanwhile.
+                // Choosing takes time, and the folder or its permission may have changed meanwhile.
                 let checksCode = permitted && permissions.isAllowed(directory)
                 let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
-                    scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
+                    configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
                 }
                 automatic = selected
                 result = inspection
-                if let platform = inspection.selection.platform { settingsPlatform = platform }
-                // What the preparation left is judged by the check after it, not by the one from before it.
-                if keepApplied, let earlier = applied, !earlier.isDone, earlier.goesOnToCheck {
-                    applied = AppliedPreparation(earlier.result, report: inspection.report, isRechecked: true)
-                    if applied?.isDone == true { aligned = earlier.result.plan?.dependencyInput }
+                // What the tools left is judged by the check after them, not by the one from before they were there.
+                if keepApplied, let earlier = applied, !earlier.isDone, earlier.result.operation.state == "partial", earlier.result.operation.error == nil {
+                    let again = AppliedPreparation(earlier.result, report: inspection.report, isRechecked: true)
+                    applied = again
+                    if let settled = again.settledInput { aligned = settled }
                 }
+                if let platform = inspection.selection.platform { settingsPlatform = platform }
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
                 chooseDevice(inspection)
+                if let continuation {
+                    let kept = continuation.device(in: devices, chosen: device)
+                    if kept != device { device = kept; automaticDevice = nil }
+                }
                 if let targets = inspection.targets {
                     if !scheme.isEmpty && !targets.schemes.contains(scheme) { scheme = "" }
                     if !configuration.isEmpty && !targets.configurations.contains(configuration) { configuration = "" }
@@ -796,12 +927,12 @@ struct ProjectView: View {
                     if !variant.isEmpty && !targets.variants.contains(variant) { variant = "" }
                 }
                 let state: ProjectReadiness
-                // Another window may have taken the permission back while the check ran.
+                // The folder or its permission may have changed while the check ran.
                 let stillPermitted = checksCode && permissions.isAllowed(directory)
                 allowed = stillPermitted
                 // The choice already made the plan of its platform. Without a choice the person is asked before any plan.
                 let made = kept == nil ? selected?.preparation : nil
-                if stillPermitted, made != nil || withPlan, selected == nil || selected?.platform != nil {
+                if stillPermitted, made != nil || withPlan || opened(inspection).needsPlan, selected == nil || selected?.platform != nil {
                     let plan: PreparationResult
                     if let made { plan = made } else {
                         session.progress = "필요한 변경 계획 확인 중"
@@ -813,31 +944,41 @@ struct ProjectView: View {
                     }
                     preparation = plan
                     try await readLicenses(plan.plan, input: input)
+                    forecast = nil
+                    if let made = plan.plan { forecast = try await ApprovalForecast.read(after: made, input: input) }
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
+                    forecast = nil
+                    // The platform is chosen after the folder is allowed. Until then the iOS side says the most.
+                    if !stillPermitted, let candidate = inspection.selection.selected,
+                       let platform = inspection.selection.platform ?? [.ios, .android].first(where: candidate.platforms.contains) {
+                        session.progress = "설치할 것 확인 중"
+                        forecast = try await ApprovalForecast.read(input: projectInput(platform), platform: platform)
+                    }
                     state = stillPermitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
                 }
                 checked = true
                 switch state {
                 case .ready: nextFocus = runFocus
+                case _ where continuation != nil && !requiredInput.isEmpty: nextFocus = field(for: requiredInput) ?? .recheck
                 case _ where runFocus == .device: nextFocus = .device
                 case .needsSelection(let fields): nextFocus = field(for: fields) ?? .recheck
                 // Also with a plan to approve: focus starts at the top, so the plan is passed before its approval.
                 default: nextFocus = .recheck
                 }
                 resultFocus = .readiness
-                announceAfterFocus(headline(during: nil).spoken)
+                say(planApprovedAhead == nil ? headline(during: nil).spoken : "허용할 때 함께 승인한 설치를 시작합니다.")
             } catch is CancellationError {
                 self.error = nil
                 nextFocus = .recheck
-                announceAfterFocus("환경 확인 취소됨. 변경하지 않았습니다.")
+                say("환경 확인 취소됨. 변경하지 않았습니다.")
             } catch {
                 let reason = GUIText.projectText(error.localizedDescription)
                 self.error = reason
                 checkFailed = true
                 nextFocus = .recheck
-                announceAfterFocus("환경 확인 실패: \(reason)")
+                say("환경 확인 실패: \(reason)")
             }
         }
     }
@@ -868,10 +1009,15 @@ struct ProjectView: View {
         guard !busy else { return }
         do { try AndroidLicenseConsent.accept(document) } catch {
             licenseError = Self.sentence(error)
-            announceAfterFocus(licenseError ?? "")
+            say(licenseError ?? "")
             return
         }
-        inspect(withPlan: true)
+        inspect(withPlan: true, keepsPlatform: true)
+    }
+
+    /// Not on the main thread: it reads files of a folder that may be large.
+    private static func defaultScheme(_ input: ProjectInspectionInput) async -> String? {
+        await Task.detached { SchemeDefault.choose(input) }.value
     }
 
     private static func sentence(_ error: any Error) -> String {
@@ -887,11 +1033,13 @@ struct ProjectView: View {
 
     @MainActor private func cancel() {
         session.cancel()
-        announce(session.statusText)
+        say(session.statusText)
     }
 
     @MainActor private func execute(_ kind: WorkflowKind) {
         guard !busy, kind == .down || confirmAllowed() else { return }
+        // Another button was pressed since, also when it stops below before it starts.
+        if kind != .up { waitingRun = nil }
         // What is stopped is the last run, also when the window has chosen the other platform since.
         let ran = kind == .down && platform.isEmpty
             ? startedPlatform ?? selectedCandidate.flatMap { LastRunStore.user.platform(of: directory, app: $0.id) } : nil
@@ -900,20 +1048,22 @@ struct ProjectView: View {
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
             // First, because a port error is the main action. The headline already says it while the device is all that is missing.
             error = nil
+            if kind == .up { waitForChoice() }
             switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
-            announceAfterFocus(runDevice.title ?? "")
+            say(runDevice.title ?? "")
             return
         }
         if usesPort, !port.isEmpty, Int(port).map({ (1...65535).contains($0) }) != true {
             error = Self.portError
             moveFocus(to: .port)
-            announceAfterFocus(Self.portError)
+            say(Self.portError)
             return
         }
         error = nil
         workflow = nil
         automaticPort = nil
+        windowFailed = false
         prebuild = prebuild?.lasting
         events = []
         session.progress = "선택과 환경 확인"
@@ -938,6 +1088,8 @@ struct ProjectView: View {
             var dependencies: DependencyInput?
             if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             var input = input
+            // Read again: `mobile.yml` may declare one since the check, and that comes first.
+            if kind != .down, selectedPlatform == .ios, input.scheme == nil { input.scheme = await Self.defaultScheme(project) }
             input.choosesPort = kind == .up && input.port == nil
             if input.choosesPort, let free = try? await PortSelection.run(input: project) {
                 input.port = free
@@ -953,13 +1105,20 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
+            if output.operation.state == "succeeded", kind != .build { entry.isRunning = kind == .up }
+            if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
+                session.progress = "시뮬레이터 창을 여는 중"
+                let shown = await SimulatorWindow.show(device: device, environment: project.environment)
+                windowFailed = !shown && !Task.isCancelled
+            }
             if let selected, output.operation.state == "succeeded" {
                 aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
             }
             // Also a run that failed once its app had a device. Only the default of a later choice, so a record that cannot be
             // written changes nothing here.
             if let selected, let selectedPlatform, output.operation.state == "succeeded" || output.deviceApp != nil {
-                try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, appID: output.deviceApp, of: directory, app: selected.id)
+                try? LastRunStore.user.record(selectedPlatform, device: output.operation.device, appID: output.deviceApp,
+                                                scheme: selectedPlatform == .ios ? input.scheme ?? output.operation.scheme : nil, of: directory, app: selected.id)
             }
             if kind != .down {
                 targets = WorkflowOperation.guiTargets(targets, after: output.operation, devicesLoaded: output.devicesLoaded)
@@ -974,18 +1133,25 @@ struct ProjectView: View {
             }
             reveal = Region.readiness
             resultFocus = headline(during: nil).asks(for: output) ? .readiness : .workflow
-            announceAfterFocus(FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
+            let spoken = FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
-                 output.unsaidNextAction.map(GUIText.projectText)]))
+                 output.unsaidNextAction.map(GUIText.projectText)])
+            say(windowFailed ? "\(spoken) \(GUIText.simulatorWindowFailed)" : spoken)
         }
     }
 
     /// Runs only after the user approved this exact plan-id. Later plans run only within what its approval showed.
-    @MainActor private func prepare(_ plan: PreparationPlan) {
-        guard !busy, confirmAllowed() else { return }
+    /// `thenRun`: once it is done and checked again, the window goes on as if `실행` were pressed.
+    /// `forecast`: what was shown and approved beside this plan.
+    /// `continuing`: the permission that approved it ahead. Only a device that the person picked there is kept.
+    @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool, forecast: ApprovalForecast?, continuing: RunContinuation? = nil) {
+        guard !busy else { return }
+        guard confirmAllowed() else { continuation = nil; return }
+        let forecast = forecast.flatMap { $0.applies(to: plan) ? $0 : nil }
+        continuation = thenRun ? continuing ?? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: runPlatform,
-            entrypoint: entrypoint.isEmpty ? nil : entrypoint)
+            entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: scheme.isEmpty ? automaticScheme : scheme, choosesDevice: true)
         let trust = allowed, only = runPlatform
         let module = module.isEmpty || only == .ios ? nil : module
         let variant = variant.isEmpty || only == .ios ? nil : variant
@@ -999,7 +1165,7 @@ struct ProjectView: View {
         events = []; session.progress = "준비 조건 확인"
         session.start {
             defer { activity = nil }
-            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant, only: only) { event in
+            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant, only: only, forecast: forecast) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
                     events.append(event)
@@ -1009,11 +1175,11 @@ struct ProjectView: View {
             }
             guard executionID == generation else { return }
             let outcome = AppliedPreparation(output, report: result?.report)
-            if outcome.isDone { aligned = output.plan?.dependencyInput }
-            if outcome.goesOnToCheck {
+            if let settled = outcome.settledInput { aligned = settled }
+            if outcome.goesOnToCheck(thenRun: thenRun) {
                 applied = outcome
                 refreshAfterIdle = true
-                announceAfterFocus("환경 준비: \(GUIText.state(output.operation.state))")
+                say("환경 준비: \(GUIText.state(output.operation.state))")
                 return
             }
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.
@@ -1021,6 +1187,7 @@ struct ProjectView: View {
             if replanned, let plan = output.plan {
                 // Cancelled while it read: the plan is shown with what is missing.
                 do { try await readLicenses(plan, input: input) } catch { licenseReading = AndroidLicenseConsent.unread(for: plan) }
+                self.forecast = try? await ApprovalForecast.read(after: plan, input: input)
             }
             if replanned { preparation = output; planOpen = true } else { applied = outcome }
             switch output.operation.state {
@@ -1029,15 +1196,16 @@ struct ProjectView: View {
             case "succeeded": refreshAfterIdle = true; nextFocus = runFocus
             default: nextFocus = .recheck
             }
+            if !refreshAfterIdle { continuation = nil }
             reveal = Region.readiness
             // The license texts stand above the plan, and the headline names them.
             if replanned, !licenses.isEmpty {
                 resultFocus = .readiness
-                announceAfterFocus(headline(during: nil).spoken)
+                say(headline(during: nil).spoken)
                 return
             }
             resultFocus = replanned ? .plan : .preparation
-            announceAfterFocus(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
+            say(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
                  output.operation.error.map(GUIText.projectText), output.operation.nextAction.map(GUIText.projectText)]))
         }

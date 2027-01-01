@@ -33,6 +33,9 @@ public enum ProjectReadiness: Equatable, Sendable {
         }
     }
 
+    /// The check found errors, so the window makes the plan for them without being asked.
+    public var needsPlan: Bool { if case .needsAttention(let errors, _) = self { errors > 0 } else { false } }
+
     /// Steps the user can approve (or, for manual steps, read) in the current plan: any kind counts.
     /// Zero when there is no plan yet or the plan is no longer awaiting approval.
     public static func approvalSteps(_ preparation: PreparationResult?) -> Int {
@@ -121,11 +124,18 @@ public struct AppliedPreparation: Sendable {
     public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
     public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
 
-    /// The window checks again by itself. Only warnings are left, as after a success; or a license came up, which the next plan
-    /// shows in full.
-    public var goesOnToCheck: Bool {
+    /// The dependency input that it aligned everything from, also when something else is left.
+    public var settledInput: DependencyInput? {
+        let aligns = result.plan?.steps.filter { $0.kind == "align" }.map(\.id) ?? []
+        return isDone || (!aligns.isEmpty && Set(aligns).isSubset(of: result.operation.completed)) ? result.plan?.dependencyInput : nil
+    }
+
+    /// The window checks again by itself. Only warnings are left, as after a success; or an approval that goes on to the run did
+    /// its part, and with its tools there the rest may be warnings only; or a license came up, which the next plan shows in full.
+    public func goesOnToCheck(thenRun: Bool) -> Bool {
         let operation = result.operation
-        return leavesOnlyWarnings || (operation.manual.contains(where: AndroidLicenseConsent.isWaiting) && operation.state == "partial" && operation.error == nil)
+        let goesOn = thenRun || operation.manual.contains(where: AndroidLicenseConsent.isWaiting)
+        return leavesOnlyWarnings || (goesOn && operation.state == "partial" && operation.error == nil)
     }
     /// It stopped for a changed plan, which takes the place of the one shown.
     public var isReplanned: Bool { result.operation.state == "needs-approval" && result.plan != nil }

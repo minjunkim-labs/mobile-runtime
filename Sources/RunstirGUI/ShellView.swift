@@ -1,30 +1,100 @@
 #if os(macOS)
+import Core
 import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
-/// The start window: sidebar (기기 / 프로젝트 / 앱 파일, then post-1.0 placeholders) and one body per row.
+/// The one window: the sidebar and the screen it chose. Every project and app file that was opened stays in place behind it,
+/// so its task, choices and result go on while another one is on screen.
 struct ShellView: View {
     let version: String
-    let openProject: () -> Void
+    let model: WorkspaceModel
+    let addFolder: () -> Void
     let openAppFile: () -> Void
-    /// The window's one task slot: a device start or stop shows in the close and quit sheets.
-    let session: GUIOperationSession
-    @State var state: ShellState
     @State private var devices = DevicesModel()
     @State private var power = DevicePowerModel()
+    /// The devices that were named on screen when the drag came in. A drop approves an install on those only.
+    @State private var named: [ProjectPlatform: AppFileDrop.Target] = [:]
+    @State private var isTargeted = false
     /// Keeps keyboard focus on the chosen row; the screen change itself is announced.
     @FocusState private var focus: SidebarItem?
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: RunstirMetrics.sidebarWidth)
+            // Tab passes the whole menu before the screen beside it.
+            sidebar.frame(width: RunstirMetrics.sidebarWidth).focusSection()
             Rectangle().fill(RunstirPalette.border.color).frame(width: 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                footer
+                ZStack(alignment: .topLeading) {
+                    home
+                    ForEach(model.projects.filter(\.isOpen)) { entry in
+                        let isShown = model.page == .project(entry.id)
+                        detail(isShown: isShown) { ProjectView(entry: entry, isShown: isShown,
+                            voice: ScreenVoice(name: entry.item.name) { model.isOnScreen(.project(entry.id)) }) }
+                    }
+                    ForEach(model.files.filter(\.isOpen)) { entry in
+                        let isShown = model.page == .appFile(entry.id)
+                        detail(isShown: isShown) { AppFileView(entry: entry, isShown: isShown,
+                            voice: ScreenVoice(name: entry.file.lastPathComponent) { model.isOnScreen(.appFile(entry.id)) }, suggested: {
+                                await devices.settled()
+                                return dropTargets
+                            }) }
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if case .home = model.page { footer }
+            }.focusSection()
+        }.runstirTheme().onAppear { focus = model.page.sidebar }
+            .dropDestination(for: URL.self) { urls, _ in
+                let named = named
+                self.named = [:]
+                // Elsewhere than on the list the devices may be read long ago. They are only suggested then.
+                if model.page != .home(.projects) { devices.load(announcing: false) }
+                return model.drop(urls, targets: named)
+            } isTargeted: { targeted in
+                if targeted, !isTargeted { named = model.page == .home(.projects) ? dropTargets : [:] }
+                isTargeted = targeted
             }
-        }.runstirTheme().onAppear { focus = state.selection }
+            .onChange(of: model.page) { _, page in
+                // The button that was pressed is gone. An opened screen takes the focus itself.
+                if case .home = page, model.leftPage == nil { focus = page.sidebar }
+                // The focus move speaks first and would cut a plain announcement off.
+                announceAfterFocus(title(of: page))
+            }
+    }
+
+    private var dropTargets: [ProjectPlatform: AppFileDrop.Target] {
+        if case .loaded(let list) = devices.phase { AppFileDrop.targets(in: list) } else { [:] }
+    }
+
+    private func title(of page: ShellPage) -> String {
+        switch page {
+        case .home(let item): "\(item.title) 화면"
+        case .project(let id): "\(model.projects.first { $0.id == id }?.item.name ?? "") 프로젝트"
+        case .appFile(let id): "\(model.files.first { $0.id == id }?.file.lastPathComponent ?? "") 앱 파일"
+        }
+    }
+
+    @ViewBuilder private var home: some View {
+        switch model.page {
+        case .home(.projects): ProjectsView(model: model, devices: devices,
+            // What a drop approves stays on screen as it was when the drag came in, also when a newer list arrives meanwhile.
+            targets: isTargeted ? named : dropTargets, isTargeted: isTargeted, addFolder: addFolder, openAppFile: openAppFile)
+        case .home(.devices): DevicesView(model: devices, power: power, session: model.deviceSession, openProject: addFolder)
+        case .home(.tools): ToolsView(model: model.tools, session: model.toolSession,
+            voice: ScreenVoice(name: SidebarItem.tools.title) { model.isOnScreen(.home(.tools)) })
+        case .project, .appFile: EmptyView()
+        }
+    }
+
+    /// A view that is not on screen takes no click, focus or shortcut, and VoiceOver passes it.
+    private func detail(isShown: Bool, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { model.showList() } label: { Label("프로젝트 목록", systemImage: "chevron.left") }
+                .buttonStyle(.plain).keyboardShortcut("[", modifiers: .command)
+                .padding(.horizontal, RunstirMetrics.padding).padding(.top, RunstirMetrics.spacing)
+                .accessibilityHint("진행 중인 작업은 계속합니다.")
+            content()
+        }.opacity(isShown ? 1 : 0).allowsHitTesting(isShown).disabled(!isShown).accessibilityHidden(!isShown)
     }
 
     private var sidebar: some View {
@@ -33,66 +103,29 @@ struct ShellView: View {
                 RunstirMark(size: 26)
                 Text("Runstir").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
             }.padding(.bottom, RunstirMetrics.spacing)
-            ForEach(SidebarItem.available, id: \.self) { item in
-                Button { choose(item) } label: { row(item) }
+            ForEach(SidebarItem.allCases, id: \.self) { item in
+                Button { focus = item; model.page = .home(item) } label: { row(item) }
                     .buttonStyle(.plain).focused($focus, equals: item)
-                    .accessibilityAddTraits(state.selection == item ? .isSelected : [])
-            }
-            // Text over the rows, not just their dimmed color, says they are unavailable; VoiceOver hears it with each row.
-            if let tag = SidebarItem.later.first?.tag {
-                Text(tag).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
-                    .padding(.horizontal, 10).padding(.top, RunstirMetrics.spacing)
-            }
-            ForEach(SidebarItem.later, id: \.self) { item in
-                // Not a Button: nothing to click, and no handler that could change state.
-                row(item).accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(item.title), 1.0 이후 제공, 지금은 사용할 수 없음")
+                    .accessibilityAddTraits(model.page.sidebar == item ? .isSelected : [])
             }
             Spacer(minLength: 0)
-        }.padding(RunstirMetrics.padding)
+        }.padding(RunstirMetrics.spacing)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .background(RunstirPalette.panel.color)
     }
 
     private func row(_ item: SidebarItem) -> some View {
-        let selected = state.selection == item
+        let selected = model.page.sidebar == item
         return HStack(spacing: 8) {
             Image(systemName: item.symbol).frame(width: 18).accessibilityHidden(true)
             Text(item.title)
             Spacer(minLength: 0)
         }.font(RunstirFont.body)
-            .foregroundStyle((selected ? RunstirPalette.onAccent : item.isAvailable ? RunstirPalette.text : RunstirPalette.textSecondary).color)
+            .foregroundStyle((selected ? RunstirPalette.onAccent : RunstirPalette.text).color)
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(selected ? RunstirPalette.accent.color : .clear,
                         in: RoundedRectangle(cornerRadius: RunstirMetrics.cornerRadius))
             .contentShape(Rectangle())
-    }
-
-    @ViewBuilder private var content: some View {
-        if state.selection == .devices {
-            DevicesView(model: devices, power: power, session: session, openProject: openProject)
-        } else {
-            otherContent
-        }
-    }
-
-    private var otherContent: some View {
-        VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
-            switch state.selection {
-            case .devices:
-                EmptyView() // Drawn by `content`.
-            case .projects:
-                Text("프로젝트").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                emptyState("프로젝트 폴더를 여세요", symbol: "folder", detail: "환경만 확인하고, 바꾸지 않습니다.",
-                           button: "프로젝트 폴더 열기…", action: openProject)
-            case .appFiles:
-                Text("앱 파일").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
-                emptyState("앱 파일을 여세요", symbol: "shippingbox", detail: ".app · .ipa · .apk — 승인하기 전에는 설치하지 않습니다.",
-                           button: "앱 파일 열기…", action: openAppFile)
-            case .appCenter, .testTools, .logs:
-                EmptyView() // ShellState never selects a post-1.0 row.
-            }
-        }.font(RunstirFont.body).padding(RunstirMetrics.padding * 1.5)
     }
 
     private var footer: some View {
@@ -100,17 +133,10 @@ struct ShellView: View {
             Text("버전 \(version)")
             // Underlined: the tint alone looks like the text beside it.
             Link(destination: runstirDownloadURL) { Text("공식 다운로드").underline() }
-            Text("새 DMG의 Runstir.app으로 교체하면 업데이트됩니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+            Text("업데이트는 설치한 방법(Homebrew 또는 DMG)으로 합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             Spacer(minLength: 0)
         }.font(RunstirFont.caption).padding(.horizontal, RunstirMetrics.padding).padding(.vertical, 10)
             .background(RunstirPalette.panel.color)
-    }
-
-    private func choose(_ item: SidebarItem) {
-        guard state.select(item) else { return }
-        focus = item
-        // The focus move speaks first and would cut a plain announcement off.
-        announceAfterFocus("\(item.title) 화면")
     }
 }
 #endif

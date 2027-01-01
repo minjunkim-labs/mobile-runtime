@@ -2,7 +2,7 @@
 
 GUI 화면이나 화면의 글을 바꾸기 전에 읽는다. CLI 출력에는 적용하지 않는다.
 
-- 승인 화면의 접기와 저장소 스크립트 허용 경고 규칙은 [ADR-0050](docs/adr/0050-one-click-run-with-one-approval-scope.md) 결정 2~4를 구현할 때 적용한다. 결정 2의 경고는 [프로젝트 창](docs/project-windows.md#폴더의-코드-실행-허용)에 적용했다. 나머지는 그 전까지 아래 창 문서를 따른다.
+- 승인 화면의 접기와 저장소 스크립트 허용 경고 규칙은 [ADR-0050](docs/adr/0050-one-click-run-with-one-approval-scope.md) 결정 2~4다. 지금 화면은 [프로젝트 창](docs/project-windows.md#폴더의-코드-실행-허용)에 있다.
 - 이 문서와 계약이 다르면 계약이 먼저다: [GUI 계약](docs/gui-workflow-contract.md), [프로젝트 창](docs/project-windows.md#프로젝트-창-화면), [앱 파일 창](docs/app-file-direct-install.md#gui와-취소).
 - 색 값과 간격 값은 `Sources/RunstirDesign/DesignTokens.swift`, 글자 값은 `Theme.swift`가 정한다. 여기에 값을 옮겨 적지 않는다. 브랜드 색과 아이콘은 [브랜드 자산](docs/brand-assets.md)에 있다.
 - 새 부품을 만들기 전에 시스템 컨트롤, `Sources/RunstirGUI/Parts.swift`, `StepTrackView`를 먼저 쓴다.
@@ -67,4 +67,4 @@ GUI 화면이나 화면의 글을 바꾸기 전에 읽는다. CLI 출력에는 �
 
 - `scripts/source-only/test_design_rules.py`가 CI에서 이 문서·브랜드 자산·코드의 이름과 색 값, 직접 쓴 색·글꼴·간격 숫자를 대조한다. 변수나 조건식으로 넘긴 값과 `Sources/RunstirDesign` 안의 값은 잡지 못한다. 배치와 글의 질은 리뷰에서 판단한다.
 - `swift test`: 색 대비와 단계는 `RunstirDesignTests`, 제목·문구·채울 버튼은 `EnvironmentKitTests`가 본다. 문구를 바꾸면 테스트의 문구만 고치고 테스트가 지키는 성질은 남긴다.
-- 배치, 초점, VoiceOver는 테스트가 보지 않는다. Mac에서 `scripts/run-gui.sh`로 띄워 라이트와 다크, 가장 작은 창(840×560)에서 본다. 보지 않았으면 PR에 그렇게 쓴다.
+- 배치, 초점, VoiceOver는 테스트가 보지 않는다. Mac에서 `scripts/run-gui.sh`로 띄워 라이트와 다크, 가장 작은 창(1024×560)에서 본다. 보지 않았으면 PR에 그렇게 쓴다.

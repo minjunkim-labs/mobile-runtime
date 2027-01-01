@@ -36,11 +36,21 @@ struct EnvironmentInstallPlanTests {
 
         // Both kinds are named and counted; nothing a person does is part of it.
         #expect(GUIText.approvalScope(plan) == "승인하면 도구 1개 설치 · 의존성 정렬 1단계만 합니다.")
+        #expect(GUIText.approvalScope(plan, thenRuns: true) == "승인하면 도구 1개 설치 · 의존성 정렬 1단계만 하고 앱을 실행합니다.")
+        // Something is left for the person, so this approval cannot lead to the run.
+        #expect(plan.isApprovable && !plan.leadsToRun)
         #expect(GUIText.projectText("Install it with care.") == "Install it with care.")
 
         let manualOnly = EnvironmentInstallPlan(PreparationPlan(id: "m", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: [step("xcode", "license")], files: [:], installed: [:]))
         #expect(!manualOnly.isApprovable)
+    }
+
+    @Test("a size is never understated, and an unknown one is said", arguments: [
+        (1, "최대 1MB"), (41_200_001, "최대 42MB"), (999_000_001, "최대 1.0GB"), (8_310_000_000, "최대 8.4GB"), (0, nil), (nil, "크기 확인 불가"),
+    ] as [(Int64?, String?)])
+    func size(_ bytes: Int64?, _ expected: String?) {
+        #expect(GUIText.plannedSize(.init(id: "i", package: "p", version: "1", destinations: [], note: nil, download: bytes)) == expected)
     }
 
     @Test("a manual step is listed only for what the approval does not do, and one that waits for another is no task yet")

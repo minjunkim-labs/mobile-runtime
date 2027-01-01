@@ -55,7 +55,8 @@ public struct PlatformSelection: Sendable {
         var plans: [ProjectPlatform: PreparationResult] = [:]
         for platform in app.platforms {
             let only = ProjectInspectionInput(directory: input.directory, environment: input.environment, app: input.app,
-                                              platform: platform, entrypoint: input.entrypoint)
+                                              platform: platform, entrypoint: input.entrypoint, scheme: input.scheme,
+                                              choosesDevice: input.choosesDevice)
             plans[platform] = await PreparationExecution.run(input: only, planOnly: true, module: platform == .android ? module : nil,
                                                              variant: platform == .android ? variant : nil, only: platform, runner: runner)
             try Task.checkCancellation()
@@ -109,6 +110,8 @@ public struct LastRunStore: Sendable {
         let device: String?
         /// The app that the run left on the device, to tell its hold from the one of another app in the same workspace.
         let appID: String?
+        /// What an iOS run built. nil in a record from before it was kept.
+        let scheme: String?
     }
     private let records: FolderRecords<Record>
 
@@ -126,6 +129,17 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
+    func scheme(of directory: URL, app: String) -> String? {
+        runs(of: directory, app: app).last { $0.platform == .ios }?.scheme
+    }
+
+    /// Of every app in the folder, on both platforms. It throws when the record cannot be read: then a device may be in use.
+    /// `app`: only of the runs of that one.
+    func devices(of directory: URL, app: String? = nil) throws -> Set<String> {
+        let folder = try RecordedFolder(directory)
+        return Set(try records.all().filter { $0.folder == folder && (app == nil || $0.app == app) }.compactMap(\.device))
+    }
+
     /// What a run left on this device is from this app: the newest run that the window made there is its own, and left that ID.
     /// Without a claim the run ended before it had an app, and then a device that no run is recorded for is free too.
     func owns(_ claim: ResourceClaim?, on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
@@ -141,11 +155,11 @@ public struct LastRunStore: Sendable {
     }
 
     /// `appID`: what the run left on the device.
-    public func record(_ platform: ProjectPlatform, device: String?, appID: String? = nil, of directory: URL, app: String) throws {
+    public func record(_ platform: ProjectPlatform, device: String?, appID: String? = nil, scheme: String? = nil, of directory: URL, app: String) throws {
         let folder = try RecordedFolder(directory)
         try records.change { all in
             all.removeAll { $0.folder == folder && $0.app == app && $0.platform == platform }
-            all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID))
+            all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID, scheme: scheme))
         }
     }
 }
