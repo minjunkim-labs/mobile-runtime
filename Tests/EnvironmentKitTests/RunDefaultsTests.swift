@@ -1,4 +1,4 @@
-import Core
+@testable import Core
 @testable import EnvironmentKit
 import Foundation
 import TestSupport
@@ -64,6 +64,21 @@ struct RunDefaultsTests {
                                              platform: .ios, lastRuns: runs, leases: leases)
             #expect(choice.device == expected)
         }
+    }
+
+    @Test("a device whose user cannot be read is not taken, also the one of the last run")
+    func unreadableUser() throws {
+        let repo = try FixtureRepo(), records = try FixtureRepo()
+        try repo.write("package.json", #"{"dependencies":{"react-native":"0.81.0"}}"#)
+        try repo.directory("ios/MyApp.xcodeproj")
+        let app = try #require(try ProjectInspectionInput(directory: repo.root, environment: [:]).selection().selected)
+        let leases = ResourceLeases(directory: records.url("leases")), store = LastRunStore(directory: records.root, leases: leases)
+        try store.record(.ios, device: "A", of: repo.root, app: app.id)
+        try FileManager.default.createDirectory(at: leases.directory, withIntermediateDirectories: true)
+        try Data("unreadable fixture".utf8).write(to: leases.file(.device(.ios, "A"), "claim"))
+        let choice = DeviceSelection.run([device("A", "iPhone 16"), device("B", "iPhone 17")], declared: nil, app: app, directory: repo.root, platform: .ios,
+                                         lastRuns: store, leases: leases)
+        #expect(choice == DeviceSelection(device: "B", reason: .suitable, held: .init(name: "iPhone 16", project: nil)))
     }
 
     // MARK: Port
