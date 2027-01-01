@@ -64,6 +64,11 @@ struct RunDefaultsTests {
                                              platform: .ios, lastRuns: runs, leases: leases)
             #expect(choice.device == expected)
         }
+        // Once another app of the workspace ran on it, the hold is that app's.
+        try store.record(.ios, device: "A", of: repo.root, app: "apps/other")
+        let choice = DeviceSelection.run([device("A", "iPhone 16"), device("B", "iPhone 17")], declared: nil, app: member, directory: repo.root,
+                                         platform: .ios, lastRuns: store, leases: leases)
+        #expect(choice.device == "B")
     }
 
     @Test("a device whose user cannot be read is not taken, also the one of the last run")

@@ -124,6 +124,12 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
+    /// No other app ran on this device from the window since this one did.
+    func wasLast(on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
+        guard let folder = try? RecordedFolder(directory), let last = try? records.all().last(where: { $0.platform == platform && $0.device == device }) else { return false }
+        return last.folder == folder && last.app == app
+    }
+
     /// The newest run is the last one.
     private func runs(of directory: URL, app: String) -> [Record] {
         guard let folder = try? RecordedFolder(directory) else { return [] }

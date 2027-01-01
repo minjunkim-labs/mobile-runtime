@@ -231,10 +231,17 @@ struct AndroidRuntimeTests {
         let scenario = try runtimeScenario()
         let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
         #expect(try androidTeardownDeviceKey(anchor: scenario.anchor, logs: scenario.logs) == nil)
+        #expect(try !androidRunIsRecorded(anchor: scenario.anchor, logs: scenario.logs))
         var active = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
         active.device = .init(avd: "Pixel", launcherPID: nil, serial: serial, api: 35, abi: "arm64-v8a", state: .reused)
         try store.write(active)
         #expect(try androidTeardownDeviceKey(anchor: scenario.anchor, logs: scenario.logs) == .device(.android, "avd:Pixel"))
+        // A record that holds no device any more, only the Metro server that stayed, is still a run to stop.
+        active.device = nil
+        active.metro = .init(state: .reused)
+        try store.write(active)
+        #expect(try androidTeardownResourceKeys(anchor: scenario.anchor, logs: scenario.logs).isEmpty)
+        #expect(try androidRunIsRecorded(anchor: scenario.anchor, logs: scenario.logs))
         try Data("unreadable active run".utf8).write(to: try store.file)
         #expect(throws: AndroidStateError.self) {
             try androidTeardownDeviceKey(anchor: scenario.anchor, logs: scenario.logs)

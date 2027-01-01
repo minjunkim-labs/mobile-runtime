@@ -623,6 +623,11 @@ public func androidTeardownDeviceKey(anchor: ProjectAnchor, logs: RunLogs? = nil
         .map { .device(.android, "avd:\($0.avd)") }
 }
 
+/// Also true when `mobile down` left only a part of the run, such as its Metro server, in the record.
+public func androidRunIsRecorded(anchor: ProjectAnchor, logs: RunLogs? = nil) throws -> Bool {
+    try AndroidActiveRunStore(project: anchor.directory, logs: logs, operation: .down).read() != nil
+}
+
 /// Parent integration acquires these together under its existing folder lease.
 /// This adds the same general TCP namespace used by other development servers.
 public func androidTeardownResourceKeys(anchor: ProjectAnchor, logs: RunLogs? = nil) throws -> [ResourceKey] {
