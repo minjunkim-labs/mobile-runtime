@@ -507,6 +507,13 @@ extension GUIText {
          "이 패키지만 빈 위치에 설치합니다. 기존 패키지와 캐시는 그대로 둡니다."),
         ("Review {} (SHA-1 {}) in Android Studio or SDK Manager. Setup approval does not accept licenses. Accept manually and re-plan.",
          "{}(SHA-1 {}) 라이선스를 Android Studio나 SDK Manager에서 직접 읽고 동의한 뒤 다시 확인하세요. 계획 승인은 라이선스 동의가 아닙니다."),
+        // AndroidLicenseConsent
+        ("The Android SDK license text could not be read.", "Android SDK 라이선스 전문을 읽지 못했습니다."),
+        ("Check again, or accept the license in Android Studio.", "다시 확인하거나 Android Studio에서 읽고 동의하세요."),
+        ("The Android SDK license or its package list changed since the plan was made.", "계획을 만든 뒤 Android SDK 라이선스나 패키지 목록이 바뀌었습니다."),
+        ("Check again to read the current license.", "다시 확인해 지금 전문을 읽으세요."),
+        ("The license consent could not be recorded in the Android SDK.", "라이선스 동의를 Android SDK에 기록하지 못했습니다."),
+        ("Check write access to the SDK's licenses folder.", "SDK의 licenses 폴더에 쓸 수 있는지 확인하세요."),
         ("Verify destination write access separately. Setup never requests administrator privileges. Inspect and re-plan.",
          "설치 위치의 쓰기 권한을 직접 확인하고 다시 확인하세요. 관리자 권한은 요청하지 않습니다."),
         ("No unambiguous official revision/archive identifies {}. Nothing will use latest or an older metadata schema.",

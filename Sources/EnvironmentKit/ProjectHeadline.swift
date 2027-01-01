@@ -49,6 +49,8 @@ public struct ProjectHeadline: Equatable, Sendable {
                 return
             }
             self.init(prebuild, Self.joined(prebuildWaits ? "계획을 확인하고 승인하세요." : nil, Self.joined(left, Self.warnings(readiness, report))), .warning, .readiness)
+        } else if action == .consent {
+            self.init("Android SDK 라이선스 동의 필요", Self.joined("전문을 읽고 동의할지 정하세요.", Self.warnings(readiness, report)), .warning, .readiness)
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
         } else if let device, let title = device.title {
@@ -186,6 +188,8 @@ public enum RunDevice: Equatable, Sendable {
 /// The project window's one filled button. It never decides what is allowed: `ProjectReadiness.allowsRun` does.
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
+    /// An SDK license waits for the person's own consent. Each text has its button, and none is filled: agreeing is not a default.
+    case consent
     /// The button that allows the folder's code. Nothing else of the window runs before it.
     case allow
     /// Something must be chosen first. Its picker is no button, so none is filled.
@@ -209,21 +213,23 @@ public enum ProjectMainAction: Equatable, Sendable {
     /// `runnable`: false when a run would only be refused, because no app was found or a check could not be run.
     public init(readiness: ProjectReadiness?, applied: PreparationResult?, approvable: Bool, needsCheck: Bool = false,
                 prebuildWaits: Bool = false, prebuildOffered: Bool = false, runnable: Bool = true, device: RunDevice = .chosen,
-                latestRun: WorkflowResult? = nil, portInvalid: Bool = false) {
+                latestRun: WorkflowResult? = nil, portInvalid: Bool = false, consentWaits: Bool = false) {
         if portInvalid {
             self = .fixPort(next: Self(readiness: readiness, applied: applied, approvable: approvable, needsCheck: needsCheck, prebuildWaits: prebuildWaits,
-                                       prebuildOffered: prebuildOffered, runnable: runnable, device: device, latestRun: latestRun))
+                                       prebuildOffered: prebuildOffered, runnable: runnable, device: device, latestRun: latestRun, consentWaits: consentWaits))
             return
         }
         if prebuildWaits, readiness != .needsPermission { self = .prebuild; return }
         if needsCheck { self = .recheck; return }
         if latestRun?.stopFailed == true {
             self = .recheckAfterStop(next: Self(readiness: readiness, applied: applied, approvable: approvable, prebuildOffered: prebuildOffered,
-                                                runnable: runnable, device: device))
+                                                runnable: runnable, device: device, consentWaits: consentWaits))
             return
         }
         if readiness == .needsPermission { self = .allow; return }
         self.init(readiness, applied, approvable)
+        // Before the approval: without the consent it would leave those packages out.
+        if consentWaits, self == .approve || self == .recheck { self = .consent }
         let missing = switch readiness {
         case .manual?, .needsAttention?: true
         default: false

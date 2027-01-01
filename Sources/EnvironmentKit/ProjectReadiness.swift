@@ -116,6 +116,15 @@ public struct AppliedPreparation: Sendable {
     public var stopped: PreparationResult? { isDone ? nil : result }
     /// nil also when only warnings are left: they stand under the headline and are no manual step.
     public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
+
+    /// The window checks again by itself. Only warnings are left, as after a success; or a license came up, which the next plan
+    /// shows in full.
+    public var goesOnToCheck: Bool {
+        let operation = result.operation
+        return leavesOnlyWarnings || (operation.manual.contains(where: AndroidLicenseConsent.isWaiting) && operation.state == "partial" && operation.error == nil)
+    }
+    /// It stopped for a changed plan, which takes the place of the one shown.
+    public var isReplanned: Bool { result.operation.state == "needs-approval" && result.plan != nil }
 }
 
 /// The dependency declarations and lockfiles as the plan's own content digests: what an alignment is made from.
