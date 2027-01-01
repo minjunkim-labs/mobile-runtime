@@ -281,6 +281,26 @@ public enum ProjectMainAction: Equatable, Sendable {
     }
 }
 
+/// The header of the project's view: one button at most, and every other command in the menu beside it.
+public struct ProjectHeaderCommands: Equatable, Sendable {
+    public enum Command: CaseIterable, Sendable { case recheck, stop, run }
+
+    /// The button on screen. nil while the next thing is elsewhere and no run is allowed yet.
+    public let lead: Command?
+    /// `lead` is what `ProjectMainAction` names. Another one is a plain button: the filled one, if any, stands elsewhere.
+    public let isFilled: Bool
+    public var menu: [Command] { Command.allCases.filter { $0 != lead } }
+
+    /// `isRunning`: the app that this window started is up, as in `ProjectRowAction`. `latestRun` as in `ProjectHeadline`.
+    /// Right after a run that succeeded, stopping it leads also over a new check that the environment still needs: the headline
+    /// reports the run then. A later check, or a stop that failed, puts the new check first again.
+    public init(action: ProjectMainAction, isRunning: Bool, canRun: Bool, latestRun: WorkflowResult? = nil) {
+        let justStarted = isRunning && latestRun?.operation.kind == .up && latestRun?.operation.state == "succeeded"
+        lead = action.rechecks && !justStarted ? .recheck : isRunning ? .stop : canRun ? .run : nil
+        isFilled = lead == .recheck || (lead == .run && action == .run)
+    }
+}
+
 extension WorkflowResult {
     var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
 

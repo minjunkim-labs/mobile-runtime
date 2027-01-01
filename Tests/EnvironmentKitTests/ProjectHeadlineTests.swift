@@ -191,6 +191,61 @@ struct ProjectHeadlineTests {
         #expect(action(.needsSelection([])) == .recheck)
     }
 
+    private let actions: [ProjectMainAction] = [.approve, .recheck, .run, .consent, .allow, .choose, .prebuild, .device(.open), .device(.absent), .device(.unread),
+                                                .recheckAfterStop(next: .run), .fixPort(next: .run), .fixPort(next: .recheck)]
+
+    @Test("the header has one button at most, no command is lost, and it fills only the command that is next")
+    func headerCommands() {
+        for action in actions {
+            for isRunning in [true, false] {
+                for canRun in [true, false] {
+                    for run in [nil, workflow("succeeded"), workflow("failed"), workflow("succeeded", kind: .down), workflow("succeeded", kind: .build)] {
+                        let header = ProjectHeaderCommands(action: action, isRunning: isRunning, canRun: canRun, latestRun: run)
+                        let all = (header.lead.map { [$0] } ?? []) + header.menu
+                        #expect(all.count == 3 && Set(all) == [.recheck, .stop, .run])
+                        if header.isFilled { #expect(header.lead == .recheck ? action.rechecks : header.lead == .run && action == .run) }
+                        // Offered as a button only where it can be used.
+                        if header.lead == .run { #expect(canRun && !isRunning) }
+                        if header.lead == .stop { #expect(isRunning) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("the header's button is the new check when that is next, 종료 while the app runs, and the run otherwise")
+    func headerLead() {
+        func header(_ action: ProjectMainAction, running: Bool = false, canRun: Bool = true, run: WorkflowResult? = nil) -> ProjectHeaderCommands {
+            ProjectHeaderCommands(action: action, isRunning: running, canRun: canRun, latestRun: run)
+        }
+        #expect(header(.run).lead == .run && header(.run).isFilled)
+        for action in actions where action.rechecks {
+            #expect(header(action).lead == .recheck && header(action).isFilled)
+            // A check after the run asks for another one, e.g. it failed.
+            #expect(header(action, running: true).lead == .recheck)
+        }
+        for action in actions where !action.rechecks {
+            #expect(header(action, running: true).lead == .stop && !header(action, running: true).isFilled)
+        }
+        // The approval and the permission are filled where they stand, so the header fills nothing.
+        for action: ProjectMainAction in [.approve, .allow, .consent, .prebuild] {
+            #expect(!header(action).isFilled)
+            #expect(header(action, canRun: false).lead == nil)
+        }
+    }
+
+    @Test("a run that just succeeded leads to 종료 though manual steps are left, and a stop that failed leads to a new check")
+    func headerAfterRun() {
+        func header(_ run: WorkflowResult) -> ProjectHeaderCommands {
+            ProjectHeaderCommands(action: ProjectMainAction(readiness: .manual(steps: 1), applied: nil, approvable: false, latestRun: run),
+                                  isRunning: true, canRun: true, latestRun: run)
+        }
+        #expect(header(workflow("succeeded")).lead == .stop)
+        #expect(!header(workflow("succeeded")).isFilled)
+        #expect(header(workflow("failed", kind: .down)).lead == .recheck)
+        #expect(header(workflow("failed", kind: .down)).isFilled)
+    }
+
     @Test("a run without a device names the device, and the run is no filled button until one is chosen")
     func device() {
         var listed = WorkflowOperation(id: "op", kind: .up, state: "ready")

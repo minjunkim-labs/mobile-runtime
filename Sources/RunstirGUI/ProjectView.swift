@@ -8,7 +8,7 @@ import SwiftUI
 /// or the running task at the bottom. The change plan opens by itself only when something must change.
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
-    enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
+    enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, more, build }
     enum Region: Hashable { case readiness, plan, preparation, workflow }
     /// Its row in the list. It carries the task and what the row says.
     let entry: ProjectEntry
@@ -225,6 +225,12 @@ struct ProjectView: View {
                 // Only Flutter inspection depends on this choice; RN keeps its selected device.
                 if result?.selection.selected?.framework == .flutter { refreshTargets() }
             }
+            .onChange(of: leadField) { old, new in
+                // The button that had the focus is gone. What a task asked for when it ended comes first, so this stands before `busy`.
+                guard old != .more, focus == old, nextFocus == nil else { return }
+                nextFocus = new
+                takeFocus()
+            }
             .onChange(of: busy) { _, _ in takeFocus() }
             .onChange(of: isShown) { _, shown in
                 guard shown else { return }
@@ -306,17 +312,48 @@ struct ProjectView: View {
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             devicePicker
-            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction.rechecks, enabled: !busy).focused($focus, equals: .recheck)
-                .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
-            Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
-                .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
-            // A tool install waits for its first approval, so that screen has no run button. After a stopped one it is back.
-            if canRun {
-                Button { execute(.up) } label: { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) }
-                    .primary(mainAction == .run, enabled: !busy)
-                    .focused($focus, equals: .run).accessibilityIdentifier("project.run")
-                    .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 실행하지 않고 무엇이 필요한지 알립니다.")
+            if let lead = commands.lead {
+                commandButton(lead, leads: true).primary(commands.isFilled, enabled: !busy).focused($focus, equals: leadField)
             }
+            Menu {
+                ForEach(commands.menu, id: \.self) { commandButton($0, leads: false) }
+            } label: { Image(systemName: "ellipsis").accessibilityLabel("\(entry.item.name) 더 보기") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().focused($focus, equals: .more)
+        }.background {
+            // A closed menu may not listen for the shortcut of its item.
+            if commands.lead != .recheck { commandButton(.recheck, leads: false).hidden().accessibilityHidden(true) }
+        }
+    }
+
+    /// Which command is the header's button, and which stand in its menu.
+    private var commands: ProjectHeaderCommands {
+        ProjectHeaderCommands(action: mainAction, isRunning: entry.isRunning, canRun: canRun, latestRun: runIsLatest ? workflow : nil)
+    }
+
+    @ViewBuilder private func commandButton(_ command: ProjectHeaderCommands.Command, leads: Bool) -> some View {
+        switch command {
+        case .recheck:
+            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").disabled(busy)
+                .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
+        case .stop:
+            Button("종료") { execute(.down) }.disabled(busy)
+                .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
+        case .run:
+            // Not while a tool install waits for its first approval. After a stopped one it can be used again.
+            Button { execute(.up) } label: {
+                if leads { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) } else { Text("실행") }
+            }.disabled(busy || !canRun).accessibilityIdentifier("project.run")
+                .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 실행하지 않고 무엇이 필요한지 알립니다.")
+        }
+    }
+
+    /// Where the focus of a header command goes: the one on screen, or the menu, which is never disabled.
+    private var leadField: Field {
+        switch commands.lead {
+        case .recheck: .recheck
+        case .stop: .down
+        case .run: .run
+        case nil: .more
         }
     }
 
@@ -830,7 +867,9 @@ struct ProjectView: View {
     }
 
     /// A control inside the collapsed 세부 선택 exists only once it is open. The body scrolls to a field that is in it.
-    private func moveFocus(to field: Field) {
+    /// A header command that is in the menu now gives the focus to the header's button.
+    private func moveFocus(to target: Field) {
+        let field = [.recheck, .down, .run].contains(target) ? leadField : target
         let inDetails: Set<Field> = [.app, .entrypoint, .port, .preparedDependencies, .build]
         guard inDetails.contains(field), !detailsOpen else { reveal = field; focus = field; return }
         detailsOpen = true
