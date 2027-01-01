@@ -411,7 +411,9 @@ struct AppFileView: View {
                     }
                 }
             guard executionID == generation else { return }
-            if kind == .checking, entry.drop != nil {
+            // Only a file that was read, for a platform whose device had no name on screen, needs the list.
+            if kind == .checking, !Task.isCancelled, let drop = entry.drop, let artifact = output.operation.artifact,
+               drop.targets[artifact.metadata.platform] == nil, file.pathExtension.lowercased() != "ipa" {
                 session.progress = "기기 목록 확인 중"
                 dropSuggestion = await suggested()
             }
@@ -432,10 +434,12 @@ struct AppFileView: View {
             } else {
                 nextFocus = device.isEmpty && !operation.devices.isEmpty ? .device : .recheck
             }
-            reveal = true
-            resultFocus = .headline
-            // What goes on by itself asks for nothing, so only its last result is read out.
-            if dropStep == nil { voice.say(GUIText.appFileSpoken(operation, device: selectedDevice)) }
+            // What goes on by itself asks for nothing, so only its last result is read out and takes the focus.
+            if dropStep == nil {
+                reveal = true
+                resultFocus = .headline
+                voice.say(GUIText.appFileSpoken(operation, device: selectedDevice))
+            }
         }
     }
 }

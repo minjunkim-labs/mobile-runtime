@@ -216,7 +216,8 @@ struct ProjectView: View {
             .onChange(of: busy) { _, _ in takeFocus() }
             .onChange(of: isShown) { _, shown in
                 guard shown else { return }
-                if nextFocus == nil, !busy { nextFocus = .recheck }
+                // The prebuild section takes the focus itself when its result leads the screen.
+                if nextFocus == nil, !busy, headline.source != .prebuild { nextFocus = .recheck }
                 takeFocus()
             }
     }
@@ -349,7 +350,7 @@ struct ProjectView: View {
     @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
         do {
-            if allow { try permissions.allow(entry.item) } else { try permissions.forget(directory) }
+            if allow { try permissions.allow(entry.item) } else { try permissions.forget(entry.item) }
         } catch {
             self.error = "허용 기록을 바꾸지 못했습니다. \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))"
             say(self.error ?? "")

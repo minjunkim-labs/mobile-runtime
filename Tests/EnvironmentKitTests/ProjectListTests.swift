@@ -53,6 +53,10 @@ struct ProjectListTests {
         try permissions.allow(found)
         #expect(permissions.isAllowed(moved) && !permissions.isAllowed(app))
         #expect(try list.items() == [found])
+        // Taking it back from the item read before the move forgets its folder, and not the one at the old path.
+        try permissions.allow(app)
+        try permissions.forget(item)
+        #expect(permissions.isAllowed(app) && !permissions.isAllowed(moved))
     }
 
     @Test("leaving the list takes the permission along, also for a folder that is gone, and leaves the folder itself")
