@@ -275,7 +275,7 @@ struct FlutterPreparationTests {
         let leases = ResourceLeases(directory: f.repo.url(".mobile/leases"))
         let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner, leases: leases).plan)
         let shown = EnvironmentInstallPlan(plan)
-        let waiting = try #require(shown.waitingAlignments.first)
+        let waiting = try #require(shown.followUps.alignments.first)
         #expect(waiting.id == "dependencies.flutter")
         #expect(!shown.humanSteps.contains { $0.id == "flutter.workspace" })
         let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: trustRepository, runner: runner, leases: leases)

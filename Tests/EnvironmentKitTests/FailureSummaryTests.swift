@@ -247,7 +247,7 @@ struct FailureSummaryTests {
         #expect(summary.requiredInput == ["--trust-repository"])
         #expect(summary.reason == nil)
         #expect(summary.spoken.contains("직접 할 일 1개: android.licenses"))
-        #expect(summary.spoken.contains("저장소 스크립트 실행 허용 선택이 필요합니다"))
+        #expect(summary.spoken.contains("이 폴더의 코드 실행 허용 선택이 필요합니다"))
         #expect(summary.spoken.contains("마친 뒤 다시 확인을 누르세요"))
         #expect(!summary.spoken.contains("실패"))
     }

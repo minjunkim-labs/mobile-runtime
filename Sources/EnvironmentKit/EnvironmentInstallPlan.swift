@@ -15,7 +15,7 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public let note: String?
     }
 
-    /// Runs repository scripts, so it also needs repository trust (`--trust-repository`), separate from approval.
+    /// Runs the project's code. The window makes a plan only for a folder whose code is allowed (`RepositoryPermissionStore`).
     public struct Alignment: Equatable, Sendable {
         public let id: String
         public let target: String
@@ -24,7 +24,7 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 
     /// Steps Runstir never does for the user. Each is finished by hand and followed by 다시 확인.
     public enum HumanKind: String, Equatable, Sendable, CaseIterable {
-        case repositoryTrust, license, adminRights, executionTrust, manual
+        case license, adminRights, executionTrust, manual
     }
 
     public struct HumanStep: Equatable, Sendable {
@@ -49,15 +49,11 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 
     /// Step ids an approval of `planID` may change. Nothing else is installed or aligned.
     public var approvalScope: Set<String> { Set(installs.map(\.id) + alignments.map(\.id)) }
-    /// Dependency commands that also need repository trust and run only after a tool of this plan is installed.
-    public var waitingAlignments: [ApprovalScope.Alignment] {
-        followUps.compactMap { if case .alignment(let alignment) = $0 { alignment } else { nil } }
-    }
     /// The approval runs this command and the plan shows it.
     public func aligns(with command: String) -> Bool { alignments.contains { $0.command == command } }
     public var isApprovable: Bool { !approvalScope.isEmpty }
-    /// Steps done by hand. Repository trust is a consent given in the window, and a step that waits has nothing to do yet.
-    public var manualCount: Int { humanSteps.filter { $0.kind != .repositoryTrust && $0.waitsFor == nil }.count }
+    /// Steps done by hand. A step that waits has nothing to do yet.
+    public var manualCount: Int { humanSteps.filter { $0.waitsFor == nil }.count }
 
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
     /// `prebuildOffered`: the window's prebuild makes the native folders, so they are no step for the person.
@@ -73,16 +69,14 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
         let followUps = ApprovalScope.followUps(of: plan, environment: environment)
         self.followUps = followUps
-        let waiting = Set(followUps.compactMap { if case .alignment(let alignment) = $0 { alignment.id } else { nil } })
-        let manual = plan.listedSteps.filter { step in
+        let waiting = Set(followUps.alignments.map(\.id))
+        humanSteps = plan.listedSteps.filter { step in
             !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !shown.contains { $0.isNamed(by: step.id) }
                 && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
                       target: step.place, required: step.required, command: step.remediation?.command ?? step.command)
         }
-        let trust = alignments.isEmpty && waiting.isEmpty ? [] : [HumanStep(id: "repository.trust", kind: .repositoryTrust, summary: nil, target: nil, required: nil, command: nil)]
-        humanSteps = trust + manual
     }
 
     /// The steps `PreparationExecution` plans for a platform folder that is missing.
@@ -184,7 +178,6 @@ public extension GUIText {
     /// What the person does for each kind of human step. Runstir never accepts, grants or trusts on their behalf.
     static func humanStep(_ kind: EnvironmentInstallPlan.HumanKind) -> (title: String, guidance: String) {
         switch kind {
-        case .repositoryTrust: ("저장소 스크립트 실행 허용", "의존성 정렬이 이 저장소의 스크립트를 실행합니다.")
         case .license: ("라이선스 동의", "직접 읽고 동의하세요.")
         case .adminRights: ("관리자 권한·쓰기 권한", "아래 위치의 권한을 직접 확인하세요.")
         case .executionTrust: ("프로젝트 실행 환경 신뢰", "설정을 확인하고 직접 신뢰하세요.")
@@ -220,5 +213,4 @@ public extension GUIText {
     }
 
     static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 여기 없는 변경이 필요하면 다시 승인받습니다."
-    static let waitingAlignmentNote = "저장소 스크립트 실행을 허용하지 않으면 의존성은 설치한 뒤에 다시 승인받습니다."
 }

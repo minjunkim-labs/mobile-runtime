@@ -27,7 +27,7 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.installs.map(GUIText.plannedVersion) == ["22.23.2"])
         #expect(GUIText.plannedVersion(.init(id: "android.sdk.package.platforms;android-36", package: "platforms;android-36", version: "2",
                                              destinations: [], note: nil)) == "리비전 2")
-        #expect(plan.humanSteps.map(\.kind) == [.repositoryTrust, .license, .adminRights, .executionTrust, .manual, .manual])
+        #expect(plan.humanSteps.map(\.kind) == [.license, .adminRights, .executionTrust, .manual, .manual])
         // The person sees where to act, e.g. the folder that needs write access.
         #expect(plan.humanSteps.first { $0.kind == .adminRights }?.target == "/target/host.workspace-access")
         #expect(Set(plan.humanSteps.map(\.id)).isDisjoint(with: plan.approvalScope))
@@ -41,7 +41,6 @@ struct EnvironmentInstallPlanTests {
         let manualOnly = EnvironmentInstallPlan(PreparationPlan(id: "m", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: [step("xcode", "license")], files: [:], installed: [:]))
         #expect(!manualOnly.isApprovable)
-        #expect(!manualOnly.humanSteps.contains { $0.kind == .repositoryTrust })
     }
 
     @Test("a manual step is listed only for what the approval does not do, and one that waits for another is no task yet")

@@ -358,6 +358,9 @@ struct MiseProcessRunner: ProcessRunner {
         return "cd \(shellArgument(configDirectory.path)) && MISE_AUTO_INSTALL=false \(invocation)"
     }
 
+    /// Starts the command that follows in another folder.
+    fileprivate static let directoryChange = ["sh", "-c", "cd \"$1\" && shift && exec \"$@\"", "mobile-mise"]
+
     private func activated(_ command: ProcessCommand) -> ProcessCommand {
         var activated = command
         activated.executable = executable
@@ -365,14 +368,24 @@ struct MiseProcessRunner: ProcessRunner {
             workingDirectory != configDirectory
         {
             activated.arguments = [
-                "exec", "--", "sh", "-c", "cd \"$1\" && shift && exec \"$@\"",
-                "mobile-mise", workingDirectory.path, command.executable,
-            ] + command.arguments
+                "exec", "--",
+            ] + Self.directoryChange + [workingDirectory.path, command.executable] + command.arguments
         } else {
             activated.arguments = ["exec", "--", command.executable] + command.arguments
         }
         activated.environment["MISE_AUTO_INSTALL"] = "false"
         activated.workingDirectory = configDirectory
         return activated
+    }
+}
+
+public extension ProcessCommand {
+    /// The command that `mise exec` starts here, in the forms `MiseProcessRunner` writes. nil for any other command.
+    var startedByMise: ProcessCommand? {
+        guard executable.split(separator: "/").last == "mise", arguments.starts(with: ["exec", "--"]) else { return nil }
+        var rest = Array(arguments.dropFirst(2))
+        if rest.starts(with: MiseProcessRunner.directoryChange) { rest = Array(rest.dropFirst(MiseProcessRunner.directoryChange.count + 1)) }
+        guard let first = rest.first else { return nil }
+        return ProcessCommand(first, Array(rest.dropFirst()))
     }
 }

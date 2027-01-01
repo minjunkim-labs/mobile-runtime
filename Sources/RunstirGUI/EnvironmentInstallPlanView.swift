@@ -15,8 +15,6 @@ struct EnvironmentInstallPlanView: View {
     /// The window is busy with another task.
     let busy: Bool
     /// Consent to run the repository's scripts. The approval never turns it on.
-    @Binding var trusted: Bool
-    let trustFocus: FocusState<ProjectView.Field?>.Binding
     let headingFocus: AccessibilityFocusState<ProjectView.Region?>.Binding
 
     var body: some View {
@@ -76,8 +74,7 @@ struct EnvironmentInstallPlanView: View {
 
     /// What the same approval goes on with once the installs make it exact. It is approved too, so nothing here is folded or cut.
     private func followUpGroup(_ plan: EnvironmentInstallPlan) -> some View {
-        let asksAgain = !plan.waitingAlignments.isEmpty && !trusted
-        return group("이어서 할 일 \(plan.followUps.count)개\(asksAgain ? "" : " · 다시 묻지 않음")", symbol: "arrow.turn.down.right") {
+        group("이어서 할 일 \(plan.followUps.count)개 · 다시 묻지 않음", symbol: "arrow.turn.down.right") {
             ForEach(Array(plan.followUps.map { GUIText.followUp($0) }.enumerated()), id: \.offset) { index, change in
                 if index > 0 { Divider() }
                 VStack(alignment: .leading, spacing: 4) {
@@ -86,15 +83,10 @@ struct EnvironmentInstallPlanView: View {
                     if !change.facts.isEmpty { FactRows(change.facts.map { FactRows.Fact(name: $0.name, value: $0.value, mono: true) }) }
                 }.accessibilityElement(children: .combine)
             }
-            if asksAgain {
-                Divider()
-                Text(GUIText.waitingAlignmentNote).fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 
-    /// One heading and one guidance per kind, so a license, a permission and trust never read as one task. Trust is a consent
-    /// given here, not a step, so the count leaves it out like the window's headline does.
+    /// One heading and one guidance per kind, so a license and a permission never read as one task.
     private func humanGroup(_ plan: EnvironmentInstallPlan) -> some View {
         let steps = plan.humanSteps.filter { $0.waitsFor == nil }
         let kinds = EnvironmentInstallPlan.HumanKind.allCases.filter { kind in steps.contains { $0.kind == kind } }
@@ -104,15 +96,9 @@ struct EnvironmentInstallPlanView: View {
             ForEach(kinds, id: \.self) { kind in
                 let text = GUIText.humanStep(kind)
                 if kind != kinds.first { Divider() }
-                if kind == .repositoryTrust {
-                    Toggle(text.title, isOn: $trusted).disabled(busy).focused(trustFocus, equals: .trust).id(ProjectView.Field.trust)
-                        .accessibilityIdentifier("project.plan.trust").accessibilityHint("\(text.guidance) 계획 승인과 별개입니다.")
-                    Text(text.guidance)
-                } else {
-                    Text(text.title).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
-                    Text(text.guidance).foregroundStyle(secondary)
-                    ForEach(GUIText.rows(steps.filter { $0.kind == kind }, onlyReason: \.onlyReason), id: \.first?.id) { humanRow($0[0], names: $0.map(\.id)) }
-                }
+                Text(text.title).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
+                Text(text.guidance).foregroundStyle(secondary)
+                ForEach(GUIText.rows(steps.filter { $0.kind == kind }, onlyReason: \.onlyReason), id: \.first?.id) { humanRow($0[0], names: $0.map(\.id)) }
             }
             if !kinds.isEmpty, !waiting.isEmpty { Divider() }
             ForEach(waiting, id: \.self) { Text($0).foregroundStyle(secondary) }

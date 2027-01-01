@@ -165,6 +165,10 @@ public struct ApprovalScope: Sendable {
     }
 }
 
+extension [ApprovalScope.FollowUp] {
+    var alignments: [ApprovalScope.Alignment] { compactMap { if case .alignment(let alignment) = $0 { alignment } else { nil } } }
+}
+
 extension ApprovalScope.Alignment {
     /// A dependency step that is listed already but waits for a tool.
     init(_ step: PreparationStep, target: String?, roots: [String] = []) {

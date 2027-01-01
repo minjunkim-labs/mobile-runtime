@@ -71,6 +71,14 @@ struct DoctorEngineTests {
         #expect(report.checks.map(\.id) == ["root", "leaf"])
     }
 
+    @Test("a withheld command leaves its check unknown and is no tool failure")
+    func withheldCommand() async {
+        let report = await DoctorEngine(checks: [stub("a") { throw WithheldCommand() }, stub("b") { .pass() }]).run()
+        #expect(report.checks.map(\.status) == [.unknown, .pass])
+        #expect(report.checks.first?.outcome.reason == WithheldCommand().description)
+        #expect(!report.hasToolFailure && report.exitCode == 0)
+    }
+
     @Test("a thrown DomainError becomes an error result carrying its remediation")
     func domainErrorBecomesResult() async throws {
         let report = await DoctorEngine(checks: [

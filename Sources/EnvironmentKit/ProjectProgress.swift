@@ -9,7 +9,7 @@ public struct ProjectProgress: Equatable, Sendable {
     public let check: CheckStatus?
     /// The plan's `install` steps. Dependency `align` steps hold it open only in `ProjectReadiness.alignment`.
     public let install: CheckStatus?
-    /// The plan's steps for a person, and repository trust once an approved preparation waits for it.
+    /// The plan's steps for a person.
     public let manual: CheckStatus?
     /// The device chosen for the run, or the one the latest run had. A list that is empty or could not be read keeps its mark.
     public let device: CheckStatus?
@@ -76,7 +76,7 @@ public struct ProjectProgress: Equatable, Sendable {
         case .unchecked:
             guard found == .pass else { return (found, nil, nil) }
             return ran ? (.pass, .pass, .pass) : (checked ? .pass : nil, nil, nil)
-        case .needsSelection: return (nil, nil, nil)
+        case .needsSelection, .needsPermission: return (nil, nil, nil)
         case .failed: return (.error, nil, nil)
         }
     }

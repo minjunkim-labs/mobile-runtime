@@ -192,18 +192,18 @@ struct ApprovalScopeTests {
         // The check after the tools is part of the approval, so it is no task for the person either.
         let shown = EnvironmentInstallPlan(try plan(installs + [node, pods, step("ios.tools.reinspect", "provider")], files: locked))
         #expect(shown.followUps.map { GUIText.followUp($0).title } == ["iOS 27.0 시뮬레이터 만들기", "Node 의존성", "CocoaPods 의존성"])
-        #expect(shown.waitingAlignments.map(\.target) == [node.target, pods.target])
+        #expect(shown.followUps.alignments.map(\.target) == [node.target, pods.target])
         #expect(shown.followUps.map { GUIText.followUp($0).facts.map(\.value) } == [[], [node.command!, node.target], [pods.command!, pods.target]])
         #expect(GUIText.approvalScope(shown) == "승인하면 도구 2개 설치 · 이어서 할 일 3개만 합니다.")
-        // They run repository scripts, so the window asks for that too, and they are no task for the person.
-        #expect(shown.humanSteps.map(\.kind) == [.repositoryTrust])
+        // They are no task for the person.
+        #expect(shown.humanSteps.isEmpty)
 
         // Without its lockfile, or with a tool that a person must prepare, the step stays with the person.
-        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: files(["yarn.lock": "1"]))).waitingAlignments.map(\.id) == ["dependencies.node"])
-        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: [:])).waitingAlignments.isEmpty)
+        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: files(["yarn.lock": "1"]))).followUps.alignments.map(\.id) == ["dependencies.node"])
+        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: [:])).followUps.alignments.isEmpty)
         let manualRuby = EnvironmentInstallPlan(try plan(installs + [node, pods, step("tools.ruby", "provider")], files: locked))
-        #expect(manualRuby.waitingAlignments.map(\.id) == ["dependencies.node"])
-        #expect(manualRuby.humanSteps.map(\.id) == ["repository.trust", "dependencies.pods", "tools.ruby"])
+        #expect(manualRuby.followUps.alignments.map(\.id) == ["dependencies.node"])
+        #expect(manualRuby.humanSteps.map(\.id) == ["dependencies.pods", "tools.ruby"])
         // Nothing is installed, so nothing follows.
         #expect(EnvironmentInstallPlan(try plan([node, pods], files: locked)).followUps.isEmpty)
     }

@@ -7,7 +7,7 @@ import SwiftUI
 /// Expo managed prebuild in a project window: Core's plan, one exact approval, then the before/after
 /// difference. The same `ExpoPrebuildExecution` as `mobile prebuild`; nothing runs before approval.
 struct ExpoPrebuildSection: View {
-    private enum Field: Hashable { case plan, trust, approve }
+    private enum Field: Hashable { case plan, approve }
     let directory: URL
     let app: String?
     let session: GUIOperationSession
@@ -20,7 +20,8 @@ struct ExpoPrebuildSection: View {
     let titled: Bool
     /// What the window's headline says while this section works.
     @Binding var activity: ProjectHeadline.Activity?
-    @Binding var trusted: Bool
+    /// The person allowed this folder's code, read again right before the prebuild.
+    let isAllowed: () -> Bool
     @Binding var result: ExpoPrebuildResult?
     /// Called once a prebuild or its plan ended without waiting for approval. True: it may have changed files, so the window checks its environment again.
     let onFinished: @MainActor (Bool) -> Void
@@ -63,20 +64,18 @@ struct ExpoPrebuildSection: View {
                       .init(name: "실행할 명령", value: plan.command.joined(separator: " "), mono: true),
                       .init(name: "plan-id", value: plan.id, mono: true)])
             Text("CocoaPods와 npm은 설치하지 않습니다.").foregroundStyle(secondary)
-            Toggle("저장소 스크립트 실행 허용", isOn: $trusted).disabled(busy).focused($focus, equals: .trust)
-                .accessibilityIdentifier("prebuild.trust")
-            Text("승인과 별개입니다. Expo 설정과 플러그인을 실행합니다.")
+            Text("Expo 설정과 플러그인을 실행합니다.")
             HStack(spacing: RunstirMetrics.spacing) {
                 Button("계획 승인하고 prebuild 실행") { execute(approvedPlanID: plan.id) }
                     .primary(leads, enabled: !busy).focused($focus, equals: .approve).accessibilityIdentifier("prebuild.approve")
-                    .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. 저장소 스크립트 실행 허용은 별도입니다.")
+                    .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다.")
                 planButton
             }
         }
     }
 
     @ViewBuilder private func resultView(_ result: ExpoPrebuildResult) -> some View {
-        // The plan above already says what to do while it waits for approval or trust.
+        // The plan above already says what to do while it waits for approval.
         if result.operation.changes != nil || result.plan == nil || result.operation.error != nil || !result.operation.requiredInput.isEmpty {
             // The window's check saw the new folders, so the next step does not ask for it again.
             let checkedAfter = result.operation.state == "succeeded" && !offered
@@ -128,7 +127,7 @@ struct ExpoPrebuildSection: View {
     @MainActor private func execute(approvedPlanID: String) {
         guard !busy else { return }
         let input = input
-        let trust = trusted
+        let trust = isAllowed()
         let id = UUID()
         generation = id
         session.progress = "prebuild 조건 확인"
@@ -141,7 +140,6 @@ struct ExpoPrebuildSection: View {
             guard generation == id else { return }
             result = output
             switch output.operation.state {
-            case "waiting-manual" where output.operation.requiredInput.contains("--trust-repository"): nextFocus = .trust
             case "needs-approval" where output.plan != nil: nextFocus = .approve
             case "succeeded": nextFocus = nil // The window checks again and moves the focus to 다시 확인.
             default: nextFocus = .plan
