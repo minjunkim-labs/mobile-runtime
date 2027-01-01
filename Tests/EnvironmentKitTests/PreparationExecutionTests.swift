@@ -271,6 +271,131 @@ struct PreparationExecutionTests {
         #expect(FileManager.default.fileExists(atPath: repo.url("node_modules").path))
     }
 
+    @Test("one approval in the window goes on to the dependencies that waited for its tool, once the repository is allowed", arguments: [false, true])
+    func approvedContinuation(trustRepository: Bool) async throws {
+        let fixture = try await ToolPreparationTests().fixture()
+        let repo = fixture.repo
+        try repo.write("package.json", #"{"dependencies":{"react-native":"0.83.10"}}"#)
+        try repo.write(".nvmrc", "22.23.2\n")
+        try repo.write("yarn.lock", "")
+        try repo.directory("ios/MyApp.xcodeproj")
+        let projectTools = try tools(repo)
+        let runner = NewlyAvailableNodeRunner(base: fixture.runner, projectTools: projectTools,
+            node: repo.url("store/installs/node/22.23.2/bin/node"))
+        let input = ProjectInspectionInput(directory: repo.root, environment: ["MISE_DATA_DIR": repo.url("store").path])
+        let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
+        #expect(EnvironmentInstallPlan(plan).waitingAlignments.map(\.id) == ["dependencies.node"])
+        let events = Mutable<[WorkflowEvent]>([])
+        let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: trustRepository, runner: runner,
+            leases: ResourceLeases(directory: repo.url(".mobile/leases"))) { event in events.mutate { $0.append(event) } }
+
+        #expect(projectTools.log.all.filter { $0.description == "yarn install --frozen-lockfile" }.count == (trustRepository ? 1 : 0))
+        #expect(fixture.runner.downloads == 1)
+        if trustRepository {
+            #expect(result.operation.completed == ["tools.node", "dependencies.node"], Comment(rawValue: result.operation.error ?? ""))
+            #expect(result.operation.error == nil)
+            #expect(!result.operation.remaining.contains("dependencies.node"))
+            #expect(result.plan?.platforms.first { $0.platform == .ios }?.state == "succeeded")
+            #expect(result.startedPlanIDs.count == 2)
+        } else {
+            // Nothing that the person did not allow runs. The new plan waits with what is done kept.
+            #expect(result.operation.state == "needs-approval")
+            #expect(result.operation.completed == ["tools.node"])
+            #expect(result.plan?.steps.contains { $0.id == "dependencies.node" && $0.kind == "align" } == true)
+            #expect(result.startedPlanIDs == [plan.id])
+            let next = await PreparationExecution.runApproved(try #require(result.plan), input: input, trustRepository: true, runner: runner,
+                leases: ResourceLeases(directory: repo.url(".mobile/leases")))
+            #expect(next.operation.completed == ["dependencies.node"], Comment(rawValue: next.operation.error ?? ""))
+        }
+        // The window numbers its lines by sequence and shows one end.
+        let seen = events.value
+        #expect(seen.map(\.sequence) == Array(1...seen.count))
+        #expect(seen.filter { $0.kind == "finished" }.map(\.state) == [result.operation.state])
+
+        // The approval was for that run only.
+        let again = await PreparationExecution.runApproved(plan, input: input, trustRepository: true, runner: runner,
+            leases: ResourceLeases(directory: repo.url(".mobile/leases")))
+        #expect(again.operation.state == "needs-approval" && again.operation.completed.isEmpty)
+    }
+
+    @Test("a declaration that changes while the approved tool installs stops the approval before any dependency command")
+    func approvedContinuationAfterEdit() async throws {
+        let fixture = try await ToolPreparationTests().fixture()
+        let repo = fixture.repo
+        try repo.write("package.json", #"{"dependencies":{"react-native":"0.83.10"}}"#)
+        try repo.write(".nvmrc", "22.23.2\n")
+        try repo.write("yarn.lock", "")
+        try repo.directory("ios/MyApp.xcodeproj")
+        let projectTools = try tools(repo)
+        let node = repo.url("store/installs/node/22.23.2/bin/node")
+        let runner = EditAfterInstallRunner(base: NewlyAvailableNodeRunner(base: fixture.runner, projectTools: projectTools, node: node),
+                                            node: node, file: repo.url("yarn.lock"))
+        let input = ProjectInspectionInput(directory: repo.root, environment: ["MISE_DATA_DIR": repo.url("store").path])
+        let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
+        let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: true, runner: runner,
+            leases: ResourceLeases(directory: repo.url(".mobile/leases")))
+        #expect(try String(contentsOf: repo.url("yarn.lock"), encoding: .utf8) == "edited")
+        #expect(result.operation.completed == ["tools.node"])
+        #expect(result.operation.state != "succeeded" && result.operation.error != nil)
+        #expect(!projectTools.log.all.contains { $0.description == "yarn install --frozen-lockfile" })
+    }
+
+    @Test("a failure or a cancellation in the plan that follows keeps what the approval finished", arguments: [false, true])
+    func approvedContinuationStops(cancelled: Bool) async throws {
+        let fixture = try await ToolPreparationTests().fixture()
+        let repo = fixture.repo
+        try repo.write("package.json", #"{"dependencies":{"react-native":"0.83.10"}}"#)
+        try repo.write(".nvmrc", "22.23.2\n")
+        try repo.write("yarn.lock", "")
+        try repo.directory("ios/MyApp.xcodeproj")
+        var projectTools = try tools(repo)
+        if !cancelled { projectTools.responses["yarn install --frozen-lockfile"] = .failed(1, "controlled failure") }
+        let base = NewlyAvailableNodeRunner(base: fixture.runner, projectTools: projectTools, node: repo.url("store/installs/node/22.23.2/bin/node"))
+        let runner: any ProcessRunner = cancelled ? CancellingRunner(base: base) : base
+        let input = ProjectInspectionInput(directory: repo.root, environment: ["MISE_DATA_DIR": repo.url("store").path])
+        let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
+        let events = Mutable<[WorkflowEvent]>([])
+        let result = await Task {
+            await PreparationExecution.runApproved(plan, input: input, trustRepository: true, runner: runner,
+                leases: ResourceLeases(directory: repo.url(".mobile/leases"))) { event in events.mutate { $0.append(event) } }
+        }.value
+        #expect(result.operation.state == (cancelled ? "cancelled" : "failed"))
+        #expect(result.exitCode == (cancelled ? 130 : 1))
+        #expect(result.operation.completed == (cancelled ? ["tools.node", "dependencies.node"] : ["tools.node"]))
+        #expect(result.operation.failedStep == (cancelled ? nil : "dependencies.node"))
+        #expect(result.startedPlanIDs.count == 2)
+        #expect(events.value.filter { $0.kind == "finished" || $0.kind == "cancelled" }.map(\.state) == [result.operation.state])
+        #expect(projectTools.log.all.filter { $0.description == "yarn install --frozen-lockfile" }.count == 1)
+    }
+
+    @Test("one approval runs each dependency command once, also when Bundler has nothing to install")
+    func approvedDependenciesOnce() async throws {
+        let repo = try project()
+        try repo.write("Gemfile", "gem 'cocoapods', '1.16.1'\n")
+        try repo.write("Gemfile.lock", "GEM\n  specs:\n    cocoapods (1.16.1)\n")
+        try repo.write("ios/Podfile", "platform :ios, '15.1'\n")
+        try repo.write("ios/Podfile.lock", "locked pods")
+        var runner = try tools(repo)
+        runner.responses["bundle exec pod --version"] = .ok("1.16.1")
+        runner.responses["bundle --version"] = .ok("Bundler version 2.6.9")
+        runner.responses["bundle config get path --parseable"] = .ok("path=vendor/bundle")
+        runner.responses["\(repo.url(".mobile/tool-fixtures/ruby").path) -rbundler -e print Bundler.bundle_path"] = .ok(repo.url("vendor/bundle/ruby/3.3.0").path)
+        runner.responses["bundle check"] = .ok("The Gemfile's dependencies are satisfied")
+        runner.responses["bundle exec pod install --deployment"] = .ok("")
+        let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+        let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
+        try #require(plan.steps.filter { $0.kind == "align" }.map(\.id) == ["dependencies.gems", "dependencies.node", "dependencies.pods"])
+        let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: true, runner: runner,
+            leases: ResourceLeases(directory: repo.url(".mobile/leases")))
+        #expect(result.operation.error == nil)
+        #expect(result.operation.completed == ["dependencies.node", "dependencies.pods"])
+        #expect(!result.operation.remaining.contains { $0.hasPrefix("dependencies.") })
+        #expect(result.startedPlanIDs == [plan.id])
+        for command in ["yarn install --frozen-lockfile", "bundle check", "bundle exec pod install --deployment"] {
+            #expect(runner.log.all.filter { $0.description == command }.count == 1)
+        }
+    }
+
     @Test("a dependency script's source change stops later commands and is never restored")
     func sourceMutation() async throws {
         let repo = try project()
@@ -555,6 +680,20 @@ private struct NewlyAvailableNodeRunner: ProcessRunner {
     }
 }
 
+/// A person edits a lockfile as soon as the approved Node is in place.
+private struct EditAfterInstallRunner: ProcessRunner {
+    let base: NewlyAvailableNodeRunner
+    let node: URL
+    let file: URL
+    func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
+        if FileManager.default.isExecutableFile(atPath: node.path) { try Data("edited".utf8).write(to: file) }
+        return try await base.run(command, onLine: onLine)
+    }
+    func spawnDetached(_ command: ProcessCommand, logFile: URL) async throws -> Int32 {
+        try await base.spawnDetached(command, logFile: logFile)
+    }
+}
+
 private struct ChangedBundleDestinationRunner: ProcessRunner {
     let base: FakeProcessRunner
     func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
@@ -644,7 +783,7 @@ private struct MutatingRunner: ProcessRunner {
 }
 
 private struct CancellingRunner: ProcessRunner {
-    let base: FakeProcessRunner
+    let base: any ProcessRunner
     func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
         let result = try await base.run(command, onLine: onLine)
         if command.description == "yarn install --frozen-lockfile" { withUnsafeCurrentTask { $0?.cancel() } }

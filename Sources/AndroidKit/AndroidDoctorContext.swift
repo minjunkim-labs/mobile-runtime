@@ -13,7 +13,7 @@ public struct AndroidEnvironment: Sendable {
         values["GRADLE_USER_HOME"].map(URL.init(fileURLWithPath:))
             ?? home?.appendingPathComponent(".gradle")
     }
-    var avdHome: URL? {
+    public var avdHome: URL? {
         values["ANDROID_AVD_HOME"].map(URL.init(fileURLWithPath:))
             ?? values["ANDROID_USER_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent("avd") }
             ?? home?.appendingPathComponent(".android/avd")

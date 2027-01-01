@@ -107,6 +107,36 @@ struct IOSPreparationTests {
         try fixture.assertPreserved()
     }
 
+    @Test("one approval in the window installs the runtime and then makes its one iPhone, aligning dependencies once")
+    func approvedRuntimeContinuation() async throws {
+        let fixture = try IOSPreparationFixture()
+        let runner = IOSPreparationRunner(fixture, runtime: false)
+        let plan = try #require(await PreparationExecution.run(input: fixture.input, planOnly: true, runner: runner).plan)
+        try #require(plan.steps.contains { $0.id == "dependencies.node" && $0.kind == "align" })
+        let result = await PreparationExecution.runApproved(plan, input: fixture.input, trustRepository: true, runner: runner, leases: fixture.leases)
+        #expect(result.operation.completed == ["ios.runtime.install", "dependencies.node", "ios.simulator.create"], Comment(rawValue: result.operation.error ?? ""))
+        #expect(result.operation.error == nil)
+        #expect(result.startedPlanIDs.count == 2 && result.startedPlanIDs.first == plan.id)
+        #expect(runner.installations == 1 && runner.creations == 1)
+        #expect(runner.log.filter { $0.description == "yarn install --frozen-lockfile" }.count == 1)
+        #expect(Set(result.operation.remaining).isDisjoint(with: result.operation.completed))
+        // Both new resources stay named as made by this approval.
+        #expect(result.operation.resources.contains { $0.kind == .runtime && $0.origin == .installed })
+        #expect(result.operation.resources.contains { $0.kind == .simulator && $0.origin == .created })
+        #expect(result.operation.resources.filter { $0.kind == .runtime }.count == 1)
+        try fixture.assertPreserved()
+    }
+
+    @Test("a failed runtime installation ends the approval without a new device")
+    func approvedRuntimeFailure() async throws {
+        let fixture = try IOSPreparationFixture()
+        let runner = IOSPreparationRunner(fixture, runtime: false, fault: .failAfter)
+        let plan = try #require(await PreparationExecution.run(input: fixture.input, planOnly: true, runner: runner).plan)
+        let result = await PreparationExecution.runApproved(plan, input: fixture.input, trustRepository: true, runner: runner, leases: fixture.leases)
+        #expect(result.operation.state == "failed" && result.startedPlanIDs == [plan.id])
+        #expect(runner.installations == 1 && runner.creations == 0)
+    }
+
     @Test("runtime installation reuses an existing Simulator that becomes available")
     func recoveredExistingSimulator() async throws {
         let fixture = try IOSPreparationFixture()

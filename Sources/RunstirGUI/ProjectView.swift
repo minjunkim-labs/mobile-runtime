@@ -311,6 +311,10 @@ struct ProjectView: View {
             if let error = preparation.operation.error {
                 Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
+            // An approval that stopped for a new plan shows what it finished beside that plan.
+            if !preparation.operation.completed.isEmpty {
+                FactRows([.init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", "))])
+            }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
             EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
         }.textSelection(.enabled)
@@ -339,9 +343,9 @@ struct ProjectView: View {
                 }
                 Spacer(minLength: 0)
                 if let plan {
-                    Button("계획 승인하고 준비") { prepare(approvedPlanID: plan.id) }
+                    Button("계획 승인하고 준비") { prepare(plan) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits + " 저장소 스크립트 실행 허용은 별도입니다.")
+                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits + " 저장소 스크립트 실행 허용은 별도입니다.")
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
@@ -558,6 +562,10 @@ struct ProjectView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(events, id: \.sequence) { event in
                         Text(GUIText.progress(event))
+                    }
+                    // One approval can go on with later plans. Each one it started stays on record.
+                    if let started = (applied?.result ?? preparation)?.startedPlanIDs, started.count > 1 {
+                        FactRows([.init(name: "이번 승인으로 이어 간 계획", value: started.joined(separator: "\n"), mono: true)])
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
             }
@@ -778,8 +786,8 @@ struct ProjectView: View {
         }
     }
 
-    /// Runs only after the user approved this exact plan-id.
-    @MainActor private func prepare(approvedPlanID: String) {
+    /// Runs only after the user approved this exact plan-id. Later plans run only within what its approval showed.
+    @MainActor private func prepare(_ plan: PreparationPlan) {
         guard !busy else { return }
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
@@ -797,8 +805,7 @@ struct ProjectView: View {
         events = []; session.progress = "준비 조건 확인"
         session.start {
             defer { activity = nil }
-            let output = await PreparationExecution.run(input: input, planOnly: false,
-                approvedPlanID: approvedPlanID, trustRepository: trust, module: module, variant: variant) { event in
+            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
                     events.append(event)

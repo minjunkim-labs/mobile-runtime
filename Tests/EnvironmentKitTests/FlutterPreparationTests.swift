@@ -264,6 +264,27 @@ struct FlutterPreparationTests {
         #expect(try String(contentsOf: f.repo.url("pubspec.lock"), encoding: .utf8) == "packages: {}\n")
     }
 
+    @Test("the window's approval of the SDK goes on to exactly the locked command it showed", arguments: [false, true])
+    func approvedSDKContinuation(trustRepository: Bool) async throws {
+        let (f, bytes) = try await FlutterInstallationTests().payload()
+        // As on a Mac, the SDK is outside the project, so its own pubspec files are no declaration of it.
+        let home = try FixtureRepo()
+        let managed = home.url("Library/Application Support/dev.runstir/flutter")
+        let runner = LockedGetRunner(base: FlutterPayloadRunner(data: bytes, directory: f.repo.root, installationRoot: managed))
+        let input = ProjectInspectionInput(directory: f.repo.root, environment: f.environment.merging(["HOME": home.root.path]) { _, new in new })
+        let leases = ResourceLeases(directory: f.repo.url(".mobile/leases"))
+        let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner, leases: leases).plan)
+        let shown = EnvironmentInstallPlan(plan)
+        let waiting = try #require(shown.waitingAlignments.first)
+        #expect(waiting.id == "dependencies.flutter")
+        #expect(!shown.humanSteps.contains { $0.id == "flutter.workspace" })
+        let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: trustRepository, runner: runner, leases: leases)
+        #expect(runner.log.value.map(\.description) == (trustRepository ? [waiting.command] : []))
+        #expect(result.operation.completed == (trustRepository ? ["flutter.sdk", "dependencies.flutter"] : ["flutter.sdk"]), Comment(rawValue: result.operation.error ?? ""))
+        #expect((result.operation.state == "needs-approval") == !trustRepository)
+        #expect(runner.base.downloads == 1)
+    }
+
     @Test("source changed during the final SDK metadata inspection prevents the installation commit")
     func sourceChangesDuringFinalSDKInspection() async throws {
         let (f, bytes) = try await FlutterInstallationTests().payload()
@@ -676,6 +697,20 @@ private final class FlutterFinalInspectionMutationRunner: ProcessRunner, @unchec
         return try await base.run(command, onLine: onLine)
     }
 
+    func spawnDetached(_ command: ProcessCommand, logFile: URL) async throws -> Int32 {
+        throw FixtureMiss(command: command.description)
+    }
+}
+
+/// Records the locked Dart command and lets it succeed.
+private struct LockedGetRunner: ProcessRunner {
+    let base: FlutterPayloadRunner
+    let log = Mutable<[ProcessCommand]>([])
+    func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
+        guard command.arguments.contains("get"), command.executable.hasSuffix("/bin/dart") else { return try await base.run(command, onLine: onLine) }
+        log.mutate { $0.append(command) }
+        return ProcessResult(terminationStatus: .exited(0), standardOutput: "", standardError: "")
+    }
     func spawnDetached(_ command: ProcessCommand, logFile: URL) async throws -> Int32 {
         throw FixtureMiss(command: command.description)
     }

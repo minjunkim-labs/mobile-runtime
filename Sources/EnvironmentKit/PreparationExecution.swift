@@ -80,6 +80,10 @@ public struct PreparationResult: Sendable {
     public var selection: ProjectSelection?
     public var operation: PreparationOperation
     public var exitCode: Int32
+    /// The plans one approval started, in order. More than one only from `runApproved`; not part of the public JSON.
+    public var startedPlanIDs: [String] = []
+    /// The dependency steps this run finished, for the next plan of the same approval; not part of the public JSON.
+    var alignments = SettledAlignments()
 
     public func encoded(toolVersion: String) throws -> String {
         struct Document: Encodable {
@@ -118,6 +122,7 @@ public enum PreparationExecution {
         module: String? = nil, variant: String? = nil,
         runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
         flutterFactory: @escaping FlutterAndroidWorkflow.Factory,
+        settled: SettledAlignments? = nil,
         onEvent: (@Sendable (WorkflowEvent) -> Void)? = nil
     ) async -> PreparationResult {
         let events = PreparationEvents(onEvent)
@@ -153,7 +158,8 @@ public enum PreparationExecution {
                 result.operation.nextAction = "Review the new plan and approve its new plan-id."
                 return finish(result, events)
             }
-            let actions = plan.steps.filter { $0.kind == "align" }
+            // Dependency steps that an earlier plan of the same approval finished are not repeated. nil: one plan, one approval.
+            let actions = plan.alignments(after: settled ?? SettledAlignments())
             let installations = plan.steps.filter { $0.kind == "install" }
             guard actions.isEmpty || trustRepository else {
                 result.operation.state = "waiting-manual"
@@ -320,6 +326,7 @@ public enum PreparationExecution {
                 }
                 result.operation.changedFiles = guarded.changedFiles
                 result.operation.log = guarded.log
+                result.alignments = SettledAlignments(steps: actions, satisfied: guarded.satisfied.union(guarded.completed))
             }
             try Task.checkCancellation()
             let after = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note)
@@ -335,15 +342,18 @@ public enum PreparationExecution {
             }
             result.plan = after.plan
             result.operation.manual = after.plan?.steps.filter { $0.kind != "align" && $0.kind != "install" } ?? []
-            result.operation.remaining = after.plan?.steps.filter {
-                $0.kind != "align" || !result.operation.completed.contains($0.id)
-            }.map(\.id) ?? []
+            var done = Set(result.operation.completed)
+            if var all = settled, let plan = after.plan {
+                all.include(result.alignments)
+                done.formUnion(plan.steps.filter { all.isSatisfied($0, in: plan) }.map(\.id))
+            }
+            result.operation.remaining = after.plan?.steps.filter { $0.kind != "align" || !done.contains($0.id) }.map(\.id) ?? []
             // Only executed alignment is measured by its successful frozen/locked command.
             if var updated = result.plan {
                 for index in updated.platforms.indices {
                     let platform = updated.platforms[index].platform
                     let pending = updated.steps.filter {
-                        !result.operation.completed.contains($0.id) && ($0.platform == nil || $0.platform == platform)
+                        !done.contains($0.id) && ($0.platform == nil || $0.platform == platform)
                     }
                     updated.platforms[index].state = pending.isEmpty ? "succeeded"
                         : pending.contains { $0.kind == "install" || $0.kind == "align" } ? "needs-approval" : "waiting-manual"
@@ -416,6 +426,8 @@ public enum PreparationExecution {
         let changedDuringInspection = Set(inspected.keys).union(files.keys).filter { inspected[$0] != files[$0] }.sorted()
         guard changedDuringInspection.isEmpty else { throw PreparationSourceChanged(files: changedDuringInspection) }
     }
+
+    static let nodeLockfiles: Set<String> = ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "npm-shrinkwrap.json"]
 
     struct Inspection {
         var plan: PreparationPlan?
@@ -669,7 +681,7 @@ public enum PreparationExecution {
                 && platforms.flatMap(\.checks).contains { $0.id.hasSuffix(".tool.node.path") && $0.kind == "reuse" }
                 && platforms.flatMap(\.checks).contains { $0.id.hasSuffix(".tool.\(anchor.packageManagerName).path") && $0.kind == "reuse" }
             let dependencyRoot = anchor.workspaceRoot?.directory ?? anchor.directory
-            let hasNodeLock = ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "npm-shrinkwrap.json"].contains {
+            let hasNodeLock = nodeLockfiles.contains {
                 FileManager.default.fileExists(atPath: dependencyRoot.appendingPathComponent($0).path)
             }
             for relative in ["node_modules", "node_modules/.mobile-install.incomplete", "ios/Pods", "ios/Pods/Manifest.lock"] {
@@ -934,10 +946,13 @@ private final class PreparationRunner: ProcessRunner, @unchecked Sendable {
     let freshPlan: @Sendable () async throws -> Inspection
     private let lock = NSLock()
     private var finished: [String] = []
+    private var checked: Set<String> = []
     private var changed: [String] = []
     private var logPath: String?
     private var current: String?
     var completed: [String] { lock.withLock { finished } }
+    /// Steps with nothing to install, by the package manager's own check.
+    var satisfied: Set<String> { lock.withLock { checked } }
     /// The approved command that started and did not succeed.
     var running: String? { lock.withLock { current } }
     var changedFiles: [String] { lock.withLock { changed } }
@@ -973,6 +988,9 @@ private final class PreparationRunner: ProcessRunner, @unchecked Sendable {
             if let action, result.terminationStatus.isSuccess {
                 lock.withLock { if !finished.contains(action.id) { finished.append(action.id) }; current = nil }
                 events.emit("stage", stage: action.id, state: "succeeded")
+            } else if action == nil, result.terminationStatus.isSuccess {
+                // The only command without a step is `bundle check`.
+                lock.withLock { _ = checked.insert("dependencies.gems") }
             }
             try checkFiles()
             try Task.checkCancellation()

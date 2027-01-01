@@ -32,6 +32,7 @@ struct EnvironmentInstallPlanView: View {
                     }
                 }
             }
+            if !plan.followUps.isEmpty { followUpGroup(plan) }
             if !plan.humanSteps.isEmpty { humanGroup(plan) }
             technicalDetails(plan)
         }
@@ -71,6 +72,25 @@ struct EnvironmentInstallPlanView: View {
             }
             if let note { Text(GUIText.projectText(note)).fixedSize(horizontal: false, vertical: true) }
         }.accessibilityElement(children: .combine)
+    }
+
+    /// What the same approval goes on with once the installs make it exact. It is approved too, so nothing here is folded or cut.
+    private func followUpGroup(_ plan: EnvironmentInstallPlan) -> some View {
+        let asksAgain = !plan.waitingAlignments.isEmpty && !trusted
+        return group("이어서 할 일 \(plan.followUps.count)개\(asksAgain ? "" : " · 다시 묻지 않음")", symbol: "arrow.turn.down.right") {
+            ForEach(Array(plan.followUps.map { GUIText.followUp($0) }.enumerated()), id: \.offset) { index, change in
+                if index > 0 { Divider() }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(change.title).font(RunstirFont.emphasis)
+                    if let detail = change.detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
+                    if !change.facts.isEmpty { FactRows(change.facts.map { FactRows.Fact(name: $0.name, value: $0.value, mono: true) }) }
+                }.accessibilityElement(children: .combine)
+            }
+            if asksAgain {
+                Divider()
+                Text(GUIText.waitingAlignmentNote).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     /// One heading and one guidance per kind, so a license, a permission and trust never read as one task. Trust is a consent

@@ -622,6 +622,7 @@ extension GUIText {
         ("Choose a detected project app.", "찾은 앱 가운데 하나를 고르세요."),
         ("Review this plan. Approve only its exact plan-id; repository trust is separate.", "계획을 확인하고 이 plan-id만 승인하세요. 저장소 스크립트 실행 허용은 별개입니다."),
         ("Plan conditions changed. No preparation changes started.", "계획의 조건이 달라졌습니다. 아직 바꾼 것은 없습니다."),
+        ("Changes outside the approved scope remain. Completed steps were kept.", "승인한 범위를 벗어나는 변경이 남았습니다. 끝난 단계는 그대로 둡니다."),
         ("Review the new plan and approve its new plan-id.", "새 계획을 확인하고 새 plan-id를 승인하세요."),
         ("Inspect repository scripts. Explicitly trust this repository separately from plan approval.", "저장소 스크립트를 살펴보고 실행을 허용하세요. 계획 승인과 별개입니다."),
         ("Conditions changed immediately before execution.", "실행하기 직전에 조건이 달라졌습니다."),

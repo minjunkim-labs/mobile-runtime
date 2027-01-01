@@ -5,6 +5,10 @@ import Foundation
 
 /// Android resource behavior; approval, leases and completion remain in PreparationExecution.
 struct AndroidEmulatorPreparation {
+    /// The one device that setup makes: this profile, and this name unless `mobile.yml` declares another.
+    static let deviceProfile = "pixel_7"
+    static let deviceName = "Runstir_API_35_google_apis_arm64"
+
     var checks: [PreparationStep] = []
     var installed: [String: Bool] = [:]
     var actions: [String: InstallationAction] = [:]
@@ -68,11 +72,11 @@ struct AndroidEmulatorPreparation {
             }
             guard let revision = AndroidEmulatorEnvironment.revision(in: image),
                   let digest = AndroidEmulatorEnvironment.imageDigest(in: image) else { throw failure("The existing system image identity is unknown.") }
-            let profile = try await AndroidEmulatorEnvironment.profile("pixel_7", runner: runner, manager: manager,
+            let profile = try await AndroidEmulatorEnvironment.profile(deviceProfile, runner: runner, manager: manager,
                 environment: ["ANDROID_HOME": state.sdkRoot.path, "ANDROID_SDK_ROOT": state.sdkRoot.path])
-            let request = AndroidAVDRequest(name: state.declaredAVD ?? "Runstir_API_35_google_apis_arm64", sdkRoot: state.sdkRoot,
+            let request = AndroidAVDRequest(name: state.declaredAVD ?? deviceName, sdkRoot: state.sdkRoot,
                 avdHome: state.avdHome, imagePackage: imagePackage, imageRevision: revision, imageMetadataSHA256: digest,
-                deviceProfile: "pixel_7", profileSHA256: AndroidEmulatorEnvironment.digest(Data(profile.utf8)),
+                deviceProfile: deviceProfile, profileSHA256: AndroidEmulatorEnvironment.digest(Data(profile.utf8)),
                 avdManager: manager, avdManagerRevision: managerRevision,
                 emulatorRevision: AndroidEmulatorEnvironment.revision(in: state.sdkRoot.appendingPathComponent("emulator")) ?? "unknown",
                 repositorySHA256: repository.sha256)
