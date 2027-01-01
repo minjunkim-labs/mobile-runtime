@@ -23,7 +23,8 @@ struct RepositoryPermissionTests {
         try store.forget(app)
         try store.allow(app)
         try store.allow(app)
-        #expect(store.isAllowed(app) && !store.isAllowed(other) && !store.isAllowed(repo.root) && !store.isAllowed(try repo.directory("app/packages")))
+        let inside = try repo.directory("app/packages")
+        #expect(store.isAllowed(app) && !store.isAllowed(other) && !store.isAllowed(repo.root) && !store.isAllowed(inside))
         #expect(!store.isAllowed(repo.url("absent")))
         // Another window or the next launch reads the same record.
         #expect(RepositoryPermissionStore(directory: home.url("support"), leases: ResourceLeases(directory: home.url("leases"))).isAllowed(app))
