@@ -94,26 +94,17 @@ struct ExpoPrebuildSection: View {
                 if titled, let error {
                     error.accessibilityFocused($region, equals: .preparation)
                 } else {
-                    let heading = Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
+                    Text("prebuild: \(GUIText.state(result.operation.state))").help("종료 코드: \(result.exitCode)")
                         .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
-                    // While work runs, what ended well makes room for the progress above it.
-                    if busy, result.endedCleanly {
-                        DisclosureGroup { resultRows(result, checkedAfter: checkedAfter).padding(.top, 6) } label: { heading }
-                    } else {
-                        heading
-                    }
                     if let error { error }
                 }
-                if !busy || !result.endedCleanly { resultRows(result, checkedAfter: checkedAfter) }
+                ResultRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
+                    .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
+                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0, kept: true) },
+                     result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }],
+                           folds: result.folds(during: activity))
             }
         }
-    }
-
-    private func resultRows(_ result: ExpoPrebuildResult, checkedAfter: Bool) -> some View {
-        FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
-            .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-        } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0) },
-             result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
     }
 
     private var input: ProjectInspectionInput {

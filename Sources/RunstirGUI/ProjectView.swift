@@ -465,15 +465,15 @@ struct ProjectView: View {
         }.textSelection(.enabled)
     }
 
-    /// What runs now, right under the headline: the lines before it, its own line and how long the task has run. It announces
-    /// nothing by itself, as the status in the bottom bar.
+    /// What runs now, right under the headline: the lines before it, its own line unless the headline says the same, and how long
+    /// the task has run. It announces nothing by itself, as the status in the bottom bar.
     private func runningProgress(since startedAt: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(session.recent.enumerated()), id: \.offset) { _, line in
                 Text(line).lineLimit(1).truncationMode(.middle).help(line)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(session.statusText).font(RunstirFont.emphasis).lineLimit(2).help(session.statusText)
+                if let status = session.status(under: headline.title) { Text(status).font(RunstirFont.emphasis).lineLimit(2).help(status) }
                 TimelineView(.periodic(from: startedAt, by: 1)) { context in
                     let elapsed = GUIText.elapsed(context.date.timeIntervalSince(startedAt))
                     Text(elapsed).font(RunstirFont.body.monospacedDigit()).foregroundStyle(RunstirPalette.textSecondary.color).fixedSize()
@@ -570,36 +570,25 @@ struct ProjectView: View {
         // The plan below keeps the manual steps, so they stand on screen once.
         let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks, prebuildOffered: prebuildIsOffered) }
         let failure = applied.summary?.beside(plan, shown: openChecks, prebuildOffered: prebuildIsOffered)
-        // While work runs, what ended well makes room for the progress above it.
-        let folds = busy && failure == nil && preparation.endedCleanly && headline.source != .preparation
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
-                let heading = resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
-                                            failure?.tone ?? Self.tone(preparation.operation.state), exitCode: preparation.exitCode, region: .preparation)
-                if folds {
-                    DisclosureGroup { preparationRows(applied).padding(.top, 6) } label: { heading }
-                } else {
-                    heading
-                }
+                resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
+                              failure?.tone ?? Self.tone(preparation.operation.state), exitCode: preparation.exitCode, region: .preparation)
             }
             // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
             if let failure {
                 FailureView(summary: failure)
-            } else if !folds {
+            } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
-                preparationRows(applied)
+                ResultRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
+                            // What the check shows under the headline or in its plan does not stand here again.
+                            preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
+                    + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
+                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0), kept: true) },
+                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }],
+                           folds: preparation.folds(during: currentActivity))
             }
         }.textSelection(.enabled)
-    }
-
-    private func preparationRows(_ applied: AppliedPreparation) -> some View {
-        let preparation = applied.result
-        return FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                         // What the check shows under the headline or in its plan does not stand here again.
-                         preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
-            + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-            + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
-               preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
     }
 
     private static func tone(_ state: String) -> ProjectHeadline.Tone {

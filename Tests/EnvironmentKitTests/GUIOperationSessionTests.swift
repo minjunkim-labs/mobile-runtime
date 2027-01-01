@@ -101,6 +101,26 @@ struct GUIOperationSessionTests {
         await session.cancelAndWait()
     }
 
+    @Test("the status under a title is left out only while it says the same as the title")
+    func statusUnderTitle() async {
+        let session = GUIOperationSession(), gate = SessionGate()
+        let title = ProjectHeadline(activity: .checking, readiness: nil).title
+        session.progress = title
+        session.start { await gate.wait() }
+        await gate.entered()
+        #expect(session.status(under: title) == nil)
+        #expect(session.status(under: "other") == title)
+        session.progress = "\(title) — Xcode"
+        #expect(session.status(under: title) == session.progress)
+        // While cancelling it says more than the title, also when the step has the same name.
+        session.progress = title
+        session.cancel()
+        let cancelling = session.status(under: title)
+        #expect(cancelling == session.statusText && cancelling?.contains(title) == true)
+        await gate.release()
+        await session.cancelAndWait()
+    }
+
     @Test("termination prevents new work and waits for every cancellation")
     func terminationBarrier() async {
         let first = GUIOperationSession()

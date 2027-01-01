@@ -248,14 +248,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 }
 
-extension GUIOperationSession {
-    /// Cancellation names the step still returning instead of claiming a stop it cannot force.
-    var statusText: String {
-        guard cancelling else { return progress }
-        return "취소하는 중 · 실행 중인 도구가 끝나길 기다립니다" + (progress.isEmpty ? "" : ": \(progress)")
-    }
-}
-
 /// The one official download page, linked from the start window and the Help menu.
 let runstirDownloadURL = URL(string: "https://github.com/minjunkim-labs/mobile-runtime/releases")!
 

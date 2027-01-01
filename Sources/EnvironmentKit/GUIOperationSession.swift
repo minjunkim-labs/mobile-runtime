@@ -18,6 +18,13 @@ public final class GUIOperationSession {
     private var recorded: [String] = []
     /// What it recorded right before the line in `progress`.
     public var recent: [String] { Array((recorded.last == progress ? recorded.dropLast() : recorded[...]).suffix(2)) }
+    /// Cancellation names the step still returning instead of claiming a stop it cannot force.
+    public var statusText: String {
+        guard cancelling else { return progress }
+        return "취소하는 중 · 실행 중인 도구가 끝나길 기다립니다" + (progress.isEmpty ? "" : ": \(progress)")
+    }
+    /// The status to show under `title`. nil when the title already says it.
+    public func status(under title: String) -> String? { statusText == title ? nil : statusText }
     /// Called each time an operation ended and the next one may start. It does not wait for the window, which may be hidden.
     @ObservationIgnored public var onIdle: (@MainActor () -> Void)?
     @ObservationIgnored private var generation: UUID?
