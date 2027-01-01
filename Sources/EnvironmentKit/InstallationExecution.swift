@@ -343,7 +343,7 @@ public enum InstallationExecution {
 
     private static func validateSDKLicense(_ metadata: InstallationMetadata) throws {
         guard let id = metadata.licenseID, let hash = metadata.licenseSHA1,
-              id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil,
+              id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options: .regularExpression) != nil,
               hash.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil,
               let text = try? String(contentsOf: metadata.resourceRoot.appendingPathComponent("licenses").appendingPathComponent(id), encoding: .utf8),
               text.split(whereSeparator: \.isNewline).contains(Substring(hash)) else {
