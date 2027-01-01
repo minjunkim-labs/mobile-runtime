@@ -14,7 +14,8 @@ struct AndroidEmulatorPreparation {
     var actions: [String: InstallationAction] = [:]
     var resources: [AndroidPreparationResource] = []
 
-    static func inspect(context: AndroidDoctorContext, runner: any ProcessRunner) async throws -> Self {
+    /// `choosesDevice`: the run picks among the AVDs that fit, so here it is enough that one does.
+    static func inspect(context: AndroidDoctorContext, runner: any ProcessRunner, choosesDevice: Bool = false) async throws -> Self {
         var plan = Self()
         do {
             let state = try await AndroidEmulatorEnvironment.inspect(context: context)
@@ -34,9 +35,10 @@ struct AndroidEmulatorPreparation {
                 }
             } else {
                 let running = state.compatible.filter { state.running.contains($0.name) }
-                let candidates = running.isEmpty ? state.compatible : running
-                guard candidates.count <= 1 else { throw failure("Multiple compatible AVDs exist. Select android.avd in mobile.yml; no device was created.") }
-                selected = candidates.first
+                let candidates = running.isEmpty || choosesDevice ? state.compatible : running
+                guard candidates.count <= 1 || choosesDevice else { throw failure("Multiple compatible AVDs exist. Select android.avd in mobile.yml; no device was created.") }
+                // Always the same one, so an approved plan stays the same when an emulator starts meanwhile.
+                selected = candidates.min { $0.name < $1.name }
             }
             if selected == nil {
                 guard state.minSDK <= 35, state.abis.isEmpty || state.abis.contains("arm64-v8a") else {

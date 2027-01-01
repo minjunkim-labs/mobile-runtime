@@ -620,7 +620,7 @@ public enum PreparationExecution {
                 value.installationActions.merge(sdkPreparation.actions) { _, new in new }
             }
             if platform == .android, !pendingTools, nativeReady, let android = context.androidContext {
-                let emulator = try await AndroidEmulatorPreparation.inspect(context: android, runner: runner)
+                let emulator = try await AndroidEmulatorPreparation.inspect(context: android, runner: runner, choosesDevice: input.choosesDevice)
                 checks += emulator.checks
                 sdkInstalled.merge(emulator.installed) { _, new in new }
                 value.installationActions.merge(emulator.actions) { _, new in new }

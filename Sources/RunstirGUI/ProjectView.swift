@@ -880,7 +880,7 @@ struct ProjectView: View {
                 let planScheme = scheme.isEmpty ? automaticScheme : scheme
                 @MainActor func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
                     ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app, platform: platform,
-                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: planScheme)
+                                           entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: planScheme, choosesDevice: true)
                 }
                 var selected = kept
                 if permitted, chosen == nil, kept == nil {
@@ -1107,7 +1107,7 @@ struct ProjectView: View {
             runIsLatest = true
             if output.operation.state == "succeeded", kind != .build { entry.isRunning = kind == .up }
             if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
-                session.progress = "Simulator 창을 여는 중"
+                session.progress = "시뮬레이터 창을 여는 중"
                 let shown = await SimulatorWindow.show(device: device, environment: project.environment)
                 windowFailed = !shown && !Task.isCancelled
             }
@@ -1150,7 +1150,7 @@ struct ProjectView: View {
         continuation = thenRun ? continuing ?? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: runPlatform,
-            entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: scheme.isEmpty ? automaticScheme : scheme)
+            entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: scheme.isEmpty ? automaticScheme : scheme, choosesDevice: true)
         let trust = allowed, only = runPlatform
         let module = module.isEmpty || only == .ios ? nil : module
         let variant = variant.isEmpty || only == .ios ? nil : variant

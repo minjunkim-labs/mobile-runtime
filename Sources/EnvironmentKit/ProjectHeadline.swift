@@ -113,7 +113,8 @@ public struct ProjectHeadline: Equatable, Sendable {
     /// A stop that failed left something running, so no line without an error may stand above it.
     private static func run(_ workflow: WorkflowResult, _ readiness: ProjectReadiness?, _ report: DoctorReport?) -> Self? {
         guard workflow.operation.kind == .up || workflow.stopFailed else { return nil }
-        let left = joined(unsettled(readiness), warnings(readiness, report))
+        // The app ran without a change plan, so that none was made is no news.
+        let left = joined(readiness == .unchecked ? nil : unsettled(readiness), warnings(readiness, report))
         if let summary = FailureSummary(workflow: workflow) {
             return Self(summary.headline, summary.kind == .caution ? left : nil, summary.tone, .run, exitCode: workflow.exitCode)
         }

@@ -82,6 +82,7 @@ struct ToolRequirementsTests {
     @Test("preparation and doctor share the unchanged AGP Gradle JDK tables")
     func sharedCompatibilityTable() {
         #expect(AndroidCompatibility.preparationJDKBlocker(major: 17, gradle: SemanticVersion("8.10.2")!, agp: SemanticVersion("8.7.3")!) == nil)
+        #expect(AndroidCompatibility.preparationJDKBlocker(major: 17, gradle: SemanticVersion("9.6.0")!, agp: SemanticVersion("9.5.3")!) == nil)
         #expect(AndroidCompatibility.preparationJDKBlocker(major: 21, gradle: SemanticVersion("8.0")!, agp: SemanticVersion("8.0")!) != nil)
         #expect(AndroidCompatibility.preparationJDKBlocker(major: 11, gradle: SemanticVersion("9.1")!, agp: SemanticVersion("7.4")!) != nil)
         #expect(AndroidCompatibility.preparationJDKBlocker(major: 17, gradle: SemanticVersion("9.7")!, agp: SemanticVersion("10.0")!) != nil)

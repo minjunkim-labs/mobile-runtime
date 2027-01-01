@@ -56,6 +56,12 @@ struct AndroidEmulatorMissingADBTests {
             #expect(plan.steps.contains { $0.id == "android.emulator.preparation" && $0.observed?.contains("Multiple compatible AVDs") == true })
             #expect(plan.androidResources?.isEmpty != false)
         }
+        // The window chooses the device of each run itself, so its plan asks nothing and stays the same.
+        let window = ProjectInspectionInput(directory: fixture.input.directory, environment: fixture.input.environment, app: fixture.input.app,
+                                            platform: fixture.input.platform, choosesDevice: true)
+        let chosen = await PreparationExecution.run(input: window, planOnly: true, runner: runner, leases: ResourceLeases(directory: fixture.repo.url("leases")))
+        #expect(chosen.plan?.steps.contains { $0.id == "android.emulator.preparation" } == false)
+        #expect(chosen.plan?.androidResources?.map(\.name) == ["ExistingOne"])
     }
 
     private func existingAVDs() async throws -> SDKFixture {

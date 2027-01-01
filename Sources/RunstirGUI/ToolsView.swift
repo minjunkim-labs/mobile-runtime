@@ -118,8 +118,8 @@ struct ToolsView: View {
         return VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
             ForEach(survey.warnings, id: \.self) { Label($0, systemImage: "questionmark.circle").foregroundStyle(secondary).textSelection(.enabled) }
             if !survey.unread.isEmpty {
-                group("쓰는 도구를 다 읽지 못한 프로젝트 \(survey.unread.count)개", symbol: "questionmark.circle") {
-                    Text("이 프로젝트가 쓸 수 있는 도구나 기기는 지우지 않습니다.").foregroundStyle(secondary)
+                group("쓰는 도구를 다 읽지 못한 곳 \(survey.unread.count)개", symbol: "questionmark.circle") {
+                    Text("여기서 쓸 수 있는 도구나 기기는 지우지 않습니다.").foregroundStyle(secondary)
                     ForEach(survey.unread, id: \.self) { Text($0) }
                 }
             }

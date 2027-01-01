@@ -45,21 +45,28 @@ struct RunContinuationTests {
         }
     }
 
-    @Test("the Simulator app of the selected Xcode is opened on the device that ran")
-    func simulator() async {
-        let open = "/usr/bin/open -a /X/Developer/Applications/Simulator.app --args -CurrentDeviceUDID UDID"
-        func runner(_ response: FakeProcessRunner.Response) -> FakeProcessRunner {
-            FakeProcessRunner(responses: ["xcodebuild -version": .ok("Xcode 27.0\nBuild version 27A1\n"), open: response])
+    @Test("the device that ran comes to the front in the selected Xcode: Device Hub from 27, the Simulator app before", arguments: ["27.0", "26.6"])
+    func simulator(_ version: String) async {
+        func commands(_ contents: String) -> [String] {
+            version == "26.6" ? ["/usr/bin/open -a \(contents)/Developer/Applications/Simulator.app --args -CurrentDeviceUDID UDID"]
+                : ["/usr/bin/open -a \(contents)/Applications/DeviceHub.app devices://device/open?id=UDID", "/usr/bin/open -a \(contents)/Applications/DeviceHub.app"]
         }
-        let environment = ["DEVELOPER_DIR": "/X/Developer"]
-        let working = runner(.ok(""))
+        func runner(_ open: [String], _ response: FakeProcessRunner.Response) -> FakeProcessRunner {
+            var responses = ["xcodebuild -version": FakeProcessRunner.Response.ok("Xcode \(version)\nBuild version 27A1\n")]
+            for command in open { responses[command] = response }
+            return FakeProcessRunner(responses: responses)
+        }
+        let environment = ["DEVELOPER_DIR": "/X/Contents/Developer"], open = commands("/X/Contents")
+        let working = runner(open, .ok(""))
         let shown = await SimulatorWindow.show(device: "UDID", environment: environment, runner: working)
-        #expect(shown && working.log.all.map(\.description) == ["xcodebuild -version", open])
-        let refused = await SimulatorWindow.show(device: "UDID", environment: environment, runner: runner(.failed(1, "no app")))
+        #expect(shown && working.log.all.map(\.description) == ["xcodebuild -version", open[0]])
+        // A link that is refused still leaves the app itself.
+        let plain = await SimulatorWindow.show(device: "UDID", environment: environment, runner: runner([open[open.count - 1]], .ok("")))
+        #expect(plain)
+        let refused = await SimulatorWindow.show(device: "UDID", environment: environment, runner: runner(open, .failed(1, "no app")))
         let missing = await SimulatorWindow.show(device: "UDID", environment: environment, runner: FakeProcessRunner())
         #expect(!refused && !missing)
-        let named = FakeProcessRunner(responses: ["xcodebuild -version": .ok("Xcode 27.0\nBuild version 27A1\n"),
-            "/usr/bin/open -a /X.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID UDID": .ok("")])
+        let named = runner(commands("/X.app/Contents"), .ok(""))
         let app = await SimulatorWindow.show(device: "UDID", environment: ["DEVELOPER_DIR": "/X.app"], runner: named)
         let slashed = await SimulatorWindow.show(device: "UDID", environment: ["DEVELOPER_DIR": "/X.app/"], runner: named)
         #expect(app && slashed)

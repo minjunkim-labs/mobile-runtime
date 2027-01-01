@@ -43,10 +43,10 @@ struct ProjectHeadlineTests {
         #expect(clean.tone == .success)
         #expect(clean.source == .run)
         #expect(ProjectHeadline(readiness: .ready(warnings: 2), latestRun: workflow("succeeded", .pass())).detail == "환경 확인: 주의 2개")
-        // Without a plan the run does not tell whether something is left.
+        // The app runs, so a plan that was not made is no news.
         let unplanned = ProjectHeadline(readiness: .unchecked, latestRun: workflow("succeeded", .pass()))
         #expect(unplanned.title == "실행: 완료")
-        #expect(unplanned.detail == "변경 계획은 아직 확인하지 않았습니다.")
+        #expect(unplanned.detail == nil)
         #expect(ProjectHeadline(readiness: .needsAttention(errors: 0, unknown: 1), latestRun: workflow("succeeded", .pass())).detail
             == "환경 확인: 확인 불가 1개")
         // A run that left something says it too; one that did not finish leaves the environment line out.
