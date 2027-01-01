@@ -86,7 +86,7 @@ public struct ApprovalForecast: Sendable, Equatable {
 
     /// Where macOS's `java` looks. Which JDK it starts, only its own command tells.
     private static func hasJDK(_ environment: [String: String]) -> Bool {
-        ["", environment["HOME"] ?? ""].contains { home in
+        environment["JAVA_HOME"] != nil || ["", environment["HOME"] ?? ""].contains { home in
             let names = (try? FileManager.default.contentsOfDirectory(atPath: home + "/Library/Java/JavaVirtualMachines")) ?? []
             return names.contains { !$0.hasPrefix(".") }
         }

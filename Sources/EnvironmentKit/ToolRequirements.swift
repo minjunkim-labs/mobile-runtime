@@ -11,7 +11,7 @@ enum ToolRequirements {
 
     private struct Declaration { let value: String; let origin: String }
 
-    /// `only`: this tool alone, which the Mac does not have, so no command asks for its version.
+    /// `only`: this tool alone. No command asks for its version, which `observed` gives where it is known.
     static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner, only: PreparedTool? = nil,
                         observed known: String? = nil) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
