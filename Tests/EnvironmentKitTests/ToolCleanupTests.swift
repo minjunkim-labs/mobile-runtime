@@ -53,9 +53,34 @@ struct ToolCleanupTests {
         // Another version whose name only starts the same.
         user.paths = ["/tools/installs/node/22.1.01/bin/node"]
         #expect(judge([user]) == nil)
-        #expect(judge([user, ProjectUse(name: "old", gap: "까닭")]) == .unconfirmed(["old: 까닭"]))
-        #expect(judge([user], .init(declared: ["ruby"])) == nil)
-        #expect(judge([user], .init(declared: ["node"])) != nil)
+        var old = ProjectUse(name: "old")
+        old.deviceGaps = [.ios: "까닭"]
+        #expect(judge([user, old]) == nil)
+        old.toolGap = "까닭"
+        #expect(judge([user, old]) == .unconfirmed(["old: 까닭"]))
+    }
+
+    @Test("a version that a file declares is in use, as exactly as it is written", arguments: [("22.1.0", true), ("v22.1.0", true), ("22", true), ("22.1", true), ("2", false), ("20.1.0", false)])
+    func declared(_ version: String, _ used: Bool) throws {
+        try repo.write("app/.nvmrc", version)
+        try repo.write("any/file", "")
+        var use = ProjectUse(name: "app")
+        use.add(declaredIn: [repo.url("app")])
+        let node = ToolOriginStore.Record(package: "tools.node", version: "22.1.0", path: "/tools/node", root: "/tools", folder: try RecordedFolder(repo.url("any")))
+        #expect(use.declares(node) == used)
+        #expect(use.toolGap == nil)
+    }
+
+    @Test("a declaration that names no version, or a mise file that Runstir does not read, leaves the tools unknown")
+    func undeclared() throws {
+        try repo.write("lts/.nvmrc", "lts/*")
+        try repo.write("local/mise.local.toml", "[tools]\nnode = \"22\"\n")
+        try repo.write("home/.config/mise/conf.d/tools.toml", "[tools]\nnode = \"22\"\n")
+        for folder in ["lts", "local", "home"] {
+            var use = ProjectUse(name: folder)
+            use.add(declaredIn: [repo.url(folder)])
+            #expect(use.toolGap != nil)
+        }
     }
 
     @Test("what other things on this Mac depend on stays, whoever made them")
@@ -94,7 +119,8 @@ struct ToolCleanupTests {
         #expect(judge(device()) == nil)
         #expect(judge(device(.running)) == .running)
         #expect(judge(device(.transitioning)) == .running)
-        let held = DeviceUsage(hold: .operation(LeaseOwner(operationId: "1", command: "up", project: "/work/shop")))
+        let owner = LeaseOwner(operationId: "1", command: "up", project: "/work/shop")
+        let held = DeviceUsage(hold: .operation(owner))
         #expect(judge(device(usage: held)) == .held("/work/shop"))
         #expect(judge(device(usage: held), owner: "/work/shop") == nil)
         var user = ProjectUse(name: "shop")
@@ -105,6 +131,19 @@ struct ToolCleanupTests {
         user.platforms = [.android]
         #expect(judge(device(), [user]) == nil)
         #expect(judge(device(), [user], facts: .init(defaults: [.android: "avd:Pixel"])) == .needed(["shop"]))
+        // A finished run left its app. It does not run while the device is off, but it shows which project used the device.
+        let left = DeviceUsage(hold: .claim(ResourceClaim(device: .device(.android, "avd:Pixel"), platform: .android, handle: "emulator-5554", appID: "dev.shop", owner: owner)))
+        #expect(judge(device(usage: left)) == nil)
+        #expect(judge(device(usage: left), [ProjectUse(name: "shop", folder: "/work")]) == .needed(["shop"]))
+        #expect(judge(device(usage: left), [ProjectUse(name: "shop", folder: "/work/sho")]) == nil)
+        #expect(judge(device(usage: DeviceUsage(hold: .unconfirmed(owner)))) == .held("/work/shop"))
+        var unread = ProjectUse(name: "shop")
+        unread.toolGap = "까닭"
+        unread.deviceGaps = [.ios: "까닭"]
+        #expect(judge(device(), [unread]) == nil)
+        unread.deviceGaps = [.android: "까닭"]
+        #expect(judge(device(), [unread]) == .unconfirmed(["shop: 까닭"]))
+        #expect(judge(device(), facts: .init(locked: ["avd:Pixel"])) != nil)
         // An emulator that does not answer is listed as stopped.
         #expect(judge(device(), facts: .init(unreadPlatforms: [.android])) != nil)
         #expect(judge(device(), facts: .init(unreadPlatforms: [.ios])) == nil)
@@ -122,28 +161,37 @@ struct ToolCleanupTests {
         return use
     }
 
-    @Test("a plan that stopped early, or left something open, leaves the whole project unknown")
+    @Test("what a plan could not tell stays unknown, apart for the tools and for the devices")
     func plans() throws {
         let device = step("ios.simulator.create", "install"), node = step("tools.node", "reuse", target: "/tools/installs/node/22.1.0/bin/node")
         let whole = try read([node, device, step("dependencies.node", "align"), step("ios.host.storage", "provider")])
         #expect(whole.gap == nil)
         #expect(whole.uses("/tools/installs/node/22.1.0"))
-        // No device and no word about one: the plan ended before them.
-        #expect(try read([node]).gap != nil)
-        // Waits for tools first, a Flutter declaration that cannot be read, and a check from a later version.
-        for id in ["ios.tools.reinspect", "flutter.declarations", "something.new"] { #expect(try read([node, device, step(id, "provider")]).gap != nil) }
-        #expect(try read([node, device, step("ios.watchman", "manual")], warnings: ["ios.watchman"]).gap == nil)
-        #expect(try read([step("tools.node", "reuse", target: "/me/.asdf/shims/node"), device]).gap != nil)
+        // No device and no word about one: the plan ended before them. It knows its tools.
+        let early = try read([node, step("ios.tools.reinspect", "provider")])
+        #expect(early.toolGap == nil)
+        #expect(early.deviceGaps.keys.sorted { $0.rawValue < $1.rawValue } == [.ios])
+        for id in ["tools.ruby", "flutter.declarations", "provider.flutter"] {
+            #expect(try read([node, device, step(id, "provider")]).toolGap != nil)
+            #expect(try read([node, device, step(id, "provider")], warnings: [id]).toolGap == nil)
+        }
+        // Only mise's own shims may hide a tool of Runstir. They are links to mise.
+        #expect(try read([step("tools.node", "reuse", target: "/me/.rbenv/shims/node"), device]).toolGap == nil)
+        try repo.write("bin/mise", "")
+        try FileManager.default.createDirectory(at: repo.url("shims"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: repo.url("shims/node"), withDestinationURL: repo.url("bin/mise"))
+        #expect(try read([step("tools.node", "reuse", target: repo.url("shims/node").path), device]).toolGap != nil)
     }
 
-    @Test("a tool that the folder declares but no plan looked at leaves the project unknown")
-    func declaredBeside() throws {
-        try repo.write("app/mise.toml", "[tools]\nnode = \"22.1.0\"\n")
-        var use = ProjectUse(name: "app")
-        use.add(declaredIn: [repo.url("app")], planned: ["tools.node"])
-        #expect(use.gap == nil)
-        use.add(declaredIn: [repo.url("app")], planned: ["flutter.sdk"])
-        #expect(use.gap != nil)
+    @Test("a prepared Android app is read whole: its tools and its SDK packages are in use")
+    func prepared() async throws {
+        let fixture = try await SDKFixture()
+        let list = ProjectList(directory: repo.url("support"), leases: leases)
+        let item = try list.add(fixture.input.directory)
+        let use = try await ProjectUse.read(item, isAllowed: { true }, environment: fixture.input.environment, runner: fixture.runner(), lastRuns: lastRuns)
+        #expect(use.platforms == [.android])
+        #expect(use.toolGap == nil)
+        #expect(use.paths.contains { $0.hasSuffix("/platforms/android-36") })
     }
 
     @Test("an allowed Expo app without native folders is not taken for one that needs nothing")
@@ -153,8 +201,14 @@ struct ToolCleanupTests {
         let list = ProjectList(directory: repo.url("support"), leases: leases)
         try permissions.allow(try list.add(repo.url("expo")))
         try lastRuns.record(.ios, device: udid, of: repo.url("expo"), app: ".")
-        let use = try await ProjectUse.read(try #require(try list.items().first), isAllowed: { true }, environment: environment, runner: simctl(), lastRuns: lastRuns)
-        #expect(use.gap != nil)
+        let item = try #require(try list.items().first)
+        var use = try await ProjectUse.read(item, isAllowed: { true }, environment: environment, runner: simctl(), lastRuns: lastRuns)
+        #expect(use.toolGap != nil)
+        #expect(use.deviceGaps.count == 2)
+        // The other folder comes back with the next prebuild.
+        try repo.directory("expo/ios")
+        use = try await ProjectUse.read(item, isAllowed: { true }, environment: environment, runner: simctl(), lastRuns: lastRuns)
+        #expect(use.toolGap != nil)
         #expect(use.devices == [udid])
     }
 
@@ -181,12 +235,14 @@ struct ToolCleanupTests {
 
     private var none: DeviceList { DeviceList(state: .empty, platforms: [], devices: [], warning: nil) }
 
-    private func look(_ projects: [ProjectList.Item] = [], runner: FakeProcessRunner) async throws -> ToolCleanup.Survey {
-        try await ToolCleanup.survey(projects: projects, environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns)
+    private var list: ProjectList { ProjectList(directory: repo.url("support"), leases: leases) }
+
+    private func look(runner: any ProcessRunner) async throws -> ToolCleanup.Survey {
+        try await ToolCleanup.survey(of: list, environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns)
     }
 
-    private func remove(_ items: [ToolCleanup.Item], runner: FakeProcessRunner) async throws -> [ToolCleanup.Outcome] {
-        try await ToolCleanup.remove(items, projects: [], environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns)
+    private func remove(_ items: [ToolCleanup.Item], runner: any ProcessRunner, note: @escaping @Sendable (String) -> Void = { _ in }) async throws -> [ToolCleanup.Outcome] {
+        try await ToolCleanup.remove(items, of: list, environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns, note: note)
     }
 
     @Test("a picked tool is removed with its record; what Runstir did not install is only named")
@@ -236,12 +292,78 @@ struct ToolCleanupTests {
     func notAllowed() async throws {
         _ = try install("tools.node", "22.1.0", at: "mise/installs/node/22.1.0", root: "mise")
         try repo.write("shop/package.json", "{}")
-        let list = ProjectList(directory: repo.url("support"), leases: leases)
         try list.add(repo.url("shop"))
-        let survey = try await look(try list.items(), runner: simctl())
+        let survey = try await look(runner: simctl())
         #expect(survey.items.allSatisfy { if case .unconfirmed? = $0.kept { true } else { false } })
         #expect(survey.unread.count == 1)
         #expect(!survey.warnings.isEmpty)
+    }
+
+    @Test("without the list of projects nothing is looked for")
+    func unreadableList() async throws {
+        _ = try install("tools.node", "22.1.0", at: "mise/installs/node/22.1.0", root: "mise")
+        let items = try await look(runner: simctl()).items
+        #expect(items.count == 1)
+        try repo.write("support/projects.json", "not json")
+        await #expect(throws: DomainError.self) { try await look(runner: simctl()) }
+        await #expect(throws: DomainError.self) { try await remove(items, runner: simctl()) }
+        #expect(try store.installed().count == 1)
+    }
+
+    @Test("work that begins, or a project that is added, while the cleanup judges again keeps the item", arguments: ["work", "project"])
+    func meanwhile(_ change: String) async throws {
+        _ = try install("tools.node", "22.1.0", at: "mise/installs/node/22.1.0", root: "mise")
+        let items = try await look(runner: simctl()).items
+        let held = Mutable<[ResourceLease]>([]), leases = leases, list = list, added = try repo.directory("added")
+        let outcomes = try await remove(items, runner: simctl()) { text in
+            guard text.hasSuffix("지우는 중") else { return }
+            if change == "project" { _ = try? list.add(added); return }
+            let lease = try? leases.acquire([.device(.ios, "elsewhere")], owner: LeaseOwner(operationId: "1", command: "up", project: "/work/a"))
+            held.mutate { $0 += [lease].compactMap { $0 } }
+        }
+        #expect(outcomes.count == 1)
+        #expect(outcomes.allSatisfy { $0.state != .removed })
+        #expect(try store.installed().count == 1)
+    }
+
+    @Test("a cancellation finishes the item that has begun and leaves the next one")
+    func cancelled() async throws {
+        _ = try install("tools.node", "22.1.0", at: "mise/installs/node/22.1.0", root: "mise")
+        _ = try install("tools.node", "20.1.0", at: "mise/installs/node/20.1.0", root: "mise")
+        let items = try await look(runner: simctl()).items
+        #expect(items.count == 2)
+        let task = Task {
+            try await remove(items, runner: simctl()) { text in
+                if text.hasSuffix("지우는 중") { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        #expect(try await task.value.map(\.state) == [.removed, .cancelled])
+        #expect(try store.installed().count == 1)
+    }
+
+    @Test("a virtual device is removed with its pointer, unless it was started meanwhile", arguments: [false, true])
+    func androidDevice(_ starts: Bool) async throws {
+        for tool in ["platform-tools/adb", "emulator/emulator"] {
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: try repo.write("sdk/" + tool, "#!/bin/sh\n").path)
+        }
+        let folder = try repo.directory("home/.android/avd/Made.avd")
+        try repo.write("home/.android/avd/Made.ini", "path=\(folder.path)\n")
+        try repo.write("home/.android/avd/Made.avd/config.ini", "image.sysdir.1=system-images/android-36/google_apis/arm64-v8a/\nabi.type=arm64-v8a\n")
+        try DeviceOriginStore(leases: leases).record(platform: .android, id: "Made", directory: folder)
+        let adb = repo.url("sdk/platform-tools/adb").path, emulator = repo.url("sdk/emulator/emulator").path
+        let runner = FakeProcessRunner(responses: ["\(adb) devices -l": .ok("List of devices attached\n\n"), "\(emulator) -list-avds": .ok("Made\n")])
+        let environment = environment.merging(["ANDROID_HOME": repo.url("sdk").path]) { _, new in new }
+        let items = try await ToolCleanup.survey(of: list, environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns).items
+        #expect(items.map(\.id) == ["device:android:avd:Made"])
+        #expect(items.allSatisfy { $0.kept == nil })
+        let lock = folder.appendingPathComponent("hardware-qemu.ini.lock")
+        let outcomes = try await ToolCleanup.remove(items, of: list, environment: environment, runner: runner, leases: leases, permissions: permissions, lastRuns: lastRuns) { text in
+            if starts, text.hasSuffix("지우는 중") { try? FileManager.default.createDirectory(at: lock, withIntermediateDirectories: true) }
+        }
+        #expect(outcomes.count == 1)
+        #expect(outcomes.allSatisfy { ($0.state == .removed) != starts })
+        #expect(FileManager.default.fileExists(atPath: folder.path) == starts)
+        #expect(FileManager.default.fileExists(atPath: repo.url("home/.android/avd/Made.ini").path) == starts)
     }
 
     @Test("a simulator that is still listed after the deletion is a failure")

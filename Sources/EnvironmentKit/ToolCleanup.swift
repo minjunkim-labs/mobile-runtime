@@ -72,10 +72,10 @@ public enum ToolCleanup {
         var avds: [String] = []
         /// Versions that are installed in the same mise folder, by that folder.
         var managed: [String: [String]] = [:]
-        /// Tools that a file in the home folder sets for every folder, such as `node`.
-        var declared: Set<String> = []
         /// The devices of these platforms were not all read, so one that runs may look stopped.
         var unreadPlatforms: Set<ProjectPlatform> = []
+        /// Android devices whose emulator has its lock in the folder, also when adb does not see it.
+        var locked: Set<String> = []
         /// The device that the window takes when nobody picked one.
         var defaults: [ProjectPlatform: String] = [:]
     }
@@ -86,7 +86,7 @@ public enum ToolCleanup {
         switch content {
         case .tool(let record):
             let path = ProjectUse.real(record.path)
-            let users = uses.filter { $0.uses(path) }.map(\.name)
+            let users = uses.filter { $0.uses(path) || $0.declares(record) }.map(\.name)
             if !users.isEmpty { return .needed(users) }
             if record.package == "tools.mise", let others = facts.managed[record.root], !others.isEmpty { return .dependedOn(others) }
             if record.package.hasPrefix("system-images;") {
@@ -98,33 +98,35 @@ public enum ToolCleanup {
                 if !facts.avds.isEmpty { return .dependedOn(facts.avds) }
                 if !facts.readsEveryAVD { return .unconfirmed(["읽지 못한 가상 기기가 있습니다"]) }
             }
-            if record.package.hasPrefix("tools."), facts.declared.contains(String(record.package.dropFirst("tools.".count))) {
-                return .unconfirmed(["홈 폴더의 설정이 이 도구의 버전을 정합니다"])
-            }
             // The plan reads the app's own module. What its libraries compile with, and the JDK that Gradle picks for them, is not in it.
             let isForBuilds = record.package == "tools.java" || !["tools.", "flutter;", "system-images;"].contains { record.package.hasPrefix($0) }
             let android = uses.filter { $0.platforms.contains(.android) }.map { "\($0.name): Android 빌드가 쓸 수 있습니다" }
             if isForBuilds, !android.isEmpty { return .unconfirmed(android) }
+            let gaps = uses.compactMap { use in use.toolGap.map { "\(use.name): \($0)" } }
+            // No project names an image by itself: only a device does.
+            return gaps.isEmpty || record.package.hasPrefix("system-images;") ? nil : .unconfirmed(gaps)
         case .device(let device):
             if device.state != .stopped { return .running }
+            if facts.locked.contains(device.id) { return .unconfirmed(["Emulator의 잠금 파일이 있어 켜져 있을 수 있습니다"]) }
             if facts.unreadPlatforms.contains(device.platform) { return .unconfirmed(["켜져 있는지 확인하지 못했습니다"]) }
-            // The cleanup's own lease is no use by someone else.
-            if device.usage.status != .free, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
-            let isDefault = facts.defaults[device.platform] == device.id
-            let users = uses.filter { $0.devices.contains(device.id) || isDefault && $0.platforms.contains(device.platform) }.map(\.name)
+            let users = uses.filter { $0.uses(device, isDefault: facts.defaults[device.platform] == device.id) }.map(\.name)
             if !users.isEmpty { return .needed(users) }
+            // The cleanup's own lease is no use by someone else. An app that a finished run left does not run while the device is off.
+            let isLeftover = device.usage.status == .inUse && device.usage.appID != nil
+            if device.usage.status != .free, !isLeftover, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
+            let gaps = uses.compactMap { use in use.deviceGaps[device.platform].map { "\(use.name): \($0)" } }
+            return gaps.isEmpty ? nil : .unconfirmed(gaps)
         }
-        let gaps = uses.compactMap { use in use.gap.map { "\(use.name): \($0)" } }
-        return gaps.isEmpty ? nil : .unconfirmed(gaps)
     }
 
     // MARK: Reading
 
-    /// Changes nothing. `note` names the project that is read now.
-    public static func survey(projects: [ProjectList.Item], environment: [String: String], runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
+    /// Changes nothing. `note` names the project that is read now. It throws when the list of projects cannot be read: an empty
+    /// one would leave everything unused.
+    public static func survey(of list: ProjectList = .user, environment: [String: String], runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
                               permissions: RepositoryPermissionStore = .user, lastRuns: LastRunStore = .user,
                               note: @Sendable (String) -> Void = { _ in }) async throws -> Survey {
-        try await survey(projects: projects, environment: environment, runner: runner, leases: leases, permissions: permissions,
+        try await survey(projects: list.items(), environment: environment, runner: runner, leases: leases, permissions: permissions,
                          lastRuns: lastRuns, owner: nil, measures: true, note: note)
     }
 
@@ -138,6 +140,10 @@ public enum ToolCleanup {
             uses.append(try await ProjectUse.read(project, isAllowed: { permissions.isAllowed(URL(fileURLWithPath: project.path)) }, environment: environment,
                                                   runner: runner, lastRuns: lastRuns))
         }
+        // What it sets holds in every folder.
+        var home = ProjectUse(name: "홈 폴더의 설정")
+        home.add(declaredIn: [ProjectUse.home(environment)])
+        uses.append(home)
         note("설치한 도구와 가상 기기 확인 중")
         let records = try ToolOriginStore(leases: leases).installed()
         let list = try await DeviceListing.run(environment: environment, runner: runner,
@@ -181,8 +187,10 @@ public enum ToolCleanup {
             let candidates = list.devices.filter { $0.platform == platform }.map { RuntimeDeviceCandidate(id: $0.id, name: $0.name, detail: $0.os, origin: $0.origin) }
             facts.defaults[platform] = DeviceSelection.choose(candidates, last: nil, declared: nil) { _ in .free }.device
         }
-        facts.declared = Set([ToolDeclaration.Tool.node, .ruby, .java].filter { !ToolDeclaration.read($0, roots: [userHome(environment)]).isEmpty }.map(\.rawValue))
-        let standard = userHome(environment).appendingPathComponent(".android/avd")
+        facts.locked = Set(list.devices.filter { device in
+            device.platform == .android && device.directory.map { manager.fileExists(atPath: $0 + "/hardware-qemu.ini.lock") } == true
+        }.map(\.id))
+        let standard = ProjectUse.home(environment).appendingPathComponent(".android/avd")
         for home in avdHomes(environment) {
             guard manager.fileExists(atPath: home.path) else {
                 // A place that someone names, or that a link names, may be on a volume that is not mounted.
@@ -191,10 +199,14 @@ public enum ToolCleanup {
                 continue
             }
             guard let names = try? manager.contentsOfDirectory(atPath: home.path) else { facts.readsEveryAVD = false; continue }
-            for pointer in names.filter({ $0.hasSuffix(".ini") }).sorted() {
-                let name = String(pointer.dropLast(4))
+            // Gradle keeps the devices that it manages itself in a folder of their own.
+            let managed = home.appendingPathComponent("gradle-managed")
+            let pointers = (names.map { home.appendingPathComponent($0) } + ((try? manager.contentsOfDirectory(atPath: managed.path)) ?? []).map { managed.appendingPathComponent($0) })
+                .filter { $0.pathExtension == "ini" }.sorted { $0.path < $1.path }
+            for pointer in pointers {
+                let name = pointer.deletingPathExtension().lastPathComponent
                 facts.avds.append(name)
-                guard let folder = value("path", in: home.appendingPathComponent(pointer)),
+                guard let folder = value("path", in: pointer),
                       let image = value("image.sysdir.1", in: URL(fileURLWithPath: folder).appendingPathComponent("config.ini")) else { facts.readsEveryAVD = false; continue }
                 // Relative to the SDK, or whole when it was made elsewhere. Either way it ends with the package's own path.
                 guard let start = image.range(of: "system-images/") else { facts.readsEveryAVD = false; continue }
@@ -208,17 +220,13 @@ public enum ToolCleanup {
         return facts
     }
 
-    private static func userHome(_ environment: [String: String]) -> URL {
-        environment["HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser
-    }
-
     /// Every place the Android tools look for AVDs. A device in any of them keeps its image.
     static func avdHomes(_ environment: [String: String]) -> [URL] {
         let named = [environment["ANDROID_AVD_HOME"].map { URL(fileURLWithPath: $0) },
                      environment["ANDROID_USER_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent("avd") },
                      environment["ANDROID_EMULATOR_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent("avd") },
                      environment["ANDROID_SDK_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent(".android/avd") }].compactMap { $0 }
-        return (named + [userHome(environment).appendingPathComponent(".android/avd")]).reduce(into: []) { all, url in
+        return (named + [ProjectUse.home(environment).appendingPathComponent(".android/avd")]).reduce(into: []) { all, url in
             if !all.contains(where: { $0.path == url.path }) { all.append(url) }
         }
     }
@@ -263,7 +271,7 @@ public enum ToolCleanup {
         case .tool(let record): return URL(fileURLWithPath: record.path)
         case .device(let device) where device.platform == .android: return device.directory.map { URL(fileURLWithPath: $0) }
         case .device(let device):
-            return userHome(environment).appendingPathComponent("Library/Developer/CoreSimulator/Devices/\(device.id)")
+            return ProjectUse.home(environment).appendingPathComponent("Library/Developer/CoreSimulator/Devices/\(device.id)")
         }
     }
 
@@ -301,7 +309,7 @@ public enum ToolCleanup {
 
     /// Removes only the items that were picked and confirmed, one by one. Each is judged again while its lease is held, so what
     /// another work took meanwhile stays.
-    public static func remove(_ picked: [Item], projects: [ProjectList.Item], environment: [String: String], runner suppliedRunner: (any ProcessRunner)? = nil,
+    public static func remove(_ picked: [Item], of list: ProjectList = .user, environment: [String: String], runner suppliedRunner: (any ProcessRunner)? = nil,
                               leases: ResourceLeases = .user, permissions: RepositoryPermissionStore = .user, lastRuns: LastRunStore = .user,
                               note: @Sendable (String) -> Void = { _ in }) async throws -> [Outcome] {
         let runner = suppliedRunner ?? SystemProcessRunner(environment: environment)
@@ -319,15 +327,13 @@ public enum ToolCleanup {
                 switch item.content {
                 case .tool: break
                 case .device(let device):
-                    let key = ResourceKey.device(device.platform, device.id)
-                    held.append(try leases.acquire([key], owner: owner))
-                    // The lease hides a record that a finished run left, so that is asked for by itself.
-                    try await leases.check(device: key, project: owner.project) { _ in .unknown("the cleanup does not observe other projects' apps") }
+                    held.append(try leases.acquire([.device(device.platform, device.id)], owner: owner))
                 }
                 ready.append(item)
             } catch let conflict as ResourceConflict { outcomes.append(outcome(item, .kept(.held(conflict.owner?.project)))) }
         }
         guard !ready.isEmpty else { return outcomes }
+        let projects = try list.items()
         let now = try await survey(projects: projects, environment: environment, runner: suppliedRunner, leases: leases, permissions: permissions,
                                    lastRuns: lastRuns, owner: owner.project, measures: false, note: note)
         for item in ready {
@@ -345,10 +351,19 @@ public enum ToolCleanup {
                 let state = try await Task { () async throws -> Outcome.State in
                     // A build names no tool in a lease of its own, and the survey took a while.
                     guard try leases.activeOperations().allSatisfy({ $0?.operationId == owner.operationId }) else { return .busy }
+                    guard try list.items().allSatisfy({ projects.contains($0) }) else { return .kept(.unconfirmed(["그사이 목록에 프로젝트가 더해졌습니다"])) }
                     switch content {
-                    case .tool(let record): try remove(record, store: ToolOriginStore(leases: leases))
+                    case .tool(let record):
+                        // Android Studio may have made a device since the survey.
+                        let devices = DeviceList(state: .empty, platforms: [], devices: [], warning: nil), store = ToolOriginStore(leases: leases)
+                        if let reason = keep(content, uses: [], facts: facts(records: try store.installed(), list: devices, environment: environment)) { return .kept(reason) }
+                        try remove(record, store: store)
                     case .device(let device):
                         if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }
+                        // The lease hides what an earlier run left. Its app does not run, and a result that is not known keeps the device.
+                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { _ in .stopped } } catch let conflict as ResourceConflict {
+                            return .kept(.held(conflict.owner?.project))
+                        }
                         try await remove(device, environment: environment, runner: runner)
                     }
                     return .removed

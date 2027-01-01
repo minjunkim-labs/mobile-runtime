@@ -44,7 +44,7 @@ public struct ToolOriginStore: Sendable {
 
     /// Nothing outside the installation's own folder is ever a tool, whatever the record says.
     static func isThere(_ record: Record) -> Bool {
-        record.path.hasPrefix(ProjectUse.real(record.root) + "/") && (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder
+        ProjectUse.real(record.path).hasPrefix(ProjectUse.real(record.root) + "/") && (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder
     }
 
     /// Gone from a volume that is there. One on a volume that is not mounted may come back.

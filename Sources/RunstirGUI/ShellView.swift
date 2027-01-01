@@ -79,7 +79,7 @@ struct ShellView: View {
             // What a drop approves stays on screen as it was when the drag came in, also when a newer list arrives meanwhile.
             targets: isTargeted ? named : dropTargets, isTargeted: isTargeted, addFolder: addFolder, openAppFile: openAppFile)
         case .home(.devices): DevicesView(model: devices, power: power, session: model.deviceSession, openProject: addFolder)
-        case .home(.tools): ToolsView(model: model.tools, projects: model.projects.map(\.item), session: model.toolSession,
+        case .home(.tools): ToolsView(model: model.tools, session: model.toolSession,
             voice: ScreenVoice(name: SidebarItem.tools.title) { model.isOnScreen(.home(.tools)) })
         case .project, .appFile: EmptyView()
         }

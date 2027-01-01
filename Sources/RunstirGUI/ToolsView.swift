@@ -18,25 +18,25 @@ final class ToolsModel {
     var pickedItems: [ToolCleanup.Item] { survey?.items.filter { $0.kept == nil && picked.contains($0.id) } ?? [] }
 
     /// Changes nothing.
-    func check(_ projects: [ProjectList.Item], session: GUIOperationSession, say: @escaping @MainActor (String) -> Void) {
+    func check(session: GUIOperationSession, say: @escaping @MainActor (String) -> Void) {
         session.progress = "안 쓰는 항목 찾는 중"
         session.start { [self] in
             outcomes = []
-            await read(projects, session: session)
+            await read(session: session)
             guard let survey else { say(error ?? "확인을 취소했습니다."); return }
             say("지울 수 있는 항목 \(survey.items.filter { $0.kept == nil }.count)개를 찾았습니다.")
         }
     }
 
     /// Only after the person confirmed these items.
-    func remove(_ items: [ToolCleanup.Item], projects: [ProjectList.Item], session: GUIOperationSession, say: @escaping @MainActor (String) -> Void) {
+    func remove(_ items: [ToolCleanup.Item], session: GUIOperationSession, say: @escaping @MainActor (String) -> Void) {
         session.progress = "지우기 전에 다시 확인하는 중"
         session.start { [self] in
             outcomes = []
             error = nil
             let note = note(session)
             do {
-                outcomes = try await ToolCleanup.remove(items, projects: projects, environment: ProcessInfo.processInfo.environment, note: note)
+                outcomes = try await ToolCleanup.remove(items, environment: ProcessInfo.processInfo.environment, note: note)
             } catch is CancellationError {
                 say("지우기 전에 취소했습니다.")
                 return
@@ -49,16 +49,16 @@ final class ToolsModel {
             // What is left is judged again. After a cancellation the old list would offer what is gone.
             survey = nil
             picked = []
-            if !Task.isCancelled { await read(projects, session: session) }
+            if !Task.isCancelled { await read(session: session) }
         }
     }
 
-    private func read(_ projects: [ProjectList.Item], session: GUIOperationSession) async {
+    private func read(session: GUIOperationSession) async {
         error = nil
         survey = nil
         picked = []
         do {
-            survey = try await ToolCleanup.survey(projects: projects, environment: ProcessInfo.processInfo.environment, note: note(session))
+            survey = try await ToolCleanup.survey(environment: ProcessInfo.processInfo.environment, note: note(session))
         } catch is CancellationError { return } catch { self.error = Self.text(error) }
     }
 
@@ -72,7 +72,6 @@ final class ToolsModel {
 /// 도구: what Runstir installed or made and no listed project needs. The person picks and confirms each removal.
 struct ToolsView: View {
     let model: ToolsModel
-    let projects: [ProjectList.Item]
     let session: GUIOperationSession
     let voice: ScreenVoice
     private var busy: Bool { session.task != nil || !session.acceptsNewOperations }
@@ -85,7 +84,7 @@ struct ToolsView: View {
             HStack(spacing: RunstirMetrics.spacing) {
                 Text("도구").font(RunstirFont.title).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Button("안 쓰는 항목 찾기") { model.check(projects, session: session, say: voice.say) }.primary(model.survey == nil, enabled: !busy)
+                Button("안 쓰는 항목 찾기") { model.check(session: session, say: voice.say) }.primary(model.survey == nil, enabled: !busy)
                     .accessibilityIdentifier("tools.check").accessibilityHint("목록의 프로젝트가 쓰는 도구와 비교합니다. 지우지 않습니다.")
             }
             Text("Runstir가 설치한 도구와 만든 가상 기기 중에서 목록의 어떤 프로젝트도 쓰지 않는 것을 골라 지웁니다. 스스로 지우지 않습니다.").foregroundStyle(secondary)
@@ -120,7 +119,7 @@ struct ToolsView: View {
             ForEach(survey.warnings, id: \.self) { Label($0, systemImage: "questionmark.circle").foregroundStyle(secondary).textSelection(.enabled) }
             if !survey.unread.isEmpty {
                 group("쓰는 도구를 다 읽지 못한 프로젝트 \(survey.unread.count)개", symbol: "questionmark.circle") {
-                    Text("무엇을 쓰는지 몰라 아무 항목도 지우지 않습니다. 그 프로젝트를 준비하거나 목록에서 뺀 뒤 다시 찾으세요.").foregroundStyle(secondary)
+                    Text("이 프로젝트가 쓸 수 있는 도구나 기기는 지우지 않습니다.").foregroundStyle(secondary)
                     ForEach(survey.unread, id: \.self) { Text($0) }
                 }
             }
@@ -166,7 +165,7 @@ struct ToolsView: View {
         alert.addButton(withTitle: "취소")
         alert.addButton(withTitle: "지우기").hasDestructiveAction = true
         guard alert.runModal() == .alertSecondButtonReturn else { return }
-        model.remove(items, projects: projects, session: session, say: voice.say)
+        model.remove(items, session: session, say: voice.say)
     }
 }
 #endif
