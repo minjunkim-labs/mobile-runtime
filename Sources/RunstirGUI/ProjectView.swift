@@ -61,6 +61,9 @@ struct ProjectView: View {
     @State private var devices: [RuntimeDeviceCandidate] = []
     /// The latest plan-only result: what the environment still needs.
     @State private var preparation: PreparationResult?
+    /// The Android SDK licenses that the plan waits for, in full. Read with the plan.
+    @State private var licenses: [AndroidLicenseConsent.Document] = []
+    @State private var licenseError: String?
     /// The last approved preparation, kept so its outcome stays readable after the plan is checked again.
     @State private var applied: AppliedPreparation?
     /// The dependency input an approval or a run already settled for this selection.
@@ -309,7 +312,8 @@ struct ProjectView: View {
         ProjectMainAction(readiness: readiness, applied: applied?.stopped, approvable: approvablePlan != nil, needsCheck: needsCheck,
                           prebuildWaits: prebuild?.waitsForApproval == true, prebuildOffered: prebuildIsOffered,
                           runnable: result.map { !$0.report.hasToolFailure && selectedCandidate != nil } ?? true, device: runDevice,
-                          latestRun: runIsLatest ? workflow : nil, portInvalid: error == Self.portError)
+                          latestRun: runIsLatest ? workflow : nil, portInvalid: error == Self.portError,
+                          consentWaits: shownPlan != nil && !licenses.isEmpty)
     }
 
     private var runDevice: RunDevice { RunDevice(id: device, targets: targets) }
@@ -447,7 +451,10 @@ struct ProjectView: View {
                 FactRows([.init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", "))])
             }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
-            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered, busy: busy, headingFocus: $resultFocus)
+            if let licenseError { Text(licenseError).foregroundStyle(RunstirPalette.warning.color) }
+            if !licenses.isEmpty { LicenseSection(documents: licenses, busy: busy) { accept($0) } }
+            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered,
+                                       consents: licenses.reduce(into: []) { $0.formUnion($1.steps) }, busy: busy, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
 
@@ -878,6 +885,7 @@ struct ProjectView: View {
                         try Task.checkCancellation()
                     }
                     preparation = plan
+                    try await readLicenses(plan.plan, input: input)
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
@@ -905,6 +913,35 @@ struct ProjectView: View {
                 say("환경 확인 실패: \(reason)")
             }
         }
+    }
+
+    /// Only reads. Without the text the step stays in the list of what the person does by hand.
+    @MainActor private func readLicenses(_ plan: PreparationPlan?, input: ProjectInspectionInput) async throws {
+        licenses = []; licenseError = nil
+        guard let plan, !AndroidLicenseConsent.steps(in: plan).isEmpty else { return }
+        session.progress = "Android SDK 라이선스 전문 확인 중"
+        do {
+            licenses = try await AndroidLicenseConsent.documents(for: plan, runner: SystemProcessRunner(environment: input.environment))
+        } catch is CancellationError { throw CancellationError() } catch {
+            try Task.checkCancellation()
+            licenseError = Self.sentence(error)
+        }
+    }
+
+    /// The person's own press for this one text. Its packages can be approved after the next check.
+    @MainActor private func accept(_ document: AndroidLicenseConsent.Document) {
+        guard !busy else { return }
+        do { try AndroidLicenseConsent.accept(document) } catch {
+            licenseError = Self.sentence(error)
+            say(licenseError ?? "")
+            return
+        }
+        inspect(withPlan: true)
+    }
+
+    private static func sentence(_ error: any Error) -> String {
+        guard let error = (error as? ResourceConflict)?.domainError ?? (error as? DomainError) else { return error.localizedDescription }
+        return "\(GUIText.projectText(error.message)) \(GUIText.projectText(error.remediation.summary))"
     }
 
     @MainActor private func chooseDevice(_ inspection: EnvironmentInspection) {

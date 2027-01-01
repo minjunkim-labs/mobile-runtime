@@ -91,7 +91,7 @@ public struct AndroidSDKRepository: Sendable {
             let document = SDKRepositoryNode(name: "common:repository", attributes: localNamespaces, children: [license, local]).xml
             values.append(AndroidSDKRepositoryPackage(packagePath: path, revision: revision,
                 archiveURL: source.url.deletingLastPathComponent().appendingPathComponent(filename),
-                size: size, sha1: checksum.value, licenseID: licenseID,
+                size: size, sha1: checksum.value, licenseID: licenseID, licenseText: license.text,
                 licenseSHA1: Insecure.SHA1.hash(data: Data(AndroidSDKLicenses.normalizedText(license.text).utf8)).map { String(format: "%02x", $0) }.joined(),
                 localMetadata: Data(document.utf8), systemImage: image, minimumEmulatorRevision: minimumEmulator))
         }
@@ -122,6 +122,8 @@ public struct AndroidSDKRepositoryPackage: Sendable {
     public let size: Int64
     public let sha1: String
     public let licenseID: String
+    /// As the repository has it. `licenseSHA1` is of its normalized form.
+    public let licenseText: String
     public let licenseSHA1: String
     public let localMetadata: Data
     public let systemImage: AndroidSystemImageIdentity?

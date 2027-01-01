@@ -7,6 +7,39 @@ import FoundationXML
 import CryptoKit
 #endif
 
+/// The full text of one license, and the hash that the SDK records for that exact text.
+public struct AndroidSDKLicense: Equatable, Hashable, Sendable {
+    public let id: String
+    public let text: String
+    public let sha1: String
+
+    /// nil for an id that is no plain file name, an empty text, or a host that cannot hash it.
+    public init?(id: String, text: String) {
+        #if canImport(CryptoKit)
+        guard id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil else { return nil }
+        let normalized = AndroidSDKLicenses.normalizedText(text)
+        guard !normalized.isEmpty else { return nil }
+        self.id = id
+        self.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        sha1 = Insecure.SHA1.hash(data: Data(normalized.utf8)).map { String(format: "%02x", $0) }.joined()
+        #else
+        return nil
+        #endif
+    }
+
+    /// Every license that an installed package names, from its own `package.xml`. nil when that cannot be read whole.
+    public static func installed(in package: URL) -> [AndroidSDKLicense]? {
+        guard let data = try? Data(contentsOf: package.appendingPathComponent("package.xml")), let document = SDKLicenseDocument.read(data) else { return nil }
+        let licenses = document.references.compactMap { id in document.licenses[id].flatMap { AndroidSDKLicense(id: id, text: $0) } }
+        return licenses.count == document.references.count ? licenses : nil
+    }
+
+    public func isAccepted(in sdk: URL) -> Bool {
+        let record = sdk.appendingPathComponent("licenses").appendingPathComponent(id)
+        return (try? String(contentsOf: record, encoding: .utf8))?.split(whereSeparator: \.isNewline).contains(Substring(sha1)) == true
+    }
+}
+
 /// Mirrors Android repository JAXB license normalization and License.checkAccepted.
 /// No sdkmanager invocation, network request, license acceptance, or SDK modification.
 enum AndroidSDKLicenses {
@@ -24,14 +57,8 @@ enum AndroidSDKLicenses {
         var unaccepted: [String] = []
         for package in packages {
             let metadata = package.appendingPathComponent("package.xml")
-            guard let data = try? Data(contentsOf: metadata), data.count <= 2 * 1024 * 1024,
-                !String(decoding: data, as: UTF8.self).contains("<!DOCTYPE")
+            guard let data = try? Data(contentsOf: metadata), let document = SDKLicenseDocument.read(data)
             else { unresolved.append(metadata.path); continue }
-            let document = SDKLicenseDocument()
-            let parser = XMLParser(data: data)
-            parser.shouldResolveExternalEntities = false
-            parser.delegate = document
-            guard parser.parse(), document.hasPackage, !document.invalid else { unresolved.append(metadata.path); continue }
             for reference in document.references {
                 guard reference.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil,
                     let text = document.licenses[reference]
@@ -80,6 +107,15 @@ enum AndroidSDKLicenses {
 }
 
 private final class SDKLicenseDocument: NSObject, XMLParserDelegate {
+    static func read(_ data: Data) -> SDKLicenseDocument? {
+        guard data.count <= 2 * 1024 * 1024, !String(decoding: data, as: UTF8.self).contains("<!DOCTYPE") else { return nil }
+        let document = SDKLicenseDocument()
+        let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = document
+        return parser.parse() && document.hasPackage && !document.invalid ? document : nil
+    }
+
     var licenses: [String: String] = [:]
     var references: [String] = []
     var hasPackage = false
