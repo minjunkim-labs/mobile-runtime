@@ -28,14 +28,14 @@ struct AppFileDropTests {
         #expect(GUIText.dropTargets(both) == [".app → iPhone 17 (iOS 27.0) · 꺼져 있어 켬", ".apk → P (API 36)"])
     }
 
-    private func plan(_ device: String = "A", name: String = "iPhone 17", ready: Bool = true, boot: String? = nil, pairing: String? = nil,
+    private func plan(_ device: String = "A", name: String = "iPhone 17", platform: ProjectPlatform = .ios, os: String = "27.0", ready: Bool = true, boot: String? = nil, pairing: String? = nil,
                       installed: String = "absent", replacement: Bool = false, downgrade: Bool = false, file: String = "App.app") throws -> AppFilePlan {
         let repo = try FixtureRepo()
         try repo.write(file, "x")
         let artifact = AppFileArtifact(file: try AppFileIdentity(url: repo.url(file)), contentIdentity: "hash",
-            metadata: AppFileMetadata(platform: .ios, appID: "dev.app", name: "App", version: "1.0", build: "1", architectures: ["arm64"],
+            metadata: AppFileMetadata(platform: platform, appID: "dev.app", name: "App", version: "1.0", build: "1", architectures: ["arm64"],
                                       minimumOS: "17.0", signatureCondition: "ad hoc"))
-        return AppFilePlan(id: "p", artifact: artifact, device: AppFileDevice(id: device, handle: device, name: name, os: "iOS 27.0", architectures: ["arm64"],
+        return AppFilePlan(id: "p", artifact: artifact, device: AppFileDevice(id: device, handle: device, name: name, os: os, architectures: ["arm64"],
             ready: ready, toolIdentity: "t", pairing: pairing, boot: boot), installed: AppFileInstalledState(state: installed), replacement: replacement,
             downgrade: downgrade, warnings: [])
     }
@@ -53,7 +53,11 @@ struct AppFileDropTests {
         #expect(!running.approves(try plan(name: "renamed")))
         // Made again under the same id and name with another system.
         #expect(!AppFileDrop(targets: [.ios: .init(id: "A", name: "iPhone 17", os: "iOS 26.0", boots: false)]).approves(try plan()))
-        #expect(AppFileDrop(targets: [.ios: .init(id: "A", name: "iPhone 17", os: "27.0", boots: false)]).approves(try plan()))
+        // The list says `API 36` where the plan says `36`.
+        for (listed, approved) in [("API 36", true), ("API 35", false), ("unknown", false)] {
+            let drop = AppFileDrop(targets: [.android: .init(id: "avd:P", name: "P", os: listed, boots: false)])
+            #expect(drop.approves(try plan("avd:P", name: "P", platform: .android, os: "36", file: "App.apk")) == approved)
+        }
         #expect(!running.approves(try plan(pairing: "paired")))
         #expect(!running.approves(try plan(installed: "installed", replacement: true)))
         #expect(!running.approves(try plan(installed: "installed", replacement: true, downgrade: true)))

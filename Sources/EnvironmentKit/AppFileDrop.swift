@@ -67,7 +67,8 @@ extension AppFileArtifact {
 }
 
 private extension AppFileDrop {
-    /// The list names an Android device's system `API 36`, and a plan `36`.
+    /// The list names a system `iOS 27.0` or `API 36`, and a plan `27.0` or `36`. An emulator whose system the list does not
+    /// know equals none, so it is asked about.
     static func version(_ os: String) -> String { os.filter { $0.isNumber || $0 == "." } }
     static func isForPhysicalDevice(_ artifact: AppFileArtifact) -> Bool { artifact.file.path.lowercased().hasSuffix(".ipa") }
 }

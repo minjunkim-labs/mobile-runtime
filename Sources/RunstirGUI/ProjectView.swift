@@ -216,7 +216,8 @@ struct ProjectView: View {
             .onChange(of: busy) { _, _ in takeFocus() }
             .onChange(of: isShown) { _, shown in
                 guard shown else { return }
-                if nextFocus == nil, !busy { nextFocus = .recheck }
+                // The prebuild section takes the focus itself when its result leads the screen.
+                if nextFocus == nil, !busy, headline.source != .prebuild { nextFocus = .recheck }
                 takeFocus()
             }
     }
@@ -349,7 +350,7 @@ struct ProjectView: View {
     @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
         do {
-            if allow { try permissions.allow(entry.item) } else { try permissions.forget(directory) }
+            if allow { try permissions.allow(entry.item) } else { try permissions.forget(entry.item) }
         } catch {
             self.error = "허용 기록을 바꾸지 못했습니다. \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))"
             say(self.error ?? "")
@@ -448,7 +449,9 @@ struct ProjectView: View {
                 FactRows([.init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", "))])
             }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
-            if let failure = licenseReading?.failure(for: plan) { Text(Self.sentence(failure)).foregroundStyle(RunstirPalette.warning.color) }
+            ForEach(licenseReading?.failures(for: plan) ?? [], id: \.packages) { failure in
+                Text("\(failure.packages.joined(separator: ", ")): \(Self.sentence(failure.error))").foregroundStyle(RunstirPalette.warning.color)
+            }
             if let licenseError { Text(licenseError).foregroundStyle(RunstirPalette.warning.color) }
             if !licenses.isEmpty { LicenseSection(documents: licenses, busy: busy) { accept($0) } }
             EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered,
@@ -1088,20 +1091,18 @@ struct ProjectView: View {
             guard executionID == generation else { return }
             let outcome = AppliedPreparation(output, report: result?.report)
             if outcome.isDone { aligned = output.plan?.dependencyInput }
-            // Only the warnings the window already shows are left, so it checks again as after a success. An approval that goes on
-            // to the run also checks what else is left: with its tools there, it may be warnings only.
-            // And a license that only came up now is shown in full with the next plan.
-            let goesOn = thenRun || output.operation.manual.contains(where: AndroidLicenseConsent.isWaiting)
-            if outcome.leavesOnlyWarnings || (goesOn && output.operation.state == "partial" && output.operation.error == nil) {
+            if outcome.goesOnToCheck(thenRun: thenRun) {
                 applied = outcome
                 refreshAfterIdle = true
                 say("환경 준비: \(GUIText.state(output.operation.state))")
                 return
             }
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.
-            let replanned = output.operation.state == "needs-approval" && output.plan != nil
-            // Without its texts the plan still says what to do by hand.
-            if replanned { try? await readLicenses(output.plan, input: input) }
+            let replanned = outcome.isReplanned
+            if replanned, let plan = output.plan {
+                // Cancelled while it read: the plan is shown with what is missing.
+                do { try await readLicenses(plan, input: input) } catch { licenseReading = AndroidLicenseConsent.unread(for: plan) }
+            }
             if replanned { preparation = output; planOpen = true } else { applied = outcome }
             switch output.operation.state {
             case "needs-selection": nextFocus = field(for: output.operation.requiredInput) ?? .recheck
@@ -1111,6 +1112,12 @@ struct ProjectView: View {
             }
             if !refreshAfterIdle { continuation = nil }
             reveal = Region.readiness
+            // The license texts stand above the plan, and the headline names them.
+            if replanned, !licenses.isEmpty {
+                resultFocus = .readiness
+                say(headline(during: nil).spoken)
+                return
+            }
             resultFocus = replanned ? .plan : .preparation
             say(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,

@@ -102,6 +102,22 @@ struct ProjectReadinessTests {
         #expect(try !done([]))
     }
 
+    @Test("the window checks again by itself after warnings, for the run, and for a license that came up, but not after an error")
+    func goesOn() throws {
+        func outcome(_ state: String, _ manual: [PreparationStep], error: String? = nil) throws -> AppliedPreparation {
+            var made = try result(state: state, steps: manual)
+            made.operation.manual = manual; made.operation.remaining = manual.map(\.id); made.operation.error = error
+            return AppliedPreparation(made, report: nil)
+        }
+        let license = step("android.sdk.package.emulator", "license"), xcode = step("ios.xcode.ready", "provider")
+        #expect(try outcome("partial", [license]).goesOnToCheck(thenRun: false))
+        #expect(try !outcome("partial", [license], error: "boom").goesOnToCheck(thenRun: true))
+        #expect(try !outcome("partial", [xcode]).goesOnToCheck(thenRun: false))
+        #expect(try outcome("partial", [xcode]).goesOnToCheck(thenRun: true))
+        #expect(try outcome("needs-approval", [license]).isReplanned)
+        #expect(try !outcome("partial", [license]).isReplanned)
+    }
+
     @Test("a preparation that leaves only warnings keeps its result and hands the window to the next check")
     func appliedWithWarnings() throws {
         let warned = DoctorReport(checks: [CheckResult(id: "host.storage", category: "t", title: "t", outcome: .warning(remediation: Remediation(summary: "x")))])
