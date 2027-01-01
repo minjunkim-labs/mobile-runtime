@@ -20,11 +20,22 @@ public enum AndroidLicenseConsent {
     public struct Reading: Sendable {
         let planID: String
         let documents: [Document]
-        let failure: DomainError?
+        let failures: [Failure]
 
         public func documents(for plan: PreparationPlan?) -> [Document] { plan?.id == planID ? documents : [] }
         /// Why a text that the plan waits for is not shown. Its step stays in the list of what the person does by hand.
-        public func failure(for plan: PreparationPlan?) -> DomainError? { plan?.id == planID ? failure : nil }
+        public func failures(for plan: PreparationPlan?) -> [Failure] { plan?.id == planID ? failures : [] }
+    }
+
+    /// One reason and every package whose text is missing for it.
+    public struct Failure: Sendable {
+        public internal(set) var packages: [String]
+        public let error: DomainError
+    }
+
+    /// For a reading that the person cancelled: the plan still says which texts are missing.
+    public static func unread(for plan: PreparationPlan) -> Reading {
+        Reading(planID: plan.id, documents: [], failures: [Failure(packages: plan.steps.filter(isWaiting).map { String($0.id.dropFirst(prefix.count)) }, error: unread)])
     }
 
     private static let prefix = "android.sdk.package."
@@ -36,7 +47,7 @@ public enum AndroidLicenseConsent {
     /// cancellation throws.
     public static func read(for plan: PreparationPlan, runner: any ProcessRunner) async throws -> Reading {
         var repositories: [URL: Result<AndroidSDKRepository, DomainError>] = [:]
-        var documents: [Document] = [], failure: DomainError?
+        var documents: [Document] = [], failures: [Failure] = []
         for step in plan.steps where isWaiting(step) {
             let package = String(step.id.dropFirst(prefix.count))
             do {
@@ -68,9 +79,13 @@ public enum AndroidLicenseConsent {
                         documents.append(document)
                     }
                 }
-            } catch let error as DomainError { failure = failure ?? error }
+            } catch let error as DomainError {
+                if let index = failures.firstIndex(where: { $0.error.message == error.message }) { failures[index].packages.append(package) } else {
+                    failures.append(Failure(packages: [package], error: error))
+                }
+            }
         }
-        return Reading(planID: plan.id, documents: documents, failure: failure)
+        return Reading(planID: plan.id, documents: documents, failures: failures)
     }
 
     private static func repository(_ source: AndroidSDKRepositorySource, runner: any ProcessRunner) async -> Result<AndroidSDKRepository, DomainError> {
@@ -93,6 +108,8 @@ public enum AndroidLicenseConsent {
             guard [nil, .typeDirectory].contains(kind(of: folder)), [nil, .typeRegular].contains(kind(of: record)) else { throw unwritten }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch { throw unwritten }
+        // The consent counts once it can be read back, so a record that nobody can read is left as it is.
+        if kind(of: record) != nil, (try? String(contentsOf: record, encoding: .utf8)) == nil { throw unwritten }
         // Only added to: the SDK's own tools may write a line at the same moment.
         let descriptor = open(record.path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o644)
         guard descriptor >= 0 else { throw unwritten }

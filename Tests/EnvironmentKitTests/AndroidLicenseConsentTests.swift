@@ -39,7 +39,7 @@ struct AndroidLicenseConsentTests {
         let plan = try #require(result.plan)
         for runner in [fixture.runner(repositorySuffix: "<!-- later -->"), FakeProcessRunner()] as [any ProcessRunner] {
             let reading = try await AndroidLicenseConsent.read(for: plan, runner: runner)
-            #expect(reading.documents(for: plan).allSatisfy { !$0.packages.contains("platforms;android-36") } && reading.failure(for: plan) != nil)
+            #expect(reading.documents(for: plan).allSatisfy { !$0.packages.contains("platforms;android-36") } && !reading.failures(for: plan).isEmpty)
         }
     }
 
@@ -60,7 +60,9 @@ struct AndroidLicenseConsentTests {
         try repo.write("sdk/platform-tools/package.xml", "not xml")
         let broken = try plan([installed("platform-tools", in: repo), installed("emulator", in: repo, reason: "Existing package content is incomplete; setup preserves it")], in: repo)
         let reading = try await AndroidLicenseConsent.read(for: broken, runner: FakeProcessRunner())
-        #expect(reading.failure(for: broken) != nil && reading.documents(for: broken).map(\.packages) == [["emulator"]])
+        #expect(reading.failures(for: broken).map(\.packages) == [["platform-tools"]])
+        #expect(AndroidLicenseConsent.unread(for: broken).failures(for: broken).map(\.packages) == [["platform-tools", "emulator"]])
+        #expect(reading.documents(for: broken).map(\.packages) == [["emulator"]])
         #expect(reading.documents(for: broken).first?.steps.isEmpty == true)
     }
 
@@ -111,6 +113,16 @@ struct AndroidLicenseConsentTests {
         try FileManager.default.createSymbolicLink(at: repo.url("sdk/licenses/some-license"), withDestinationURL: repo.url("elsewhere/file"))
         #expect(throws: DomainError.self) { try AndroidLicenseConsent.accept(document, leases: leases(repo)) }
         #expect(try String(contentsOf: repo.url("elsewhere/file"), encoding: .utf8) == "kept")
+    }
+
+    @Test("a record that cannot be read back is left as it is")
+    func unreadable() async throws {
+        let repo = try FixtureRepo()
+        let document = try await document(repo), record = repo.url("sdk/licenses/some-license")
+        try repo.directory("sdk/licenses")
+        try Data([0xFF, 0xFE, 0x0A]).write(to: record)
+        #expect(throws: DomainError.self) { try AndroidLicenseConsent.accept(document, leases: leases(repo)) }
+        #expect(try Data(contentsOf: record) == Data([0xFF, 0xFE, 0x0A]))
     }
 
     @Test("while another work holds the SDK nothing is recorded")

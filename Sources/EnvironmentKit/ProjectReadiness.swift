@@ -123,6 +123,16 @@ public struct AppliedPreparation: Sendable {
     /// What it left is not said again: warnings stand under the headline, and after another check its plan says the rest.
     public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
     public var summary: FailureSummary? { isDone || isRechecked ? nil : FailureSummary(preparation: result) }
+
+    /// The window checks again by itself. Only warnings are left, as after a success; or an approval that goes on to the run did
+    /// its part, and with its tools there the rest may be warnings only; or a license came up, which the next plan shows in full.
+    public func goesOnToCheck(thenRun: Bool) -> Bool {
+        let operation = result.operation
+        let goesOn = thenRun || operation.manual.contains(where: AndroidLicenseConsent.isWaiting)
+        return leavesOnlyWarnings || (goesOn && operation.state == "partial" && operation.error == nil)
+    }
+    /// It stopped for a changed plan, which takes the place of the one shown.
+    public var isReplanned: Bool { result.operation.state == "needs-approval" && result.plan != nil }
 }
 
 /// The dependency declarations and lockfiles as the plan's own content digests: what an alignment is made from.
