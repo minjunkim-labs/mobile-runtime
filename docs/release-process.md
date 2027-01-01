@@ -25,7 +25,7 @@ Mac에서 확인:
 
 공개:
 
-1. 확인한 결과와 알려진 문제를 릴리스 노트에 쓴다. 서명과 공증이 없다는 것, source SHA, 파일별 SHA-256, 확인한 macOS와 Xcode 판을 넣는다.
+1. 릴리스 노트 맨 위에 설치 안내 링크와 내려받을 파일 하나(DMG)를 쓴다. 그 아래에 확인한 결과와 알려진 문제를 쓴다. 서명과 공증이 없다는 것, source SHA, 파일별 SHA-256, 확인한 macOS와 Xcode 판을 넣는다.
 2. 초안을 pre-release로 공개한다. `latest`로 표시하지 않는다.
 3. `Formula/runstir-app.rb`를 더하고 `Formula/runstir.rb`를 같은 판으로 바꾸는 PR을 만든다. 이 저장소가 Homebrew tap이므로 `main`에 들어가는 순간 누구나 설치할 수 있다. 공개 전에 넣지 않는다. CLI formula의 `test`가 기대하는 버전도 제품 버전으로 바꾼다.
 4. 공개한 파일과 tap으로 다시 설치해 본다. checksum과 버전을 확인한다.

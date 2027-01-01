@@ -137,7 +137,7 @@ mobile up --platform android
 mobile down --platform android
 ```
 
-부족한 것이 있으면 [환경 준비 안내](environment-setup.md)를 보세요.
+부족한 것이 있으면 [환경 준비 안내](https://github.com/minjunkim-labs/mobile-runtime/blob/main/docs/environment-setup.md)를 보세요.
 
 ## 확인한 범위
 
