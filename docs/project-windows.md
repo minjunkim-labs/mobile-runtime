@@ -204,7 +204,7 @@ React Native에서 `Metro 포트`를 비워 두고 `실행`을 누르면 기본 
 
 | 요구 | 자동 근거 | 실제 검증 잔여 |
 | --- | --- | --- |
-| 일반 폴더·symlink·worktree identity | 기존 FolderIdentity fixture와 같은 repo marker의 두 폴더 fixture | 일반 폴더·alias 재열기와 별도 GUI 창 관측 |
+| 일반 폴더·symlink·worktree identity | 기존 FolderIdentity fixture와 같은 repo marker의 두 폴더 fixture | 일반 폴더·alias 재열기와 GUI 목록의 별도 항목 관측 |
 | 같은 폴더 직렬화·독립 작업 병렬 | 실제 async build gate 중 alias 충돌, 다른 폴더 완료, event operation id·로그 경로 분리 | 두 독립 repo와 같은 repo의 실제 두 worktree 실행 |
 | 포트 전달 | iOS build setting·launch argument·JSON, Android Gradle native input·reverse·launch-ready, 선택 endpoint의 probe·down | 선택 포트·listener·앱 요청·첫 화면을 같은 실행에서 확인 |
 | 충돌·부분 실패 | 공통 port lease, 기록 오류·symlink·write 실패·이전 port 변경 거부, Metro bind 실패 후 기록 보존 | 실제 CLI·GUI 교차 프로세스 충돌과 기존 자원 보존 |

@@ -10,13 +10,14 @@ import SwiftUI
 struct ProjectView: View {
     enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
     enum Region: Hashable { case readiness, plan, preparation, workflow }
-    let directory: URL
     /// Its row in the list. It carries the task and what the row says.
     let entry: ProjectEntry
     /// On screen now. The view also stays while another one is, and its task goes on.
     let isShown: Bool
     let voice: ScreenVoice
     private var session: GUIOperationSession { entry.session }
+    /// Read from the row each time: the folder may have been moved and added again while this view is kept.
+    private var directory: URL { URL(fileURLWithPath: entry.item.path) }
     @State private var app = ""
     @State private var platform = ""
     /// What the window chose while `platform` is empty and the app has both.
@@ -142,7 +143,7 @@ struct ProjectView: View {
                         workflowResult
                         if let applied { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
-                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice,
+                            ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice, isShown: isShown,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
                                 runIsLatest = false
                                 refreshAfterIdle = checks
@@ -213,7 +214,7 @@ struct ProjectView: View {
             .onChange(of: busy) { _, _ in takeFocus() }
             .onChange(of: isShown) { _, shown in
                 guard shown else { return }
-                if nextFocus == nil { nextFocus = .recheck }
+                if nextFocus == nil, !busy { nextFocus = .recheck }
                 takeFocus()
             }
     }
@@ -345,14 +346,8 @@ struct ProjectView: View {
     /// `thenRun`: after the check the window goes on as if `실행` were pressed. An install still waits for its own approval.
     @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
-        // Only the folder of this item: another one at its path would keep the permission after the item left the list.
-        if allow, !entry.item.isStillThere {
-            self.error = "이 경로의 폴더가 목록에 추가한 폴더와 다릅니다. 프로젝트 목록에서 폴더를 다시 추가하세요."
-            say(self.error ?? "")
-            return
-        }
         do {
-            if allow { try permissions.allow(directory) } else { try permissions.forget(directory) }
+            if allow { try permissions.allow(entry.item) } else { try permissions.forget(directory) }
         } catch {
             self.error = "허용 기록을 바꾸지 못했습니다. \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))"
             say(self.error ?? "")
@@ -364,7 +359,7 @@ struct ProjectView: View {
         inspect(withPlan: allow)
     }
 
-    /// The record may have changed since the last check, e.g. in another window.
+    /// The record may have changed since the last check: another Runstir, or the folder at this path.
     @MainActor private func confirmAllowed() -> Bool {
         allowed = permissions.isAllowed(directory)
         if !allowed {
@@ -837,7 +832,7 @@ struct ProjectView: View {
                         targets = nil; workflow = nil; aligned = nil
                     }
                 }
-                // Choosing takes time, and another window may have taken the permission back meanwhile.
+                // Choosing takes time, and the folder or its permission may have changed meanwhile.
                 let checksCode = permitted && permissions.isAllowed(directory)
                 let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
@@ -869,7 +864,7 @@ struct ProjectView: View {
                     if !variant.isEmpty && !targets.variants.contains(variant) { variant = "" }
                 }
                 let state: ProjectReadiness
-                // Another window may have taken the permission back while the check ran.
+                // The folder or its permission may have changed while the check ran.
                 let stillPermitted = checksCode && permissions.isAllowed(directory)
                 allowed = stillPermitted
                 // The choice already made the plan of its platform. Without a choice the person is asked before any plan.

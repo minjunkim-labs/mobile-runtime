@@ -14,6 +14,8 @@ final class DevicesModel {
     private(set) var reading = false
     private var task: Task<Void, Never>?
     private var generation = 0
+    /// The screen that asked for the list is gone, so the result is not read out.
+    private var isSilent = false
 
     /// `announcing: false` when the caller announces its own result right after. The task ends when the list is in.
     @discardableResult
@@ -22,6 +24,7 @@ final class DevicesModel {
         generation += 1
         let mine = generation
         reading = true
+        isSilent = false
         if case .loaded = phase {} else { phase = .loading }
         let environment = ProcessInfo.processInfo.environment
         let loading = Task {
@@ -32,21 +35,24 @@ final class DevicesModel {
             switch result {
             case .success(let list):
                 phase = .loaded(list)
-                if announcing { announce(GUIText.deviceListAnnouncement(list)) }
+                if announcing, !isSilent { announce(GUIText.deviceListAnnouncement(list)) }
             case .failure(let error):
                 if error is CancellationError { return }
                 phase = .failed(error.localizedDescription)
-                announce("기기 목록을 읽지 못했습니다. \(error.localizedDescription)")
+                if !isSilent { announce("기기 목록을 읽지 못했습니다. \(error.localizedDescription)") }
             }
         }
         task = loading
         return loading
     }
 
-    /// A load cut off before its first result goes back to idle, so the next appearance reads again.
-    func cancel() {
-        task?.cancel(); generation += 1; task = nil; reading = false
-        if phase == .loading { phase = .idle }
+    /// The list goes on: the first screen and a dropped file use it too.
+    func silence() { isSilent = true }
+
+    /// Returns once a list that is being read, or was never read, is in or failed.
+    func settled() async {
+        if case .loaded = phase, !reading { return }
+        await (reading ? task : load(announcing: false))?.value
     }
 }
 
@@ -88,7 +94,7 @@ struct DevicesView: View {
             .task { if model.phase == .idle { model.load() } }
             // `initial`: a result that ended while another screen was shown is spoken on return.
             .onChange(of: power.finishCount, initial: true) { _, _ in returnFocusAfterPower() }
-            .onDisappear { model.cancel() }
+            .onDisappear { model.silence() }
     }
 
     private var readingLabel: some View {

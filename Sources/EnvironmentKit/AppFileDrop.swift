@@ -53,7 +53,8 @@ public struct AppFileDrop: Equatable, Sendable {
     /// and one that is found there stops for its own approval.
     public func approves(_ plan: AppFilePlan) -> Bool {
         let device = plan.device, metadata = plan.artifact.metadata
-        guard let target = targets[metadata.platform], target.id == device.id, target.name == device.name, device.pairing == nil,
+        guard let target = targets[metadata.platform], target.id == device.id, target.name == device.name,
+              Self.version(target.os) == Self.version(device.os), device.pairing == nil,
               !Self.isForPhysicalDevice(plan.artifact), !plan.replacement, !plan.requiresRiskApproval else { return false }
         if device.boot == "required" { return target.boots && plan.installed.state == "unobserved" }
         return device.ready && plan.installed.state == "absent"
@@ -66,6 +67,8 @@ extension AppFileArtifact {
 }
 
 private extension AppFileDrop {
+    /// The list names an Android device's system `API 36`, and a plan `36`.
+    static func version(_ os: String) -> String { os.filter { $0.isNumber || $0 == "." } }
     static func isForPhysicalDevice(_ artifact: AppFileArtifact) -> Bool { artifact.file.path.lowercased().hasSuffix(".ipa") }
 }
 

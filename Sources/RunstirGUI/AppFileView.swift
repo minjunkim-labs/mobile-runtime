@@ -6,7 +6,8 @@ import SwiftUI
 
 /// An app file's view, laid out like `ProjectView`: the device choice and the steps until the app runs on top, what to
 /// do now below, and the approval or the running task at the bottom. Opening the file checks it and lists devices only;
-/// nothing is booted, installed or run before the shown plan is approved.
+/// nothing is booted, installed or run before the shown plan is approved. A dropped file may have been approved by the drop
+/// (`AppFileDrop`).
 struct AppFileView: View {
     private enum Field: Hashable { case recheck, device, plan, risk, approve }
     private enum Region: Hashable { case headline }
@@ -17,9 +18,10 @@ struct AppFileView: View {
     let isShown: Bool
     let voice: ScreenVoice
     /// The devices that would be named for a drop now. One of them is shown and asked about when none was named before the drop.
-    let suggested: @MainActor () -> [ProjectPlatform: AppFileDrop.Target]
+    let suggested: @MainActor () async -> [ProjectPlatform: AppFileDrop.Target]
     /// The plan for the dropped file's device was asked for, so the next result is that plan.
     @State private var dropIsPlanned = false
+    @State private var dropSuggestion: [ProjectPlatform: AppFileDrop.Target] = [:]
     /// The app runs, but its Simulator could not be brought to the front.
     @State private var windowFailed = false
     @State private var result: AppFileResult?
@@ -353,26 +355,32 @@ struct AppFileView: View {
 
     // MARK: Actions
 
+    private enum DropStep { case plan(String), install(String) }
+
     /// A dropped file: its check, then the plan for the device that was named, then the install only when the drop approved
-    /// exactly that plan. Otherwise the plan stays on screen with its device and waits, as for a chosen file.
+    /// exactly that plan. nil: the plan stays on screen with its device and waits, as for a chosen file.
+    private var dropStep: DropStep? {
+        guard let drop = entry.drop, !session.wasCancelled, let operation else { return nil }
+        if !dropIsPlanned { return drop.device(for: operation, suggested: dropSuggestion).map(DropStep.plan) }
+        guard let plan = AppFileProgress(operation, current: true).plan, drop.approves(plan) else { return nil }
+        return .install(plan.approval)
+    }
+
     @MainActor private func continueDrop() {
-        guard let drop = entry.drop else { return }
-        if !session.wasCancelled, let operation {
-            if !dropIsPlanned, let target = drop.device(for: operation, suggested: suggested()) {
-                dropIsPlanned = true
-                device = target
-                execute(.planning)
-                return
-            }
-            if dropIsPlanned, let plan = progress.plan, drop.approves(plan) {
-                entry.drop = nil
-                dropIsPlanned = false
-                execute(.installing, approval: plan.approval)
-                return
-            }
+        let step = dropStep
+        switch step {
+        case .plan(let target)?:
+            dropIsPlanned = true
+            device = target
+            execute(.planning)
+        case .install(let approval)?:
+            entry.drop = nil
+            dropIsPlanned = false
+            execute(.installing, approval: approval)
+        case nil:
+            entry.drop = nil
+            dropIsPlanned = false
         }
-        entry.drop = nil
-        dropIsPlanned = false
     }
 
     @MainActor private func checkPlan() {
@@ -403,6 +411,10 @@ struct AppFileView: View {
                     }
                 }
             guard executionID == generation else { return }
+            if kind == .checking, entry.drop != nil {
+                session.progress = "기기 목록 확인 중"
+                dropSuggestion = await suggested()
+            }
             let operation = output.operation
             if result?.operation.plan?.id != operation.plan?.id { downgradeAcknowledged = false }
             result = output
@@ -422,7 +434,8 @@ struct AppFileView: View {
             }
             reveal = true
             resultFocus = .headline
-            voice.say(GUIText.appFileSpoken(operation, device: selectedDevice))
+            // What goes on by itself asks for nothing, so only its last result is read out.
+            if dropStep == nil { voice.say(GUIText.appFileSpoken(operation, device: selectedDevice)) }
         }
     }
 }

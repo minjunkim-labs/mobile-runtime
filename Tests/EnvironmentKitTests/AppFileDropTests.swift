@@ -51,6 +51,9 @@ struct AppFileDropTests {
         #expect(!running.approves(try plan(ready: false, boot: "required", installed: "unobserved")))
         #expect(!running.approves(try plan("B")))
         #expect(!running.approves(try plan(name: "renamed")))
+        // Made again under the same id and name with another system.
+        #expect(!AppFileDrop(targets: [.ios: .init(id: "A", name: "iPhone 17", os: "iOS 26.0", boots: false)]).approves(try plan()))
+        #expect(AppFileDrop(targets: [.ios: .init(id: "A", name: "iPhone 17", os: "27.0", boots: false)]).approves(try plan()))
         #expect(!running.approves(try plan(pairing: "paired")))
         #expect(!running.approves(try plan(installed: "installed", replacement: true)))
         #expect(!running.approves(try plan(installed: "installed", replacement: true, downgrade: true)))
