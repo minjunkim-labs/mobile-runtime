@@ -24,13 +24,15 @@ Runstir는 모바일 프로젝트의 환경을 준비하고 앱을 실행해 주
 
 ## Homebrew로 설치하기
 
-[Homebrew](https://brew.sh)와 Xcode 26 이상이 필요합니다. Xcode를 한 번도 열지 않았다면 먼저 열어 라이선스에 동의하세요.
+[Homebrew](https://brew.sh)와 Xcode 26.6 이상이 필요합니다. Xcode를 한 번도 열지 않았다면 먼저 열어 라이선스에 동의하세요.
 
 1. 터미널에서 Runstir의 설치 목록을 등록합니다.
 
    ```sh
    brew tap minjunkim-dev/runstir https://github.com/minjunkim-labs/mobile-runtime
    ```
+
+   `remote mismatch`로 끝나면 예전 주소로 등록되어 있는 것입니다. 같은 명령에 `--custom-remote`를 넣어(`brew tap --custom-remote …`) 주소를 바꾸세요.
 
 2. 설치합니다. 내 Mac에서 빌드하므로 몇 분 걸립니다.
 
@@ -97,12 +99,6 @@ brew install minjunkim-dev/runstir/runstir
 mobile --version
 ```
 
-`brew tap`이 `remote mismatch`로 끝나면 예전 주소로 등록되어 있는 것입니다. 주소를 바꾸세요.
-
-```sh
-brew tap --custom-remote minjunkim-dev/runstir https://github.com/minjunkim-labs/mobile-runtime
-```
-
 Homebrew 없이 설치하기:
 
 1. [공개한 버전 목록](https://github.com/minjunkim-labs/mobile-runtime/releases)에서 `runstir-<버전>-macos-arm64.tar.gz`와 이름이 같은 `.sha256` 파일을 내려받아 확인합니다.
@@ -160,7 +156,9 @@ Homebrew에서 다 지웠으면 `brew untap minjunkim-dev/runstir`로 설치 목
 
 - `~/Library/Application Support/dev.runstir`: Runstir가 받은 Flutter SDK
 - `~/Library/Caches/dev.runstir`: 작업 기록과 Runstir가 만든 기기의 목록. 지우면 Runstir가 만든 기기를 구분하지 못합니다
-- `~/Library/Logs/dev.runstir`: 로그
+- `~/Library/Logs/dev.runstir`: Flutter 실행의 보호 기록
+- `~/Library/Preferences/dev.runstir.gui.plist`: 앱 설정
+- 임시 폴더의 `mobile` 폴더: 실행 로그와 iOS 빌드 결과. macOS가 나중에 비웁니다. 바로 지우려면 터미널에서 `open "$TMPDIR"`로 엽니다
 - 승인하고 설치한 도구와 기기: Node, Ruby, JDK, Android SDK, Simulator, Emulator. 다른 프로젝트에서도 쓸 수 있으니 확인하고 지우세요
 
 프로젝트 파일은 지우지 않습니다.

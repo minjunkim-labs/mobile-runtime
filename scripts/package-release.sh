@@ -43,9 +43,12 @@ path.write_text(source)
 PY
 
 # A disposable build path proves the archive cannot use a checkout resource fallback.
-swift build -c release --force-resolved-versions --scratch-path "$scratch/build"
+# Only Swift Build makes Bundle.module look in an app's Contents/Resources. The native build system, still the default
+# in Xcode 26, looks beside Contents, where a signed app cannot keep files, and ends the process when it finds nothing.
+build=(--configuration release --build-system swiftbuild --scratch-path "$scratch/build")
+swift build --force-resolved-versions "${build[@]}"
 cmp Package.resolved "$scratch/resolved.json"
-products=$(swift build -c release --show-bin-path --scratch-path "$scratch/build")
+products=$(swift build --show-bin-path "${build[@]}")
 test "$(lipo -archs "$products/mobile")" = arm64
 stage="$scratch/$name"
 mkdir "$stage"

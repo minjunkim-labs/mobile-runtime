@@ -92,6 +92,20 @@ print('Candidate identities, checksums and mounted GUI bundle passed; interactiv
 PY
 # An app whose seal is missing or broken is reported as damaged after a download, with no way to open it.
 codesign --verify --deep --strict "$scratch/mount/Runstir.app"
+# A present resource bundle can still be unreachable: where the compiled code looks depends on the build system, and a
+# miss ends the process. The CLI of the same build does that lookup from inside a copy of the app.
+cp -R "$scratch/mount/Runstir.app" "$scratch/probe.app"
+cp "$scratch/runstir-$version-macos-arm64/mobile" "$scratch/probe.app/Contents/MacOS/mobile"
+mkdir -p "$scratch/project/ios"
+echo '{"dependencies": {"react-native": "0.85.3"}}' > "$scratch/project/package.json"
+status=0
+"$scratch/probe.app/Contents/MacOS/mobile" doctor --project "$scratch/project" --platform ios --json \
+  > /dev/null || status=$?
+# Missing host requirements exit 1; only a tool failure or a crash goes above it.
+if [[ $status -gt 1 ]]; then
+  echo "The app cannot load its own resources (exit $status)" >&2
+  exit 1
+fi
 if [[ $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["signing"])' "$output/CANDIDATE.json") == developer-id ]]; then
   requirement='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
   codesign --verify --strict -R "$requirement" "$scratch/runstir-$version-macos-arm64/mobile"

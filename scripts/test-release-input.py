@@ -263,6 +263,7 @@ class ReleaseInputTests(unittest.TestCase):
             mobile = cli / "mobile"
             mobile.write_text(
                 '#!/bin/sh\ncase "$*" in *--help*) exit 0;; esac\n'
+                'case "$0" in *.app/*) test -z "$FIXTURE_APP_CRASH" || exit 133;; esac\n'
                 'printf \'%s\\n\' \'{"toolVersion":"wrong-version","command":"wrong-command"}\'\n'
             )
             mobile.chmod(0o755)
@@ -337,6 +338,13 @@ class ReleaseInputTests(unittest.TestCase):
                     self.assertIn("sealed resource", result.stderr)
                 finally:
                     codesign.write_text('#!/bin/sh\nexit 0\n')
+            with self.subTest(app_resources="unreachable"):
+                result = subprocess.run(
+                    ["bash", str(scripts / "verify-candidate.sh"), str(output)],
+                    env={**env, "FIXTURE_APP_CRASH": "1"}, capture_output=True, text=True, timeout=15,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("cannot load its own resources", result.stderr)
             bundles = ["mobile_Core.bundle", "mobile_AndroidKit.bundle"]
             for layout in ["legacy-app-root", "extra-top-level"]:
                 with self.subTest(layout=layout):

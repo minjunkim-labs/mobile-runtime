@@ -21,13 +21,14 @@ Mac에서 확인:
 1. `brew tap-new --no-git <user>/runstir-beta`로 만든 로컬 tap의 `Formula/`에 `runstir-app.rb`를 넣는다. `brew install <user>/runstir-beta/runstir-app`으로 빌드하고 앱이 경고 없이 열리는지 본다. 끝나면 앱과 로컬 tap을 지운다. `tap-new`가 Homebrew의 개발자 모드를 켜므로 `brew developer off`로 끈다.
 2. 초안의 DMG를 브라우저로 내려받는다. checksum을 확인하고 [설치 안내](release-install.md#dmg로-설치하기)대로 연다. 첫 경고가 `손상됨`이 아니고 `그래도 열기`로 열리는지 본다. 명령줄로 내려받은 파일에는 검역 표시가 없어서 이 확인이 되지 않는다.
 3. 두 방법으로 설치한 앱에서 프로젝트 하나를 골라 첫 화면까지 실행한다.
-4. 설치 안내의 지우는 방법이 맞는지 본다.
+4. 초안의 CLI archive로 [ADR-0019](adr/0019-first-external-pre-release.md)의 실행 검증을 한다.
+5. 설치 안내의 지우는 방법이 맞는지 본다.
 
 공개:
 
 1. 릴리스 노트 맨 위에 설치 안내 링크와 내려받을 파일 하나(DMG)를 쓴다. 그 아래에 확인한 결과와 알려진 문제를 쓴다. 서명과 공증이 없다는 것, source SHA, 파일별 SHA-256, 확인한 macOS와 Xcode 판을 넣는다.
 2. 초안을 pre-release로 공개한다. `latest`로 표시하지 않는다.
-3. `Formula/runstir-app.rb`를 더하고 `Formula/runstir.rb`를 같은 판으로 바꾸는 PR을 만든다. 이 저장소가 Homebrew tap이므로 `main`에 들어가는 순간 누구나 설치할 수 있다. 공개 전에 넣지 않는다. CLI formula의 `test`가 기대하는 버전도 제품 버전으로 바꾼다.
+3. `Formula/runstir-app.rb`를 더하고 `Formula/runstir.rb`를 같은 판으로 바꾸는 PR을 만든다. 이 저장소가 Homebrew tap이므로 `main`에 들어가는 순간 누구나 설치할 수 있다. 공개 전에 넣지 않는다. CLI formula는 공개한 archive의 SHA-256을 고정하고, `test`가 기대하는 버전도 제품 버전으로 바꾼다. Node·Ruby·JDK·Android SDK는 프로젝트마다 버전이 달라서 formula 의존성으로 넣지 않는다.
 4. 공개한 파일과 tap으로 다시 설치해 본다. checksum과 버전을 확인한다.
 
 공개한 판의 파일은 바꾸지 않는다. 문제가 있으면 다음 번호를 낸다.
