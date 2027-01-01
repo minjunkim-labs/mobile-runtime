@@ -10,7 +10,7 @@ public struct ProjectHeadline: Equatable, Sendable {
     public enum Tone: Equatable, Sendable { case pending, success, warning, unknown, failed, cancelled }
 
     public let title: String
-    public let detail: String?
+    public private(set) var detail: String?
     public let tone: Tone
     public let source: Source
     /// Of the run, the preparation or the prebuild it reports.
@@ -22,10 +22,12 @@ public struct ProjectHeadline: Equatable, Sendable {
     /// started after it or a prebuild ended. `report` is the check behind `readiness`: only `.ready` counts its warnings, so the others add them.
     /// `action` is the window's main one: a run that only lacks its device names that, and so does the prebuild; a run's
     /// result stays above both. `prebuildWaits` as in `ProjectMainAction`. `portInvalid`: the last run was not started
-    /// because of the port that was typed. `latestPrebuild` is what the prebuild section shows.
+    /// because of the port that was typed. `latestPrebuild` is what the prebuild section shows. `notChecked`: the app's other
+    /// platform, which this check and plan leave out, so a prepared one does not read as both.
     public init(activity: Activity? = nil, readiness: ProjectReadiness?, report: DoctorReport? = nil, applied: PreparationResult? = nil,
                 latestRun: WorkflowResult? = nil, action: ProjectMainAction = .run,
-                prebuildWaits: Bool = false, portInvalid: Bool = false, latestPrebuild: ExpoPrebuildResult? = nil) {
+                prebuildWaits: Bool = false, portInvalid: Bool = false, latestPrebuild: ExpoPrebuildResult? = nil,
+                notChecked: ProjectPlatform? = nil) {
         let device: RunDevice? = if case .device(let device) = action { device } else { nil }
         let prebuild = action == .prebuild ? (prebuildWaits ? "prebuild 승인 필요" : "prebuild 필요") : nil
         let environment = readiness == .ready(warnings: 0) ? GUIText.readinessLines(readiness).title : Self.unsettled(readiness)
@@ -57,6 +59,16 @@ public struct ProjectHeadline: Equatable, Sendable {
             let lines = GUIText.readinessLines(readiness)
             self.init(lines.title, Self.joined(lines.detail, Self.warnings(readiness, report)), Self.tone(readiness, report), .readiness)
             if case .needsSelection(let fields)? = readiness { choices = fields }
+        }
+        if source == .readiness, let notChecked, Self.isAboutOnePlatform(readiness) {
+            detail = Self.joined(detail, "\(GUIText.platformName(notChecked))는 확인하지 않았습니다.")
+        }
+    }
+
+    private static func isAboutOnePlatform(_ readiness: ProjectReadiness?) -> Bool {
+        switch readiness {
+        case nil, .needsPermission?, .needsSelection?, .failed?: false
+        default: true
         }
     }
 

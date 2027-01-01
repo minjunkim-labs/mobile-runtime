@@ -7,7 +7,7 @@ extension PreparationExecution {
     /// the new plan, which needs a new approval. The approval ends with this call. The CLI approves one plan at a time.
     public static func runApproved(
         _ approved: PreparationPlan, input: ProjectInspectionInput, trustRepository: Bool,
-        module: String? = nil, variant: String? = nil,
+        module: String? = nil, variant: String? = nil, only: ProjectPlatform? = nil,
         runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
         onEvent: (@Sendable (WorkflowEvent) -> Void)? = nil
     ) async -> PreparationResult {
@@ -19,7 +19,7 @@ extension PreparationExecution {
         var plan = approved
         while true {
             started.append(plan.id)
-            var result = await run(input: input, approvedPlanID: plan.id, trustRepository: trustRepository, module: module, variant: variant,
+            var result = await run(input: input, approvedPlanID: plan.id, trustRepository: trustRepository, module: module, variant: variant, only: only,
                 runner: runner, leases: leases, flutterFactory: FlutterAndroidWorkflow.defaultFactory,
                 settled: settled, onEvent: { events.receive($0) })
             let progressed = !Set(result.operation.completed).isSubset(of: earlier?.completed ?? [])

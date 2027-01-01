@@ -82,6 +82,8 @@ public struct PreparationResult: Sendable {
     public var exitCode: Int32
     /// The plans one approval started, in order. More than one only from `runApproved`; not part of the public JSON.
     public var startedPlanIDs: [String] = []
+    /// The plan's steps that only repeat a warning of the environment check; not part of the public JSON.
+    var warnings: Set<String> = []
     /// The dependency steps this run finished, for the next plan of the same approval; not part of the public JSON.
     var alignments = SettledAlignments()
 
@@ -104,22 +106,24 @@ public struct PreparationResult: Sendable {
 
 /// One approval boundary for CLI and GUI. New tool provisioning remains in its providers.
 public enum PreparationExecution {
+    /// `only`: the window prepares just the platform it will run (ADR-0050 decision 6). nil, as in the CLI, covers both
+    /// platforms of a React Native or Flutter app whatever `input.platform` says.
     public static func run(
         input: ProjectInspectionInput, planOnly: Bool = false,
         approvedPlanID: String? = nil, trustRepository: Bool = false,
-        module: String? = nil, variant: String? = nil,
+        module: String? = nil, variant: String? = nil, only: ProjectPlatform? = nil,
         runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
         onEvent: (@Sendable (WorkflowEvent) -> Void)? = nil
     ) async -> PreparationResult {
         await run(input: input, planOnly: planOnly, approvedPlanID: approvedPlanID, trustRepository: trustRepository,
-            module: module, variant: variant,
+            module: module, variant: variant, only: only,
             runner: runner, leases: leases, flutterFactory: FlutterAndroidWorkflow.defaultFactory, onEvent: onEvent)
     }
 
     static func run(
         input: ProjectInspectionInput, planOnly: Bool = false,
         approvedPlanID: String? = nil, trustRepository: Bool = false,
-        module: String? = nil, variant: String? = nil,
+        module: String? = nil, variant: String? = nil, only: ProjectPlatform? = nil,
         runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
         flutterFactory: @escaping FlutterAndroidWorkflow.Factory,
         settled: SettledAlignments? = nil,
@@ -132,9 +136,10 @@ public enum PreparationExecution {
         let note: @Sendable (String) -> Void = { events.emit("detail", state: "running", detail: $0) }
         do {
             try Task.checkCancellation()
-            let prepared = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note)
+            let prepared = try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note)
             result.plan = prepared.plan
             result.selection = prepared.selection
+            result.warnings = prepared.warnings
             result.operation.resources = prepared.resources
             result.operation.androidResources = prepared.androidResources.isEmpty ? nil : prepared.androidResources
             result.operation.requiredInput = prepared.selection?.requiredInput ?? []
@@ -168,7 +173,7 @@ public enum PreparationExecution {
                 return finish(result, events)
             }
             // Recheck after approval and immediately before acquiring the dependency target.
-            let fresh = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note)
+            let fresh = try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note)
             guard fresh.plan?.id == plan.id else {
                 result.plan = fresh.plan
                 result.operation.state = "needs-approval"
@@ -189,8 +194,8 @@ public enum PreparationExecution {
                 owner: LeaseOwner(operationId: result.operation.id, command: "setup", project: folder.path))
             defer { lease.release() }
             // Another preparation may have finished while the plan was being read.
-            guard try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note).plan?.id == plan.id else {
-                result.plan = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note).plan
+            guard try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note).plan?.id == plan.id else {
+                result.plan = try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note).plan
                 result.operation.state = "needs-approval"
                 result.operation.error = "Conditions changed while acquiring the preparation target."
                 return finish(result, events)
@@ -219,7 +224,7 @@ public enum PreparationExecution {
                         throw DomainError(summary: "Existing Simulator conditions changed after runtime installation",
                             remediation: Remediation(summary: "Preserve completed resources. Inspect the changed devices and approve the remaining plan again."))
                     }
-                    let fresh = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note)
+                    let fresh = try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note)
                     if let current = fresh.plan, current.project == plan.project, current.app == plan.app,
                        current.files == plan.files, current.androidRequirements == plan.androidRequirements,
                        !current.steps.contains(where: { $0.id == step.id }),
@@ -245,7 +250,7 @@ public enum PreparationExecution {
                 var originError: (any Error)?
                 do {
                     let installed = try await action.run(runner: host) { ownedTemporaryPaths in
-                        try await verifyInstallation(input: input, module: module, variant: variant, host: host, plan: plan, step: step, root: sourceRoot,
+                        try await verifyInstallation(input: input, module: module, variant: variant, only: only, host: host, plan: plan, step: step, root: sourceRoot,
                             files: originalFiles, excluding: installedDestinations + ownedTemporaryPaths)
                     }
                     result.operation.resources += installed.resources
@@ -298,7 +303,7 @@ public enum PreparationExecution {
                     reactNativeVersion: anchor.reactNativeVersion, xcode: prepared.context?.lookup?.xcode,
                     root: prepared.root, files: try sourceFiles(prepared.root, excluding: actions.filter { $0.id == "dependencies.flutter" }.map { URL(fileURLWithPath: $0.target) }),
                     excluded: actions.filter { $0.id == "dependencies.flutter" }.map { URL(fileURLWithPath: $0.target) }, actions: actions, events: events) {
-                        let current = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note)
+                        let current = try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note)
                         return (current.plan, current.anchor?.reactNativeVersion, current.context?.lookup?.xcode)
                     }
                 let includePods = actions.contains { $0.id == "dependencies.pods" }
@@ -329,7 +334,7 @@ public enum PreparationExecution {
                 result.alignments = SettledAlignments(steps: actions, satisfied: guarded.satisfied.union(guarded.completed))
             }
             try Task.checkCancellation()
-            let after = try await inspect(input, runner: host, module: module, variant: variant, flutterFactory: flutterFactory, note: note)
+            let after = try await inspect(input, runner: host, module: module, variant: variant, only: only, flutterFactory: flutterFactory, note: note)
             // Completed tools can make a model evaluable that now rejects the selection; no plan is not success.
             if let error = after.selection?.error {
                 result.selection = after.selection
@@ -404,14 +409,14 @@ public enum PreparationExecution {
         return result
     }
 
-    private static func verifyInstallation(input: ProjectInspectionInput, module: String?, variant: String?, host: any ProcessRunner,
+    private static func verifyInstallation(input: ProjectInspectionInput, module: String?, variant: String?, only: ProjectPlatform?, host: any ProcessRunner,
                                            plan: PreparationPlan, step: PreparationStep, root: URL,
                                            files: [String: String], excluding: [URL]) async throws {
         try Task.checkCancellation()
         let now = try sourceFiles(root, excluding: excluding)
         let changed = Set(now.keys).union(files.keys).filter { now[$0] != files[$0] }.sorted()
         guard changed.isEmpty else { throw PreparationSourceChanged(files: changed) }
-        guard let current = try await inspect(input, runner: host, module: module, variant: variant, excluding: excluding).plan,
+        guard let current = try await inspect(input, runner: host, module: module, variant: variant, only: only, excluding: excluding).plan,
               current.project == plan.project, current.app == plan.app, current.files == plan.files,
               current.androidRequirements == plan.androidRequirements else {
             throw DomainError(summary: "Installation conditions changed before the next package commit",
@@ -440,16 +445,17 @@ public enum PreparationExecution {
         var installationActions: [String: InstallationAction] = [:]
         var resources: [IOSPreparationResource] = []
         var androidResources: [AndroidPreparationResource] = []
+        var warnings: Set<String> = []
     }
 
     /// `module`/`variant` select the Android target ahead of mobile.yml, as build and up do.
     static func inspect(_ input: ProjectInspectionInput, runner: any ProcessRunner,
-                        module: String? = nil, variant: String? = nil, excluding: [URL] = [],
+                        module: String? = nil, variant: String? = nil, only: ProjectPlatform? = nil, excluding: [URL] = [],
                         flutterFactory: FlutterAndroidWorkflow.Factory = FlutterAndroidWorkflow.defaultFactory,
                         note: @Sendable (String) -> Void = { _ in }) async throws -> Inspection {
         try Task.checkCancellation()
         let detected = try ProjectInspectionInput(directory: input.directory, environment: input.environment, app: input.app, entrypoint: input.entrypoint).selection()
-        // Setup selects an app; both platforms remain in its preparation scope.
+        // Setup selects an app; both platforms remain in its preparation scope unless the caller names one.
         let selection = ProjectSelection(directory: detected.directory, candidates: detected.candidates,
             selected: detected.selected, platform: nil,
             requiredInput: detected.requiredInput.filter { $0 != "--platform" }, error: detected.error)
@@ -463,7 +469,7 @@ public enum PreparationExecution {
                     observed: "Flutter declarations do not identify a supported app", required: "Pinned Flutter SDK and locked dependencies",
                     source: CheckSource(tier: 1, origin: "pubspec.yaml"), command: nil,
                     remediation: Remediation(summary: "Supply valid Flutter declarations and an existing entrypoint, then re-plan. No tool installation occurred."))
-                value.plan = try makePlan(project: selection.directory, app: ".", kind: "flutter", platforms: [.ios, .android].map {
+                value.plan = try makePlan(project: selection.directory, app: ".", kind: "flutter", platforms: (only.map { [$0] } ?? [.ios, .android]).map {
                     PreparationPlatform(platform: $0, state: "waiting-manual", checks: [])
                 }, steps: [step], files: approvalFiles(root, excluding: excluding), installed: [:])
             }
@@ -481,9 +487,10 @@ public enum PreparationExecution {
         var contexts: [ProjectPlatform: WorkflowContext] = [:]
         var androidRequirements: AndroidSDKRequirements?
         var sdkInstalled: [String: Bool] = [:]
-        // RN preparation always covers both platforms, even with --platform ios.
-        let preparationPlatforms: [ProjectPlatform] = anchor.framework == .reactNative || anchor.framework == .flutter
+        // RN preparation covers both platforms, even with --platform ios. Only `only` narrows it.
+        let appPlatforms: [ProjectPlatform] = anchor.framework == .reactNative || anchor.framework == .flutter
             ? [.ios, .android] : selected.platforms
+        let preparationPlatforms = only.flatMap { appPlatforms.contains($0) ? [$0] : nil } ?? appPlatforms
         let explicitTarget = module != nil || variant != nil
         if explicitTarget, !preparationPlatforms.contains(.android) {
             value.selection = ProjectSelection(directory: selection.directory, candidates: selection.candidates,
@@ -499,7 +506,7 @@ public enum PreparationExecution {
             ? try await FlutterPreparation.inspect(directory: anchor.directory, entrypoint: input.entrypoint, environment: input.environment, runner: runner) : nil
         if let flutter {
             value.root = flutter.workspace?.directory ?? anchor.directory
-            steps += flutter.steps
+            steps += flutter.steps.filter { $0.platform.map(preparationPlatforms.contains) != false }
             sdkInstalled.merge(flutter.installed) { _, new in new }
             value.installationActions.merge(flutter.actions) { _, new in new }
             if let command = flutter.dependencyCommand { value.dependencyCommands.append(command) }
@@ -574,6 +581,7 @@ public enum PreparationExecution {
             }
             try Task.checkCancellation()
             if report.hasToolFailure { throw PreparationProbeError(failures: report.toolFailures.sorted()) }
+            value.warnings.formUnion(report.checks.filter { $0.status == .warning }.map { "\(platform.rawValue).\($0.id)" })
             var checks = report.checks.sorted { $0.id < $1.id }.map { check in
                 PreparationStep(id: "\(platform.rawValue).\(check.id)", platform: platform,
                     kind: check.status == .pass ? "reuse" : manualKind(check.id), target: check.outcome.source.origin,
@@ -640,8 +648,11 @@ public enum PreparationExecution {
             var selectedTools: [String] = []
             if (anchor.framework == .reactNative || anchor.framework == .flutter), !pendingTools {
                 selectedTools = anchor.framework == .reactNative ? ["node", anchor.packageManagerName] : []
-                if anchor.gemInstallProcess != nil { selectedTools += ["ruby", "bundle"] }
-                else if FileManager.default.fileExists(atPath: anchor.directory.appendingPathComponent("ios/Podfile").path) { selectedTools += ["pod"] }
+                // Ruby and CocoaPods belong to the iOS side.
+                if preparationPlatforms.contains(.ios) {
+                    if anchor.gemInstallProcess != nil { selectedTools += ["ruby", "bundle"] }
+                    else if FileManager.default.fileExists(atPath: anchor.directory.appendingPathComponent("ios/Podfile").path) { selectedTools += ["pod"] }
+                }
             }
             for tool in Set(selectedTools).sorted() {
                 let probe = try await optionalTool(ProcessCommand("/usr/bin/which", [tool],
@@ -696,7 +707,7 @@ public enum PreparationExecution {
             steps.append(node)
         }
         let ios = anchor.directory.appendingPathComponent("ios")
-        if FileManager.default.fileExists(atPath: ios.appendingPathComponent("Podfile").path) {
+        if preparationPlatforms.contains(.ios), FileManager.default.fileExists(atPath: ios.appendingPathComponent("Podfile").path) {
             let generatedReady = flutter == nil || flutter?.checks.contains { $0.id == "ios.flutter.generated" && $0.kind == "reuse" } == true
             var podReady = platforms.first { $0.platform == .ios }?.checks.contains { $0.id.hasSuffix(".cocoapods.version") && $0.kind == "reuse" } == true
             if anchor.gemInstallProcess == nil, (flutter == nil || anchor.cocoapods == nil), let context {

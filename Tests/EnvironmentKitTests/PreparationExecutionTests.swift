@@ -35,6 +35,47 @@ struct PreparationExecutionTests {
         #expect(!FileManager.default.fileExists(atPath: repo.url("node_modules").path))
     }
 
+    @Test("the window plans only the platform it will run; the other one is neither listed nor reported ready", arguments: [ProjectPlatform.ios, .android])
+    func onePlatform(_ only: ProjectPlatform) async throws {
+        let repo = try project(), runner = try tools(repo)
+        try repo.write("ios/Podfile", "platform :ios, '17.0'")
+        try repo.write("ios/Podfile.lock", "PODS:")
+        try repo.write("android/build.gradle", "")
+        let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+        let both = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
+        #expect(both.platforms.map(\.platform) == [.ios, .android])
+        let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, only: only, runner: runner).plan)
+        #expect(plan.platforms.map(\.platform) == [only])
+        #expect(plan.id != both.id)
+        #expect(plan.steps.allSatisfy { $0.platform == nil || $0.platform == only })
+        #expect(plan.steps.contains { $0.id == "dependencies.node" })
+        #expect(plan.steps.contains { $0.id == "dependencies.pods" } == (only == .ios))
+        #expect(plan.platforms[0].checks.contains { $0.id == "\(only.rawValue).tool.pod.path" } == (only == .ios))
+        // An approval of one platform is not one of both.
+        let scope = ApprovalScope(plan, trustsRepository: true, environment: [:])
+        #expect(scope.covers(plan, completed: []) == plan.steps.allSatisfy { $0.kind != "install" })
+        #expect(!scope.covers(both, completed: []))
+        #expect(!runner.log.all.contains { $0.arguments.contains("install") })
+    }
+
+    @Test("the platform is chosen from plans of one platform each, and only where the app has both")
+    func platformChoice() async throws {
+        let repo = try project(), runner = try tools(repo), records = try FixtureRepo()
+        let store = LastRunStore(directory: records.root, leases: ResourceLeases(directory: records.url("leases")))
+        let input = ProjectInspectionInput(directory: repo.root, environment: [:])
+        #expect(try await PlatformSelection.run(input: input, lastRuns: store, runner: runner) == nil)
+        try repo.write("android/build.gradle", "")
+        #expect(try await PlatformSelection.run(input: ProjectInspectionInput(directory: repo.root, environment: [:], platform: .ios), lastRuns: store, runner: runner) == nil)
+        for last in [ProjectPlatform.android, .ios] {
+            try store.record(last, of: repo.root, app: ".")
+            let choice = try #require(try await PlatformSelection.run(input: input, lastRuns: store, runner: runner))
+            #expect(choice.platform != nil)
+            if choice.reason == .lastRun { #expect(choice.platform == last) }
+            #expect(choice.preparation?.plan?.platforms.map(\.platform) == choice.platform.map { [$0] })
+        }
+        #expect(!runner.log.all.contains { $0.arguments.contains("install") || $0.arguments.contains("boot") })
+    }
+
     @Test("the dependency input read for a run equals the plan's until a lockfile changes")
     func dependencyInput() async throws {
         let repo = try project()
