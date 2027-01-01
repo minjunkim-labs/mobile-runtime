@@ -118,6 +118,21 @@ struct ProjectReadinessTests {
         #expect(try !outcome("partial", [license]).isReplanned)
     }
 
+    @Test("after the check that follows a part done, its plan leads, so a license that is left can be read and accepted")
+    func recheckedPart() throws {
+        let license = step("android.sdk.package.emulator", "license"), java = step("tools.java", "install")
+        var partial = try result(state: "partial", steps: [java, license])
+        partial.operation.completed = [java.id]; partial.operation.remaining = [license.id]; partial.operation.manual = [license]
+        let stopped = AppliedPreparation(partial, report: nil), rechecked = AppliedPreparation(partial, report: nil, isRechecked: true)
+        #expect(stopped.goesOnToCheck(thenRun: false) && stopped.stopped?.outdatesPlan == true && !stopped.leavesRestToCheck)
+        #expect(rechecked.stopped == nil && !rechecked.isDone && rechecked.summary == nil && rechecked.leavesRestToCheck)
+        #expect(rechecked.result.operation.completed == [java.id])
+        let plan = try result(state: "needs-approval", steps: [license])
+        let next = ProjectReadiness.judge(rechecked.stopped ?? plan, report: nil)
+        #expect(next == .manual(steps: 1))
+        #expect(ProjectMainAction(readiness: next, applied: rechecked.stopped, approvable: false, consentWaits: true) == .consent)
+    }
+
     @Test("a preparation that leaves only warnings keeps its result and hands the window to the next check")
     func appliedWithWarnings() throws {
         let warned = DoctorReport(checks: [CheckResult(id: "host.storage", category: "t", title: "t", outcome: .warning(remediation: Remediation(summary: "x")))])
