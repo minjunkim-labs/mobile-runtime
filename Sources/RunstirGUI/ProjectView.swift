@@ -289,10 +289,10 @@ struct ProjectView: View {
             Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("허용하면 환경을 확인합니다. 승인하거나 직접 할 일이 없으면 기기를 골라 앱을 실행하고, 있으면 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                .accessibilityHint("허용한 뒤 환경을 확인합니다. 승인하거나 직접 할 일이 없으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다.")
+                .accessibilityHint("허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
         }
     }
 
@@ -457,10 +457,10 @@ struct ProjectView: View {
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
                 FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                          // Warnings that the check shows under the headline do not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesOnlyWarnings && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
+                          // What the check shows under the headline or in its plan does not stand here again.
+                          preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [applied.leavesOnlyWarnings ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
+                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
                        preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
             }
         }.textSelection(.enabled)
