@@ -1,0 +1,42 @@
+class RunstirApp < Formula
+  desc "Runstir macOS app, built from source on this Mac"
+  homepage "https://github.com/minjunkim-labs/mobile-runtime"
+  url "https://github.com/minjunkim-labs/mobile-runtime.git", revision: "@SOURCE_SHA@"
+  version "@VERSION@"
+  license "Apache-2.0"
+
+  depends_on xcode: ["26.0", :build]
+  depends_on arch: :arm64
+  depends_on macos: :sonoma
+
+  def install
+    # SwiftPM passes CC to Swift Build without the environment that Homebrew's compiler wrapper needs.
+    ENV.delete("CC")
+    inreplace "Sources/Core/ProductVersion.swift", /^public let runstirProductVersion = "[^"]+"$/,
+              "public let runstirProductVersion = \"#{version}\""
+    # Homebrew already runs the build in a sandbox, and SwiftPM cannot start a second one inside it.
+    args = %w[--configuration release --product Runstir --disable-sandbox --force-resolved-versions]
+    system "swift", "build", *args
+    products = Utils.safe_popen_read("swift", "build", *args, "--show-bin-path").chomp
+    system "scripts/assemble-app.sh", products, version.to_s, prefix/"Runstir.app"
+  end
+
+  def caveats
+    <<~EOS
+      Runstir 열기:
+        open "#{opt_prefix}/Runstir.app"
+      응용 프로그램 폴더에서도 열고 싶으면:
+        ln -s "#{opt_prefix}/Runstir.app" /Applications/Runstir.app
+
+      이 베타는 Apple의 서명과 공증을 받지 않았습니다.
+      이 Mac에서 소스로 빌드했기 때문에 macOS의 차단 경고는 나오지 않습니다.
+    EOS
+  end
+
+  test do
+    system "codesign", "--verify", "--deep", "--strict", prefix/"Runstir.app"
+    plist = prefix/"Runstir.app/Contents/Info.plist"
+    assert_equal version.to_s,
+                 shell_output("/usr/libexec/PlistBuddy -c 'Print :RunstirProductVersion' '#{plist}'").chomp
+  end
+end
