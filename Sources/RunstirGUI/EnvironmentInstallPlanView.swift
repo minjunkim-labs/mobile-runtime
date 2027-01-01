@@ -14,7 +14,6 @@ struct EnvironmentInstallPlanView: View {
     let prebuildOffered: Bool
     /// The window is busy with another task.
     let busy: Bool
-    /// Consent to run the repository's scripts. The approval never turns it on.
     let headingFocus: AccessibilityFocusState<ProjectView.Region?>.Binding
 
     var body: some View {

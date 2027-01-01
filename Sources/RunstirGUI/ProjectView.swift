@@ -82,7 +82,7 @@ struct ProjectView: View {
     }
 
     /// What the window may claim now. An outdated result is not shown as the current one.
-    private var shownReadiness: ProjectReadiness? { checked ? readiness : nil }
+    private var shownReadiness: ProjectReadiness? { checked || (!checking && readiness == .needsPermission) ? readiness : nil }
 
     /// The last check failed or was cancelled, so only a new one can say what is next.
     private var needsCheck: Bool { !checked && !checking }
@@ -114,15 +114,15 @@ struct ProjectView: View {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
+                            if shownReadiness == .needsPermission { permissionSection }
                             ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
                         if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
                         workflowResult
-                        if shownReadiness == .needsPermission { permissionSection }
                         if let applied { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
-                                                isAllowed: { permissions.isAllowed(directory) }, result: $prebuild) { checks in
+                                                isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
                                 runIsLatest = false
                                 refreshAfterIdle = checks
                             }
@@ -243,7 +243,7 @@ struct ProjectView: View {
         return platforms.first { $0 != runPlatform }
     }
 
-    private var canRun: Bool { readiness?.allowsRun ?? true }
+    private var canRun: Bool { allowed && readiness?.allowsRun ?? true }
 
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
@@ -296,7 +296,16 @@ struct ProjectView: View {
         allowed = permissions.isAllowed(directory)
         if !allowed {
             preparation = nil
+            // An earlier result is no longer what to look at, and the button that was pressed is gone.
+            runIsLatest = false
+            applied = nil
+            error = nil
             reveal = Region.readiness
+            // The permission's button may only now come on screen.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                moveFocus(to: mainAction == .allow ? .trust : .recheck)
+            }
             announceAfterFocus(headline(during: nil).spoken)
         }
         return allowed
@@ -718,7 +727,7 @@ struct ProjectView: View {
         session.start {
             defer { checking = false; reveal = Region.readiness }
             do {
-                func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
+                @MainActor func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
                     ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app, platform: platform,
                                            entrypoint: entrypoint.isEmpty ? nil : entrypoint)
                 }
@@ -748,9 +757,12 @@ struct ProjectView: View {
                     if !variant.isEmpty && !targets.variants.contains(variant) { variant = "" }
                 }
                 let state: ProjectReadiness
+                // Another window may have taken the permission back while the check ran.
+                let stillPermitted = permitted && permissions.isAllowed(directory)
+                allowed = stillPermitted
                 // The choice already made the plan of its platform. Without a choice the person is asked before any plan.
                 let made = kept == nil ? selected?.preparation : nil
-                if permitted, made != nil || withPlan, selected == nil || selected?.platform != nil {
+                if stillPermitted, made != nil || withPlan, selected == nil || selected?.platform != nil {
                     let plan: PreparationResult
                     if let made { plan = made } else {
                         session.progress = "필요한 변경 계획 확인 중"
@@ -764,7 +776,7 @@ struct ProjectView: View {
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
-                    state = permitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
+                    state = stillPermitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
                 }
                 checked = true
                 switch state {

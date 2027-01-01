@@ -125,16 +125,15 @@ struct ExpoPrebuildSection: View {
 
     /// Runs only after the user approved this exact plan-id.
     @MainActor private func execute(approvedPlanID: String) {
-        guard !busy else { return }
+        guard !busy, isAllowed() else { return }
         let input = input
-        let trust = isAllowed()
         let id = UUID()
         generation = id
         session.progress = "prebuild 조건 확인"
         activity = .prebuild
         session.start {
             defer { activity = nil }
-            let output = await ExpoPrebuildExecution.run(input: input, approvedPlanID: approvedPlanID, trustRepository: trust) { event in
+            let output = await ExpoPrebuildExecution.run(input: input, approvedPlanID: approvedPlanID, trustRepository: true) { event in
                 Task { @MainActor in if generation == id { session.record(event) } }
             }
             guard generation == id else { return }

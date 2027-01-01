@@ -80,6 +80,7 @@ struct FlutterPreparation {
         let release: FlutterRelease
         do { release = try await FlutterRelease.fetch(version: version, runner: runner) }
         catch is CancellationError { throw CancellationError() }
+        catch let withheld as WithheldCommand { throw withheld }
         catch {
             plan.checks.append(manual("flutter.sdk", "provider", root.path,
                 "No unambiguous official stable arm64 Flutter/Dart release identifies \(version). Inspect the official metadata and re-plan. No latest version was selected."))
@@ -108,6 +109,7 @@ struct FlutterPreparation {
         } else {
             do { try await plan.proposeInstall(release, root: root, runner: runner) }
             catch is CancellationError { throw CancellationError() }
+            catch let withheld as WithheldCommand { throw withheld }
             catch {
                 plan.checks.append(manual("flutter.sdk", "provider", root.path,
                     "The exact official archive size could not be established. Inspect metadata and destination before approving installation."))
@@ -221,6 +223,7 @@ struct FlutterPreparation {
             installed[cache.path] = FileManager.default.fileExists(atPath: cache.path)
             installed[workspace.directory.appendingPathComponent(".dart_tool/package_config.json").path] = FileManager.default.fileExists(atPath: workspace.directory.appendingPathComponent(".dart_tool/package_config.json").path)
         } catch is CancellationError { throw CancellationError() }
+        catch let withheld as WithheldCommand { throw withheld }
         catch {
             checks.append(Self.manual("flutter.workspace", "migration", project.directory.path,
                 "Dart workspace inspection could not establish a safe locked alignment. Inspect workspace declarations, package SDK constraints and pubspec_overrides.yaml manually. Raw tool diagnostics stay private."))
