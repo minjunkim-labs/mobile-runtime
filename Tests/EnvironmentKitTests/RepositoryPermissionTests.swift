@@ -84,39 +84,33 @@ struct RepositoryPermissionTests {
         #expect(base.log.spawned.isEmpty)
     }
 
-    @Test("a bare name is refused when the PATH, or a value it is given, leads into the folder")
+    @Test("only the system's own tool is started, and nothing it is given leads into the folder")
     func search() throws {
-        let inside = try repo.write("bin/adb", "#!/bin/sh\n"), outside = try home.write("bin/adb", "#!/bin/sh\n")
-        for file in [inside, outside] { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path) }
-        let good = home.url("bin").path, bad = repo.url("bin").path
-        func allows(_ path: String?, _ environment: [String: String] = [:]) -> Bool {
-            RepositoryCodeGate(base: FakeProcessRunner(), directory: repo.root, anchor: nil, path: path)
-                .allows(ProcessCommand("adb", ["devices"], environment: environment))
-        }
-        #expect(allows(nil) && allows(good) && allows("\(good):\(bad):."))
-        #expect(!allows(bad) && !allows("\(bad):\(good)") && !allows("bin:\(good)") && !allows(":\(good)"))
-        // The command's own PATH wins, as when `local.properties` names an SDK.
-        #expect(!allows(good, ["PATH": "\(bad):\(good)"]) && allows(bad, ["PATH": good]))
-        #expect(!allows(good, ["DEVELOPER_DIR": repo.url("Xcode.app").path]) && allows(good, ["DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer"]))
-    }
-
-    @Test("a tool inside the checkout is its own code, also through a link and when a folder below it is opened")
-    func ownTools() throws {
         try repo.directory(".git")
         let app = try repo.directory("apps/mobile")
-        let adb = try repo.write("sdk/platform-tools/adb", "#!/bin/sh\n")
-        let outside = try home.write("sdk/platform-tools/adb", "")
-        let link = home.url("linked-adb")
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: adb)
-        let gate = RepositoryCodeGate(base: FakeProcessRunner(responses: [:]), directory: app, anchor: nil, path: nil)
-        func allows(_ path: String) -> Bool { gate.allows(ProcessCommand(path, ["devices"])) }
-        #expect(allows(outside.path) && allows("adb"))
-        #expect(!allows(adb.path) && !allows(link.path) && !allows("sdk/platform-tools/adb"))
+        let shim = try home.write("shims/curl", "#!/bin/sh\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shim.path)
+        let link = home.url("linked"), shims = home.url("shims").path, inside = repo.url("bin").path
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: try repo.directory("bin"))
+        func allows(_ path: String?, _ environment: [String: String] = [:], _ tool: String = "curl") -> Bool {
+            RepositoryCodeGate(base: FakeProcessRunner(), directory: app, anchor: nil, path: path)
+                .allows(ProcessCommand(tool, ["https://example.com"], environment: environment))
+        }
+        #expect(allows(nil) && allows("/usr/bin:/bin") && allows("/usr/bin:\(shims)") && allows(nil, [:], "/usr/bin/curl"))
+        #expect(!allows("\(shims):/usr/bin") && !allows(nil, [:], shim.path) && !allows(nil, [:], "./curl"))
+        // The shell is found with the PATH too, so a later entry counts. The checkout above the opened folder is the project.
+        for entry in [inside, link.path, inside.uppercased(), "bin", ".", ""] {
+            #expect(!allows("/usr/bin:\(entry)") && !allows("\(entry):/usr/bin"), Comment(rawValue: entry))
+            #expect(!allows("/usr/bin", ["PATH": "\(entry):/usr/bin"]))
+        }
+        #expect(!allows(""))
+        #expect(!allows("/usr/bin", ["DEVELOPER_DIR": repo.url("Xcode.app").path]) && !allows("/usr/bin", ["DEVELOPER_DIR": "evil/Developer"]))
+        #expect(allows("/usr/bin", ["DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer", "LC_ALL": "C"]))
     }
 
     // MARK: The check before the permission
 
-    @Test("npm's cache and a Flutter SDK in the folder are unknown before the permission")
+    @Test("npm's cache is unknown before the permission")
     func withheldReads() async throws {
         try repo.write("package.json", #"{"dependencies":{"react-native":"0.76.5"}}"#)
         try repo.write("package-lock.json", "{}")
@@ -143,8 +137,9 @@ struct RepositoryPermissionTests {
         let input = ProjectInspectionInput(directory: repo.root, environment: ["HOME": home.root.path], platform: platform)
         let result = try await EnvironmentInspection.run(input: input, runner: base, includeTargets: true, allowsRepositoryCode: false)
         let gate = RepositoryCodeGate(base: base, directory: repo.root, anchor: nil, path: nil)
-        #expect(!base.commands.value.isEmpty && base.commands.value.allSatisfy(gate.allows))
-        #expect(result.targets == nil)
+        #expect(base.commands.value.allSatisfy(gate.allows))
+        #expect(!base.commands.value.isEmpty || platform == .android)
+        #expect(result.targets?.state != "ready")
         #expect(!result.report.hasToolFailure)
         // The toolchain was not asked, so nothing says that it is fine or broken.
         #expect(result.report.checks.first { $0.id == "project.execution-environment" }?.status == .unknown)

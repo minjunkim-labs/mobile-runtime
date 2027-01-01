@@ -61,8 +61,8 @@ RN custom port는 `react-native start` script와 설치된 native port 입력을
 
 환경 준비, 빌드, 실행은 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행한다. 허용하지 않은 폴더를 열면 제목은 `이 폴더의 코드 실행 허용 필요`이고, 그 아래에 이유와 폴더 경로, `이 폴더 허용` 버튼을 접지 않고 보인다. 이때 채운 버튼은 이것 하나다.
 
-- 허용하기 전에는 변경 계획을 만들지 않는다. 준비, prebuild, 빌드, 실행도 시작하지 않는다. `실행` 버튼은 없고 `빌드만 하기`는 쓸 수 없다. `종료`는 쓸 수 있고, 전에 이 창이나 CLI로 실행한 것만 그때 쓴 도구로 멈춘다.
-- 허용하기 전의 환경 확인은 폴더의 코드를 실행할 수 없는 명령만 시작한다(`RepositoryCodeGate`). 남는 것은 Xcode와 Simulator, Android 기기 목록처럼 폴더를 읽지 않는 명령뿐이다. 목록에 없는 명령, 폴더나 그 저장소 안에 있는 실행 파일, PATH나 환경값이 폴더 안을 가리키는 명령은 시작하지 않는다. Git(저장소 설정의 명령을 실행할 수 있다), `mise`(`mise exec`는 설정을 스스로 신뢰한다), 버전 관리 도구의 shim일 수 있는 `node`·`ruby`·`java`, 패키지 관리자, Bundler, CocoaPods, Dart, Gradle, 프로젝트를 여는 `xcodebuild`가 여기에 든다. 그 검사는 실패가 아니라 `확인 불가`다.
+- 허용하기 전에는 변경 계획을 만들지 않는다. 준비, prebuild, 빌드, 실행도 시작하지 않는다. `실행` 버튼은 없고 `빌드만 하기`는 쓸 수 없다. `종료`는 쓸 수 있다. 전에 실행한 기록이 있는 폴더에서만 멈출 것을 찾는다.
+- 허용하기 전의 환경 확인은 폴더의 코드를 실행할 수 없는 명령만 시작한다(`RepositoryCodeGate`). 남는 것은 macOS가 가진 `xcodebuild`·`xcrun`·`xcode-select`·`which`·`curl`로 Xcode와 Simulator, 공식 배포 정보를 읽는 명령뿐이다. 목록에 없는 명령, 같은 이름의 다른 실행 파일, PATH나 환경값이 폴더 안이나 상대 경로를 가리키는 명령은 시작하지 않는다. Git(저장소 설정의 명령을 실행할 수 있다), `mise`(`mise exec`는 설정을 스스로 신뢰한다), 버전 관리 도구의 shim일 수 있는 `node`·`ruby`·`java`, 패키지 관리자, Bundler, CocoaPods, Dart, Gradle, 프로젝트를 여는 `xcodebuild`가 여기에 든다. 그 검사는 실패가 아니라 `확인 불가`다.
 - 허용은 한 번 받아 기억한다(`RepositoryPermissionStore`, `~/Library/Application Support/dev.runstir/repository-permissions.json`). 경로가 아니라 볼륨 UUID, 파일 번호, 만든 때로 폴더를 구분한다. 폴더 이름을 바꿔도 유지하고, 같은 경로에 새로 만든 폴더나 다른 worktree에는 적용하지 않는다. 기록을 읽지 못하면 다시 묻고 기록을 덮어쓰지 않는다.
 - 확인을 마친 초점은 승인할 계획이 있을 때처럼 `다시 확인`에 있다. 경고를 지나야 허용 버튼에 닿는다.
 - 명령을 시작하기 직전에 기록을 다시 읽는다. `세부 선택`의 `이 폴더 허용 취소`로 되돌린다.

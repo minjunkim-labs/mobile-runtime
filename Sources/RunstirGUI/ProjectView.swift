@@ -80,7 +80,7 @@ struct ProjectView: View {
     }
 
     /// What the window may claim now. An outdated result is not shown as the current one.
-    private var shownReadiness: ProjectReadiness? { checked ? readiness : nil }
+    private var shownReadiness: ProjectReadiness? { checked || (!checking && readiness == .needsPermission) ? readiness : nil }
 
     /// The last check failed or was cancelled, so only a new one can say what is next.
     private var needsCheck: Bool { !checked && !checking }
@@ -287,8 +287,14 @@ struct ProjectView: View {
             preparation = nil
             // An earlier result is no longer what to look at, and the button that was pressed is gone.
             runIsLatest = false
+            applied = nil
+            error = nil
             reveal = Region.readiness
-            if result != nil { nextFocus = nil; moveFocus(to: .trust) } else { moveFocus(to: .recheck) }
+            // The permission's button may only now come on screen.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                moveFocus(to: mainAction == .allow ? .trust : .recheck)
+            }
             announceAfterFocus(headline(during: nil).spoken)
         }
         return allowed
