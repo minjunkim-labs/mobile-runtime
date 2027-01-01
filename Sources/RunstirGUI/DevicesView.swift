@@ -49,10 +49,11 @@ final class DevicesModel {
     /// The list goes on: the first screen and a dropped file use it too.
     func silence() { isSilent = true }
 
-    /// Returns once a list that is being read, or was never read, is in or failed.
+    /// Returns once a list that is being read, or was never read, is in or failed. A newer read may take the place of the one
+    /// it began to wait for, and who waits may be cancelled while the read goes on.
     func settled() async {
-        if case .loaded = phase, !reading { return }
-        await (reading ? task : load(announcing: false))?.value
+        if case .loaded = phase {} else if !reading { load(announcing: false) }
+        while reading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
     }
 }
 
