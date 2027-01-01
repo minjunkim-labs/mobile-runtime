@@ -55,7 +55,8 @@ public struct ProjectUse: Equatable, Sendable {
                 let result = await PreparationExecution.run(input: input, planOnly: true, only: platform, runner: runner)
                 try Task.checkCancellation()
                 guard let plan = result.plan, result.operation.error == nil else { return use.unread("필요한 도구를 읽지 못했습니다") }
-                use.add(plan, platform: platform, warnings: result.warnings)
+                let hasRun = (try? lastRuns.devices(of: directory, app: candidate.id))?.contains { $0.hasPrefix("avd:") } == true
+                use.add(plan, platform: platform, warnings: result.warnings, hasRun: hasRun)
             }
             let apps = [directory, URL(fileURLWithPath: candidate.app.path)] + (candidate.workspace.map { [URL(fileURLWithPath: $0.path)] } ?? [])
             use.add(declaredIn: apps + parents(of: directory, home: home(environment)))
@@ -64,8 +65,8 @@ public struct ProjectUse: Equatable, Sendable {
         return use
     }
 
-    /// A check that only warns was made whole, so it hides nothing.
-    mutating func add(_ plan: PreparationPlan, platform: ProjectPlatform, warnings: Set<String> = []) {
+    /// A check that only warns was made whole, so it hides nothing. `hasRun`: an AVD is recorded for a run of this app.
+    mutating func add(_ plan: PreparationPlan, platform: ProjectPlatform, warnings: Set<String> = [], hasRun: Bool = false) {
         platforms.insert(platform)
         let checks = plan.platforms.flatMap(\.checks) + plan.steps
         for path in checks.map(\.target) + Array(plan.installed.keys) where path.hasPrefix("/") { paths.insert(Self.real(path)) }
@@ -85,8 +86,7 @@ public struct ProjectUse: Equatable, Sendable {
         // With several that fit, the run takes the last one or the window's default. Both are kept apart from the plan.
         let hasSeveral = checks.contains { $0.id == "android.emulator.preparation" && $0.observed?.hasPrefix("Multiple compatible AVDs exist.") == true }
         // Without a record of a run, which of the several it took is not known.
-        let isRecorded = hasSeveral && devices.contains { $0.hasPrefix("avd:") }
-        if !makes, !isRecorded, (platform == .ios ? simulators : emulators).isEmpty { deviceGaps[platform] = deviceGaps[platform] ?? "쓰는 기기를 확인하지 못했습니다" }
+        if !makes, !(hasSeveral && hasRun), (platform == .ios ? simulators : emulators).isEmpty { deviceGaps[platform] = deviceGaps[platform] ?? "쓰는 기기를 확인하지 못했습니다" }
     }
 
     /// Files that an earlier preparation wrote with the whole path of a tool. Builds go on with that one after the project declares another.
@@ -100,11 +100,15 @@ public struct ProjectUse: Equatable, Sendable {
                 continue
             }
             for line in text.split(whereSeparator: \.isNewline) {
-                let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "\"'"))) }
+                // Also `export "KEY=value"`, as Flutter writes it.
+                let parts = line.replacingOccurrences(of: "\"", with: "").replacingOccurrences(of: "'", with: "").split(separator: "=", maxSplits: 1)
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
                 guard parts.count == 2, parts[0].split(separator: " ").last.map(String.init) == key else { continue }
-                // `$(command -v node)` is the one that the plan found.
                 let path = parts[1].replacingOccurrences(of: "\\", with: "")
-                if path.hasPrefix("/") { paths.insert(Self.real(path)) }
+                // The first two are the one that the plan found.
+                if path.hasPrefix("/") { paths.insert(Self.real(path)) } else if !["$(command -v node)", "$(which node)", ""].contains(path) {
+                    toolGap = toolGap ?? "도구의 위치를 읽지 못했습니다: \(name)"
+                }
             }
         }
     }

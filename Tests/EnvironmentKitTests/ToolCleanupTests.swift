@@ -98,7 +98,15 @@ struct ToolCleanupTests {
         try repo.write("app/android/local.properties", "sdk.dir=/sdk\nflutter.sdk=/tools/versions/two\n")
         use.add(generatedIn: repo.url("app"))
         for folder in ["/tools/installs/node/22.1.0", "/tools/versions/one", "/tools/versions/two"] { #expect(use.uses(folder)) }
+        try repo.write("app/ios/Flutter/flutter_export_environment.sh", "#!/bin/sh\nexport \"FLUTTER_ROOT=/tools/versions/three\"\n")
+        use.add(generatedIn: repo.url("app"))
+        #expect(use.uses("/tools/versions/three"))
         #expect(use.toolGap == nil)
+        // A place that only a shell knows.
+        try repo.write("shell/ios/.xcode.env.local", "export NODE_BINARY=\"$HOME/node/bin/node\"\n")
+        var shell = ProjectUse(name: "shell")
+        shell.add(generatedIn: repo.url("shell"))
+        #expect(shell.toolGap != nil)
         try repo.directory("other/android/local.properties")
         use.add(generatedIn: repo.url("other"))
         #expect(use.toolGap != nil)
