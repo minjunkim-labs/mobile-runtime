@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-08-14",
+  "updated": "2027-01-02",
   "sources": [
     "https://github.com/reactwg/react-native-releases/blob/main/docs/support.md",
     "https://github.com/facebook/react-native (per-tag packages/react-native/scripts/cocoapods/helpers.rb)"
@@ -23,7 +23,9 @@
         { "version": "0.84", "ios": { "xcode": "16.1", "runtime": "15.1" } },
         { "version": "0.85", "ios": { "xcode": "16.1", "runtime": "15.1" } },
         { "version": "0.86", "ios": { "xcode": "16.1", "runtime": "15.1" } },
-        { "version": "0.87", "ios": { "xcode": "26.0", "runtime": "15.1" } }
+        { "version": "0.87", "ios": { "xcode": "26.0", "runtime": "15.1" } },
+        { "version": "0.88", "ios": { "xcode": "26.0", "runtime": "15.1" } },
+        { "version": "0.89", "ios": { "xcode": "26.0", "runtime": "15.1" } }
       ]
     }
   ]
