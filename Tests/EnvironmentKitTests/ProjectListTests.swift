@@ -119,11 +119,13 @@ struct ProjectListTests {
 
     @Test("a long list is cut in its order in the menu bar, and a project with a task is never cut")
     func menuLength() {
-        let all = Array(1...12)
-        #expect(ProjectMenuEntry.listed(Array(1...8)) { _ in false } == Array(1...8))
-        #expect(ProjectMenuEntry.listed(all) { _ in false } == Array(1...8))
-        #expect(ProjectMenuEntry.listed(all) { $0 == 3 || $0 == 11 } == [1, 2, 3, 4, 5, 6, 7, 11])
-        #expect(ProjectMenuEntry.listed(all) { $0 > 2 } == Array(3...12))
-        #expect(ProjectMenuEntry.listed([Int]()) { _ in false }.isEmpty)
+        func listed(_ count: Int, busy: Set<Int> = []) -> [Int] {
+            ProjectMenuEntry.listed(Array(0..<count)) { busy.contains($0) }
+        }
+        #expect(listed(0).isEmpty)
+        #expect(listed(8) == Array(0..<8))
+        #expect(listed(12) == Array(0..<8))
+        #expect(listed(12, busy: [2, 10]) == [0, 1, 2, 3, 4, 5, 6, 10])
+        #expect(listed(12, busy: Set(2..<12)) == Array(2..<12))
     }
 }
