@@ -59,6 +59,7 @@ public struct ProjectUse: Equatable, Sendable {
             }
             let apps = [directory, URL(fileURLWithPath: candidate.app.path)] + (candidate.workspace.map { [URL(fileURLWithPath: $0.path)] } ?? [])
             use.add(declaredIn: apps + parents(of: directory, home: home(environment)))
+            use.add(generatedIn: URL(fileURLWithPath: candidate.app.path))
         }
         return use
     }
@@ -83,7 +84,37 @@ public struct ProjectUse: Equatable, Sendable {
         let makes = checks.contains { $0.id == (platform == .ios ? "ios.simulator.create" : "android.virtual-device.create") && $0.kind == "install" }
         // With several that fit, the run takes the last one or the window's default. Both are kept apart from the plan.
         let hasSeveral = checks.contains { $0.id == "android.emulator.preparation" && $0.observed?.hasPrefix("Multiple compatible AVDs exist.") == true }
-        if !makes, !hasSeveral, (platform == .ios ? simulators : emulators).isEmpty { deviceGaps[platform] = deviceGaps[platform] ?? "쓰는 기기를 확인하지 못했습니다" }
+        // Without a record of a run, which of the several it took is not known.
+        let isRecorded = hasSeveral && devices.contains { $0.hasPrefix("avd:") }
+        if !makes, !isRecorded, (platform == .ios ? simulators : emulators).isEmpty { deviceGaps[platform] = deviceGaps[platform] ?? "쓰는 기기를 확인하지 못했습니다" }
+    }
+
+    /// Files that an earlier preparation wrote with the whole path of a tool. Builds go on with that one after the project declares another.
+    mutating func add(generatedIn app: URL) {
+        for (name, key) in [("ios/.xcode.env", "NODE_BINARY"), ("ios/.xcode.env.local", "NODE_BINARY"), ("ios/Flutter/Generated.xcconfig", "FLUTTER_ROOT"),
+                            ("ios/Flutter/flutter_export_environment.sh", "FLUTTER_ROOT"), ("android/local.properties", "flutter.sdk")] {
+            let file = app.appendingPathComponent(name)
+            guard (try? FileManager.default.attributesOfItem(atPath: file.path)) != nil else { continue }
+            guard let text = Self.text(of: file) else {
+                toolGap = toolGap ?? "도구의 위치가 적힌 파일을 읽지 못했습니다: \(name)"
+                continue
+            }
+            for line in text.split(whereSeparator: \.isNewline) {
+                let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "\"'"))) }
+                guard parts.count == 2, parts[0].split(separator: " ").last.map(String.init) == key else { continue }
+                // `$(command -v node)` is the one that the plan found.
+                let path = parts[1].replacingOccurrences(of: "\\", with: "")
+                if path.hasPrefix("/") { paths.insert(Self.real(path)) }
+            }
+        }
+    }
+
+    /// Nothing but a plain file of a usual size, so a pipe or a device never holds the look.
+    static func text(of file: URL) -> String? {
+        let real = file.resolvingSymlinksInPath()
+        guard let found = try? FileManager.default.attributesOfItem(atPath: real.path), found[.type] as? FileAttributeType == .typeRegular,
+              let size = found[.size] as? NSNumber, size.intValue <= 1_000_000 else { return nil }
+        return try? String(contentsOf: real, encoding: .utf8)
     }
 
     /// What the files declare, also for other work than the app's build, such as Node beside a Flutter app.
@@ -92,22 +123,29 @@ public struct ProjectUse: Equatable, Sendable {
             for declaration in ToolDeclaration.read(tool, roots: roots) {
                 let value = declaration.value.hasPrefix("ruby-") ? String(declaration.value.dropFirst("ruby-".count)) : declaration.value.hasPrefix("v") ? String(declaration.value.dropFirst()) : declaration.value
                 // `lts` or a range may mean any version.
-                if declaration.isSupported, value.contains(where: \.isNumber) { declared[tool.rawValue, default: []].insert(value) } else {
+                let isRange = value.split(separator: ".").contains { ["x", "X", "*"].contains($0) }
+                if declaration.isSupported, !isRange, value.contains(where: \.isNumber) { declared[tool.rawValue, default: []].insert(value) } else {
                     toolGap = toolGap ?? "\(declaration.origin)에 적힌 버전을 읽지 못했습니다"
                 }
             }
         }
         for root in roots {
-            let more = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(".config/mise/conf.d").path)) ?? []
-            let names = Self.otherMiseFiles + more.map { ".config/mise/conf.d/" + $0 }
-            if let name = names.first(where: { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }) {
+            if let name = Self.otherMiseFile(in: root) {
                 toolGap = toolGap ?? "Runstir가 읽지 않는 mise 설정이 있습니다: \(name)"
             }
         }
     }
 
-    /// mise reads them too, and `ToolDeclaration` does not.
-    private static let otherMiseFiles = ["mise.local.toml", ".mise.local.toml", "mise/config.toml", ".mise/config.toml", ".config/mise.toml", ".config/mise/config.local.toml"]
+    /// mise reads it too, and `ToolDeclaration` does not: a local one, one for an environment, or one in mise's own folders.
+    private static func otherMiseFile(in root: URL) -> String? {
+        func files(_ folder: String) -> [String] {
+            ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(folder).path)) ?? []).filter { $0.hasSuffix(".toml") }.sorted()
+                .map { folder.isEmpty ? $0 : folder + "/" + $0 }
+        }
+        let beside = files("").filter { $0.hasPrefix("mise.") || $0.hasPrefix(".mise.") } + files(".config").filter { $0.hasPrefix(".config/mise.") }
+        let inside = ["mise", ".mise", ".config/mise"].flatMap { files($0) + files($0 + "/conf.d") }
+        return (beside + inside).first { !["mise.toml", ".mise.toml", ".config/mise/config.toml"].contains($0) }
+    }
 
     /// mise and asdf look in every folder above. The home folder is read once, for all projects.
     private static func parents(of directory: URL, home: URL) -> [URL] {

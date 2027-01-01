@@ -103,8 +103,9 @@ public enum ToolCleanup {
             let android = uses.filter { $0.platforms.contains(.android) }.map { "\($0.name): Android 빌드가 쓸 수 있습니다" }
             if isForBuilds, !android.isEmpty { return .unconfirmed(android) }
             let gaps = uses.compactMap { use in use.toolGap.map { "\(use.name): \($0)" } }
-            // No project names an image by itself: only a device does.
-            return gaps.isEmpty || record.package.hasPrefix("system-images;") ? nil : .unconfirmed(gaps)
+            // A project without a fitting device names the image that it would make one from.
+            let devices: [String] = record.package.hasPrefix("system-images;") ? uses.compactMap { use in use.deviceGaps[.android].map { "\(use.name): \($0)" } } : []
+            return (gaps + devices).isEmpty ? nil : .unconfirmed((gaps + devices).reduce(into: []) { all, gap in if !all.contains(gap) { all.append(gap) } })
         case .device(let device):
             if device.state != .stopped { return .running }
             if facts.locked.contains(device.id) { return .unconfirmed(["Emulator의 잠금 파일이 있어 켜져 있을 수 있습니다"]) }
@@ -232,7 +233,7 @@ public enum ToolCleanup {
     }
 
     private static func value(_ key: String, in file: URL) -> String? {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        guard let text = ProjectUse.text(of: file) else { return nil }
         for line in text.split(whereSeparator: \.isNewline) {
             let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
             if parts.count == 2, parts[0] == key, !parts[1].isEmpty { return parts[1] }
@@ -359,12 +360,14 @@ public enum ToolCleanup {
                         if let reason = keep(content, uses: [], facts: facts(records: try store.installed(), environment: environment)) { return .kept(reason) }
                         try remove(record, store: store)
                     case .device(let device):
+                        // The folder whose origin is checked next is the one that may go.
+                        let folder = device.directory.flatMap { try? RecordedFolder(URL(fileURLWithPath: $0)) }
                         if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }
                         // The lease hides what an earlier run left: its app, or a result that is not known.
                         do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { _ in .unknown("the cleanup observes no app") } } catch let conflict as ResourceConflict {
                             return .kept(.held(conflict.owner?.project))
                         }
-                        try await remove(device, environment: environment, runner: runner)
+                        try await remove(device, folder: folder, environment: environment, runner: runner)
                     }
                     return .removed
                 }.value
@@ -407,7 +410,7 @@ public enum ToolCleanup {
         do { try FileManager.default.removeItem(at: aside) } catch { throw Unfinished(reason: "일부를 지우지 못했습니다: \(error.localizedDescription)", left: aside.path) }
     }
 
-    private static func remove(_ device: DeviceListEntry, environment: [String: String], runner: any ProcessRunner) async throws {
+    private static func remove(_ device: DeviceListEntry, folder: RecordedFolder?, environment: [String: String], runner: any ProcessRunner) async throws {
         switch device.platform {
         case .ios:
             let result = try await runner.run(ProcessCommand("xcrun", ["simctl", "delete", device.id], timeout: .seconds(120)))
@@ -422,8 +425,8 @@ public enum ToolCleanup {
             let pointer = avdHomes(environment).map { $0.appendingPathComponent(device.name + ".ini") }.first { file in
                 value("path", in: file).map(ProjectUse.real) == ProjectUse.real(directory.path)
             }
-            guard let pointer, let before = try? RecordedFolder(directory) else { throw Unfinished(reason: "가상 기기의 설정 파일을 찾지 못해 그대로 두었습니다", left: nil) }
-            try remove(folder: directory) { (try? RecordedFolder($0)) == before }
+            guard let pointer, let folder else { throw Unfinished(reason: "가상 기기의 설정 파일을 찾지 못해 그대로 두었습니다", left: nil) }
+            try remove(folder: directory) { (try? RecordedFolder($0)) == folder }
             do { try FileManager.default.removeItem(at: pointer) } catch { throw Unfinished(reason: "가상 기기의 설정 파일이 남았습니다: \(error.localizedDescription)", left: pointer.path) }
         }
     }

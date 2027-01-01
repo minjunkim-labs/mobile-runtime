@@ -42,9 +42,22 @@ public struct ToolOriginStore: Sendable {
     /// Only those whose folder is still the one that was installed.
     public func installed() throws -> [Record] { try records.all().filter(Self.isThere) }
 
-    /// Nothing outside the installation's own folder is ever a tool, whatever the record says.
+    /// Only the place that an installation gives this package and version is ever a tool, whatever the record says.
     static func isThere(_ record: Record) -> Bool {
-        ProjectUse.real(record.path).hasPrefix(ProjectUse.real(record.root) + "/") && (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder
+        guard let place = place(record), ProjectUse.real(record.path) == ProjectUse.real(record.root) + "/" + place else { return false }
+        return (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder
+    }
+
+    /// Inside the root, as the plans choose it.
+    private static func place(_ record: Record) -> String? {
+        guard [record.package.replacingOccurrences(of: ";", with: "/"), record.version].allSatisfy({ text in
+            text.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { $0.range(of: #"\A[A-Za-z0-9_+\-][A-Za-z0-9_.+\-]*\z"#, options: .regularExpression) != nil }
+        }) else { return nil }
+        if record.package == "tools.mise" { return "manager/\(record.version)" }
+        if record.package.hasPrefix("tools.") { return "installs/\(record.package.dropFirst("tools.".count))/\(record.version)" }
+        let parts = record.package.split(separator: ";")
+        if parts.count == 4, parts[0] == "flutter" { return "versions/\(parts[1])-\(parts[3])-\(record.version.prefix(12))" }
+        return parts.joined(separator: "/")
     }
 
     /// Gone from a volume that is there. One on a volume that is not mounted may come back.

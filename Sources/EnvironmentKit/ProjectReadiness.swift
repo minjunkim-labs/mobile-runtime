@@ -124,6 +124,12 @@ public struct AppliedPreparation: Sendable {
     public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
     public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
 
+    /// The dependency input that it aligned everything from, also when something else is left.
+    public var settledInput: DependencyInput? {
+        let aligns = result.plan?.steps.filter { $0.kind == "align" }.map(\.id) ?? []
+        return isDone || (!aligns.isEmpty && Set(aligns).isSubset(of: result.operation.completed)) ? result.plan?.dependencyInput : nil
+    }
+
     /// The window checks again by itself. Only warnings are left, as after a success; or an approval that goes on to the run did
     /// its part, and with its tools there the rest may be warnings only; or a license came up, which the next plan shows in full.
     public func goesOnToCheck(thenRun: Bool) -> Bool {

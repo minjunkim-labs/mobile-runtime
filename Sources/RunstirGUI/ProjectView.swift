@@ -872,7 +872,7 @@ struct ProjectView: View {
                 if keepApplied, let earlier = applied, !earlier.isDone, earlier.result.operation.state == "partial", earlier.result.operation.error == nil {
                     let again = AppliedPreparation(earlier.result, report: inspection.report, isRechecked: true)
                     applied = again
-                    if again.isDone { aligned = earlier.result.plan?.dependencyInput }
+                    if let settled = again.settledInput { aligned = settled }
                 }
                 if let platform = inspection.selection.platform { settingsPlatform = platform }
                 targets = inspection.targets
@@ -1123,7 +1123,7 @@ struct ProjectView: View {
             }
             guard executionID == generation else { return }
             let outcome = AppliedPreparation(output, report: result?.report)
-            if outcome.isDone { aligned = output.plan?.dependencyInput }
+            if let settled = outcome.settledInput { aligned = settled }
             if outcome.goesOnToCheck(thenRun: thenRun) {
                 applied = outcome
                 refreshAfterIdle = true
