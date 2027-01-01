@@ -23,7 +23,7 @@ public struct DeviceSelection: Equatable, Sendable {
         let last = lastRuns.device(of: directory, app: app.id, platform: platform)
         return choose(candidates, last: last, declared: declared) { id in
             guard let hold = leases.hold(on: .device(platform, id)) else { return .free }
-            let project = DeviceUsage(hold: hold).project
+            guard let project = DeviceUsage(hold: hold).project else { return .held(by: nil) }
             if project == app.app.path { return .free }
             // Another app of the workspace may be the one that uses it.
             if project == app.workspace?.path { return id == last ? .free : .held(by: nil) }
