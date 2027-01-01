@@ -19,6 +19,10 @@ struct ProjectView: View {
     @State private var result: EnvironmentInspection?
     @State private var error: String?
     @State private var checking = false
+    /// Set by an approval that goes on to the run, until that run starts or something stops it.
+    @State private var continuation: RunContinuation?
+    /// The app runs, but its Simulator could not be brought to the front.
+    @State private var windowFailed = false
     /// `result` describes the current selection: false while a check runs and after one that failed or was cancelled.
     @State private var checked = false
     @State private var checkFailed = false
@@ -189,9 +193,12 @@ struct ProjectView: View {
             .onChange(of: busy) { _, busy in
                 guard !busy else { return }
                 if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
+                let goesOn = continuation?.runs(mainAction) == true
+                continuation = nil
+                if goesOn { execute(.up); return }
                 if let next = nextFocus { nextFocus = nil; moveFocus(to: next) }
             }
-            .onDisappear { session.cancel() }
+            .onDisappear { continuation = nil; session.cancel() }
     }
 
     /// Stands under its field, where the focus goes.
@@ -391,6 +398,7 @@ struct ProjectView: View {
 
     @ViewBuilder private var actionBar: some View {
         let plan = approvablePlan
+        let thenRuns = plan.map { leadsToRun($0) } ?? false
         if running != nil || plan != nil {
             Divider()
             HStack(spacing: RunstirMetrics.spacing) {
@@ -403,19 +411,23 @@ struct ProjectView: View {
                         .accessibilityLabel("작업 상태").accessibilityValue(session.statusText)
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan))).font(RunstirFont.emphasis)
+                        Text(GUIText.approvalScope(EnvironmentInstallPlan(plan), thenRuns: thenRuns)).font(RunstirFont.emphasis)
                         // Whole: a value that is approved is never cut.
                         Text("plan-id \(plan.id)").font(RunstirFont.mono)
                     }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let plan {
-                    Button("계획 승인하고 준비") { prepare(plan) }
+                    Button(thenRuns ? "승인하고 실행" : "승인하고 준비") { prepare(plan, thenRun: thenRuns) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits)
+                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan), thenRuns: thenRuns) + " " + GUIText.approvalLimits)
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
+    }
+
+    private func leadsToRun(_ plan: PreparationPlan) -> Bool {
+        !prebuildIsOffered && EnvironmentInstallPlan(plan, shown: openChecks).leadsToRun
     }
 
     private func preparationResult(_ applied: AppliedPreparation) -> some View {
@@ -508,6 +520,7 @@ struct ProjectView: View {
             if let next = workflow.unsaidNextAction { lines.append(.init(name: "다음 단계", value: GUIText.projectText(next))) }
             lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
+        if windowFailed { lines.append(.init(name: "Simulator", value: GUIText.simulatorWindowFailed)) }
         if let automaticPort { lines.append(.init(name: "Metro 포트", value: GUIText.automaticPort(automaticPort))) }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
@@ -586,6 +599,8 @@ struct ProjectView: View {
                     Button("이 폴더 허용 취소") { setAllowed(false) }.disabled(busy).accessibilityIdentifier("project.permission.forget")
                         .accessibilityHint("이 폴더의 코드를 실행하기 전에 다시 묻습니다. 이미 설치하거나 실행한 것은 그대로 둡니다.")
                 }
+                Button("준비만 하기") { if let plan = approvablePlan { prepare(plan, thenRun: false) } }.disabled(busy || approvablePlan == nil)
+                    .accessibilityHint("화면에 보이는 변경 계획을 승인하고 환경만 준비합니다. 앱을 빌드하거나 실행하지 않습니다.")
                 Button("빌드만 하기") { execute(.build) }.disabled(busy || !allowed).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
@@ -759,6 +774,10 @@ struct ProjectView: View {
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
                 chooseDevice(inspection)
+                if let continuation {
+                    let kept = continuation.device(in: devices, chosen: device)
+                    if kept != device { device = kept; automaticDevice = nil }
+                }
                 if let targets = inspection.targets {
                     if !scheme.isEmpty && !targets.schemes.contains(scheme) { scheme = "" }
                     if !configuration.isEmpty && !targets.configurations.contains(configuration) { configuration = "" }
@@ -771,7 +790,7 @@ struct ProjectView: View {
                 allowed = stillPermitted
                 // The choice already made the plan of its platform. Without a choice the person is asked before any plan.
                 let made = kept == nil ? selected?.preparation : nil
-                if stillPermitted, made != nil || withPlan, selected == nil || selected?.platform != nil {
+                if stillPermitted, made != nil || withPlan || opened(inspection).needsPlan, selected == nil || selected?.platform != nil {
                     let plan: PreparationResult
                     if let made { plan = made } else {
                         session.progress = "필요한 변경 계획 확인 중"
@@ -831,6 +850,7 @@ struct ProjectView: View {
     }
 
     @MainActor private func cancel() {
+        continuation = nil
         session.cancel()
         announce(session.statusText)
     }
@@ -856,6 +876,7 @@ struct ProjectView: View {
         error = nil
         workflow = nil
         automaticPort = nil
+        windowFailed = false
         prebuild = prebuild?.lasting
         events = []
         session.progress = "선택과 환경 확인"
@@ -893,6 +914,10 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
+            if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
+                let shown = await SimulatorWindow.show(device: device, environment: project.environment)
+                windowFailed = !shown && !Task.isCancelled
+            }
             if let selected, output.operation.state == "succeeded" {
                 aligned = dependencies?.settled(leaving: await PreparationExecution.dependencyInput(of: selected))
                 // Only the default of a later choice, so a record that cannot be written changes nothing here.
@@ -918,8 +943,10 @@ struct ProjectView: View {
     }
 
     /// Runs only after the user approved this exact plan-id. Later plans run only within what its approval showed.
-    @MainActor private func prepare(_ plan: PreparationPlan) {
+    /// `thenRun`: once it is done and checked again, the window goes on as if `실행` were pressed.
+    @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool) {
         guard !busy, confirmAllowed() else { return }
+        continuation = thenRun ? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: runPlatform,
             entrypoint: entrypoint.isEmpty ? nil : entrypoint)
@@ -963,6 +990,7 @@ struct ProjectView: View {
             case "succeeded": refreshAfterIdle = true; nextFocus = runFocus
             default: nextFocus = .recheck
             }
+            if !refreshAfterIdle { continuation = nil }
             reveal = Region.readiness
             resultFocus = replanned ? .plan : .preparation
             announceAfterFocus(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",

@@ -33,6 +33,9 @@ public enum ProjectReadiness: Equatable, Sendable {
         }
     }
 
+    /// The check found errors, so the window makes the plan for them without being asked.
+    public var needsPlan: Bool { if case .needsAttention(let errors, _) = self { errors > 0 } else { false } }
+
     /// Steps the user can approve (or, for manual steps, read) in the current plan: any kind counts.
     /// Zero when there is no plan yet or the plan is no longer awaiting approval.
     public static func approvalSteps(_ preparation: PreparationResult?) -> Int {

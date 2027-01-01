@@ -54,6 +54,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     public var isApprovable: Bool { !approvalScope.isEmpty }
     /// Steps done by hand. A step that waits has nothing to do yet.
     public var manualCount: Int { humanSteps.filter { $0.waitsFor == nil }.count }
+    /// Nothing is left for the person after the approval, so it can go on to the run.
+    public var leadsToRun: Bool { isApprovable && manualCount == 0 }
 
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
     /// `prebuildOffered`: the window's prebuild makes the native folders, so they are no step for the person.
@@ -204,12 +206,13 @@ public extension GUIText {
     }
 
     /// Exactly what one approval does. The plan-id stands under it, next to the approve button.
-    static func approvalScope(_ plan: EnvironmentInstallPlan) -> String {
+    /// `thenRuns`: the same approval goes on to the run.
+    static func approvalScope(_ plan: EnvironmentInstallPlan, thenRuns: Bool = false) -> String {
         var parts: [String] = []
         if !plan.installs.isEmpty { parts.append("도구 \(plan.installs.count)개 설치") }
         if !plan.alignments.isEmpty { parts.append("의존성 정렬 \(plan.alignments.count)단계") }
         if !plan.followUps.isEmpty { parts.append("이어서 할 일 \(plan.followUps.count)개") }
-        return "승인하면 \(parts.joined(separator: " · "))만 합니다."
+        return "승인하면 \(parts.joined(separator: " · "))만 \(thenRuns ? "하고 앱을 실행합니다" : "합니다")."
     }
 
     static let approvalLimits = "목록 밖 파일이 바뀌면 멈춥니다. 여기 없는 변경이 필요하면 다시 승인받습니다."
