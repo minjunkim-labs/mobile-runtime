@@ -10,7 +10,7 @@
 
 ## 1. 첫 출시 범위와 선행 계약
 
-첫 정식 Runstir 1.0.0은 CLI/Core·macOS GUI·로컬 앱 파일 직접 설치를 함께 제공한다. 개발 중 CLI alpha와 작은 검증 배포는 허용한다. GUI 또는 직접 설치가 미준비인 상태의 CLI 단독 정식 1.0.0은 출시하지 않는다.
+첫 정식 Runstir 1.0.0은 CLI/Core·macOS GUI·로컬 앱 파일 직접 설치를 함께 제공한다. 개발 중 CLI alpha와 작은 검증 배포는 허용한다. CLI와 GUI를 함께 담은 서명 없는 베타도 [ADR-0051](./adr/0051-unsigned-beta-before-signed-release.md)의 조건으로 허용한다. 베타는 이 계약의 게이트 통과로 세지 않는다. GUI 또는 직접 설치가 미준비인 상태의 CLI 단독 정식 1.0.0은 출시하지 않는다.
 
 공통 CLI·승인형 준비·지원 경계·GUI·직접 설치의 기존 승인 계약을 유지한다. 첫 호스트는 macOS Apple Silicon이다. Xcode 지원 하한은 27.0이다. 정확한 macOS·SDK·도구 버전과 표본은 공식 호환 조건과 선언을 조사하여 후속 명세에서 고정한다. 조사 후보는 실제 검증된 조합이 아니다.
 

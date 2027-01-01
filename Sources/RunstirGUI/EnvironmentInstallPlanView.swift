@@ -12,6 +12,8 @@ struct EnvironmentInstallPlanView: View {
     let shown: [CheckResult]
     /// Prebuild makes the native folders, so they are not listed as steps for the person.
     let prebuildOffered: Bool
+    /// Steps whose license stands in full above, with its own button, so they are not listed again.
+    var consents: Set<String> = []
     /// The window is busy with another task.
     let busy: Bool
     let headingFocus: AccessibilityFocusState<ProjectView.Region?>.Binding
@@ -30,7 +32,7 @@ struct EnvironmentInstallPlanView: View {
                 }
             }
             if !plan.followUps.isEmpty { followUpGroup(plan) }
-            if !plan.humanSteps.isEmpty { humanGroup(plan) }
+            if plan.humanSteps.contains(where: { !consents.contains($0.id) }) { humanGroup(plan) }
             technicalDetails(plan)
         }
     }
@@ -89,10 +91,10 @@ struct EnvironmentInstallPlanView: View {
 
     /// One heading and one guidance per kind, so a license and a permission never read as one task.
     private func humanGroup(_ plan: EnvironmentInstallPlan) -> some View {
-        let steps = plan.humanSteps.filter { $0.waitsFor == nil }
+        let steps = plan.humanSteps.filter { $0.waitsFor == nil && !consents.contains($0.id) }
         let kinds = EnvironmentInstallPlan.HumanKind.allCases.filter { kind in steps.contains { $0.kind == kind } }
         let waiting = GUIText.waitingLines(plan.humanSteps.map { ($0.id, $0.waitsFor) })
-        let count = plan.manualCount
+        let count = steps.count
         return group("직접 할 일\(count > 0 ? " \(count)개" : "") · 승인과 별개", symbol: "person.fill.checkmark", focus: plan.isApprovable ? nil : headingFocus) {
             ForEach(kinds, id: \.self) { kind in
                 let text = GUIText.humanStep(kind)

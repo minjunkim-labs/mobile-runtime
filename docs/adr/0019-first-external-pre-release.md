@@ -1,6 +1,7 @@
 # ADR-0019: 첫 외부 배포는 macOS arm64 archive로 두 플랫폼을 함께 제공한다
 
 상태: 채택 (2026-10-07)
+2027-01-01: 베타부터는 [ADR-0051](0051-unsigned-beta-before-signed-release.md)에 따라 CLI와 함께 Mac 앱도 공개한다. CLI archive의 구성과 실행 검증은 그대로다.
 
 ## 배경
 
