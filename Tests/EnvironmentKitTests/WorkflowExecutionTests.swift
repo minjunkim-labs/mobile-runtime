@@ -232,12 +232,33 @@ struct WorkflowExecutionTests {
         #expect(!runner.log.all.contains { $0.executable == "kill" })
     }
 
+    @Test("a window's port replaces one that a server of another folder uses, and not one that may be this project's", arguments: [
+        ("/elsewhere", true), ("/", true), ("", false), (nil, false), (#"/\xea\xb0\x9c/app"#, false),
+    ] as [(String?, Bool)])
+    func otherServerOnEarlierPort(folder: String?, replaced: Bool) async throws {
+        let repo = try iosProject(), logs = RunLogs(project: repo.root)
+        try logs.recordMetroPort(8097)
+        var runner = try iosUpRunner(repo)
+        runner.responses["curl -s -i -m 2 http://localhost:8097/status"] = .ok("HTTP/1.1 404 Not Found\r\n\r\n")
+        runner.responses["lsof -nP -iTCP:8097 -sTCP:LISTEN -t"] = .ok("9001\n")
+        // An empty name stands for the project's own folder, nil for a process that cannot be read.
+        let place = folder.map { $0.isEmpty ? repo.root.path : $0 }
+        runner.responses["lsof -a -p 9001 -d cwd -Fn"] = if let place { .ok("p9001\nfcwd\nn\(place)\n") } else { .failed(1, "") }
+        var input = WorkflowInput(project: ProjectInspectionInput(directory: repo.root, environment: [:]))
+        input.choosesPort = true
+        let result = await WorkflowExecution.run(.up, input: input, runner: runner, leases: temporaryLeases())
+        #expect(result.exitCode == (replaced ? 0 : 1), Comment(rawValue: result.up?.failure?.message ?? ""))
+        #expect(try logs.metroPort() == (replaced ? 8081 : 8097))
+        #expect(!runner.log.all.contains { $0.executable == "kill" })
+    }
+
     @Test("a window's port does not replace one whose user is unknown")
     func unknownEarlierPort() async throws {
         let repo = try iosProject(), logs = RunLogs(project: repo.root)
         try logs.recordMetroPort(8097)
         var runner = try iosUpRunner(repo)
         runner.responses["curl -s -i -m 2 http://localhost:8097/status"] = .failed(28, "timed out")
+        runner.responses["lsof -nP -iTCP:8097 -sTCP:LISTEN -t"] = .failed(1, "")
         var input = WorkflowInput(project: ProjectInspectionInput(directory: repo.root, environment: [:]))
         input.choosesPort = true
         let result = await WorkflowExecution.run(.up, input: input, runner: runner, leases: temporaryLeases())

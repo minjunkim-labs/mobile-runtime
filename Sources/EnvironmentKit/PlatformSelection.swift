@@ -107,6 +107,8 @@ public struct LastRunStore: Sendable {
         let app: String
         let platform: ProjectPlatform
         let device: String?
+        /// The app that the run left on the device, to tell its hold from the one of another app in the same workspace.
+        let appID: String?
     }
     private let records: FolderRecords<Record>
 
@@ -124,17 +126,26 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
+    /// What a run left on this device is from this app: the newest run that the window made there is its own, and left that ID.
+    /// Without a claim the run ended before it had an app, and then a device that no run is recorded for is free too.
+    func owns(_ claim: ResourceClaim?, on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
+        guard let folder = try? RecordedFolder(directory), let all = try? records.all() else { return false }
+        guard let last = all.last(where: { $0.platform == platform && $0.device == device }) else { return claim == nil }
+        return last.folder == folder && last.app == app && (claim == nil || last.appID == claim?.appID)
+    }
+
     /// The newest run is the last one.
     private func runs(of directory: URL, app: String) -> [Record] {
         guard let folder = try? RecordedFolder(directory) else { return [] }
         return ((try? records.all()) ?? []).filter { $0.folder == folder && $0.app == app }
     }
 
-    public func record(_ platform: ProjectPlatform, device: String?, of directory: URL, app: String) throws {
+    /// `appID`: what the run left on the device.
+    public func record(_ platform: ProjectPlatform, device: String?, appID: String? = nil, of directory: URL, app: String) throws {
         let folder = try RecordedFolder(directory)
         try records.change { all in
             all.removeAll { $0.folder == folder && $0.app == app && $0.platform == platform }
-            all.append(Record(folder: folder, app: app, platform: platform, device: device))
+            all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID))
         }
     }
 }

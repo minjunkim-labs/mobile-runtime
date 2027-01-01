@@ -231,10 +231,17 @@ struct AndroidRuntimeTests {
         let scenario = try runtimeScenario()
         let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
         #expect(try androidTeardownDeviceKey(anchor: scenario.anchor, logs: scenario.logs) == nil)
+        #expect(try !androidRunIsRecorded(anchor: scenario.anchor, logs: scenario.logs))
         var active = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
         active.device = .init(avd: "Pixel", launcherPID: nil, serial: serial, api: 35, abi: "arm64-v8a", state: .reused)
         try store.write(active)
         #expect(try androidTeardownDeviceKey(anchor: scenario.anchor, logs: scenario.logs) == .device(.android, "avd:Pixel"))
+        // A record that holds no device any more, only the Metro server that stayed, is still a run to stop.
+        active.device = nil
+        active.metro = .init(state: .reused)
+        try store.write(active)
+        #expect(try androidTeardownResourceKeys(anchor: scenario.anchor, logs: scenario.logs).isEmpty)
+        #expect(try androidRunIsRecorded(anchor: scenario.anchor, logs: scenario.logs))
         try Data("unreadable active run".utf8).write(to: try store.file)
         #expect(throws: AndroidStateError.self) {
             try androidTeardownDeviceKey(anchor: scenario.anchor, logs: scenario.logs)
@@ -822,6 +829,51 @@ struct AndroidRuntimeTests {
         }
         // Presence is observed, never acted on: nothing is stopped or killed.
         #expect(state.all.map(\.description) == [command("ps", ["-p", "7001", "-o", "pid="])])
+    }
+
+    @Test("down settles a Metro whose processes ended though another server has its port, and keeps one that is alive", arguments: [false, true])
+    func cleanupAfterMetroEnded(alive: Bool) async throws {
+        let scenario = try runtimeScenario()
+        let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
+        var record = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
+        record.metro = .init(state: .spawned, startPID: 7001, listenerPID: 7002, logPath: nil)
+        try store.write(record)
+        let state = ScriptedProcessState([
+            "kill -0 7001": [.failed(1, "")],
+            "kill -0 7002": [alive ? .ok("") : .failed(1, "")],
+            command("lsof", MetroVerdict.listenerArguments + ["-t"]): [.ok("9001\n")],
+        ])
+        let runner = ScriptedProcessRunner(state: state)
+        let report = await androidTeardown(anchor: scenario.anchor, config: scenario.config,
+            runner: runner, projectRunner: runner, environment: scenario.environment,
+            logs: scenario.logs, timeouts: AndroidRuntimeTimeouts(cleanupGrace: .zero))
+
+        #expect(report.items.first { $0.id == "metro" }?.status == (alive ? .blocked : .skipped))
+        #expect(try store.read() == (alive ? record : nil))
+        #expect(!state.all.contains { $0.arguments.first == "-TERM" })
+    }
+
+    @Test("down settles a Metro that ended before its server was recorded only when the server on its port is from another folder", arguments: [false, true])
+    func cleanupAfterMetroStartEnded(outside: Bool) async throws {
+        let scenario = try runtimeScenario()
+        let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
+        var record = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
+        record.metro = .init(state: .spawned, startPID: 7001, listenerPID: nil, logPath: nil)
+        try store.write(record)
+        let listeners = command("lsof", MetroVerdict.listenerArguments + ["-t"])
+        let state = ScriptedProcessState([
+            "kill -0 7001": [.failed(1, "")],
+            listeners: [.ok("9001\n"), .ok("9001\n")],
+            "lsof -a -p 9001 -d cwd -Fn": [.ok("p9001\nfcwd\nn\(outside ? "/elsewhere" : scenario.repo.root.path)\n")],
+        ])
+        let runner = ScriptedProcessRunner(state: state)
+        let report = await androidTeardown(anchor: scenario.anchor, config: scenario.config,
+            runner: runner, projectRunner: runner, environment: scenario.environment,
+            logs: scenario.logs, timeouts: AndroidRuntimeTimeouts(cleanupGrace: .zero))
+
+        #expect(report.items.first { $0.id == "metro" }?.status == (outside ? .skipped : .blocked))
+        #expect(try store.read() == (outside ? nil : record))
+        #expect(!state.all.contains { $0.arguments.first == "-TERM" })
     }
 
     @Test("a replaced reverse mapping is blocked, retained and exits one")
