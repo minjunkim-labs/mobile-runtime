@@ -228,13 +228,13 @@ public enum ProjectMainAction: Equatable, Sendable {
             return
         }
         if prebuildWaits, readiness != .needsPermission { self = .prebuild; return }
+        if readiness == .needsPermission, latestRun?.stopFailed != true { self = .allow; return }
         if needsCheck { self = .recheck; return }
         if latestRun?.stopFailed == true {
             self = .recheckAfterStop(next: Self(readiness: readiness, applied: applied, approvable: approvable, prebuildOffered: prebuildOffered,
                                                 runnable: runnable, device: device))
             return
         }
-        if readiness == .needsPermission { self = .allow; return }
         self.init(readiness, applied, approvable)
         let missing = switch readiness {
         case .manual?, .needsAttention?: true
