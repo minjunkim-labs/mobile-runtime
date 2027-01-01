@@ -92,14 +92,15 @@ print('Candidate identities, checksums and mounted GUI bundle passed; interactiv
 PY
 # An app whose seal is missing or broken is reported as damaged after a download, with no way to open it.
 codesign --verify --deep --strict "$scratch/mount/Runstir.app"
-# The app has no command to ask, so the CLI of the same build reads the resources from inside a copy of the app.
-cp -R "$scratch/mount/Runstir.app" "$scratch/probe.app"
-cp "$scratch/runstir-$version-macos-arm64/mobile" "$scratch/probe.app/Contents/MacOS/mobile"
-"$root/scripts/verify-bundled-resources.sh" "$scratch/probe.app/Contents/MacOS/mobile"
 if [[ $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["signing"])' "$output/CANDIDATE.json") == developer-id ]]; then
   requirement='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
   codesign --verify --strict -R "$requirement" "$scratch/runstir-$version-macos-arm64/mobile"
   codesign --verify --deep --strict -R "$requirement" "$scratch/mount/Runstir.app"
   xcrun stapler validate "$output/Runstir-$version-macos-arm64.dmg"
 fi
+# Nothing from the candidate runs before the checks above. The app has no command to ask, so the CLI of the same build
+# reads the resources from inside a copy of the app.
+cp -R "$scratch/mount/Runstir.app" "$scratch/probe.app"
+cp "$scratch/runstir-$version-macos-arm64/mobile" "$scratch/probe.app/Contents/MacOS/mobile"
+"$root/scripts/verify-bundled-resources.sh" "$scratch/probe.app/Contents/MacOS/mobile"
 ruby -c "$output/runstir-candidate.rb"

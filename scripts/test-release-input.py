@@ -263,6 +263,7 @@ class ReleaseInputTests(unittest.TestCase):
             mobile = cli / "mobile"
             mobile.write_text(
                 '#!/bin/sh\ncase "$*" in *--help*) exit 0;; esac\n'
+                'test -z "$FIXTURE_RAN" || : > "$FIXTURE_RAN"\n'
                 'case "$*" in *--project*)\n'
                 '  case "$0" in $FIXTURE_CRASH_AT) exit 133;; $FIXTURE_NO_MATRIX_AT) exit 1;; esac\n'
                 '  echo "compatibility matrix (react-native 0.85.3)"; exit 1;; esac\n'
@@ -340,6 +341,21 @@ class ReleaseInputTests(unittest.TestCase):
                     self.assertIn("sealed resource", result.stderr)
                 finally:
                     codesign.write_text('#!/bin/sh\nexit 0\n')
+            with self.subTest(signature="not Developer ID"):
+                ran = root / "candidate-ran"
+                codesign.write_text('#!/bin/sh\ncase "$*" in *-R*) exit 3;; esac\n')
+                (output / "CANDIDATE.json").write_text(json.dumps(
+                    {**candidate, "signing": "developer-id", "notarization": "accepted"}))
+                try:
+                    result = subprocess.run(
+                        ["bash", str(scripts / "verify-candidate.sh"), str(output)],
+                        env={**env, "FIXTURE_RAN": str(ran)}, capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(result.returncode, 3, result.stderr)
+                    self.assertFalse(ran.exists(), "the candidate ran before its signature was checked")
+                finally:
+                    codesign.write_text('#!/bin/sh\nexit 0\n')
+                    (output / "CANDIDATE.json").write_text(json.dumps(candidate))
             # Where the binary runs from decides where it looks, so each check must run it from its own place.
             for failure in [{"FIXTURE_CRASH_AT": "*.app/*"}, {"FIXTURE_NO_MATRIX_AT": "*.app/*"}]:
                 with self.subTest(app_resources=failure):
