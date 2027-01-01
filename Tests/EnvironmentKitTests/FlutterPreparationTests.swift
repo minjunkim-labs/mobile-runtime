@@ -225,6 +225,18 @@ struct FlutterPreparationTests {
         try JSONSerialization.data(withJSONObject: ["version": "3.41.9", "plugins": ["ios": [ios], "android": [android]]]).write(to: f.repo.url(".flutter-plugins-dependencies"))
     }
 
+    @Test("before the folder is allowed Dart does not read its workspace, and that is unknown, not an error")
+    func withheldDart() async throws {
+        let fixture = try FlutterFixture()
+        var runner = fixture.runner()
+        runner.responses["xcode-select -p"] = .failed(1, "No Xcode in fixture")
+        let input = ProjectInspectionInput(directory: fixture.repo.root, environment: fixture.environment, platform: .ios)
+        let report = try await EnvironmentInspection.run(input: input, runner: runner, allowsRepositoryCode: false).report
+        #expect(report.checks.first { $0.id == "tools.observation" }?.status == .unknown)
+        #expect(!report.checks.contains { $0.id == "flutter.workspace" })
+        #expect(!runner.log.all.contains { $0.executable.hasSuffix("/bin/dart") })
+    }
+
     @Test("an existing compatible Flutter SDK plans locked alignment for both platforms")
     func compatibleSDK() async throws {
         let fixture = try FlutterFixture()
@@ -275,7 +287,7 @@ struct FlutterPreparationTests {
         let leases = ResourceLeases(directory: f.repo.url(".mobile/leases"))
         let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner, leases: leases).plan)
         let shown = EnvironmentInstallPlan(plan)
-        let waiting = try #require(shown.waitingAlignments.first)
+        let waiting = try #require(shown.followUps.alignments.first)
         #expect(waiting.id == "dependencies.flutter")
         #expect(!shown.humanSteps.contains { $0.id == "flutter.workspace" })
         let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: trustRepository, runner: runner, leases: leases)

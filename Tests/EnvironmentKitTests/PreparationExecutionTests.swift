@@ -284,7 +284,7 @@ struct PreparationExecutionTests {
             node: repo.url("store/installs/node/22.23.2/bin/node"))
         let input = ProjectInspectionInput(directory: repo.root, environment: ["MISE_DATA_DIR": repo.url("store").path])
         let plan = try #require(await PreparationExecution.run(input: input, planOnly: true, runner: runner).plan)
-        #expect(EnvironmentInstallPlan(plan).waitingAlignments.map(\.id) == ["dependencies.node"])
+        #expect(EnvironmentInstallPlan(plan).followUps.alignments.map(\.id) == ["dependencies.node"])
         let events = Mutable<[WorkflowEvent]>([])
         let result = await PreparationExecution.runApproved(plan, input: input, trustRepository: trustRepository, runner: runner,
             leases: ResourceLeases(directory: repo.url(".mobile/leases"))) { event in events.mutate { $0.append(event) } }

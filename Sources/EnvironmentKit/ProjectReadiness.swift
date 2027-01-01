@@ -15,18 +15,22 @@ public enum ProjectReadiness: Equatable, Sendable {
     /// The plan has steps for the user to do by hand and no install step.
     case manual(steps: Int)
     case needsSelection([String])
+    /// The person has not allowed this folder's code yet. Until then only checks that do not run it are made, and no plan.
+    case needsPermission
     /// No step is planned, but the environment check found errors or could not decide.
     case needsAttention(errors: Int, unknown: Int)
     /// The environment check ran, but no plan was made yet (or no check result exists), so readiness is unknown.
     case unchecked
     case failed(String)
 
-    /// `실행`: only a host-tool install waits for its approved plan. Everything else is `up`'s to judge, like
+    /// `실행`: only a folder that is not allowed and a host-tool install that waits for its approved plan hold it. Everything else is `up`'s to judge, like
     /// `mobile up`: its validate stage refuses errors in its own named checks and steps over unknown (ADR-0004),
     /// and it asks for what is missing, e.g. the Scheme of a multi-scheme native iOS project.
     public var allowsRun: Bool {
-        if case .needsChange = self { return false }
-        return true
+        switch self {
+        case .needsChange, .needsPermission: false
+        default: true
+        }
     }
 
     /// Steps the user can approve (or, for manual steps, read) in the current plan: any kind counts.

@@ -108,6 +108,8 @@ public struct WorkflowContext: Sendable {
                     let diagnostic = result.combinedOutput.split(whereSeparator: \.isNewline).first.map(String.init)
                     unresolvedCache = "npm's effective cache path could not be read: \(diagnostic ?? String(describing: result.terminationStatus)). Run npm config get cache in the project's toolchain environment."
                 }
+            } catch let withheld as WithheldCommand {
+                unresolvedCache = withheld.description
             } catch {
                 unresolvedCache = "npm's effective cache path could not be read: \(error). Run npm config get cache in the project's toolchain environment."
             }

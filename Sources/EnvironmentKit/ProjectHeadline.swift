@@ -133,7 +133,7 @@ public struct ProjectHeadline: Equatable, Sendable {
         case .unchecked? where ProjectProgress.found(report) == .pass: .success
         case .unchecked? where ProjectProgress.found(report) == .warning: .warning
         case .ready(warnings: 0)?: .success
-        case .ready?, .needsChange?, .alignment?, .manual?, .needsSelection?: .warning
+        case .ready?, .needsChange?, .alignment?, .manual?, .needsSelection?, .needsPermission?: .warning
         case .unchecked?, .needsAttention(errors: 0, _)?: .unknown
         case .needsAttention?, .failed?: .failed
         case nil: .pending
@@ -186,6 +186,8 @@ public enum RunDevice: Equatable, Sendable {
 /// The project window's one filled button. It never decides what is allowed: `ProjectReadiness.allowsRun` does.
 public enum ProjectMainAction: Equatable, Sendable {
     case approve, recheck, run
+    /// The button that allows the folder's code. Nothing else of the window runs before it.
+    case allow
     /// Something must be chosen first. Its picker is no button, so none is filled.
     case choose
     /// Only the device is missing for the run. Its picker is no button either; a list without devices is read again.
@@ -213,13 +215,14 @@ public enum ProjectMainAction: Equatable, Sendable {
                                        prebuildOffered: prebuildOffered, runnable: runnable, device: device, latestRun: latestRun))
             return
         }
-        if prebuildWaits { self = .prebuild; return }
+        if prebuildWaits, readiness != .needsPermission { self = .prebuild; return }
         if needsCheck { self = .recheck; return }
         if latestRun?.stopFailed == true {
             self = .recheckAfterStop(next: Self(readiness: readiness, applied: applied, approvable: approvable, prebuildOffered: prebuildOffered,
                                                 runnable: runnable, device: device))
             return
         }
+        if readiness == .needsPermission { self = .allow; return }
         self.init(readiness, applied, approvable)
         let missing = switch readiness {
         case .manual?, .needsAttention?: true
@@ -250,8 +253,7 @@ public enum ProjectMainAction: Equatable, Sendable {
         switch readiness {
         case .manual?, .failed?, .needsSelection([])?: self = .recheck
         case .needsAttention(let errors, _)? where errors > 0: self = .recheck
-        // Repository trust is no choice: it stands in the plan that is approved next.
-        case .needsSelection(let fields)? where fields != ["--trust-repository"]: self = .choose
+        case .needsSelection?: self = .choose
         case .alignment? where approvable && state == "succeeded": self = .approve
         default:
             if ["failed", "cancelled", "partial"].contains(state) { self = .recheck; return }

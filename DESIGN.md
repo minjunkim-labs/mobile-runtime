@@ -2,7 +2,7 @@
 
 GUI 화면이나 화면의 글을 바꾸기 전에 읽는다. CLI 출력에는 적용하지 않는다.
 
-- 승인 화면의 접기와 저장소 스크립트 허용 경고 규칙은 [ADR-0050](docs/adr/0050-one-click-run-with-one-approval-scope.md) 결정 2~4를 구현할 때 적용한다. 그 전에는 아래 창 문서를 따른다.
+- 승인 화면의 접기와 저장소 스크립트 허용 경고 규칙은 [ADR-0050](docs/adr/0050-one-click-run-with-one-approval-scope.md) 결정 2~4를 구현할 때 적용한다. 결정 2의 경고는 [프로젝트 창](docs/project-windows.md#폴더의-코드-실행-허용)에 적용했다. 나머지는 그 전까지 아래 창 문서를 따른다.
 - 이 문서와 계약이 다르면 계약이 먼저다: [GUI 계약](docs/gui-workflow-contract.md), [프로젝트 창](docs/project-windows.md#프로젝트-창-화면), [앱 파일 창](docs/app-file-direct-install.md#gui와-취소).
 - 색 값과 간격 값은 `Sources/RunstirDesign/DesignTokens.swift`, 글자 값은 `Theme.swift`가 정한다. 여기에 값을 옮겨 적지 않는다. 브랜드 색과 아이콘은 [브랜드 자산](docs/brand-assets.md)에 있다.
 - 새 부품을 만들기 전에 시스템 컨트롤, `Sources/RunstirGUI/Parts.swift`, `StepTrackView`를 먼저 쓴다.

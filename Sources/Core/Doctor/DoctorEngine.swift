@@ -111,6 +111,8 @@ public struct DoctorEngine: Sendable {
             // interpretation is the part a human can act on.
             let observed = [error.summary, error.observed].compactMap { $0 }.joined(separator: " — ")
             return (result(.error(observed: observed, remediation: error.remediation)), nil)
+        } catch let error as WithheldCommand {
+            return (result(.unknown(reason: error.description)), nil)
         } catch {
             let description = "\(check.id): \(error)"
             return (result(.unknown(reason: "check could not run — \(error)")), description)

@@ -23,28 +23,31 @@ public struct EnvironmentInspection: Sendable {
     }
 
     /// `note` reports long steps that emit no check result, such as the protected SDK view.
+    /// `allowsRepositoryCode`: false only in the window, until the person allows the folder. Checks that can run its code are
+    /// then unknown, and `targets` is nil when reading them needs that code.
     /// `preparedDependencies` inspects the same Flutter inputs that a prepared build/up would accept.
     public static func run(input: ProjectInspectionInput, runner: (any ProcessRunner)? = nil,
                            scheme: String? = nil, configuration: String? = nil,
                            module: String? = nil, variant: String? = nil, includeTargets: Bool = false,
-                           preparedDependencies: Bool = false,
+                           preparedDependencies: Bool = false, allowsRepositoryCode: Bool = true,
                            note: @Sendable (String) -> Void = { _ in }) async throws -> Self {
         try await run(input: input, runner: runner, scheme: scheme, configuration: configuration,
                       module: module, variant: variant, includeTargets: includeTargets,
-                      preparedDependencies: preparedDependencies,
+                      preparedDependencies: preparedDependencies, allowsRepositoryCode: allowsRepositoryCode,
                       flutterFactory: FlutterAndroidWorkflow.defaultFactory, note: note)
     }
 
     static func run(input: ProjectInspectionInput, runner: (any ProcessRunner)? = nil,
                     scheme: String? = nil, configuration: String? = nil,
                     module: String? = nil, variant: String? = nil, includeTargets: Bool = false,
-                    preparedDependencies: Bool = false,
+                    preparedDependencies: Bool = false, allowsRepositoryCode: Bool = true,
                     flutterFactory: FlutterAndroidWorkflow.Factory,
                     note: @Sendable (String) -> Void = { _ in }) async throws -> Self {
-        let runner = runner ?? SystemProcessRunner(environment: input.environment, workingDirectory: input.directory)
+        let host = runner ?? SystemProcessRunner(environment: input.environment, workingDirectory: input.directory)
         let selection = try input.selection()
         let anchor = selection.error == nil && selection.requiredInput.isEmpty
             ? selection.selected.flatMap { ProjectAnchor.detect(candidate: $0) } : nil
+        let runner: any ProcessRunner = allowsRepositoryCode ? host : RepositoryCodeGate(base: host, directory: input.directory, anchor: anchor, path: input.environment["PATH"])
         if let anchor, input.entrypoint != nil, anchor.framework != .flutter {
             let report = DoctorReport(checks: [CheckResult(id: "project.selection", category: "Project",
                 title: "Entrypoint selection", outcome: .error(observed: "An explicit entrypoint requires a Flutter app.",
@@ -81,7 +84,9 @@ public struct EnvironmentInspection: Sendable {
                     runner: runner, operation: &targets, devicesLoaded: &devicesLoaded)
                 if !targets.requiredInput.isEmpty { targets.state = "needs-selection" }
             } catch is CancellationError { throw CancellationError() }
-            catch let error as DomainError {
+            catch is WithheldCommand {
+                return Self(selection: selection, report: report)
+            } catch let error as DomainError {
                 targets.state = "failed"
                 targets.nextAction = error.summary
             } catch {
@@ -92,6 +97,12 @@ public struct EnvironmentInspection: Sendable {
             return Self(selection: selection, report: report, targets: targets)
         }
         if let anchor, anchor.framework == .flutter, selection.platform == .android {
+            guard allowsRepositoryCode else {
+                // Every check of this path reads the evaluated Gradle model.
+                return Self(selection: selection, report: DoctorReport(checks: [CheckResult(
+                    id: "android.flutter.execution", category: "Flutter Android", title: "Protected Flutter Android execution",
+                    outcome: .unknown(reason: WithheldCommand().description))]))
+            }
             note(FlutterAndroidWorkflow.preparingViewDetail)
             do {
                 let flutter = try await FlutterAndroidWorkflow.make(input: input, anchor: anchor, runner: runner,

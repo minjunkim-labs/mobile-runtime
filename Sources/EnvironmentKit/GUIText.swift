@@ -75,7 +75,7 @@ public enum GUIText {
     public static func field(_ value: String) -> String {
         ["--app": "앱", "--platform": "플랫폼", "--device": "실행 기기", "--scheme": "Scheme",
          "--configuration": "빌드 구성", "--module": "모듈", "--variant": "빌드 변형",
-         "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "저장소 스크립트 실행 허용"][value] ?? value
+         "--entrypoint": "Flutter 실행 파일", "--port": "포트", "--trust-repository": "이 폴더의 코드 실행 허용"][value] ?? value
     }
 
     /// The first row of the app and the platform picker. `needed` is what the headline asks to choose.
@@ -110,6 +110,7 @@ public enum GUIText {
         case .needsChange?: ("도구 설치 필요", "계획을 확인하고 승인하세요.")
         case .alignment?: ("의존성 정렬 권장", "계획을 확인하고 승인하세요.")
         case .manual?: ("직접 준비 필요", "마친 뒤 다시 확인하세요.")
+        case .needsPermission?: ("이 폴더의 코드 실행 허용 필요", nil)
         case .needsSelection([])?: ("실행할 앱을 찾지 못함", "앱이 있는 폴더인지 확인하세요.")
         case .needsSelection(let fields)?: ("\(fields.map(field).joined(separator: ", ")) 선택 필요", nil)
         // The causes stand right under it.

@@ -151,6 +151,7 @@ extension GUIText {
         ("Run doctor to see the full report.", "다시 확인해 전체 결과를 보세요."),
         ("dependencies could not be resolved", "먼저 해야 할 확인을 정하지 못했습니다"),
         ("check could not run", "확인을 실행하지 못했습니다"),
+        ("This check can run code of this folder, which is not allowed yet.", "이 폴더의 코드를 실행할 수 있는 검사라 허용한 뒤에 확인합니다."),
         ("failed to run `{}`: {}", "`{}` 명령을 실행하지 못했습니다: {}"),
         ("`{}` timed out after {}", "`{}` 명령이 제한 시간을 넘겼습니다: {}"),
         ("{} is in use: {}", "사용 중입니다: {} — {}"),

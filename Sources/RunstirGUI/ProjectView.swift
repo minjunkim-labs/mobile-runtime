@@ -45,7 +45,9 @@ struct ProjectView: View {
     @State private var applied: AppliedPreparation?
     /// The dependency input an approval or a run already settled for this selection.
     @State private var aligned: DependencyInput?
-    @State private var repositoryTrusted = false
+    /// The person allowed this folder's code. Read from the record at each check, and again before each command.
+    @State private var allowed = false
+    private let permissions = RepositoryPermissionStore.user
     @State private var detailsOpen = false
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
     @State private var planOpen = false
@@ -64,6 +66,7 @@ struct ProjectView: View {
 
     /// An approval that did not succeed describes the state better than the plan it started from.
     private var readiness: ProjectReadiness? {
+        if let result, !allowed, result.selection.error == nil, !result.selection.candidates.isEmpty { return .needsPermission }
         let source = applied?.stopped ?? preparation
         if let source { return ProjectReadiness.judge(source, requiredInput: requiredInput, report: result?.report, aligned: aligned) }
         // Opening a folder runs the environment check; the plan waits for 다시 확인.
@@ -77,7 +80,7 @@ struct ProjectView: View {
     }
 
     /// What the window may claim now. An outdated result is not shown as the current one.
-    private var shownReadiness: ProjectReadiness? { checked ? readiness : nil }
+    private var shownReadiness: ProjectReadiness? { checked || (!checking && readiness == .needsPermission) ? readiness : nil }
 
     /// The last check failed or was cancelled, so only a new one can say what is next.
     private var needsCheck: Bool { !checked && !checking }
@@ -109,14 +112,15 @@ struct ProjectView: View {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
+                            if shownReadiness == .needsPermission { permissionSection }
                             ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
                         if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
                         workflowResult
                         if let applied { preparationResult(applied) }
-                        if prebuild != nil || prebuildIsOffered {
+                        if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity,
-                                                trusted: $repositoryTrusted, result: $prebuild) { checks in
+                                                isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
                                 runIsLatest = false
                                 refreshAfterIdle = checks
                             }
@@ -146,7 +150,7 @@ struct ProjectView: View {
         }.font(RunstirFont.body).task { inspect(withPlan: false) }
             .onChange(of: platform) { _, _ in
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; aligned = nil; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = nil
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 port = ""
                 preparedDependencies = false
@@ -156,7 +160,7 @@ struct ProjectView: View {
                 platform = ""
                 prebuild = nil
                 device = ""; devices = []; targets = nil; workflow = nil
-                preparation = nil; applied = nil; aligned = nil; repositoryTrusted = false
+                preparation = nil; applied = nil; aligned = nil
                 scheme = ""; configuration = ""; module = ""; variant = ""
                 entrypoint = ""; port = ""
                 preparedDependencies = false
@@ -228,7 +232,7 @@ struct ProjectView: View {
         "\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")"
     }
 
-    private var canRun: Bool { readiness?.allowsRun ?? true }
+    private var canRun: Bool { allowed && readiness?.allowsRun ?? true }
 
     /// The one filled button of the header, the bottom bar and the Expo section.
     private var mainAction: ProjectMainAction {
@@ -247,6 +251,53 @@ struct ProjectView: View {
         case .device: .recheck
         default: .run
         }
+    }
+
+    // MARK: Permission
+
+    /// Never folded: it says what will run on this Mac before anything of the folder does.
+    private var permissionSection: some View {
+        group("이 폴더의 코드 실행 허용", symbol: "exclamationmark.shield") {
+            Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
+            FactRows([.init(name: "폴더", value: directory.path, mono: true)])
+            Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+            Button("이 폴더 허용") { setAllowed(true) }.primary(mainAction == .allow, enabled: !busy)
+                .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
+                .accessibilityHint("허용한 뒤 환경과 필요한 변경 계획을 다시 확인합니다. 설치나 빌드는 시작하지 않습니다.")
+        }
+    }
+
+    @MainActor private func setAllowed(_ allow: Bool) {
+        guard !busy else { return }
+        do {
+            if allow { try permissions.allow(directory) } else { try permissions.forget(directory) }
+        } catch {
+            self.error = "허용 기록을 바꾸지 못했습니다. \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))"
+            announceAfterFocus(self.error ?? "")
+            return
+        }
+        preparation = nil
+        inspect(withPlan: allow)
+    }
+
+    /// The record may have changed since the last check, e.g. in another window.
+    @MainActor private func confirmAllowed() -> Bool {
+        allowed = permissions.isAllowed(directory)
+        if !allowed {
+            preparation = nil
+            // An earlier result is no longer what to look at, and the button that was pressed is gone.
+            runIsLatest = false
+            applied = nil
+            error = nil
+            reveal = Region.readiness
+            // The permission's button may only now come on screen.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                moveFocus(to: mainAction == .allow ? .trust : .recheck)
+            }
+            announceAfterFocus(headline(during: nil).spoken)
+        }
+        return allowed
     }
 
     /// The native folders are missing, also after a prebuild that failed to make them.
@@ -316,7 +367,7 @@ struct ProjectView: View {
                 FactRows([.init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", "))])
             }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
-            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
+            EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered, busy: busy, headingFocus: $resultFocus)
         }.textSelection(.enabled)
     }
 
@@ -345,7 +396,7 @@ struct ProjectView: View {
                 if let plan {
                     Button("계획 승인하고 준비") { prepare(plan) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits + " 저장소 스크립트 실행 허용은 별도입니다.")
+                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits)
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }
@@ -504,7 +555,11 @@ struct ProjectView: View {
                         .accessibilityHint("RN·Flutter의 빌드와 실행, Flutter 환경 확인에 적용합니다. 의존성 재설치와 잠금 파일 정렬·Flutter 플러그인 정합성 재검증을 생략합니다. Flutter 파일 링크는 Git에 기록된 프로젝트 내부 소스만 허용합니다.")
                     Text("재설치와 정합성 검증을 생략합니다. 직접 확인한 경우에만 켜세요.")
                 }
-                Button("빌드만 하기") { execute(.build) }.disabled(busy).focused($focus, equals: .build)
+                if allowed {
+                    Button("이 폴더 허용 취소") { setAllowed(false) }.disabled(busy).accessibilityIdentifier("project.permission.forget")
+                        .accessibilityHint("이 폴더의 코드를 실행하기 전에 다시 묻습니다. 이미 설치하거나 실행한 것은 그대로 둡니다.")
+                }
+                Button("빌드만 하기") { execute(.build) }.disabled(busy || !allowed).focused($focus, equals: .build)
                     .accessibilityHint("앱을 빌드합니다. 기기에 설치하거나 실행하지 않습니다.")
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         } label: { Text("세부 선택").accessibilityIdentifier("project.details") }
@@ -621,10 +676,12 @@ struct ProjectView: View {
         }
     }
 
-    /// Only `withPlan` runs the planning tools. The environment check itself already runs repository build tools
-    /// for Android (doctor's offline Gradle model), as the earlier project window did on open.
+    /// Only `withPlan` runs the planning tools. Once the folder is allowed, the environment check runs its build tools too
+    /// (doctor's offline Gradle model). Before that it runs no code of the folder and makes no plan.
     @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool) {
         guard !busy else { return }
+        let permitted = permissions.isAllowed(directory)
+        allowed = permitted
         checking = true
         runIsLatest = false
         checked = false
@@ -653,7 +710,7 @@ struct ProjectView: View {
                 let inspection = try await EnvironmentInspection.run(input: input,
                     scheme: scheme.isEmpty ? nil : scheme, configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
-                    preparedDependencies: prepared) { detail in
+                    preparedDependencies: prepared, allowsRepositoryCode: permitted) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
                 }
                 result = inspection
@@ -667,7 +724,10 @@ struct ProjectView: View {
                     if !variant.isEmpty && !targets.variants.contains(variant) { variant = "" }
                 }
                 let state: ProjectReadiness
-                if withPlan {
+                // Another window may have taken the permission back while the check ran.
+                let stillPermitted = permitted && permissions.isAllowed(directory)
+                allowed = stillPermitted
+                if withPlan, stillPermitted {
                     session.progress = "필요한 변경 계획 확인 중"
                     // Plan only: the same read-only plan that `mobile setup --plan` returns.
                     let plan = await PreparationExecution.run(input: input, planOnly: true, module: planModule, variant: planVariant)
@@ -676,7 +736,7 @@ struct ProjectView: View {
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
-                    state = opened(inspection)
+                    state = stillPermitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
                 }
                 checked = true
                 switch state {
@@ -714,7 +774,7 @@ struct ProjectView: View {
     }
 
     @MainActor private func execute(_ kind: WorkflowKind) {
-        guard !busy else { return }
+        guard !busy, kind == .down || confirmAllowed() else { return }
         let selectedPlatform = ProjectPlatform(rawValue: platform) ?? result?.selection.platform
         let usesPort = kind == .up || (kind == .build && result?.selection.selected?.framework == .reactNative)
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
@@ -788,11 +848,11 @@ struct ProjectView: View {
 
     /// Runs only after the user approved this exact plan-id. Later plans run only within what its approval showed.
     @MainActor private func prepare(_ plan: PreparationPlan) {
-        guard !busy else { return }
+        guard !busy, confirmAllowed() else { return }
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
             app: app.isEmpty ? nil : app, platform: ProjectPlatform(rawValue: platform),
             entrypoint: entrypoint.isEmpty ? nil : entrypoint)
-        let trust = repositoryTrusted
+        let trust = allowed
         let module = module.isEmpty ? nil : module
         let variant = variant.isEmpty ? nil : variant
         let generation = UUID()

@@ -27,7 +27,7 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.installs.map(GUIText.plannedVersion) == ["22.23.2"])
         #expect(GUIText.plannedVersion(.init(id: "android.sdk.package.platforms;android-36", package: "platforms;android-36", version: "2",
                                              destinations: [], note: nil)) == "리비전 2")
-        #expect(plan.humanSteps.map(\.kind) == [.repositoryTrust, .license, .adminRights, .executionTrust, .manual, .manual])
+        #expect(plan.humanSteps.map(\.kind) == [.license, .adminRights, .executionTrust, .manual, .manual])
         // The person sees where to act, e.g. the folder that needs write access.
         #expect(plan.humanSteps.first { $0.kind == .adminRights }?.target == "/target/host.workspace-access")
         #expect(Set(plan.humanSteps.map(\.id)).isDisjoint(with: plan.approvalScope))
@@ -41,7 +41,6 @@ struct EnvironmentInstallPlanTests {
         let manualOnly = EnvironmentInstallPlan(PreparationPlan(id: "m", project: try FolderIdentity(directory: FileManager.default.temporaryDirectory),
             app: ".", projectKind: "react-native", platforms: [], steps: [step("xcode", "license")], files: [:], installed: [:]))
         #expect(!manualOnly.isApprovable)
-        #expect(!manualOnly.humanSteps.contains { $0.kind == .repositoryTrust })
     }
 
     @Test("a manual step is listed only for what the approval does not do, and one that waits for another is no task yet")
@@ -113,6 +112,16 @@ struct EnvironmentInstallPlanTests {
         #expect(summary.waitingSteps.map(\.id) == waiting.map(\.id))
         #expect(summary.remaining == ["dependencies.node"])
         #expect(summary.headline == "환경 준비: 직접 할 일 2개")
+
+        // The check that the approval repeats itself is no task after a failure either, unless no tool was to be installed.
+        operation.state = "failed"
+        operation.manual = [reinspect]
+        operation.remaining = [reinspect.id, "tools.java"]
+        for (kind, left) in [("install", []), ("provider", [reinspect.id])] as [(String, [String])] {
+            let failed = try #require(FailureSummary(preparation: PreparationResult(plan: try plan([java(kind), reinspect]), selection: nil, operation: operation, exitCode: 1)))
+            #expect(failed.manualSteps.map(\.id) == left)
+            #expect(failed.remaining == ["tools.java"])
+        }
     }
 
     @Test("the same project plans the same plan-id and steps, without downloading anything")

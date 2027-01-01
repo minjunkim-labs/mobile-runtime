@@ -94,7 +94,13 @@ struct ApprovalScopeTests {
         let create = step("android.virtual-device.create", "install", InstallationMetadata(package: "android.avd", revision: request.imageRevision,
             destination: request.directory, resourceRoot: request.avdHome, managed: .androidAVD(request), requiredFile: "config.ini"))
         #expect(scope.covers(try plan([create]), completed: []) == (change == "same"))
-        if change == "same" { #expect(scope.followUps.map { GUIText.followUp($0).facts.map(\.value) } == [[request.name, image, "/avd"]]) }
+        // The folder on screen is the one that will be used, whichever variable names it.
+        if change == "same" {
+            for environment in [Self.environment, ["ANDROID_USER_HOME": "/android-user"]] {
+                let shown = ApprovalScope.followUps(of: scope.plan, environment: environment).map { GUIText.followUp($0).facts.map(\.value) }
+                #expect(shown == [[request.name, image, environment == Self.environment ? "/avd" : "/android-user/avd"]])
+            }
+        }
     }
 
     // MARK: Dependencies
@@ -160,6 +166,13 @@ struct ApprovalScopeTests {
             let scope = ApprovalScope(plan, trustsRepository: true, environment: Self.environment)
             #expect(scope.covers(try self.plan([gems], files: approved.files), completed: ["tools.ruby"]) == covered)
         }
+        // Nor is one promised when Bundler's settings already name a place outside.
+        for (path, promised) in [(repo.url("vendor/bundle").path, true), (outside.url("gems").path, false)] {
+            var steps = installed.steps
+            steps[2].environment = ["BUNDLE_FROZEN": "true", "BUNDLE_PATH": path, "BUNDLE_PATH__SYSTEM": "false"]
+            let declared = try self.plan(steps, files: approved.files, checks: installed.platforms[0].checks)
+            #expect(ApprovalScope.followUps(of: declared, environment: [:]).alignments.map(\.id) == (promised ? ["dependencies.node", "dependencies.gems"] : []))
+        }
         // With a Ruby that says nothing about its place, the later plan would stop, so no dependency step is promised.
         #expect(ApprovalScope.followUps(of: try plan(installed.steps, files: approved.files), environment: [:]).isEmpty)
     }
@@ -192,18 +205,18 @@ struct ApprovalScopeTests {
         // The check after the tools is part of the approval, so it is no task for the person either.
         let shown = EnvironmentInstallPlan(try plan(installs + [node, pods, step("ios.tools.reinspect", "provider")], files: locked))
         #expect(shown.followUps.map { GUIText.followUp($0).title } == ["iOS 27.0 시뮬레이터 만들기", "Node 의존성", "CocoaPods 의존성"])
-        #expect(shown.waitingAlignments.map(\.target) == [node.target, pods.target])
+        #expect(shown.followUps.alignments.map(\.target) == [node.target, pods.target])
         #expect(shown.followUps.map { GUIText.followUp($0).facts.map(\.value) } == [[], [node.command!, node.target], [pods.command!, pods.target]])
         #expect(GUIText.approvalScope(shown) == "승인하면 도구 2개 설치 · 이어서 할 일 3개만 합니다.")
-        // They run repository scripts, so the window asks for that too, and they are no task for the person.
-        #expect(shown.humanSteps.map(\.kind) == [.repositoryTrust])
+        // They are no task for the person.
+        #expect(shown.humanSteps.isEmpty)
 
         // Without its lockfile, or with a tool that a person must prepare, the step stays with the person.
-        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: files(["yarn.lock": "1"]))).waitingAlignments.map(\.id) == ["dependencies.node"])
-        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: [:])).waitingAlignments.isEmpty)
+        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: files(["yarn.lock": "1"]))).followUps.alignments.map(\.id) == ["dependencies.node"])
+        #expect(EnvironmentInstallPlan(try plan(installs + [node, pods], files: [:])).followUps.alignments.isEmpty)
         let manualRuby = EnvironmentInstallPlan(try plan(installs + [node, pods, step("tools.ruby", "provider")], files: locked))
-        #expect(manualRuby.waitingAlignments.map(\.id) == ["dependencies.node"])
-        #expect(manualRuby.humanSteps.map(\.id) == ["repository.trust", "dependencies.pods", "tools.ruby"])
+        #expect(manualRuby.followUps.alignments.map(\.id) == ["dependencies.node"])
+        #expect(manualRuby.humanSteps.map(\.id) == ["dependencies.pods", "tools.ruby"])
         // Nothing is installed, so nothing follows.
         #expect(EnvironmentInstallPlan(try plan([node, pods], files: locked)).followUps.isEmpty)
     }

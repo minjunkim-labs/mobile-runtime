@@ -102,7 +102,7 @@ struct ProjectHeadlineTests {
         // A plan that could not be made has no card, so its cause stays here.
         #expect(ProjectHeadline(readiness: .failed("boom")).detail == "boom")
         #expect(ProjectHeadline(readiness: .ready(warnings: 0), applied: preparation("succeeded")).source == .readiness)
-        #expect(ProjectHeadline(readiness: .needsSelection(["--trust-repository"]), applied: preparation("waiting-manual")).source == .readiness)
+        #expect(ProjectHeadline(readiness: .needsSelection(["--app"]), applied: preparation("waiting-manual")).source == .readiness)
     }
 
     @Test("the environment line is a success only when nothing is left")
@@ -165,8 +165,14 @@ struct ProjectHeadlineTests {
             #expect(action(.manual(steps: 1), applied) == .recheck)
             #expect(action(.manual(steps: 1), applied, approvable: true) == .recheck)
         }
-        // Repository trust is given beside the plan, and then the plan is approved.
-        #expect(action(.needsSelection(["--trust-repository"]), preparation("waiting-manual"), approvable: true) == .approve)
+        // Nothing of the folder runs before it is allowed, so that leads over a plan, a prebuild and a device.
+        #expect(!ProjectReadiness.needsPermission.allowsRun)
+        #expect(action(.needsPermission, approvable: true) == .allow)
+        #expect(ProjectMainAction(readiness: .needsPermission, applied: nil, approvable: false, prebuildWaits: true, prebuildOffered: true, device: .open) == .allow)
+        #expect(ProjectMainAction(readiness: .needsPermission, applied: nil, approvable: false, needsCheck: true) == .recheck)
+        let permission = ProjectHeadline(readiness: .needsPermission, action: .allow, prebuildWaits: true)
+        #expect(permission.title == "이 폴더의 코드 실행 허용 필요" && permission.tone == .warning)
+        #expect(ProjectProgress(readiness: .needsPermission, report: nil, action: .allow).check == nil)
         // Errors come first, though the run stays allowed; an unknown does not hold it back.
         #expect(ProjectReadiness.needsAttention(errors: 1, unknown: 0).allowsRun)
         #expect(action(.needsAttention(errors: 1, unknown: 1)) == .recheck)
