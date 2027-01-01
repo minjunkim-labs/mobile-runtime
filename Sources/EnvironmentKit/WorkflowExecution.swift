@@ -258,13 +258,13 @@ public enum WorkflowExecution {
             if let replacedPort { try logs.recordMetroPort(replacedPort, platform: platform) }
             if kind == .up, let recordedPort, let metroPort, recordedPort != metroPort {
                 guard try await MetroVerdict.ask(anchor: anchor.directory, runner: wiring.projectRunner, port: recordedPort) == .empty else {
-                    throw selectionFailure("The previously selected Metro port \(recordedPort) remains occupied or unconfirmed. Run mobile down for this project before selecting a different port.", needsDown: true)
+                    throw selectionFailure("The previously selected Metro port \(recordedPort) remains occupied or unconfirmed. Run mobile down for this project before selecting a different port.")
                 }
             }
             if let flutterReentry {
                 guard flutterPort == flutterReentry.hostPort,
                       try androidFlutterReentry(anchor: anchor) == flutterReentry else {
-                    throw selectionFailure("The recorded Flutter run changed while acquiring its resources. Preserve it and run mobile down --platform android.", needsDown: true)
+                    throw selectionFailure("The recorded Flutter run changed while acquiring its resources. Preserve it and run mobile down --platform android.")
                 }
             }
             if let device {
@@ -585,8 +585,8 @@ public enum WorkflowExecution {
         }
     }
 
-    private static func selectionFailure(_ summary: String, needsDown: Bool = false) -> DomainError {
-        DomainError(summary: summary, remediation: Remediation(summary: summary), needsDown: needsDown)
+    private static func selectionFailure(_ summary: String) -> DomainError {
+        DomainError(summary: summary, remediation: Remediation(summary: summary))
     }
 
     private static func validatePortForwarding(anchor: ProjectAnchor, platform: ProjectPlatform) throws {

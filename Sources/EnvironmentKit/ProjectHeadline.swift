@@ -339,7 +339,7 @@ extension WorkflowResult {
         guard operation.kind == .up, let up, let failure = up.failure else { return false }
         // The next step of a conflict is for the project that owns the resource.
         if case .domain(let error) = failure, operation.conflict == nil,
-           error.needsDown || error.remediation.command?.hasPrefix("mobile down") == true { return true }
+           error.remediation.command?.hasPrefix("mobile down") == true { return true }
         // A Flutter app on a simulator may be left once it was built; the result says so in every case.
         if operation.selection?.platform == .ios, operation.selection?.selected?.framework == .flutter, up.context.product != nil { return true }
         return appWasUp ? operation.state == "cancelled" : up.teardownHint != nil

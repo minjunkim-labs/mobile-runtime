@@ -307,11 +307,8 @@ struct ProjectHeadlineTests {
             #expect(ProjectHeaderCommands(action: .recheck, isRunning: false, canRun: true, latestRun: left).lead == .stop)
         }
         // The recorded run holds the port or the device, so nothing but the stop goes on, whether or not this window started it.
-        let held = [DomainError(summary: "s", remediation: Remediation(summary: "x"), needsDown: true),
-                    DomainError(summary: "s", remediation: Remediation(summary: "x", command: "mobile down --platform android"))]
-        for error in held {
-            for running in [true, false] { #expect(header(stoppedRun(.domain(error)), running: running).lead == .stop) }
-        }
+        let held = DomainError(summary: "s", remediation: Remediation(summary: "x", command: "mobile down --platform android"))
+        for running in [true, false] { #expect(header(stoppedRun(.domain(held)), running: running).lead == .stop) }
         // A built Flutter app may be left on the simulator.
         let app = #"{"path":"/a","volume":1,"file":1}"#
         let candidate = #"{"id":"a","app":\#(app),"platforms":["ios"],"framework":"flutter","isExpo":false}"#

@@ -178,14 +178,11 @@ public struct DomainError: Error, Sendable, Equatable {
     public let summary: String
     public let observed: String?
     public let remediation: Remediation
-    /// The remediation tells the user to run `down` before anything else. Only the window reads it; no document has it.
-    public let needsDown: Bool
 
-    public init(summary: String, observed: String? = nil, remediation: Remediation, needsDown: Bool = false) {
+    public init(summary: String, observed: String? = nil, remediation: Remediation) {
         self.summary = summary
         self.observed = observed
         self.remediation = remediation
-        self.needsDown = needsDown
     }
 
     /// The verdict as one sentence: what happened, then what was seen. Written once

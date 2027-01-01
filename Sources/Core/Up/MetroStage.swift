@@ -40,7 +40,7 @@ public struct MetroStage: Stage {
             let previousState = try await MetroVerdict.ask(anchor: anchor.directory, runner: runner, port: previous)
             guard previousState == .empty else {
                 throw DomainError(summary: "The previously selected Metro port \(previous) is still occupied or unconfirmed.",
-                    remediation: Remediation(summary: "Run mobile down for this project before selecting a different port. Existing servers were preserved."), needsDown: true)
+                    remediation: Remediation(summary: "Run mobile down for this project before selecting a different port. Existing servers were preserved."))
             }
         }
         let verdict = try await MetroVerdict.ask(anchor: anchor.directory, runner: runner, port: port)
