@@ -284,6 +284,7 @@ struct WorkflowExecutionTests {
             directory: repo.root, environment: ["RCT_METRO_PORT": "8097"]), port: port), runner: runner, leases: temporaryLeases())
         #expect(result.exitCode == (buildFails ? 1 : 0), Comment(rawValue: result.up?.failure?.message ?? ""))
         #expect(result.operation.port == port)
+        #expect(result.deviceApp == (buildFails ? nil : "com.test.MyApp"))
         #expect(result.up?.context.metro?.port == port)
         #expect(try RunLogs(project: repo.root).metroPort() == port)
         #expect(runner.log.all.contains { $0.arguments.contains("RCT_METRO_PORT=\(port)") && $0.arguments.last == "build" })
