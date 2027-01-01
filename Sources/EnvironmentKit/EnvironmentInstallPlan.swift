@@ -15,6 +15,10 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         public let note: String?
         /// The bytes it downloads at most. 0 for a new device, nil when unknown.
         public var download: Int64?
+        /// Where it comes from and how it is checked, for who wants to see it.
+        public var source: String?
+        public var checksum: String?
+    }
     }
 
     /// Runs the project's code. The window makes a plan only for a folder whose code is allowed (`RepositoryPermissionStore`).
@@ -46,6 +50,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     public let planID: String
     public let installs: [Install]
     public let alignments: [Alignment]
+    /// Installs that a later plan of this approval is expected to list (`ApprovalForecast`).
+    public let expected: [Install]
     public let followUps: [ApprovalScope.FollowUp]
     public let humanSteps: [HumanStep]
 
@@ -62,17 +68,16 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
     /// `shown`: checks that stand on screen with their cause, so a manual step for one of them is not listed again.
     /// `prebuildOffered`: the window's prebuild makes the native folders, so they are no step for the person.
     /// `environment`: the one the window prepares with.
-    public init(_ plan: PreparationPlan, shown: [CheckResult] = [], prebuildOffered: Bool = false,
+    /// `forecast`: counts only when it was made for this plan.
+    public init(_ plan: PreparationPlan, forecast: ApprovalForecast? = nil, shown: [CheckResult] = [], prebuildOffered: Bool = false,
                 environment: [String: String] = ProcessInfo.processInfo.environment) {
         planID = plan.id
         // The same filters `PreparationExecution` runs after approval, so the scope shown is the scope executed.
-        installs = plan.steps.filter { $0.kind == "install" }.map { step in
-            Install(id: step.id, package: step.installation?.package ?? step.id, version: step.installation?.revision ?? step.required ?? "",
-                    destinations: step.installation?.mutationTargets.map(\.path) ?? [step.target], note: step.remediation?.summary,
-                    download: step.installation?.downloadSize)
-        }
+        installs = plan.steps.filter { $0.kind == "install" }.map(Install.init)
+        let forecast = forecast?.isFor(plan) == true ? forecast : nil
+        expected = forecast?.installs ?? []
         alignments = plan.steps.filter { $0.kind == "align" }.map { Alignment(id: $0.id, target: $0.target, command: $0.command) }
-        let followUps = ApprovalScope.followUps(of: plan, environment: environment)
+        let followUps = ApprovalScope.followUps(of: plan, environment: environment, forecast: forecast)
         self.followUps = followUps
         let waiting = Set(followUps.alignments.map(\.id))
         humanSteps = plan.listedSteps.filter { step in
@@ -95,6 +100,16 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         default: .manual
         }
     }
+}
+
+extension EnvironmentInstallPlan.Install {
+    init(_ step: PreparationStep) {
+        let installation = step.installation
+        id = step.id; package = installation?.package ?? step.id; version = installation?.revision ?? step.required ?? ""
+        destinations = installation?.mutationTargets.map(\.path) ?? [step.target]; note = step.remediation?.summary
+        download = installation?.downloadSize
+        source = installation?.artifact?.url.absoluteString ?? installation?.repositoryURL?.absoluteString
+        checksum = installation?.artifact.map { "\($0.checksumAlgorithm) \($0.checksum)" }
 }
 
 extension PreparationPlan {
@@ -198,8 +213,10 @@ public extension GUIText {
     }
 
     /// What one approval downloads in all. nil when it downloads nothing.
-    static func plannedTotal(_ plan: EnvironmentInstallPlan) -> String? {
-        let known = plan.installs.compactMap(\.download).reduce(0, +), unknown = plan.installs.filter { $0.download == nil }.count
+    static func plannedTotal(_ plan: EnvironmentInstallPlan) -> String? { plannedTotal(plan.installs + plan.expected) }
+
+    static func plannedTotal(_ installs: [EnvironmentInstallPlan.Install]) -> String? {
+        let known = installs.compactMap(\.download).reduce(0, +), unknown = installs.filter { $0.download == nil }.count
         let parts = [known > 0 ? "최대 \(downloadSize(known))" : nil, unknown > 0 ? "크기를 확인하지 못한 것 \(unknown)개" : nil].compactMap { $0 }
         return parts.isEmpty ? nil : "내려받는 크기: " + parts.joined(separator: ", ")
     }
@@ -238,6 +255,7 @@ public extension GUIText {
         var parts: [String] = []
         if !plan.installs.isEmpty { parts.append("도구 \(plan.installs.count)개 설치") }
         if !plan.alignments.isEmpty { parts.append("의존성 정렬 \(plan.alignments.count)단계") }
+        if !plan.expected.isEmpty { parts.append("이어서 설치 \(plan.expected.count)개") }
         if !plan.followUps.isEmpty { parts.append("이어서 할 일 \(plan.followUps.count)개") }
         return "승인하면 \(parts.joined(separator: " · "))만 \(thenRuns ? "하고 앱을 실행합니다" : "합니다")."
     }

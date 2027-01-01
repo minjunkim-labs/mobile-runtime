@@ -31,11 +31,13 @@ public struct ApprovalScope: Sendable {
     let plan: PreparationPlan
     /// Repository scripts run only when the person allowed them together with this approval.
     let trustsRepository: Bool
+    /// Installs that were shown with the plan, although it could not list them yet.
+    let forecast: ApprovalForecast?
     let followUps: [FollowUp]
 
-    public init(_ plan: PreparationPlan, trustsRepository: Bool, environment: [String: String]) {
-        self.plan = plan; self.trustsRepository = trustsRepository
-        followUps = Self.followUps(of: plan, environment: environment)
+    public init(_ plan: PreparationPlan, trustsRepository: Bool, environment: [String: String], forecast: ApprovalForecast? = nil) {
+        self.plan = plan; self.trustsRepository = trustsRepository; self.forecast = forecast
+        followUps = Self.followUps(of: plan, environment: environment, forecast: forecast)
     }
 
     /// `completed`: the steps this approval already finished. An install or a new device is covered once.
@@ -53,7 +55,7 @@ public struct ApprovalScope: Sendable {
             })
         }
         guard step.kind == "install", !completed.contains(step.id), let installation = step.installation else { return false }
-        if plan.steps.contains(where: { $0.kind == "install" && $0.id == step.id && $0.installation == installation }) { return true }
+        if plan.steps.contains(where: { $0.kind == "install" && $0.id == step.id && $0.installation == installation }) || forecast?.expects(step) == true { return true }
         return followUps.contains { followUp in
             switch (followUp, installation.managed) {
             case (.simulator(let pin), .iosSimulator(let request)?): Self.covers(request, on: pin)
@@ -84,7 +86,7 @@ public struct ApprovalScope: Sendable {
     // MARK: What the approved plan leads to
 
     /// `environment`: the window's own, which the project cannot change.
-    static func followUps(of plan: PreparationPlan, environment: [String: String]) -> [FollowUp] {
+    static func followUps(of plan: PreparationPlan, environment: [String: String], forecast: ApprovalForecast? = nil) -> [FollowUp] {
         let installs = plan.steps.filter { $0.kind == "install" }
         let ids = Set(plan.steps.map(\.id))
         var found: [FollowUp] = []
@@ -94,6 +96,7 @@ public struct ApprovalScope: Sendable {
             if metadata.package.hasPrefix("system-images;"), ids.contains("android.emulator.preparation"),
                let folder = AndroidEnvironment(values: environment).avdHome.flatMap({ resolved($0.path) }) { found.append(.emulator(metadata, folder: folder)) }
         }
+        for case .iosRuntime(let pin)? in (forecast?.steps ?? []).map({ $0.installation?.managed }) where !found.contains(.simulator(pin)) { found.append(.simulator(pin)) }
         return found + alignments(of: plan, installs: installs).map(FollowUp.alignment)
     }
 

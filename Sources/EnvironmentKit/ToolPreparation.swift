@@ -203,7 +203,7 @@ public struct ToolPreparation: Sendable {
         return plan
     }
 
-    private static func metadata(_ release: ToolReleaseCatalog.Release, package: String, destination: URL, root: URL) -> InstallationMetadata {
+    static func metadata(_ release: ToolReleaseCatalog.Release, package: String, destination: URL, root: URL) -> InstallationMetadata {
         InstallationMetadata(package: package, revision: release.version, destination: destination, resourceRoot: root,
             artifact: release.artifact, repositoryURL: release.repository, repositorySHA256: release.identity,
             requiredFile: release.executable, executable: true)
@@ -240,7 +240,7 @@ public struct ToolPreparation: Sendable {
         return ToolInstallationValidation.versionMatches(result.combinedOutput, version: version, tool: request.tool.rawValue)
     }
 
-    private static func which(_ tool: String, directory: URL, runner: any ProcessRunner) async throws -> URL? {
+    static func which(_ tool: String, directory: URL, runner: any ProcessRunner) async throws -> URL? {
         do {
             let result = try await runner.run(ProcessCommand("/usr/bin/which", [tool], workingDirectory: directory, timeout: .seconds(15)))
             let value = result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -252,7 +252,7 @@ public struct ToolPreparation: Sendable {
         }
     }
 
-    private static func existingManager(_ tool: PreparedTool, directory: URL, environment: [String: String], runner: any ProcessRunner) async throws -> String? {
+    static func existingManager(_ tool: PreparedTool, directory: URL, environment: [String: String], runner: any ProcessRunner) async throws -> String? {
         if tool == .node, environment["NVM_DIR"] != nil { return "nvm" }
         if tool == .java, environment["SDKMAN_DIR"] != nil { return "SDKMAN" }
         let names: [String] = switch tool { case .node: ["fnm", "asdf"]; case .ruby: ["rbenv", "rvm", "asdf"]; case .java: ["asdf"] }
@@ -262,7 +262,7 @@ public struct ToolPreparation: Sendable {
         return nil
     }
 
-    private static func dataRoot(_ environment: [String: String]) -> URL? {
+    static func dataRoot(_ environment: [String: String]) -> URL? {
         let value = environment["MISE_DATA_DIR"] ?? environment["XDG_DATA_HOME"].map { $0 + "/mise" }
             ?? environment["HOME"].map { $0 + "/.local/share/mise" }
         guard let value, value.hasPrefix("/"), !value.contains(":"), !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }

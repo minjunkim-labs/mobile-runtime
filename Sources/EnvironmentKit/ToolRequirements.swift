@@ -11,7 +11,8 @@ enum ToolRequirements {
 
     private struct Declaration { let value: String; let origin: String }
 
-    static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner) async throws -> [ToolPreparationRequirement] {
+    /// `only`: this tool alone, which the Mac does not have, so no command asks for its version.
+    static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner, only: PreparedTool? = nil) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
         let podfile = anchor.directory.appendingPathComponent(anchor.framework == .nativeIOS ? "Podfile" : "ios/Podfile")
         if platforms.contains(.ios), anchor.hasGemfile || !anchor.rubyPins.isEmpty || FileManager.default.fileExists(atPath: podfile.path) {
@@ -19,7 +20,7 @@ enum ToolRequirements {
         }
         if platforms.contains(.android), anchor.hasAndroidDirectory { tools.append(.java) }
         var result: [ToolPreparationRequirement] = []
-        for tool in tools {
+        for tool in tools where only == nil || tool == only {
             try Task.checkCancellation()
             var declarations = declarations(tool, anchor: anchor)
             if tool == .ruby, let value = rubyConstraint(anchor),
@@ -31,7 +32,7 @@ enum ToolRequirements {
             if !declarations.isEmpty, declarations.allSatisfy({
                 ToolPreparationRequirement(tool: tool, version: $0.value, source: CheckSource(origin: $0.origin)).exactVersion != nil
             }) {
-                let observed = tool == .java ? try await observedVersion(tool, directory: anchor.directory, runner: runner) : nil
+                let observed = tool == .java && only == nil ? try await observedVersion(tool, directory: anchor.directory, runner: runner) : nil
                 for declaration in declarations {
                     result.append(ToolPreparationRequirement(tool: tool, version: declaration.value,
                         source: CheckSource(tier: 1, origin: declaration.origin),
@@ -50,7 +51,7 @@ enum ToolRequirements {
             let android = anchor.framework == .nativeAndroid ? anchor.directory : anchor.directory.appendingPathComponent("android")
             let hasBuildInputs = ["build.gradle", "build.gradle.kts", "app/build.gradle", "app/build.gradle.kts", "gradle/wrapper/gradle-wrapper.properties"].contains { FileManager.default.fileExists(atPath: android.appendingPathComponent($0).path) }
             let unknownJava = tool == .java && !hasBuildInputs && ["An exact Gradle", "One exact AGP", "The bundled"].contains { preflight?.hasPrefix($0) == true }
-            let existing = unknownJava ? nil : try await observedVersion(tool, directory: anchor.directory, runner: runner)
+            let existing = unknownJava || only != nil ? nil : try await observedVersion(tool, directory: anchor.directory, runner: runner)
             observedIdentity = existing
             let selected = existing.flatMap { compatible($0) ? $0 : nil } ?? (compatible(fixed) ? fixed : nil)
             var origins = declarations.map { "\($0.origin) declares \($0.value)" }

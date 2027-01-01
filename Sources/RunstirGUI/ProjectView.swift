@@ -64,6 +64,10 @@ struct ProjectView: View {
     @State private var preparation: PreparationResult?
     /// The Android SDK licenses that the plan waits for, in full. Read with the plan.
     @State private var licenseReading: AndroidLicenseConsent.Reading?
+    /// What is approved together with the folder's permission, or goes on after the tools of the plan on screen.
+    @State private var forecast: ApprovalForecast?
+    /// The one on screen when the person allowed the folder. It approves the next plan, once.
+    @State private var approvedForecast: ApprovalForecast?
     /// A consent that could not be recorded.
     @State private var licenseError: String?
     private var licenses: [AndroidLicenseConsent.Document] { licenseReading?.documents(for: shownPlan) ?? [] }
@@ -225,10 +229,19 @@ struct ProjectView: View {
     /// The session calls it, not a change of the view: a hidden window may not update its views, and the run must still go on.
     @MainActor private func goOn() {
         if session.wasCancelled { continuation = nil }
+        let approved = approvedForecast, plan = planApprovedAhead
+        approvedForecast = nil
+        if let plan, let approved { prepare(plan, thenRun: true, forecast: approved); return }
         if refreshAfterIdle { refreshAfterIdle = false; inspect(keepApplied: true, withPlan: true); return }
         let goesOn = continuation?.runs(mainAction) == true
         continuation = nil
         if goesOn { execute(.up) }
+    }
+
+    /// The plan that the permission already approved: it installs nothing that was not shown there, and leads to the run.
+    private var planApprovedAhead: PreparationPlan? {
+        guard continuation != nil, let plan = approvablePlan, leadsToRun(plan), approvedForecast?.covers(plan) == true else { return nil }
+        return plan
     }
 
     /// A control takes no focus while it is disabled or its screen is hidden, so the focus waits for both.
@@ -340,6 +353,10 @@ struct ProjectView: View {
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            if let forecast, !allowed {
+                InstallList(title: GUIText.forecastTitle(forecast), installs: forecast.installs)
+                Text(GUIText.forecastNote)
+            }
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
                 .accessibilityHint("허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
@@ -357,6 +374,7 @@ struct ProjectView: View {
             return
         }
         preparation = nil
+        approvedForecast = allow && thenRun ? forecast : nil
         // The choice of the person only: the platform, and with it the device, is chosen after the folder is allowed.
         continuation = thenRun ? RunContinuation(device: pickedDevice ?? "") : nil
         inspect(withPlan: allow)
@@ -887,9 +905,18 @@ struct ProjectView: View {
                     }
                     preparation = plan
                     try await readLicenses(plan.plan, input: input)
+                    forecast = nil
+                    if let made = plan.plan { forecast = try await ApprovalForecast.read(after: made, input: input) }
                     state = ProjectReadiness.judge(plan, requiredInput: requiredInput, report: inspection.report, aligned: aligned)
                 } else {
                     preparation = nil
+                    forecast = nil
+                    // The platform is chosen after the folder is allowed. Until then the iOS side says the most.
+                    if !stillPermitted, let candidate = inspection.selection.selected,
+                       let platform = inspection.selection.platform ?? [.ios, .android].first(where: candidate.platforms.contains) {
+                        session.progress = "설치할 것 확인 중"
+                        forecast = try await ApprovalForecast.read(input: projectInput(platform), platform: platform)
+                    }
                     state = stillPermitted || inspection.selection.error != nil ? opened(inspection) : .needsPermission
                 }
                 checked = true
@@ -901,7 +928,7 @@ struct ProjectView: View {
                 default: nextFocus = .recheck
                 }
                 resultFocus = .readiness
-                say(headline(during: nil).spoken)
+                say(planApprovedAhead == nil ? headline(during: nil).spoken : "허용할 때 함께 승인한 설치를 시작합니다.")
             } catch is CancellationError {
                 self.error = nil
                 nextFocus = .recheck
@@ -1061,7 +1088,8 @@ struct ProjectView: View {
 
     /// Runs only after the user approved this exact plan-id. Later plans run only within what its approval showed.
     /// `thenRun`: once it is done and checked again, the window goes on as if `실행` were pressed.
-    @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool) {
+    /// `forecast`: what was shown and approved beside this plan.
+    @MainActor private func prepare(_ plan: PreparationPlan, thenRun: Bool, forecast: ApprovalForecast?) {
         guard !busy, confirmAllowed() else { return }
         continuation = thenRun ? RunContinuation(device: device) : nil
         let input = ProjectInspectionInput(directory: directory, environment: ProcessInfo.processInfo.environment,
@@ -1080,7 +1108,7 @@ struct ProjectView: View {
         events = []; session.progress = "준비 조건 확인"
         session.start {
             defer { activity = nil }
-            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant, only: only) { event in
+            let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant, only: only, forecast: forecast) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }
                     events.append(event)

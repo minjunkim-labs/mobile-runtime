@@ -7,11 +7,11 @@ extension PreparationExecution {
     /// the new plan, which needs a new approval. The approval ends with this call. The CLI approves one plan at a time.
     public static func runApproved(
         _ approved: PreparationPlan, input: ProjectInspectionInput, trustRepository: Bool,
-        module: String? = nil, variant: String? = nil, only: ProjectPlatform? = nil,
+        module: String? = nil, variant: String? = nil, only: ProjectPlatform? = nil, forecast: ApprovalForecast? = nil,
         runner: (any ProcessRunner)? = nil, leases: ResourceLeases = .user,
         onEvent: (@Sendable (WorkflowEvent) -> Void)? = nil
     ) async -> PreparationResult {
-        let scope = ApprovalScope(approved, trustsRepository: trustRepository, environment: input.environment)
+        let scope = ApprovalScope(approved, trustsRepository: trustRepository, environment: input.environment, forecast: forecast)
         let events = ApprovedPreparationEvents(onEvent)
         var earlier: PreparationOperation?
         var settled = SettledAlignments()
