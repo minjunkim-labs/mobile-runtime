@@ -331,7 +331,7 @@ extension WorkflowResult {
     var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
 
     /// A run that stopped says in a value that `종료` is next: its next step is that command, or it left something to clean
-    /// up. A failure that says so only in its sentence is not seen here, and `종료` stays in the menu then.
+    /// up. A failure that says so only in its sentence is not seen here, and `종료` may stay in the menu then.
     var leavesStop: Bool {
         guard operation.kind == .up, let up, let failure = up.failure else { return false }
         // The next step of a conflict is for the project that owns the resource.
