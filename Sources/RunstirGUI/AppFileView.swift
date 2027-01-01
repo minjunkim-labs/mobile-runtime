@@ -4,7 +4,7 @@ import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
-/// An app file window, laid out like `ProjectView`: the device choice and the steps until the app runs on top, what to
+/// An app file's view, laid out like `ProjectView`: the device choice and the steps until the app runs on top, what to
 /// do now below, and the approval or the running task at the bottom. Opening the file checks it and lists devices only;
 /// nothing is booted, installed or run before the shown plan is approved.
 struct AppFileView: View {
@@ -77,7 +77,7 @@ struct AppFileView: View {
                 }
             }
             actionBar
-        }.font(RunstirFont.body).task { execute(.checking) }
+        }.font(RunstirFont.body).task { if result == nil, !busy { execute(.checking) } }
             .onChange(of: device) { _, _ in downgradeAcknowledged = false }
             .onChange(of: busy) { _, busy in
                 if !busy, let nextFocus { focus = nextFocus; self.nextFocus = nil }

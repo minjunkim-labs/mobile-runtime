@@ -45,43 +45,15 @@ struct DesignTokensTests {
     }
 }
 
-@Suite("Shell sidebar")
+@Suite("The one window's sidebar")
 struct ShellModelTests {
-    @Test("the shell opens on devices")
-    func startsOnDevices() {
-        #expect(ShellState().selection == .devices)
-    }
-
-    @Test("a first launch can open on projects, never on a row that does nothing")
-    func startsOnSelection() {
-        #expect(ShellState(selection: .projects).selection == .projects)
-        #expect(ShellState(selection: .logs).selection == .devices)
-    }
-
-    @Test("available rows can be chosen")
-    func choosesAvailable() {
-        var state = ShellState()
-        let changed = state.select(.appFiles)
-        #expect(changed)
-        #expect(state.selection == .appFiles)
-    }
-
-    @Test("choosing a post-1.0 row changes nothing")
-    func laterRowsAreInert() {
-        var state = ShellState()
-        state.select(.projects)
-        let before = state
-        for item in SidebarItem.later {
-            let changed = state.select(item)
-            #expect(!changed)
-            #expect(state == before)
-        }
-    }
-
-    @Test("every row is either available or tagged, never both or neither")
-    func tagsMatchAvailability() {
-        #expect(Set(SidebarItem.available + SidebarItem.later) == Set(SidebarItem.allCases))
-        for item in SidebarItem.allCases { #expect((item.tag != nil) == !item.isAvailable) }
+    @Test("projects come first, and what is opened from them keeps them selected")
+    func sidebar() {
+        #expect(SidebarItem.allCases == [.projects, .devices])
+        #expect(SidebarItem.allCases.map(\.key) == ["1", "2"])
+        #expect(ShellPage.home(.devices).sidebar == .devices)
+        #expect([ShellPage.home(.projects), .project("a"), .appFile("/b.apk")].allSatisfy { $0.sidebar == .projects })
+        #expect(ShellPage.project("a") != .project("b") && ShellPage.project("a") != .appFile("a"))
     }
 }
 

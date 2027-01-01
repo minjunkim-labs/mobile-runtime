@@ -26,8 +26,10 @@ public struct RepositoryPermissionStore: Sendable {
     }
 
     /// Also for a folder that was never allowed.
-    public func forget(_ directory: URL) throws {
-        let folder = try RecordedFolder(directory)
+    public func forget(_ directory: URL) throws { try forget(RecordedFolder(directory)) }
+
+    /// By its record, so a folder that was moved or deleted is forgotten too.
+    func forget(_ folder: RecordedFolder) throws {
         try records.change { $0.removeAll { $0 == folder } }
     }
 }

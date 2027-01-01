@@ -4,14 +4,18 @@ import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
-/// A project window: the run controls and the steps until the app runs on top, what to do now below, and the approval
+/// A project's view: the run controls and the steps until the app runs on top, what to do now below, and the approval
 /// or the running task at the bottom. The change plan opens by itself only when something must change.
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
     enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
     enum Region: Hashable { case readiness, plan, preparation, workflow }
     let directory: URL
-    let session: GUIOperationSession
+    /// Its row in the list. It carries the task and what the row says.
+    let entry: ProjectEntry
+    /// On screen now. The view also stays while another one is, and its task goes on.
+    let isShown: Bool
+    private var session: GUIOperationSession { entry.session }
     @State private var app = ""
     @State private var platform = ""
     /// What the window chose while `platform` is empty and the app has both.
@@ -162,7 +166,12 @@ struct ProjectView: View {
                 }
             }
             actionBar
-        }.font(RunstirFont.body).task { inspect(withPlan: false) }
+        }.font(RunstirFont.body)
+            // Once: the view may come back on screen with a result or a task of its own.
+            .task { if entry.request != nil { serveRequest() } else if result == nil { inspect(withPlan: false) } }
+            .onChange(of: entry.request) { _, request in if request != nil, result != nil || busy { serveRequest() } }
+            .onChange(of: headline.title, initial: true) { _, title in entry.status = title; entry.tone = headline.tone }
+            .onChange(of: headline.tone) { _, tone in entry.tone = tone }
             .onChange(of: platform) { _, _ in
                 automatic = nil; pickedDevice = nil; automaticDevice = nil
                 device = ""; devices = []; targets = nil; workflow = nil
@@ -203,7 +212,26 @@ struct ProjectView: View {
                 if goesOn { execute(.up); return }
                 if let next = nextFocus { nextFocus = nil; moveFocus(to: next) }
             }
-            .onDisappear { session.cancel() }
+    }
+
+    /// What the list's row asked for. A run starts only where 실행 would be the filled button; anything else that comes first is
+    /// on screen now.
+    @MainActor private func serveRequest() {
+        guard let request = entry.request else { return }
+        entry.request = nil
+        guard !busy else { return }
+        switch request {
+        case .stop: execute(.down)
+        case .run where result == nil || needsCheck:
+            continuation = RunContinuation(device: pickedDevice ?? "")
+            inspect(withPlan: false)
+        case .run: if mainAction == .run { execute(.up) }
+        }
+    }
+
+    /// Names the project while another view is on screen.
+    @MainActor private func say(_ text: String) {
+        if isShown { announceAfterFocus(text) } else { announce("\(directory.lastPathComponent): \(text)") }
     }
 
     /// Stands under its field, where the focus goes.
@@ -303,7 +331,7 @@ struct ProjectView: View {
             if allow { try permissions.allow(directory) } else { try permissions.forget(directory) }
         } catch {
             self.error = "허용 기록을 바꾸지 못했습니다. \(GUIText.projectText((error as? DomainError)?.message ?? error.localizedDescription))"
-            announceAfterFocus(self.error ?? "")
+            say(self.error ?? "")
             return
         }
         preparation = nil
@@ -327,7 +355,7 @@ struct ProjectView: View {
                 try? await Task.sleep(for: .milliseconds(150))
                 moveFocus(to: mainAction == .allow ? .trust : .recheck)
             }
-            announceAfterFocus(headline(during: nil).spoken)
+            say(headline(during: nil).spoken)
         }
         return allowed
     }
@@ -844,17 +872,17 @@ struct ProjectView: View {
                 default: nextFocus = .recheck
                 }
                 resultFocus = .readiness
-                announceAfterFocus(headline(during: nil).spoken)
+                say(headline(during: nil).spoken)
             } catch is CancellationError {
                 self.error = nil
                 nextFocus = .recheck
-                announceAfterFocus("환경 확인 취소됨. 변경하지 않았습니다.")
+                say("환경 확인 취소됨. 변경하지 않았습니다.")
             } catch {
                 let reason = GUIText.projectText(error.localizedDescription)
                 self.error = reason
                 checkFailed = true
                 nextFocus = .recheck
-                announceAfterFocus("환경 확인 실패: \(reason)")
+                say("환경 확인 실패: \(reason)")
             }
         }
     }
@@ -880,7 +908,7 @@ struct ProjectView: View {
 
     @MainActor private func cancel() {
         session.cancel()
-        announce(session.statusText)
+        say(session.statusText)
     }
 
     @MainActor private func execute(_ kind: WorkflowKind) {
@@ -895,13 +923,13 @@ struct ProjectView: View {
             error = nil
             switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
-            announceAfterFocus(runDevice.title ?? "")
+            say(runDevice.title ?? "")
             return
         }
         if usesPort, !port.isEmpty, Int(port).map({ (1...65535).contains($0) }) != true {
             error = Self.portError
             moveFocus(to: .port)
-            announceAfterFocus(Self.portError)
+            say(Self.portError)
             return
         }
         error = nil
@@ -947,6 +975,7 @@ struct ProjectView: View {
             }
             workflow = output
             runIsLatest = true
+            if output.operation.state == "succeeded", kind != .build { entry.isRunning = kind == .up }
             if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
                 session.progress = "Simulator 창을 여는 중"
                 let shown = await SimulatorWindow.show(device: device, environment: project.environment)
@@ -973,7 +1002,7 @@ struct ProjectView: View {
             let spoken = FailureSummary(workflow: output)?.spoken ?? GUIText.spoken("\(GUIText.operation(output.operation.kind)): \(GUIText.state(output.operation.state))",
                 [(output.up?.failure?.message ?? output.down?.failure?.message).map { "\(outcomeLabel(output.operation.state)): \(GUIText.projectText($0))" },
                  output.unsaidNextAction.map(GUIText.projectText)])
-            announceAfterFocus(windowFailed ? "\(spoken) \(GUIText.simulatorWindowFailed)" : spoken)
+            say(windowFailed ? "\(spoken) \(GUIText.simulatorWindowFailed)" : spoken)
         }
     }
 
@@ -1014,7 +1043,7 @@ struct ProjectView: View {
             if outcome.leavesOnlyWarnings || (thenRun && output.operation.state == "partial" && output.operation.error == nil) {
                 applied = outcome
                 refreshAfterIdle = true
-                announceAfterFocus("환경 준비: \(GUIText.state(output.operation.state))")
+                say("환경 준비: \(GUIText.state(output.operation.state))")
                 return
             }
             // A changed plan replaces the one shown; any other outcome is shown beside the plan it came from.
@@ -1029,7 +1058,7 @@ struct ProjectView: View {
             if !refreshAfterIdle { continuation = nil }
             reveal = Region.readiness
             resultFocus = replanned ? .plan : .preparation
-            announceAfterFocus(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
+            say(FailureSummary(preparation: output)?.beside(nil, prebuildOffered: prebuildIsOffered).spoken ?? GUIText.spoken("환경 준비: \(GUIText.state(output.operation.state))",
                 [output.operation.state == "waiting-manual" ? GUIText.manualPreparationGuidance : nil,
                  output.operation.error.map(GUIText.projectText), output.operation.nextAction.map(GUIText.projectText)]))
         }
