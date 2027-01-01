@@ -69,7 +69,7 @@ RN custom port는 `react-native start` script와 설치된 native port 입력을
 - iOS 시뮬레이터 런타임은 아직 정리하지 않는다. 누가 설치했는지 기록이 없다.
 - 쓰는지는 목록의 프로젝트마다 앱과 플랫폼별 변경 계획을 만들어 판단한다(`ProjectUse`). 프로젝트 목록을 읽지 못하면 찾지 않는다. 폴더를 찾을 수 없거나, 코드 실행을 허용하지 않았거나, Expo 앱에 iOS나 Android 폴더가 없거나, 계획을 만들지 못한 프로젝트가 하나라도 있으면 아무 항목도 지우지 않는다. 계획이 도구를 확인하지 못했으면 도구를, 한 플랫폼의 기기를 정하지 못했으면 그 플랫폼의 기기를 모두 남긴다. 어느 쪽이든 모르면 Android 시스템 이미지도 남긴다. 폴더와 그 위 폴더, 홈 폴더의 설정에 적힌 Node·Ruby·JDK 버전과, `ios/.xcode.env.local`·`Generated.xcconfig`·`local.properties`처럼 앞선 준비가 만든 파일이 가리키는 도구도 쓰는 것으로 본다. 목록에 없는 프로젝트와 `mobile` 명령으로만 쓴 기기는 확인하지 못하고, 지우기 전에 그렇게 말한다.
 - Android 프로젝트가 목록에 있으면 JDK와 system image가 아닌 Android SDK 패키지는 남긴다. 계획은 앱 모듈만 읽고, 라이브러리가 쓰는 SDK 버전과 Gradle이 고르는 JDK는 읽지 않는다.
-- 프로젝트가 쓰지 않아도 남기는 것이 있다. 켜져 있거나 다른 작업이 쓰거나 실행한 앱의 기록이나 결과를 모르는 작업이 남은 기기(그 프로젝트에서 `종료`하면 풀린다), 가상 기기가 쓰는 system image, 가상 기기가 하나라도 있을 때의 Emulator와 platform-tools, 설치한 도구가 남아 있는 mise, 창이 고르지 않아도 먼저 쓰는 기기다. 가상 기기 폴더나 실행 상태를 다 읽지 못하면 관련된 항목을 남긴다. 창은 셸에서만 정한 `ANDROID_AVD_HOME`을 알지 못한다. 까닭은 항목마다 보인다.
+- 프로젝트가 쓰지 않아도 남기는 것이 있다. 켜져 있거나 다른 작업이 쓰거나 실행한 앱의 기록이나 결과를 모르는 작업이 남은 기기(Android는 그 프로젝트에서 `종료`하면 풀린다. iOS는 기기 목록을 읽을 때 앱이 꺼진 것을 확인하면 기록을 푼다), 다른 가상 기기와 폴더를 함께 쓰는 기기, 가상 기기가 쓰는 system image, 가상 기기가 하나라도 있을 때의 Emulator와 platform-tools, 설치한 도구가 남아 있는 mise, 창이 고르지 않아도 먼저 쓰는 기기다. 가상 기기 폴더나 실행 상태를 다 읽지 못하면 관련된 항목을 남긴다. 창은 셸에서만 정한 `ANDROID_AVD_HOME`을 알지 못한다. 까닭은 항목마다 보인다.
 - `고른 항목 지우기…`는 이름, 크기, 위치를 보이고 되돌릴 수 없다고 말한 뒤 한 번 더 묻는다. Return은 `취소`다.
 - 확인한 뒤에도 다른 작업이 진행 중이면 지우지 않는다. 항목의 임대를 잡고 처음부터 다시 판단해, 그사이 쓰게 되었거나 바뀐 항목은 남긴다. 다른 작업이 있는지와 기기가 꺼져 있는지는 항목마다 지우기 바로 앞에서 다시 본다.
 - 도구와 AVD는 폴더를 옆으로 옮겨 기록한 폴더인지 확인한 뒤 지운다. 도중에 멈추면 남은 위치를 보인다. 시뮬레이터는 `xcrun simctl delete`로 지우고 목록에서 사라졌는지 확인한다.
@@ -101,7 +101,7 @@ RN custom port는 `react-native start` script와 설치된 native port 입력을
 환경 준비, 빌드, 실행은 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행한다. 허용하지 않은 폴더를 열면 제목은 `이 폴더의 코드 실행 허용 필요`이고, 그 아래에 이유와 폴더 경로, `허용하고 실행` 버튼을 접지 않고 보인다. 이때 채운 버튼은 이것 하나다.
 
 - 허용하기 전에는 변경 계획을 만들지 않는다. 준비, prebuild, 빌드, 실행도 시작하지 않는다. `실행` 버튼은 없고 `빌드만 하기`는 쓸 수 없다. `종료`는 쓸 수 있다. 전에 실행한 앱과 기기, 이 프로젝트의 Metro 서버만 멈춘다. Android는 프로젝트가 정한 SDK의 `adb`로 멈춘다.
-- 허용하기 전의 환경 확인은 폴더의 코드를 실행할 수 없는 명령만 시작한다(`RepositoryCodeGate`). 남는 것은 macOS가 가진 `xcodebuild`·`xcrun`·`xcode-select`·`which`·`curl`로 Xcode와 Simulator, 공식 배포 정보를 읽는 명령뿐이다. 목록에 없는 명령, 같은 이름의 다른 실행 파일, PATH나 환경값이 폴더 안이나 상대 경로를 가리키는 명령은 시작하지 않는다. Git(저장소 설정의 명령을 실행할 수 있다), `mise`(`mise exec`는 설정을 스스로 신뢰한다), 버전 관리 도구의 shim일 수 있는 `node`·`ruby`·`java`, 패키지 관리자, Bundler, CocoaPods, Dart, Gradle, 프로젝트를 여는 `xcodebuild`가 여기에 든다. 그 검사는 실패가 아니라 `확인 불가`다.
+- 허용하기 전의 환경 확인은 폴더의 코드를 실행할 수 없는 명령만 시작한다(`RepositoryCodeGate`). 남는 것은 macOS가 가진 `xcodebuild`·`xcrun`·`xcode-select`·`which`·`curl`로 Xcode와 Simulator, 공식 배포 정보를 읽는 명령과 macOS Ruby의 버전을 묻는 `/usr/bin/ruby --version`뿐이다. 목록에 없는 명령, 같은 이름의 다른 실행 파일, PATH나 환경값이 폴더 안이나 상대 경로를 가리키는 명령은 시작하지 않는다. Git(저장소 설정의 명령을 실행할 수 있다), `mise`(`mise exec`는 설정을 스스로 신뢰한다), 버전 관리 도구의 shim일 수 있는 `node`·`ruby`·`java`, 패키지 관리자, Bundler, CocoaPods, Dart, Gradle, 프로젝트를 여는 `xcodebuild`가 여기에 든다. 그 검사는 실패가 아니라 `확인 불가`다.
 - 허용은 한 번 받아 기억한다(`RepositoryPermissionStore`, `~/Library/Application Support/dev.runstir/repository-permissions.json`). 경로가 아니라 볼륨 UUID, 파일 번호, 만든 때로 폴더를 구분한다. 폴더 이름을 바꿔도 유지하고, 같은 경로에 새로 만든 폴더나 다른 worktree에는 적용하지 않는다. 기록을 읽지 못하면 다시 묻고 기록을 덮어쓰지 않는다.
 - 확인을 마친 초점은 승인할 계획이 있을 때처럼 `다시 확인`에 있다. 경고를 지나야 허용 버튼에 닿는다.
 - 명령을 시작하기 직전에 기록을 다시 읽는다. `세부 선택`의 `이 폴더 허용 취소`로 되돌린다.
@@ -228,7 +228,7 @@ React Native에서 `Metro 포트`를 비워 두고 `실행`을 누르면 기본 
 | 산출물·로그·상태 | 기존 RunLogs 경로와 provider product, 독립 event/result 검사 | 실제 Xcode/Gradle 산출물·앱·로그의 독립 identity |
 
 이 표는 #217 AC를 완료로 표시하지 않는다. 실제 GUI 창·동시 앱·첫 화면은 아직 미검증이다.
-창 닫기·앱 종료 정책은 #218의 별도 범위다.
+창 닫기와 앱 종료 규칙은 위 「창 하나와 프로젝트 목록」에 있다.
 
 로컬 검사는 기존 `/usr/bin/swift`와 `/usr/bin/python3`를 사용했다.
 private HOME·CFFIXED_USER_HOME·TMPDIR·SwiftPM cache/config/security 경로를 사용했다.

@@ -28,6 +28,18 @@ struct ApprovalForecastTests {
         for step in later.steps { #expect(forecast.expects(step)) }
     }
 
+    @Test("a workspace above the opened folder is not approved with it")
+    func workspaceAbove() async throws {
+        let (input, runner, environment) = try await project()
+        let parent = input.directory.deletingLastPathComponent()
+        try #"{"private":true,"workspaces":["app"]}"#.write(to: parent.appendingPathComponent("package.json"), atomically: true, encoding: .utf8)
+        try "# yarn lockfile v1\n".write(to: parent.appendingPathComponent("yarn.lock"), atomically: true, encoding: .utf8)
+        #expect(try input.selection().selected?.workspace != nil)
+        #expect(try await ApprovalForecast.read(input: input, platform: .android, runner: runner)?.roots.count == 1)
+        let whole = ProjectInspectionInput(directory: parent, environment: environment)
+        #expect(try await ApprovalForecast.read(input: whole, platform: .android, runner: runner)?.roots.count == 2)
+    }
+
     @Test("macOS's own Ruby is enough when it satisfies the project", arguments: [("2.6.10", false), ("3.1.0", true)])
     func systemRuby(_ least: String, _ installs: Bool) async throws {
         let (input, runner, _) = try await project()

@@ -70,6 +70,8 @@ public enum ToolCleanup {
         /// False when an AVD could not be read: its image is not known.
         var readsEveryAVD = true
         var avds: [String] = []
+        /// The AVDs whose pointer names this real folder. Two may share one.
+        var folders: [String: [String]] = [:]
         /// Versions that are installed in the same mise folder, by that folder.
         var managed: [String: [String]] = [:]
         /// The devices of these platforms were not all read, so one that runs may look stopped.
@@ -108,6 +110,9 @@ public enum ToolCleanup {
             return (gaps + devices).isEmpty ? nil : .unconfirmed((gaps + devices).reduce(into: []) { all, gap in if !all.contains(gap) { all.append(gap) } })
         case .device(let device):
             if device.state != .stopped { return .running }
+            if let folder = device.directory.map(ProjectUse.real), let sharing = facts.folders[folder], sharing.count > 1 {
+                return .dependedOn(sharing.filter { $0 != device.name })
+            }
             if facts.locked.contains(device.id) { return .unconfirmed(["Emulator의 잠금 파일이 있어 켜져 있을 수 있습니다"]) }
             if facts.unreadPlatforms.contains(device.platform) { return .unconfirmed(["켜져 있는지 확인하지 못했습니다"]) }
             let users = uses.filter { $0.uses(device, isDefault: facts.defaults[device.platform] == device.id) }.map(\.name)
@@ -146,8 +151,10 @@ public enum ToolCleanup {
         uses.append(home)
         note("설치한 도구와 가상 기기 확인 중")
         let records = try ToolOriginStore(leases: leases).installed()
-        let list = try await DeviceListing.run(environment: environment, runner: runner,
-                                               inventory: DeviceInventory(origins: DeviceOriginStore(leases: leases), leases: leases))
+        let inventory = DeviceInventory(origins: DeviceOriginStore(leases: leases), leases: leases)
+        // The cleanup itself holds the devices when it judges again.
+        let list = owner == nil ? try await DeviceListing.settled(environment: environment, runner: runner, inventory: inventory)
+            : try await DeviceListing.run(environment: environment, runner: runner, inventory: inventory)
         let facts = facts(records: records, list: list, environment: environment)
         let contents = records.map(Item.Content.tool) + list.devices.filter { $0.origin == .runstir }.map(Item.Content.device)
         var items = contents.map { content in
@@ -207,6 +214,7 @@ public enum ToolCleanup {
             for pointer in pointers {
                 let name = pointer.deletingPathExtension().lastPathComponent
                 facts.avds.append(name)
+                if let folder = value("path", in: pointer) { facts.folders[ProjectUse.real(folder), default: []].append(name) }
                 guard let folder = value("path", in: pointer),
                       let image = value("image.sysdir.1", in: URL(fileURLWithPath: folder).appendingPathComponent("config.ini")) else { facts.readsEveryAVD = false; continue }
                 // Relative to the SDK, or whole when it was made elsewhere. Either way it ends with the package's own path.
@@ -462,6 +470,7 @@ public extension GUIText {
         case .needed(let projects): "쓰는 프로젝트: " + projects.joined(separator: ", ")
         case .dependedOn(let others): "이것을 쓰는 항목: " + others.joined(separator: ", ")
         case .running: "켜져 있습니다. 먼저 종료하세요."
+        case .held(let project?) where project.hasPrefix("app-file:"): "놓거나 연 앱 파일로 실행한 기록이 남아 있습니다."
         case .held(let project): "다른 작업이 쓰거나 실행한 앱의 기록이 남아 있습니다" + (project.map { ": \($0). 그 프로젝트에서 종료하면 풀립니다." } ?? "")
         case .unconfirmed(let reasons): "쓰는지 확인하지 못했습니다. " + reasons.joined(separator: " / ")
         }

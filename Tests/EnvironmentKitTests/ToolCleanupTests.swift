@@ -179,6 +179,9 @@ struct ToolCleanupTests {
         unread.deviceGaps = [.android: "까닭"]
         #expect(judge(device(), [unread]) == .unconfirmed(["shop: 까닭"]))
         #expect(judge(device(), facts: .init(locked: ["avd:Pixel"])) != nil)
+        // Another AVD keeps its data in the same folder.
+        #expect(judge(device(), facts: .init(folders: ["/avd/Pixel.avd": ["Mine", "Pixel"]])) == .dependedOn(["Mine"]))
+        #expect(judge(device(), facts: .init(folders: ["/avd/Pixel.avd": ["Pixel"], "/avd/Mine.avd": ["Mine"]])) == nil)
         // An emulator that does not answer is listed as stopped.
         #expect(judge(device(), facts: .init(unreadPlatforms: [.android])) != nil)
         #expect(judge(device(), facts: .init(unreadPlatforms: [.ios])) == nil)
@@ -254,6 +257,7 @@ struct ToolCleanupTests {
         var facts = ToolCleanup.facts(records: [], environment: environment)
         #expect(facts.readsEveryAVD)
         #expect(facts.avds == ["One"])
+        #expect(facts.folders.values.map { $0 } == [["One"]])
         #expect(facts.images == ["system-images/android-36/google_apis/arm64-v8a": ["One"]])
         try repo.write("home/.android/avd/Two.ini", "path=\(repo.url("avds/Two.avd").path)\n")
         facts = ToolCleanup.facts(records: [], environment: environment)
@@ -420,6 +424,8 @@ struct ToolCleanupTests {
         try store.record(InstallationMetadata(package: "tools.ruby", revision: "3", destination: repo.url("documents"), resourceRoot: repo.url("mise"), artifact: artifact, requiredFile: "bin/tool"))
         // A root that holds more than tools does not make the folder one.
         try store.record(InstallationMetadata(package: "tools.java", revision: "17", destination: repo.url("documents"), resourceRoot: repo.root, artifact: artifact, requiredFile: "bin/tool"))
+        // Nor does a name that no installation has.
+        try store.record(InstallationMetadata(package: "documents", revision: "1", destination: repo.url("documents"), resourceRoot: repo.root, artifact: artifact, requiredFile: "bin/tool"))
         #expect(try store.installed().map(\.package) == ["tools.node"])
     }
 

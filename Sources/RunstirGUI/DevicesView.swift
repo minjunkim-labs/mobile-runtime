@@ -29,7 +29,7 @@ final class DevicesModel {
         let environment = ProcessInfo.processInfo.environment
         let loading = Task {
             let result: Result<DeviceList, any Error>
-            do { result = .success(try await DeviceListing.run(environment: environment)) } catch { result = .failure(error) }
+            do { result = .success(try await DeviceListing.settled(environment: environment)) } catch { result = .failure(error) }
             guard mine == generation, !Task.isCancelled else { return }
             reading = false
             switch result {

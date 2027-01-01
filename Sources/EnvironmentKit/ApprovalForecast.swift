@@ -50,7 +50,9 @@ public struct ApprovalForecast: Sendable, Equatable {
         if plan == nil { steps += try await tools(anchor: anchor, platform: platform, input: input, runner: runner) }
         if platform == .ios { steps += try await simulator(anchor: anchor, input: input, runner: runner) }
         guard !steps.isEmpty else { return nil }
-        return Self(platform: platform, app: app.app, roots: [app.app.path] + (app.workspace.map { [$0.path] } ?? []), planID: plan?.id, steps: steps)
+        // A workspace above the opened folder is not on screen, so what is aligned there is asked about.
+        let workspace = (app.workspace.map { [$0.path] } ?? []).filter { ApprovalScope.isInside($0, roots: [input.directory.path]) }
+        return Self(platform: platform, app: app.app, roots: [app.app.path] + workspace, planID: plan?.id, steps: steps)
     }
 
     /// Only the tools of which this Mac has none. macOS has a `ruby` of its own, which may do, and a `java` that starts an installed JDK.

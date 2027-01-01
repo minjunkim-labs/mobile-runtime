@@ -57,6 +57,8 @@ public struct ToolOriginStore: Sendable {
         if record.package.hasPrefix("tools.") { return "installs/\(record.package.dropFirst("tools.".count))/\(record.version)" }
         let parts = record.package.split(separator: ";")
         if parts.count == 4, parts[0] == "flutter" { return "versions/\(parts[1])-\(parts[3])-\(record.version.prefix(12))" }
+        let kinds = ["platforms", "build-tools", "system-images", "ndk", "cmake", "cmdline-tools"]
+        guard parts.count > 1 && kinds.contains(String(parts[0])) || ["emulator", "platform-tools"].contains(record.package) else { return nil }
         return parts.joined(separator: "/")
     }
 

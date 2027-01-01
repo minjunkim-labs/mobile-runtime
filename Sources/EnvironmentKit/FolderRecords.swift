@@ -61,8 +61,7 @@ struct FolderRecords<Record: Codable & Sendable>: Sendable {
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return Document() }
         guard attributes[.type] as? FileAttributeType == .typeRegular,
               let size = attributes[.size] as? NSNumber, size.intValue <= 4_000_000 else { throw unreadable }
-        let document = try JSONDecoder().decode(Document.self, from: Data(contentsOf: file))
-        guard document.version == 1 else { throw unreadable }
+        guard let document = try? JSONDecoder().decode(Document.self, from: Data(contentsOf: file)), document.version == 1 else { throw unreadable }
         return document
     }
 }
