@@ -4,7 +4,7 @@
 수용 기준은 [로컬 앱 설치 계약](./local-app-installation-contract.md)을 따른다.
 이 문서는 명령과 구현 경계, 아래의 범위별 개발 검증 상태를 설명한다.
 
-> [ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md)이 GUI의 앱 파일 놓기, 기기 고르기, Simulator 창, 창 닫기 규칙을 바꿨다. CLI 규칙은 그대로다. 아직 구현하지 않았다. 구현 전까지 이 문서가 지금 앱의 동작이다.
+> [ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md)이 GUI의 앱 파일 놓기, 기기 고르기, Simulator 창, 창 닫기 규칙을 바꿨다. CLI 규칙은 그대로다. 창 닫기는 구현했다. 나머지는 구현 전까지 이 문서가 지금 앱의 동작이다.
 
 ## 지원과 실제 검증 상태
 
