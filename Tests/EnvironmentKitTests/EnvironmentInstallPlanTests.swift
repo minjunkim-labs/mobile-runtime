@@ -112,6 +112,16 @@ struct EnvironmentInstallPlanTests {
         #expect(summary.waitingSteps.map(\.id) == waiting.map(\.id))
         #expect(summary.remaining == ["dependencies.node"])
         #expect(summary.headline == "환경 준비: 직접 할 일 2개")
+
+        // The check that the approval repeats itself is no task after a failure either, unless no tool was to be installed.
+        operation.state = "failed"
+        operation.manual = [reinspect]
+        operation.remaining = [reinspect.id, "tools.java"]
+        for (kind, left) in [("install", []), ("provider", [reinspect.id])] as [(String, [String])] {
+            let failed = try #require(FailureSummary(preparation: PreparationResult(plan: try plan([java(kind), reinspect]), selection: nil, operation: operation, exitCode: 1)))
+            #expect(failed.manualSteps.map(\.id) == left)
+            #expect(failed.remaining == ["tools.java"])
+        }
     }
 
     @Test("the same project plans the same plan-id and steps, without downloading anything")

@@ -122,7 +122,10 @@ public struct ApprovalScope: Sendable {
             if let ruby = installs.first(where: { $0.id == "tools.ruby" })?.installation?.destination.path ?? managedRuby(plan) {
                 // Bundler will install into this project or that Ruby. Another place is asked about.
                 let workspace = parent(node.target)
-                found.append(Alignment(gems, target: nil, roots: [plan.project.path] + (workspace == plan.project.path ? [] : [workspace]) + [ruby]))
+                let alignment = Alignment(gems, target: nil, roots: [plan.project.path] + (workspace == plan.project.path ? [] : [workspace]) + [ruby])
+                // A place that Bundler's settings already name elsewhere would stop the later plan, so none is promised.
+                guard gems.environment["BUNDLE_PATH"].map(alignment.isInside) != false else { return [] }
+                found.append(alignment)
             } else if gems.target.hasPrefix("/") {
                 found.append(Alignment(gems, target: gems.target))
             } else {
@@ -185,7 +188,7 @@ extension ApprovalScope.Alignment {
         return isInside(step.target) && step.environment["BUNDLE_PATH"].map(isInside) != false
     }
 
-    private func isInside(_ path: String) -> Bool {
+    func isInside(_ path: String) -> Bool {
         guard let path = ApprovalScope.resolved(path) else { return false }
         return roots.contains { root in ApprovalScope.resolved(root).map { path == $0 || path.hasPrefix($0 + "/") } == true }
     }

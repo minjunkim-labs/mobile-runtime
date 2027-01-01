@@ -94,7 +94,13 @@ struct ApprovalScopeTests {
         let create = step("android.virtual-device.create", "install", InstallationMetadata(package: "android.avd", revision: request.imageRevision,
             destination: request.directory, resourceRoot: request.avdHome, managed: .androidAVD(request), requiredFile: "config.ini"))
         #expect(scope.covers(try plan([create]), completed: []) == (change == "same"))
-        if change == "same" { #expect(scope.followUps.map { GUIText.followUp($0).facts.map(\.value) } == [[request.name, image, "/avd"]]) }
+        // The folder on screen is the one that will be used, whichever variable names it.
+        if change == "same" {
+            for environment in [Self.environment, ["ANDROID_USER_HOME": "/android-user"]] {
+                let shown = ApprovalScope.followUps(of: scope.plan, environment: environment).map { GUIText.followUp($0).facts.map(\.value) }
+                #expect(shown == [[request.name, image, environment == Self.environment ? "/avd" : "/android-user/avd"]])
+            }
+        }
     }
 
     // MARK: Dependencies
@@ -159,6 +165,13 @@ struct ApprovalScopeTests {
         for plan in [approved, installed] {
             let scope = ApprovalScope(plan, trustsRepository: true, environment: Self.environment)
             #expect(scope.covers(try self.plan([gems], files: approved.files), completed: ["tools.ruby"]) == covered)
+        }
+        // Nor is one promised when Bundler's settings already name a place outside.
+        for (path, promised) in [(repo.url("vendor/bundle").path, true), (outside.url("gems").path, false)] {
+            var steps = installed.steps
+            steps[2].environment = ["BUNDLE_FROZEN": "true", "BUNDLE_PATH": path, "BUNDLE_PATH__SYSTEM": "false"]
+            let declared = try self.plan(steps, files: approved.files, checks: installed.platforms[0].checks)
+            #expect(ApprovalScope.followUps(of: declared, environment: [:]).alignments.map(\.id) == (promised ? ["dependencies.node", "dependencies.gems"] : []))
         }
         // With a Ruby that says nothing about its place, the later plan would stop, so no dependency step is promised.
         #expect(ApprovalScope.followUps(of: try plan(installed.steps, files: approved.files), environment: [:]).isEmpty)
