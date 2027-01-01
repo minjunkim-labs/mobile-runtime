@@ -4,6 +4,7 @@ if [[ $# != 1 ]]; then
   echo 'Usage: scripts/verify-release.sh <archive.tar.gz>' >&2
   exit 64
 fi
+root=$(cd "$(dirname "$0")/.." && pwd)
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 (cd "$(dirname "$archive")" && shasum -a 256 -c "$(basename "$archive").sha256")
 scratch=$(mktemp -d)
@@ -40,4 +41,5 @@ if result['toolVersion'] != metadata['toolVersion'] or result['command'] != 'doc
     raise SystemExit('Archive doctor JSON differs from release metadata')
 PY
 done
+"$root/scripts/verify-bundled-resources.sh" "$mobile"
 echo 'Archive smoke passed outside the build directory (iOS + Android).'

@@ -25,7 +25,7 @@
   ```
 
 - `accent`·`onAccent`의 라이트 값을 바꾸면 이 스크립트의 색도 같이 바꾸고 다시 만든다. 스크립트는 토큰을 읽지 않고 같은 값을 적어 둔다.
-- 패키징: `packaging/Runstir-Info.plist`의 `CFBundleIconFile`이 `Runstir`다. `scripts/package-release.sh`가 `Runstir.icns`를 `Runstir.app/Contents/Resources/`에 복사한다. 개발용 `scripts/run-gui.sh` 번들도 같은 파일을 복사한다.
+- 패키징: `packaging/Runstir-Info.plist`의 `CFBundleIconFile`이 `Runstir`다. `scripts/assemble-app.sh`가 `Runstir.icns`를 `Runstir.app/Contents/Resources/`에 복사한다. 개발용 `scripts/run-gui.sh` 번들도 같은 파일을 복사한다.
 - 검증: `scripts/verify-candidate.sh`가 DMG를 열어 `CFBundleIconFile`이 가리키는 `Contents/Resources`의 파일이 있고 `icns` 형식인지 확인한다. 없으면 `Missing GUI icon`으로 실패한다. `scripts/verify-release.sh`는 CLI archive만 보므로 아이콘을 보지 않는다.
 - 아이콘은 이 저장소가 만든 그림이다. 저장소 `LICENSE`(Apache-2.0)를 따른다. 별도 출처 표기가 없다.
 

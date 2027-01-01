@@ -63,7 +63,7 @@ Xcode 라이선스·관리자 권한·도구 설정의 신뢰·개발 설정·�
 
 ## 6. 배포와 업데이트
 
-GUI는 Developer ID 서명·공증한 DMG로 제공한다. GUI 내부 Core를 함께 배포하여 별도 CLI 설치 없이 동작한다. GUI는 버전과 공식 다운로드 링크를 제공한다. 첫 업데이트는 사용자가 새 DMG로 교체하는 방식이다. 자동 업데이트는 후속 기능이다.
+GUI는 Developer ID 서명·공증한 DMG로 제공한다. 정식판 전의 베타는 [ADR-0051](adr/0051-unsigned-beta-before-signed-release.md)에 따라 서명 없이 Homebrew 소스 빌드와 DMG로 제공한다. GUI 내부 Core를 함께 배포하여 별도 CLI 설치 없이 동작한다. GUI는 버전과 공식 다운로드 링크를 제공한다. 첫 업데이트는 사용자가 새 DMG로 교체하는 방식이다. 자동 업데이트는 후속 기능이다.
 
 CLI의 Homebrew 설치 경로를 유지한다. GUI용 Homebrew cask는 첫 출시 필수 조건이 아니다. GUI 설치나 업데이트가 별도 설치한 CLI를 자동 교체하지 않는다. 서명·공증과 실제 배포 파일의 실행 검증은 서로 다른 증거다.
 
