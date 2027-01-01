@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-if [[ $# != 2 || ! $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
-  echo 'Usage: scripts/package-release.sh <version, e.g. 0.1.0-alpha.1> <output-directory>' >&2
+if [[ $# != 2 || ! $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$ ]]; then
+  echo 'Usage: scripts/package-release.sh <version, e.g. 0.1.0-beta.1> <output-directory>' >&2
   exit 64
 fi
 if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
@@ -43,9 +43,13 @@ path.write_text(source)
 PY
 
 # A disposable build path proves the archive cannot use a checkout resource fallback.
-swift build -c release --force-resolved-versions --scratch-path "$scratch/build"
+# Only Swift Build makes Bundle.module look in an app's Contents/Resources. The native build system, still the default
+# in Xcode 26, looks beside Contents, where a signed app cannot keep files, and ends the process when it finds nothing.
+# It builds for both architectures unless one is named.
+build=(--configuration release --build-system swiftbuild --arch arm64 --scratch-path "$scratch/build")
+swift build --force-resolved-versions "${build[@]}"
 cmp Package.resolved "$scratch/resolved.json"
-products=$(swift build -c release --show-bin-path --scratch-path "$scratch/build")
+products=$(swift build --show-bin-path "${build[@]}")
 test "$(lipo -archs "$products/mobile")" = arm64
 stage="$scratch/$name"
 mkdir "$stage"
@@ -109,16 +113,9 @@ if metadata['toolVersion'] != sys.argv[3]:
 (stage / 'BUILD.json').write_text(json.dumps(metadata, indent=2) + '\n')
 PY
 
-app="$scratch/disk/Runstir.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$products/Runstir" "$app/Contents/MacOS/Runstir"
-cp packaging/Runstir-Info.plist "$app/Contents/Info.plist"
-cp packaging/Runstir.icns "$app/Contents/Resources/"
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${version%%-*}" "$app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${version##*.}" "$app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Add :RunstirProductVersion string $version" "$app/Contents/Info.plist"
-cp -R "$stage/mobile_Core.bundle" "$stage/mobile_AndroidKit.bundle" "$app/Contents/Resources/"
-cp "$stage/BUILD.json" "$stage/LICENSE" "$stage/THIRD_PARTY_NOTICES.md" "$app/Contents/Resources/"
+mkdir "$scratch/disk"
+scripts/assemble-app.sh "$products" "$version" "$scratch/disk/Runstir.app" \
+  "$stage/BUILD.json" "$stage/THIRD_PARTY_NOTICES.md"
 cp docs/release-install.md "$scratch/disk/INSTALL.md"
 ln -s /Applications "$scratch/disk/Applications"
 hdiutil create -quiet -fs HFS+ -volname Runstir -srcfolder "$scratch/disk" "$dmg"

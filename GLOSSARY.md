@@ -126,6 +126,9 @@ _Avoid_: 정리 대상(`down`의 용어다), 초기화
 **출시 게이트 (Release gate)**:
 출시 후보를 공개하기 전에 충족해야 하는 검증 증거와 배포 조건이다. 필수 조건의 실패·판정 불가·미검증은 출시를 막는다.
 
+**서명 없는 베타 (Unsigned beta)**:
+정식판 전에 CLI와 Mac 앱을 함께 공개하는 `-beta.N` pre-release다. Developer ID 서명과 공증이 없다. 출시 후보의 게이트 통과나 1.0.0의 검증을 뜻하지 않는다([ADR-0051](docs/adr/0051-unsigned-beta-before-signed-release.md)).
+
 ### 요구사항 계층
 
 **Tier 1 (선언 파일)**:
