@@ -75,10 +75,44 @@ public enum ProjectRowAction: Equatable, Sendable {
     }
 }
 
+/// A project in the menu bar's menu: its state on one line and the row's button on the next. VoiceOver reads each line alone,
+/// so both name the project.
+public struct ProjectMenuEntry: Equatable, Sendable {
+    /// How many projects the menu lists. The window lists all of them.
+    public static let limit = 8
+
+    public let state: String
+    public let command: String
+    /// The row has no button now. A menu line stays and says what cannot be done.
+    public let isEnabled: Bool
+
+    /// `row`: the second line of the project's row in the window.
+    public init(name: String, row: String, action: ProjectRowAction, isCancelling: Bool) {
+        let shown: ProjectRowAction = action != .none ? action : isCancelling ? .cancel : .run
+        state = row.isEmpty ? name : "\(name): \(row)"
+        command = [name, shown.title].compactMap { $0 }.joined(separator: " ")
+        isEnabled = action != .none
+    }
+
+    /// The first ones in the order of the list. One with a task is never left out, because the menu is where it is cancelled
+    /// while the window is closed.
+    public static func listed<Project>(_ projects: [Project], isBusy: (Project) -> Bool) -> [Project] {
+        var room = limit - projects.filter(isBusy).count
+        return projects.filter { project in
+            if isBusy(project) { return true }
+            room -= 1
+            return room >= 0
+        }
+    }
+}
+
 public extension GUIText {
     /// The second line of a row. `status`: what the project's own view says now, nil while it was not opened.
     static func projectRow(framework: ProjectFramework?, isFound: Bool, status: String?) -> String {
         guard isFound else { return "폴더를 찾을 수 없습니다. 옮겼으면 다시 추가하세요." }
         return [framework.map(Self.framework), status].compactMap { $0 }.joined(separator: " · ")
     }
+
+    /// Under the projects of the menu bar's menu. It opens the list.
+    static func projectMenuMore(_ count: Int) -> String { "프로젝트 \(count)개 더 보기" }
 }

@@ -34,7 +34,12 @@ final class WorkspaceModel {
 
     /// The name and the session of each task that runs now, in the order of the screens.
     var active: [(name: String, session: GUIOperationSession)] {
-        (projects.map { ($0.item.name, $0.session) } + files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession), ("도구 정리", toolSession)])
+        projects.filter { $0.session.task != nil }.map { (name: $0.item.name, session: $0.session) } + activeOutsideProjects
+    }
+
+    /// The running tasks that belong to no project of the list.
+    var activeOutsideProjects: [(name: String, session: GUIOperationSession)] {
+        (files.map { ($0.file.lastPathComponent, $0.session) } + [("기기", deviceSession), ("도구 정리", toolSession)])
             .filter { $0.1.task != nil }
     }
 
@@ -193,6 +198,11 @@ final class ProjectEntry: Identifiable {
 
     var action: ProjectRowAction {
         ProjectRowAction(isFound: item.isFound, isBusy: session.task != nil, isCancelling: session.cancelling, isRunning: isRunning)
+    }
+
+    /// The second line of its row, also in the menu bar. A task says its own step; a folder that is gone says so and nothing else.
+    var rowText: String {
+        GUIText.projectRow(framework: framework, isFound: item.isFound, status: session.task == nil ? status : session.statusText)
     }
 
     /// Reads declarations only. Nothing of the folder runs.

@@ -99,4 +99,31 @@ struct ProjectListTests {
         #expect(GUIText.projectRow(framework: nil, isFound: true, status: nil).isEmpty)
         #expect(GUIText.projectRow(framework: .flutter, isFound: false, status: "실행 준비됨").contains("찾을 수 없습니다"))
     }
+
+    @Test("the menu bar offers the row's button, names the project on both lines, and disables what the row does not offer", arguments: [
+        (true, false, false, false, "app 실행", true), (true, false, false, true, "app 종료", true), (true, true, false, false, "app 작업 취소", true),
+        (true, true, true, false, "app 작업 취소", false), (false, false, false, false, "app 실행", false),
+    ])
+    func menu(_ found: Bool, _ busy: Bool, _ cancelling: Bool, _ running: Bool, _ command: String, _ enabled: Bool) {
+        let row = GUIText.projectRow(framework: .flutter, isFound: found, status: "실행 준비됨")
+        let entry = ProjectMenuEntry(name: "app", row: row,
+            action: ProjectRowAction(isFound: found, isBusy: busy, isCancelling: cancelling, isRunning: running), isCancelling: cancelling)
+        #expect(entry.command == command && entry.isEnabled == enabled)
+        #expect(entry.state == "app: \(row)")
+    }
+
+    @Test("a project that says nothing yet is only its name in the menu bar")
+    func menuWithoutState() {
+        #expect(ProjectMenuEntry(name: "app", row: "", action: .run, isCancelling: false).state == "app")
+    }
+
+    @Test("a long list is cut in its order in the menu bar, and a project with a task is never cut")
+    func menuLength() {
+        let all = Array(1...12)
+        #expect(ProjectMenuEntry.listed(Array(1...8)) { _ in false } == Array(1...8))
+        #expect(ProjectMenuEntry.listed(all) { _ in false } == Array(1...8))
+        #expect(ProjectMenuEntry.listed(all) { $0 == 3 || $0 == 11 } == [1, 2, 3, 4, 5, 6, 7, 11])
+        #expect(ProjectMenuEntry.listed(all) { $0 > 2 } == Array(3...12))
+        #expect(ProjectMenuEntry.listed([Int]()) { _ in false }.isEmpty)
+    }
 }
