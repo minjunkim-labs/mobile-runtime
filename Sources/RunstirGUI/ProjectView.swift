@@ -288,13 +288,15 @@ struct ProjectView: View {
             Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Button("이 폴더 허용") { setAllowed(true) }.primary(mainAction == .allow, enabled: !busy)
+            Text("허용하면 환경을 확인하고, 바꿀 것이 없으면 앱을 실행합니다. 설치할 것이 있으면 먼저 보이고 승인받습니다.")
+            Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                .accessibilityHint("허용한 뒤 환경과 필요한 변경 계획을 다시 확인합니다. 설치나 빌드는 시작하지 않습니다.")
+                .accessibilityHint("허용한 뒤 환경을 확인합니다. 바꿀 것이 없으면 고른 기기에 앱을 빌드해 설치하고 실행합니다. 설치할 것이 있으면 먼저 승인받습니다.")
         }
     }
 
-    @MainActor private func setAllowed(_ allow: Bool) {
+    /// `thenRun`: after the check the window goes on as if `실행` were pressed. An install still waits for its own approval.
+    @MainActor private func setAllowed(_ allow: Bool, thenRun: Bool = false) {
         guard !busy else { return }
         do {
             if allow { try permissions.allow(directory) } else { try permissions.forget(directory) }
@@ -304,6 +306,8 @@ struct ProjectView: View {
             return
         }
         preparation = nil
+        // The choice of the person only: the platform, and with it the device, is chosen after the folder is allowed.
+        continuation = thenRun ? RunContinuation(device: pickedDevice ?? "") : nil
         inspect(withPlan: allow)
     }
 
@@ -602,6 +606,9 @@ struct ProjectView: View {
                 if allowed {
                     Button("이 폴더 허용 취소") { setAllowed(false) }.disabled(busy).accessibilityIdentifier("project.permission.forget")
                         .accessibilityHint("이 폴더의 코드를 실행하기 전에 다시 묻습니다. 이미 설치하거나 실행한 것은 그대로 둡니다.")
+                } else if shownReadiness == .needsPermission {
+                    Button("실행하지 않고 허용만 하기") { setAllowed(true) }.disabled(busy).accessibilityIdentifier("project.permission.only")
+                        .accessibilityHint("허용한 뒤 환경과 필요한 변경 계획을 확인합니다. 설치, 빌드, 실행은 시작하지 않습니다.")
                 }
                 Button("준비만 하기") { if let plan = approvablePlan { prepare(plan, thenRun: false) } }.disabled(busy || approvablePlan == nil)
                     .accessibilityHint("화면에 보이는 변경 계획을 승인하고 환경만 준비합니다. 앱을 빌드하거나 실행하지 않습니다.")
