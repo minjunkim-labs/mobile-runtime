@@ -69,7 +69,8 @@ struct PreparationExecutionTests {
         for last in [ProjectPlatform.android, .ios] {
             try store.record(last, device: "D", of: repo.root, app: ".")
             let choice = try #require(try await PlatformSelection.run(input: input, lastRuns: store, runner: runner))
-            #expect(choice.platform == last && choice.reason == .lastRun)
+            // Only iOS has its tools here, so the last run does not count.
+            #expect(choice.platform == .ios && choice.reason == .prepared)
             #expect(choice.preparation?.plan?.platforms.map(\.platform) == choice.platform.map { [$0] })
         }
         #expect(!runner.log.all.contains { $0.arguments.contains("install") || $0.arguments.contains("boot") })
