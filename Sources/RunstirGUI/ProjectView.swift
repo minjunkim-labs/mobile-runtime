@@ -311,6 +311,10 @@ struct ProjectView: View {
             if let error = preparation.operation.error {
                 Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").font(RunstirFont.emphasis).foregroundStyle(RunstirPalette.warning.color)
             }
+            // An approval that stopped for a new plan shows what it finished beside that plan.
+            if !preparation.operation.completed.isEmpty {
+                FactRows([.init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", "))])
+            }
             if runNeedsNoApproval, !planIsApproved { Text(GUIText.alignmentNote) }
             EnvironmentInstallPlanView(source: plan, shown: openChecks, prebuildOffered: prebuildIsOffered, busy: busy, trusted: $repositoryTrusted, trustFocus: $focus, headingFocus: $resultFocus)
         }.textSelection(.enabled)
@@ -341,7 +345,7 @@ struct ProjectView: View {
                 if let plan {
                     Button("계획 승인하고 준비") { prepare(plan) }
                         .primary(mainAction == .approve, enabled: !busy)
-                        .accessibilityHint("plan-id \(plan.id.prefix(12))만 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits + " 저장소 스크립트 실행 허용은 별도입니다.")
+                        .accessibilityHint("plan-id \(plan.id.prefix(12))\(EnvironmentInstallPlan(plan).followUps.isEmpty ? "만" : "와 이어서 할 일을") 승인합니다. " + GUIText.approvalScope(EnvironmentInstallPlan(plan)) + " " + GUIText.approvalLimits + " 저장소 스크립트 실행 허용은 별도입니다.")
                 }
             }.padding(.horizontal, RunstirMetrics.padding).padding(.vertical, RunstirMetrics.spacing)
         }

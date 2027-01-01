@@ -20,9 +20,9 @@ public struct ApprovalScope: Sendable {
     public struct Alignment: Equatable, Sendable {
         public let id: String
         public let command: String
-        /// Where the command writes. nil when only Bundler can tell, after Ruby is installed: then a folder below `roots`.
+        /// Where the command installs. nil when only Bundler can tell, once its Ruby is active: then a folder below `roots`.
         public let target: String?
-        let roots: [String]
+        public let roots: [String]
         let environment: [String: String]
         /// The lockfile the command follows, when its folder is not fixed by the approved plan.
         let lockfile: String?
@@ -32,22 +32,25 @@ public struct ApprovalScope: Sendable {
     /// Repository scripts run only when the person allowed them together with this approval.
     let trustsRepository: Bool
     let followUps: [FollowUp]
+    /// Where Android keeps devices, from the window's environment and never from the project.
+    let avdHome: String?
 
-    public init(_ plan: PreparationPlan, trustsRepository: Bool) {
+    public init(_ plan: PreparationPlan, trustsRepository: Bool, environment: [String: String]) {
         self.plan = plan; self.trustsRepository = trustsRepository
+        avdHome = AndroidEnvironment(values: environment).avdHome.flatMap { Self.resolved($0.path) }
         followUps = Self.followUps(of: plan)
     }
 
     /// `completed`: the steps this approval already finished. An install or a new device is covered once.
-    public func covers(_ next: PreparationPlan, completed: Set<String>) -> Bool {
+    func covers(_ next: PreparationPlan, completed: Set<String>, settled: SettledAlignments = SettledAlignments()) -> Bool {
         guard next.project == plan.project, next.app == plan.app, next.projectKind == plan.projectKind, next.files == plan.files,
               next.androidModule == plan.androidModule, next.androidVariant == plan.androidVariant else { return false }
-        return next.changes(after: completed).allSatisfy { covers($0, completed: completed) }
+        return next.changes(after: settled).allSatisfy { covers($0, completed: completed) }
     }
 
     private func covers(_ step: PreparationStep, completed: Set<String>) -> Bool {
         if step.kind == "align" {
-            return trustsRepository && (plan.steps.contains { Self.isSame($0, step) } || followUps.contains {
+            return trustsRepository && (plan.steps.contains { $0.isSameAlignment(as: step) } || followUps.contains {
                 if case .alignment(let alignment) = $0 { alignment.covers(step) } else { false }
             })
         }
@@ -56,15 +59,10 @@ public struct ApprovalScope: Sendable {
         return followUps.contains { followUp in
             switch (followUp, installation.managed) {
             case (.simulator(let pin), .iosSimulator(let request)?): Self.covers(request, on: pin)
-            case (.emulator(let image), .androidAVD(let request)?): Self.covers(request, on: image)
+            case (.emulator(let image), .androidAVD(let request)?): covers(request, on: image)
             default: false
             }
         }
-    }
-
-    private static func isSame(_ approved: PreparationStep, _ step: PreparationStep) -> Bool {
-        approved.kind == "align" && approved.id == step.id && approved.command != nil && approved.command == step.command
-            && approved.target == step.target && approved.environment == step.environment && approved.source.origin == step.source.origin
     }
 
     private static func covers(_ request: IOSSimulatorRequest, on pin: IOSRuntimePin) -> Bool {
@@ -75,11 +73,14 @@ public struct ApprovalScope: Sendable {
             && request.deviceTypeIdentifier.hasPrefix("com.apple.CoreSimulator.SimDeviceType.iPhone-")
     }
 
-    private static func covers(_ request: AndroidAVDRequest, on image: InstallationMetadata) -> Bool {
-        guard let approved = InstallationExecution.normalizedRevision(image.revision) else { return false }
+    /// The name and the folder too: a name that `mobile.yml` declares is not on screen, so it is asked about.
+    private func covers(_ request: AndroidAVDRequest, on image: InstallationMetadata) -> Bool {
+        guard let approved = InstallationExecution.normalizedRevision(image.revision), let avdHome,
+              let sdk = Self.resolved(request.sdkRoot.path), let manager = Self.resolved(request.avdManager.path) else { return false }
         return request.imagePackage == image.package && InstallationExecution.normalizedRevision(request.imageRevision) == approved
-            && resolved(request.sdkRoot.path) != nil && resolved(request.sdkRoot.path) == resolved(image.resourceRoot.path)
-            && request.deviceProfile == "pixel_7"
+            && sdk == Self.resolved(image.resourceRoot.path) && manager.hasPrefix(sdk + "/")
+            && request.deviceProfile == AndroidEmulatorPreparation.deviceProfile && request.name == AndroidEmulatorPreparation.deviceName
+            && Self.resolved(request.avdHome.path) == avdHome
     }
 
     // MARK: What the approved plan leads to
@@ -102,7 +103,7 @@ public struct ApprovalScope: Sendable {
         if let sdk = installs.first(where: { $0.id == "flutter.sdk" })?.installation {
             let lockfile = plan.project.path + "/pubspec.lock"
             guard has(["pubspec.lock"], in: plan.project.path, plan) else { return [] }
-            let cache = sdk.resourceRoot.appendingPathComponent("pub-cache").path
+            let cache = FlutterPreparation.cache(in: sdk.resourceRoot).path
             let command = FlutterPreparation.alignment(sdk: sdk.destination, environment: [:], workspace: URL(fileURLWithPath: plan.project.path))
             return [Alignment(id: "dependencies.flutter", command: command.description, target: cache, roots: [],
                               environment: ["FLUTTER_ROOT": sdk.destination.path, "PUB_CACHE": cache], lockfile: lockfile)]
@@ -114,22 +115,33 @@ public struct ApprovalScope: Sendable {
         }
         func parent(_ path: String) -> String { URL(fileURLWithPath: path).deletingLastPathComponent().path }
         guard let node = waiting("dependencies.node", for: "tools.node"),
-              has(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "npm-shrinkwrap.json"], in: parent(node.target), plan) else { return [] }
+              has(PreparationExecution.nodeLockfiles, in: parent(node.target), plan) else { return [] }
         var found = [Alignment(node, target: node.target)]
         if plan.steps.contains(where: { $0.id == "dependencies.gems" }) {
             guard let gems = waiting("dependencies.gems", for: "tools.ruby"),
                   plan.files.keys.contains(where: { $0.hasSuffix("/Gemfile.lock") }) else { return found }
-            if let ruby = installs.first(where: { $0.id == "tools.ruby" })?.installation?.destination.path {
-                // Bundler will write into this folder or beside that Ruby. Another place is asked about.
-                found.append(Alignment(gems, target: nil, roots: [plan.project.path, parent(node.target), ruby]))
-            } else {
+            if let ruby = installs.first(where: { $0.id == "tools.ruby" })?.installation?.destination.path ?? inactiveRuby(plan) {
+                // Bundler will install into this project or that Ruby. Another place is asked about.
+                let workspace = parent(node.target)
+                found.append(Alignment(gems, target: nil, roots: [plan.project.path] + (workspace == plan.project.path ? [] : [workspace]) + [ruby]))
+            } else if gems.target.hasPrefix("/") {
                 found.append(Alignment(gems, target: gems.target))
+            } else {
+                // Its place would be new, which stops the whole later plan. So none is promised.
+                return []
             }
         }
         if let pods = waiting("dependencies.pods", for: "tools.ruby"), has(["Podfile.lock"], in: parent(pods.target), plan) {
             found.append(Alignment(pods, target: pods.target))
         }
         return found
+    }
+
+    /// The folder of a declared Ruby that is installed but not active yet. What Bundler says before that is about another Ruby.
+    private static func inactiveRuby(_ plan: PreparationPlan) -> String? {
+        plan.platforms.flatMap(\.checks).first {
+            $0.id == "tools.ruby" && $0.kind == "reuse" && $0.observed?.hasPrefix(ToolPreparation.inactiveInstallation) == true
+        }.map { URL(fileURLWithPath: $0.target).deletingLastPathComponent().deletingLastPathComponent().path }
     }
 
     private static func has(_ names: Set<String>, in folder: String, _ plan: PreparationPlan) -> Bool {
@@ -176,29 +188,40 @@ extension ApprovalScope.Alignment {
 }
 
 extension PreparationPlan {
-    /// The dependency steps an approval runs. Every plan lists them again, so once all of them ran in the same approval they
-    /// are left out.
-    func alignments(after settled: Set<String>) -> [PreparationStep] {
+    /// The dependency steps an approval runs: none once the same approval finished all of them, otherwise all in their order.
+    func alignments(after settled: SettledAlignments) -> [PreparationStep] {
         let alignments = steps.filter { $0.kind == "align" }
-        return alignments.allSatisfy { settled.contains($0.id) } ? [] : alignments
+        return alignments.allSatisfy { settled.contains($0, in: self) } ? [] : alignments
     }
 
     /// What an approval of this plan would change.
-    func changes(after completed: Set<String>) -> [PreparationStep] {
-        steps.filter { $0.kind == "install" } + alignments(after: completed)
+    func changes(after settled: SettledAlignments) -> [PreparationStep] {
+        steps.filter { $0.kind == "install" } + alignments(after: settled)
+    }
+}
+
+extension PreparationStep {
+    /// The same command, in the same place, with the same values.
+    func isSameAlignment(as step: PreparationStep) -> Bool {
+        kind == "align" && step.kind == "align" && id == step.id && command != nil && command == step.command
+            && target == step.target && environment == step.environment && source.origin == step.source.origin
     }
 }
 
 public extension GUIText {
-    /// A later change that the approval covers, in words. `places`: where a command writes.
-    static func followUp(_ change: ApprovalScope.FollowUp) -> (title: String, detail: String?, command: String?, place: String?) {
+    /// A later change that the approval covers, in words, with the exact values it is compared by.
+    static func followUp(_ change: ApprovalScope.FollowUp) -> (title: String, detail: String?, facts: [(name: String, value: String)]) {
         switch change {
         case .simulator(let pin):
-            ("iOS \(pin.version) 시뮬레이터 만들기", "iPhone 한 대입니다. 모델은 런타임을 설치한 뒤 정합니다.", nil, nil)
+            return ("iOS \(pin.version) 시뮬레이터 만들기", "iPhone 한 대입니다. 모델은 런타임을 설치한 뒤 정합니다.", [])
         case .emulator(let image):
-            ("Android 에뮬레이터 기기 만들기", "Pixel 7 한 대입니다. 설치할 시스템 이미지를 씁니다.", nil, image.package)
+            return ("Android 에뮬레이터 기기 만들기", "Pixel 7 한 대입니다. mobile.yml에 다른 이름이 있으면 다시 승인받습니다.",
+                    [(name: "이름", value: AndroidEmulatorPreparation.deviceName), (name: "이미지", value: image.package),
+                     (name: "폴더", value: "ANDROID_AVD_HOME, 없으면 ~/.android/avd")])
         case .alignment(let alignment):
-            (projectItem(alignment.id), nil, alignment.command, alignment.target ?? "이 프로젝트 폴더나 설치할 Ruby 폴더 안")
+            let places = alignment.target.map { [$0] } ?? alignment.roots
+            return (projectItem(alignment.id), alignment.target == nil ? "Bundler가 아래 폴더 가운데 한 곳에 설치합니다." : nil,
+                    [(name: "명령", value: alignment.command)] + places.map { (name: "폴더", value: $0) })
         }
     }
 }

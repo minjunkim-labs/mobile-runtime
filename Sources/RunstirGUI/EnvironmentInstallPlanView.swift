@@ -76,19 +76,17 @@ struct EnvironmentInstallPlanView: View {
 
     /// What the same approval goes on with once the installs make it exact. It is approved too, so nothing here is folded or cut.
     private func followUpGroup(_ plan: EnvironmentInstallPlan) -> some View {
-        group("이어서 할 일 \(plan.followUps.count)개 · 다시 묻지 않음", symbol: "arrow.turn.down.right") {
+        let asksAgain = !plan.waitingAlignments.isEmpty && !trusted
+        return group("이어서 할 일 \(plan.followUps.count)개\(asksAgain ? "" : " · 다시 묻지 않음")", symbol: "arrow.turn.down.right") {
             ForEach(Array(plan.followUps.map { GUIText.followUp($0) }.enumerated()), id: \.offset) { index, change in
                 if index > 0 { Divider() }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(change.title).font(RunstirFont.emphasis)
                     if let detail = change.detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
-                    if change.command != nil || change.place != nil {
-                        FactRows([change.command.map { .init(name: "명령", value: $0, mono: true) },
-                                  change.place.map { .init(name: change.command == nil ? "이미지" : "폴더", value: $0, mono: true) }])
-                    }
+                    if !change.facts.isEmpty { FactRows(change.facts.map { FactRows.Fact(name: $0.name, value: $0.value, mono: true) }) }
                 }.accessibilityElement(children: .combine)
             }
-            if !plan.waitingAlignments.isEmpty, !trusted {
+            if asksAgain {
                 Divider()
                 Text(GUIText.waitingAlignmentNote).fixedSize(horizontal: false, vertical: true)
             }

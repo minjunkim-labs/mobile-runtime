@@ -47,7 +47,7 @@ struct FlutterPreparation {
         let canonicalRoot = (installationRoot ?? home.appendingPathComponent("Library/Application Support/dev.runstir/flutter"))
             .standardizedFileURL.resolvingSymlinksInPath()
         let root = URL(fileURLWithPath: canonicalRoot.path, isDirectory: true)
-        let cache = root.appendingPathComponent("pub-cache")
+        let cache = Self.cache(in: root)
         var candidates: [(root: URL, allowsExecution: Bool)] = []
         if let explicit = environment["FLUTTER_ROOT"], explicit.hasPrefix("/") {
             candidates.append((URL(fileURLWithPath: explicit), true))
@@ -158,6 +158,9 @@ struct FlutterPreparation {
             }
         })
     }
+
+    /// The Pub cache that Runstir owns beside its SDKs.
+    static func cache(in root: URL) -> URL { root.appendingPathComponent("pub-cache") }
 
     /// The locked Dart command of an SDK, also named before that SDK is installed (`ApprovalScope`).
     static func alignment(sdk: URL, environment: [String: String], workspace: URL) -> ProcessCommand {

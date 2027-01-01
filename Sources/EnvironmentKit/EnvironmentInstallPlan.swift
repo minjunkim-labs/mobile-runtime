@@ -73,8 +73,8 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
         self.followUps = followUps
         let waiting = Set(followUps.compactMap { if case .alignment(let alignment) = $0 { alignment.id } else { nil } })
         let manual = plan.listedSteps.filter { step in
-            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !shown.contains { $0.isNamed(by: step.id) }
-                && !(prebuildOffered && Self.nativeFolders.contains(step.id))
+            !["install", "align"].contains(step.kind) && !waiting.contains(step.id) && !plan.isRecheckedByApproval(step)
+                && !shown.contains { $0.isNamed(by: step.id) } && !(prebuildOffered && Self.nativeFolders.contains(step.id))
         }.map { step in
             HumanStep(id: step.id, kind: Self.humanKind(step.kind), summary: step.remediation?.summary ?? step.observed,
                       target: step.place, required: step.required, command: step.remediation?.command ?? step.command)
@@ -97,6 +97,13 @@ public struct EnvironmentInstallPlan: Equatable, Sendable {
 }
 
 extension PreparationPlan {
+    /// A step that only asks to check again after this plan's own tools. The window's approval does that itself.
+    func isRecheckedByApproval(_ step: PreparationStep) -> Bool {
+        let installs = steps.filter { $0.kind == "install" }.map(\.id)
+        return step.id.hasSuffix(".tools.reinspect") && installs.contains { $0.hasPrefix("tools.") }
+            || step.id == "flutter.workspace" && installs.contains("flutter.sdk")
+    }
+
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
     /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
     /// of its own (`android.tools.java` beside `tools.java`), the SDK preparation while the check asks for the SDK's
