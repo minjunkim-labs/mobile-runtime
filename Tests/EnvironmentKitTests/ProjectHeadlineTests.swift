@@ -205,7 +205,8 @@ struct ProjectHeadlineTests {
                         #expect(all.count == 3 && Set(all) == [.recheck, .stop, .run])
                         if header.isFilled { #expect(header.lead == .recheck ? action.rechecks : header.lead == .run && action == .run) }
                         // Offered as a button only where it can be used.
-                        if header.lead == .run { #expect(canRun && !isRunning) }
+                        // While the app is up, only a run that failed is offered again.
+                        if header.lead == .run { #expect(canRun && (!isRunning || run?.operation.state == "failed")) }
                         if header.lead == .stop { #expect(isRunning) }
                     }
                 }
@@ -244,6 +245,96 @@ struct ProjectHeadlineTests {
         #expect(!header(workflow("succeeded")).isFilled)
         #expect(header(workflow("failed", kind: .down)).lead == .recheck)
         #expect(header(workflow("failed", kind: .down)).isFilled)
+    }
+
+    @Test("while a task runs, the command that started it stays the header's button, and nothing is filled")
+    func headerDuringTask() {
+        for action in actions {
+            for isRunning in [true, false] {
+                for canRun in [true, false] {
+                    let before = ProjectHeaderCommands(action: action, isRunning: isRunning, canRun: canRun)
+                    #expect(before.during(.workflow(.up)).lead == .run)
+                    #expect(before.during(.workflow(.down)).lead == .stop)
+                    #expect(before.during(.checking).lead == .recheck)
+                    // Started elsewhere, so the header does not move.
+                    for task: ProjectHeadline.Activity in [.workflow(.build), .preparing, .prebuild] { #expect(before.during(task).lead == before.lead) }
+                    for task: ProjectHeadline.Activity in [.checking, .preparing, .prebuild, .workflow(.build), .workflow(.up), .workflow(.down)] {
+                        let header = before.during(task)
+                        #expect(!header.isFilled)
+                        #expect(Set(header.menu + [header.lead].compactMap { $0 }) == [.recheck, .stop, .run])
+                    }
+                }
+            }
+        }
+    }
+
+    private func stoppedRun(_ failure: UpFailure, state: String = "failed", metro: MetroProcess? = nil) -> WorkflowResult {
+        var context = UpContext()
+        context.metro = metro
+        return WorkflowResult(operation: WorkflowOperation(id: "op", kind: .up, state: state),
+                              up: UpReport(stages: [], context: context, failure: failure), down: nil, devicesLoaded: false)
+    }
+
+    private let broken = UpFailure.domain(DomainError(summary: "boom", remediation: Remediation(summary: "x")))
+
+    @Test("a run that failed while the app is up offers the run again, and the focus goes there and not to 종료")
+    func headerAfterFailedRerun() {
+        let again = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: stoppedRun(broken))
+        #expect(again.lead == .run && again.isFilled)
+        #expect(again.focus(for: .recheck) == .run)
+        // Something else is next, so the run is a plain button; what has to be checked first still comes first.
+        let waiting = ProjectHeaderCommands(action: .device(.open), isRunning: true, canRun: true, latestRun: stoppedRun(broken))
+        #expect(waiting.lead == .run && !waiting.isFilled)
+        #expect(ProjectHeaderCommands(action: .recheck, isRunning: true, canRun: true, latestRun: stoppedRun(broken)).lead == .recheck)
+        // No run is allowed: the app can still be stopped, but a key press must not do it by surprise.
+        let blocked = ProjectHeaderCommands(action: .approve, isRunning: true, canRun: false, latestRun: stoppedRun(broken))
+        #expect(blocked.lead == .stop)
+        #expect(blocked.focus(for: .recheck) == nil)
+    }
+
+    @Test("a failed first run that left something, or whose next step is the stop, offers 종료 and gives it the focus")
+    func headerAfterFailedFirstRun() throws {
+        func header(_ run: WorkflowResult, running: Bool = false) -> ProjectHeaderCommands {
+            ProjectHeaderCommands(action: .run, isRunning: running, canRun: true, latestRun: run)
+        }
+        let metro = MetroProcess(state: .spawned, pid: 1, listenerPid: 2)
+        #expect(header(stoppedRun(broken)).lead == .run)
+        #expect(header(stoppedRun(broken, metro: MetroProcess(state: .reused))).lead == .run)
+        for left in [stoppedRun(broken, metro: metro), stoppedRun(.cancelled, state: "cancelled", metro: metro)] {
+            #expect(header(left).lead == .stop && !header(left).isFilled)
+            #expect(header(left).focus(for: .recheck) == .stop)
+            // Also over a new check, as its text says.
+            #expect(ProjectHeaderCommands(action: .recheck, isRunning: false, canRun: true, latestRun: left).lead == .stop)
+        }
+        // The recorded run holds the port or the device, so nothing but the stop goes on, whether or not this window started it.
+        let held = [DomainError(summary: "s", remediation: Remediation(summary: "x"), needsDown: true),
+                    DomainError(summary: "s", remediation: Remediation(summary: "x", command: "mobile down --platform android"))]
+        for error in held {
+            for running in [true, false] { #expect(header(stoppedRun(.domain(error)), running: running).lead == .stop) }
+        }
+        // A built Flutter app may be left on the simulator.
+        let app = #"{"path":"/a","volume":1,"file":1}"#
+        let candidate = #"{"id":"a","app":\#(app),"platforms":["ios"],"framework":"flutter","isExpo":false}"#
+        var operation = WorkflowOperation(id: "op", kind: .up, state: "failed")
+        operation.selection = try JSONDecoder().decode(ProjectSelection.self, from: Data(
+            #"{"directory":\#(app),"candidates":[\#(candidate)],"selected":\#(candidate),"platform":"ios","requiredInput":[]}"#.utf8))
+        for (product, lead) in [(nil, .run), (BuiltProduct(path: "/a.app", bundleIdentifier: "a"), .stop)] as [(BuiltProduct?, ProjectHeaderCommands.Command)] {
+            var context = UpContext()
+            context.product = product
+            let run = WorkflowResult(operation: operation, up: UpReport(stages: [], context: context, failure: broken), down: nil, devicesLoaded: false)
+            #expect(header(run).lead == lead)
+        }
+    }
+
+    @Test("the focus goes to 종료 only when it was asked for, and to the menu otherwise")
+    func headerFocus() {
+        let up = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: workflow("succeeded"))
+        #expect(up.focus(for: .stop) == .stop)
+        #expect(up.focus(for: .recheck) == nil)
+        #expect(up.focus(for: .run) == nil)
+        let down = ProjectHeaderCommands(action: .run, isRunning: false, canRun: true)
+        #expect(down.focus(for: .recheck) == .run)
+        #expect(down.focus(for: .stop) == .run)
     }
 
     @Test("a run without a device names the device, and the run is no filled button until one is chosen")

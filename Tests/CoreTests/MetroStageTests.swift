@@ -115,9 +115,10 @@ struct MetroStageTests {
             "curl -s -i -m 2 http://localhost:8097/status": .ok(MetroStatus.running(projectRoot: repo.root)),
         ])
         var context = UpContext()
-        await #expect(throws: DomainError.self) {
+        let error = try await #require(throws: DomainError.self) {
             try await MetroStage(anchor: anchor, runner: runner, logs: logs, port: 8098).run(&context)
         }
+        #expect(error.needsDown)
         #expect(try logs.metroPort() == 8097)
         #expect(runner.log.spawned.isEmpty)
         #expect(runner.log.all.count == 1)

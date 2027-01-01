@@ -264,6 +264,8 @@ struct WorkflowExecutionTests {
         let result = await WorkflowExecution.run(.up, input: input, runner: runner, leases: temporaryLeases())
         #expect(result.exitCode == 1)
         #expect(try logs.metroPort() == 8097)
+        // The text tells to press 종료 first, so the window's header offers it though it started no app.
+        #expect(ProjectHeaderCommands(action: .run, isRunning: false, canRun: true, latestRun: result).lead == .stop)
     }
 
     @Test("the shared input forwards every explicit RN endpoint and preserves it after build failure", arguments: [false, true], [8081, 8097])

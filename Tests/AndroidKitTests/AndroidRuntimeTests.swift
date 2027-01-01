@@ -512,6 +512,8 @@ struct AndroidRuntimeTests {
         #expect(runner.log.all.isEmpty)
         #expect(try store.read() == active)
         #expect(try scenario.logs.metroPort(platform: .android) == 8097)
+        let needsDown = if case .domain(let error)? = report.failure { error.needsDown } else { false }
+        #expect(needsDown)
     }
 
     @Test("native Android universal APK uses the owned lifecycle without Metro or reverse")

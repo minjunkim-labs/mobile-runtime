@@ -29,7 +29,7 @@ public func androidFlutterReentry(anchor: ProjectAnchor, logs: RunLogs? = nil) t
           let forward = active.forward else { return nil }
     guard active.schemaVersion == 2, forward.state == .created else {
         throw DomainError(summary: "the previous Flutter forward ownership is incomplete",
-            remediation: Remediation(summary: "Preserve the active run and run mobile down --platform android."))
+            remediation: Remediation(summary: "Preserve the active run and run mobile down --platform android."), needsDown: true)
     }
     return AndroidFlutterReentry(active: active, hostPort: forward.hostPort,
         resourceKeys: [.device(.android, "avd:\(forward.avd)"), .port(forward.hostPort)])
@@ -1138,17 +1138,17 @@ public func runAndroidUp(
         if anchor.framework == .reactNative, let previous = try logs.metroPort(platform: .android), previous != (metroPort ?? MetroVerdict.port),
             try store.read() != nil {
             throw DomainError(summary: "The selected Metro port differs from the Android active run.",
-                remediation: Remediation(summary: "Run mobile down --platform android before selecting another port."))
+                remediation: Remediation(summary: "Run mobile down --platform android before selecting another port."), needsDown: true)
         }
         let reentry = try requestedReentry ?? androidFlutterReentry(anchor: anchor, logs: logs)
         if let reentry, try store.read() != reentry.active || (port != nil && port != reentry.hostPort) {
             throw DomainError(summary: "the recorded Flutter run or selected port changed before re-entry",
-                remediation: Remediation(summary: "Preserve the active run and run mobile down --platform android."))
+                remediation: Remediation(summary: "Preserve the active run and run mobile down --platform android."), needsDown: true)
         }
         if let requested = config.configuration?.androidAVD,
             let active = try store.read(), let device = active.device, device.avd != requested {
             throw DomainError(summary: "selected AVD differs from the Android active run",
-                              remediation: Remediation(summary: "Run mobile down --platform android for this project before selecting another AVD."))
+                              remediation: Remediation(summary: "Run mobile down --platform android for this project before selecting another AVD."), needsDown: true)
         }
         let runtime = AndroidRuntime(anchor: anchor, config: config, hostRunner: hostRunner,
             projectRunner: projectRunner, environment: environment, logs: logs, timeouts: timeouts, metroPort: metroPort,
