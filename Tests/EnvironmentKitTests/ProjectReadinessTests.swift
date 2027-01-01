@@ -127,6 +127,12 @@ struct ProjectReadinessTests {
         #expect(stopped.goesOnToCheck(thenRun: false) && stopped.stopped?.outdatesPlan == true && !stopped.leavesRestToCheck)
         #expect(rechecked.stopped == nil && !rechecked.isDone && rechecked.summary == nil && rechecked.leavesRestToCheck)
         #expect(rechecked.result.operation.completed == [java.id])
+        // Dependencies that it aligned are not offered again only because a license is left.
+        #expect(rechecked.settledInput == nil)
+        let align = step("dependencies.node", "align")
+        var aligned = try result(state: "partial", steps: [align, license])
+        aligned.operation.completed = [align.id]; aligned.operation.remaining = [license.id]; aligned.operation.manual = [license]
+        #expect(AppliedPreparation(aligned, report: nil).settledInput == aligned.plan?.dependencyInput)
         let plan = try result(state: "needs-approval", steps: [license])
         let next = ProjectReadiness.judge(rechecked.stopped ?? plan, report: nil)
         #expect(next == .manual(steps: 1))
