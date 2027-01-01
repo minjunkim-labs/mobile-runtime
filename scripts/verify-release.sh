@@ -4,6 +4,7 @@ if [[ $# != 1 ]]; then
   echo 'Usage: scripts/verify-release.sh <archive.tar.gz>' >&2
   exit 64
 fi
+root=$(cd "$(dirname "$0")/.." && pwd)
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 (cd "$(dirname "$archive")" && shasum -a 256 -c "$(basename "$archive").sha256")
 scratch=$(mktemp -d)
@@ -40,13 +41,5 @@ if result['toolVersion'] != metadata['toolVersion'] or result['command'] != 'doc
     raise SystemExit('Archive doctor JSON differs from release metadata')
 PY
 done
-# A React Native project makes doctor load a bundled resource through the installed symlink; a miss ends the process.
-mkdir -p "$scratch/project/ios"
-echo '{"dependencies": {"react-native": "0.85.3"}}' > "$scratch/project/package.json"
-status=0
-"$mobile" doctor --project "$scratch/project" --platform ios --json > /dev/null || status=$?
-if [[ $status -gt 1 ]]; then
-  echo "The installed CLI cannot load its own resources (exit $status)" >&2
-  exit 1
-fi
+"$root/scripts/verify-bundled-resources.sh" "$mobile"
 echo 'Archive smoke passed outside the build directory (iOS + Android).'

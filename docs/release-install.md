@@ -34,7 +34,7 @@ Runstir는 모바일 프로젝트의 환경을 준비하고 앱을 실행해 주
 
    `remote mismatch`로 끝나면 예전 주소로 등록되어 있는 것입니다. 같은 명령에 `--custom-remote`를 넣어(`brew tap --custom-remote …`) 주소를 바꾸세요.
 
-2. 설치합니다. 내 Mac에서 빌드하므로 5분쯤 걸립니다. Mac에 따라 더 걸릴 수 있습니다.
+2. 설치합니다. 내 Mac에서 빌드하므로 4분쯤 걸립니다. Mac에 따라 더 걸릴 수 있습니다.
 
    ```sh
    brew install minjunkim-dev/runstir/runstir-app
