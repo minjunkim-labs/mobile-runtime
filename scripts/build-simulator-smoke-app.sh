@@ -1,51 +1,26 @@
 #!/usr/bin/env bash
-# Build the smallest iOS Simulator app the real-simulator smoke installs and launches.
-# No Xcode project, CocoaPods or Node: the smoke checks simctl, not a React Native build.
-set -euo pipefail
-
-output="${1:?usage: build-simulator-smoke-app.sh <output-directory>}"
-app="$output/RunstirSmoke.app"
-source_dir="$(mktemp -d)"
-trap 'rm -rf "$source_dir"' EXIT
-
-rm -rf "$app"
-mkdir -p "$app"
-
-cat > "$source_dir/main.swift" <<'SWIFT'
-import SwiftUI
-
-@main
-struct RunstirSmoke: App {
-    var body: some Scene {
-        WindowGroup { Text("Runstir simulator smoke") }
-    }
+# TEMPORARY experiment on this branch only; removed before the pull request.
+set -uo pipefail
+exec 3>&1 1>&2
+cd "$(dirname "$0")/.."
+xcodebuild -version
+project="$RUNNER_TEMP/project"; mkdir -p "$project/ios" "$project/android" "$project/.git"
+echo '{"dependencies":{"react-native":"0.85.3"}}' > "$project/package.json"
+try() { # <label> <scratch> <extra swift build args...>
+  local label=$1 scratch=$2; shift 2
+  echo "=== $label"
+  time swift build -c release --product mobile --force-resolved-versions --scratch-path "$scratch" "$@" 2>&1 | tail -4
+  local products; products=$(swift build -c release --product mobile --show-bin-path --scratch-path "$scratch" "$@")
+  echo "products $products"; ls "$products" | head -40; find "$products" -name '*.bundle' -maxdepth 1 -exec find {} \;
+  find "$scratch" -name 'resource_bundle_accessor.swift' | head -3; cat "$(find "$scratch" -name 'resource_bundle_accessor.swift' | head -1)"
+  local app="$RUNNER_TEMP/$label.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  cp "$products/mobile" "$app/Contents/MacOS/Runstir"; cp packaging/Runstir-Info.plist "$app/Contents/Info.plist"
+  cp -R "$products"/mobile_*.bundle "$app/Contents/Resources/"
+  mv "$scratch" "$scratch.gone"
+  "$app/Contents/MacOS/Runstir" doctor --project "$project" --platform ios --json > "$RUNNER_TEMP/$label.json" 2> "$RUNNER_TEMP/$label.err"; echo "$label doctor exit $?"
+  head -c 300 "$RUNNER_TEMP/$label.err"; grep -i 'matrix' "$RUNNER_TEMP/$label.json" | head -3
 }
-SWIFT
-
-xcrun --sdk iphonesimulator swiftc -parse-as-library \
-  -target "$(uname -m)-apple-ios17.0-simulator" \
-  "$source_dir/main.swift" -o "$app/RunstirSmoke"
-
-cat > "$app/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleExecutable</key><string>RunstirSmoke</string>
-  <key>CFBundleIdentifier</key><string>dev.runstir.simulator-smoke</string>
-  <key>CFBundleName</key><string>RunstirSmoke</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
-  <key>MinimumOSVersion</key><string>17.0</string>
-  <key>UIDeviceFamily</key><array><integer>1</integer></array>
-  <key>UILaunchScreen</key><dict/>
-  <key>UIApplicationSceneManifest</key>
-  <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
-</dict>
-</plist>
-PLIST
-
-codesign --force --sign - "$app" >/dev/null
-echo "$app"
+try native "$RUNNER_TEMP/b1"
+try swiftbuild "$RUNNER_TEMP/b2" --build-system swiftbuild
+echo /nonexistent >&3
+exit 1
