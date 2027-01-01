@@ -18,7 +18,7 @@
 
 Mac에서 확인:
 
-1. `brew tap-new --no-git <user>/runstir-beta`로 만든 로컬 tap의 `Formula/`에 `runstir-app.rb`를 넣는다. `brew install <user>/runstir-beta/runstir-app`으로 빌드하고 앱이 경고 없이 열리는지 본다. 끝나면 앱과 로컬 tap을 지운다.
+1. `brew tap-new --no-git <user>/runstir-beta`로 만든 로컬 tap의 `Formula/`에 `runstir-app.rb`를 넣는다. `brew install <user>/runstir-beta/runstir-app`으로 빌드하고 앱이 경고 없이 열리는지 본다. 끝나면 앱과 로컬 tap을 지운다. `tap-new`가 Homebrew의 개발자 모드를 켜므로 `brew developer off`로 끈다.
 2. 초안의 DMG를 브라우저로 내려받는다. checksum을 확인하고 [설치 안내](release-install.md#dmg로-설치하기)대로 연다. 첫 경고가 `손상됨`이 아니고 `그래도 열기`로 열리는지 본다. 명령줄로 내려받은 파일에는 검역 표시가 없어서 이 확인이 되지 않는다.
 3. 두 방법으로 설치한 앱에서 프로젝트 하나를 골라 첫 화면까지 실행한다.
 4. 설치 안내의 지우는 방법이 맞는지 본다.
