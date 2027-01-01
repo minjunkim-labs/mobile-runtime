@@ -111,12 +111,10 @@ public struct LastRunStore: Sendable {
         let appID: String?
     }
     private let records: FolderRecords<Record>
-    private let leases: ResourceLeases
 
     public static var user: Self { Self(directory: FolderRecords<RecordedFolder>.directory, leases: .user) }
 
     public init(directory: URL, leases: ResourceLeases) {
-        self.leases = leases
         records = FolderRecords(directory: directory, name: "last-runs.json", command: "last-run", leases: leases,
             unreadable: DomainError(summary: "The last run could not be recorded.",
                 remediation: Remediation(summary: "Inspect the last-run record manually. Runstir did not repair or overwrite it.")))
@@ -128,11 +126,12 @@ public struct LastRunStore: Sendable {
         runs(of: directory, app: app).last { $0.platform == platform }?.device
     }
 
-    /// The app that a run left on this device is this one: its last run is the newest one that the window made there, and left that ID.
-    func owns(_ claim: ResourceClaim, on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
-        guard let folder = try? RecordedFolder(directory),
-              let last = try? records.all().last(where: { $0.platform == platform && $0.device == device }) else { return false }
-        return last.folder == folder && last.app == app && last.appID == claim.appID
+    /// What a run left on this device is from this app: the newest run that the window made there is its own, and left that ID.
+    /// Without a claim the run ended before it had an app, and then a device that no run is recorded for is free too.
+    func owns(_ claim: ResourceClaim?, on device: String, of directory: URL, app: String, platform: ProjectPlatform) -> Bool {
+        guard let folder = try? RecordedFolder(directory), let all = try? records.all() else { return false }
+        guard let last = all.last(where: { $0.platform == platform && $0.device == device }) else { return claim == nil }
+        return last.folder == folder && last.app == app && (claim == nil || last.appID == claim?.appID)
     }
 
     /// The newest run is the last one.
@@ -141,9 +140,9 @@ public struct LastRunStore: Sendable {
         return ((try? records.all()) ?? []).filter { $0.folder == folder && $0.app == app }
     }
 
-    public func record(_ platform: ProjectPlatform, device: String?, of directory: URL, app: String) throws {
+    /// `appID`: what the run left on the device.
+    public func record(_ platform: ProjectPlatform, device: String?, appID: String? = nil, of directory: URL, app: String) throws {
         let folder = try RecordedFolder(directory)
-        let appID = device.flatMap { leases.hold(on: .device(platform, $0)) }.flatMap { DeviceUsage(hold: $0).appID }
         try records.change { all in
             all.removeAll { $0.folder == folder && $0.app == app && $0.platform == platform }
             all.append(Record(folder: folder, app: app, platform: platform, device: device, appID: appID))

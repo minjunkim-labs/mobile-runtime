@@ -38,6 +38,9 @@ public struct WorkflowResult: Sendable {
     /// Only the GUI uses it; the public document leaves it out.
     public let devicesLoaded: Bool
 
+    /// The app that the run left on its device, also when a later stage failed. nil when it ended before it had one.
+    public var deviceApp: String? { up.flatMap { WorkflowExecution.deviceApp($0.context) } }
+
     public var exitCode: Int32 { operation.state == "cancelled" ? 130 : up?.exitCode ?? down?.exitCode ?? 1 }
 
     public func encoded(toolVersion: String) throws -> String {
@@ -557,6 +560,11 @@ public enum WorkflowExecution {
         let settled = !context.androidRequiresTeardown
             && rollback.allSatisfy { $0.status == .stopped || $0.status == .skipped }
         return settled ? .settleEarlierUnconfirmed : .restore
+    }
+
+    static func deviceApp(_ context: UpContext) -> String? {
+        if context.device?.udid != nil, let app = context.product?.bundleIdentifier { return app }
+        return context.androidProduct.flatMap { $0.device?.serial == nil ? nil : $0.applicationId }
     }
 
     private static func claim(_ context: UpContext, device: ResourceKey, platform: ProjectPlatform, owner: LeaseOwner) -> ResourceClaim? {

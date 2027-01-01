@@ -28,8 +28,8 @@ public struct DeviceSelection: Equatable, Sendable {
             // Another app of the workspace may be the one that uses it.
             if project == app.workspace?.path {
                 switch hold {
-                // A run that ended before it left an app there, such as a build that failed.
-                case .unconfirmed: return .free
+                // A run that ended before it had an app, such as a build that failed. The app of an earlier run may still be there.
+                case .unconfirmed: return lastRuns.owns(nil, on: id, of: directory, app: app.id, platform: platform) ? .free : .held(by: nil)
                 case .claim(let claim): return lastRuns.owns(claim, on: id, of: directory, app: app.id, platform: platform) ? .free : .held(by: nil)
                 case .operation, .unreadable: return .held(by: nil)
                 }
