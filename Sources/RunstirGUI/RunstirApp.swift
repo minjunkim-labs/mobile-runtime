@@ -108,10 +108,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        // A folder may have gone or come back, with its disk, since the list was read.
+        model.reload()
         let projects = ProjectMenuEntry.listed(model.projects) { $0.session.task != nil }
         let others = model.activeOutsideProjects
         if projects.isEmpty, others.isEmpty { menu.addItem(withTitle: "진행 중인 작업 없음", action: nil, keyEquivalent: "").isEnabled = false }
-        projects.forEach { addProject($0, to: menu) }
+        for (project, name) in zip(projects, ProjectMenuEntry.names(projects.map(\.item.path))) { addProject(project, name: name, to: menu) }
         let more = model.projects.count - projects.count
         if more > 0 {
             let list = menu.addItem(withTitle: GUIText.projectMenuMore(more), action: #selector(showScreen), keyEquivalent: "")
@@ -132,11 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApplication.shared
     }
 
-    private func addProject(_ project: ProjectEntry, to menu: NSMenu) {
+    private func addProject(_ project: ProjectEntry, name: String, to menu: NSMenu) {
         let action = project.action
-        let entry = ProjectMenuEntry(name: project.item.name, row: project.rowText, action: action, isCancelling: project.session.cancelling)
-        menu.addItem(withTitle: entry.state, action: nil, keyEquivalent: "").isEnabled = false
+        let entry = ProjectMenuEntry(name: name, row: project.rowText, action: action, isCancelling: project.session.cancelling)
+        let state = menu.addItem(withTitle: entry.state, action: nil, keyEquivalent: "")
+        state.isEnabled = false
+        state.toolTip = project.item.path
         let command = menu.addItem(withTitle: entry.command, action: nil, keyEquivalent: "")
+        command.toolTip = project.item.path
         command.target = self
         // What the title said is done, also when the project's state changed while the menu was open.
         switch action {

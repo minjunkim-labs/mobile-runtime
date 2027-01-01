@@ -117,6 +117,25 @@ struct ProjectListTests {
         #expect(ProjectMenuEntry(name: "app", row: "", action: .run, isCancelling: false).state == "app")
     }
 
+    @Test("projects that share a name in the menu bar get as many parent folders as tell them apart, and the others only their name", arguments: [
+        (["/work/app", "/work/shop"], ["app", "shop"]),
+        (["/work/client/app", "/work/server/app", "/work/shop"], ["app (client)", "app (server)", "shop"]),
+        (["/one/client/app", "/two/client/app", "/two/server/app"], ["app (one/client)", "app (two/client)", "app (server)"]),
+        // One path ends the other.
+        (["/client/app", "/one/client/app"], ["app (client)", "app (one/client)"]),
+        (["/app", "/work/app"], ["app", "app (work)"]),
+        // The home folder's own path stays out.
+        (["/Users/me/app", "/Users/me/work/app"], ["app (~)", "app (work)"]),
+        (["/Users/me/work/app", "/Volumes/disk/work/app"], ["app (~/work)", "app (disk/work)"]),
+        (["/Users/me2/app", "/Users/me/work/app"], ["app (me2)", "app (work)"]),
+        // A folder that is gone, and another one that took its path.
+        (["/work/app", "/work/app"], ["app", "app"]),
+        ([], []),
+    ] as [([String], [String])])
+    func menuNames(_ paths: [String], _ names: [String]) {
+        #expect(ProjectMenuEntry.names(paths, home: "/Users/me") == names)
+    }
+
     @Test("a long list is cut in its order in the menu bar, and a project with a task is never cut")
     func menuLength() {
         func listed(_ count: Int, busy: Set<Int> = []) -> [Int] {

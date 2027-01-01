@@ -86,12 +86,33 @@ public struct ProjectMenuEntry: Equatable, Sendable {
     /// The row has no button now. A menu line stays and says what cannot be done.
     public let isEnabled: Bool
 
-    /// `row`: the second line of the project's row in the window.
+    /// `name`: from `names(_:)`. `row`: the second line of the project's row in the window.
     public init(name: String, row: String, action: ProjectRowAction, isCancelling: Bool) {
         let shown: ProjectRowAction = action != .none ? action : isCancelling ? .cancel : .run
         state = row.isEmpty ? name : "\(name): \(row)"
         command = [name, shown.title].compactMap { $0 }.joined(separator: " ")
         isEnabled = action != .none
+    }
+
+    /// What the menu calls the folders at `paths`. Only those that share a name get parent folders, as many as tell them apart.
+    /// The home folder is `~`, so its own path is never spelled out.
+    public static func names(_ paths: [String], home: String = NSHomeDirectory()) -> [String] {
+        let folders = paths.map { path -> [Substring] in
+            let parts = path.split(separator: "/")
+            guard path.hasPrefix(home + "/") else { return parts }
+            return ["~"] + parts.dropFirst(home.split(separator: "/").count)
+        }
+        // A folder that is gone and the one that took its path cannot be told apart by it. Their state lines do that.
+        let distinct = Set(folders)
+        return folders.map { folder in
+            guard let name = folder.last else { return "/" }
+            let parents: ArraySlice<Substring> = folder.dropLast()
+            let others: [ArraySlice<Substring>] = distinct.filter { $0 != folder && $0.last == name }.map { $0.dropLast() }
+            guard !others.isEmpty, !parents.isEmpty else { return String(name) }
+            var depth = 1
+            while depth < parents.count, others.contains(where: { $0.suffix(depth) == parents.suffix(depth) }) { depth += 1 }
+            return "\(name) (\(parents.suffix(depth).joined(separator: "/")))"
+        }
     }
 
     /// The first ones in the order of the list. One with a task is never left out, because the menu is where it is cancelled
