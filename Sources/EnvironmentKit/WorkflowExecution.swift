@@ -217,7 +217,10 @@ public enum WorkflowExecution {
                try platform == .ios || !androidRunIsRecorded(anchor: anchor) {
                 switch try await MetroVerdict.ask(anchor: anchor.directory, runner: wiring.projectRunner, port: earlier) {
                 case .empty, .another: replacedPort = metroPort; recordedPort = nil
-                case .mine, .unidentifiable, .notMetro: break
+                case .unidentifiable, .notMetro:
+                    guard try await MetroLaunch.isOutside(URL(fileURLWithPath: folder.path), port: earlier, runner: wiring.projectRunner) else { break }
+                    replacedPort = metroPort; recordedPort = nil
+                case .mine: break
                 }
             }
             let device: ResourceKey?

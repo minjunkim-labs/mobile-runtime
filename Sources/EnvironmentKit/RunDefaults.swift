@@ -17,8 +17,7 @@ public struct DeviceSelection: Equatable, Sendable {
     public let held: Held?
 
     /// `candidates` are the virtual devices that fit the app. A physical device is never among them.
-    /// A run holds its device for the whole workspace, so there only a device that still holds the app of this one's last run counts
-    /// as its own.
+    /// A run holds its device for the whole workspace, so there `LastRunStore.owns` says whether the hold is from this app.
     public static func run(_ candidates: [RuntimeDeviceCandidate], declared: String?, app: ProjectCandidate, directory: URL, platform: ProjectPlatform,
                            lastRuns: LastRunStore = .user, leases: ResourceLeases = .user) -> Self {
         let last = lastRuns.device(of: directory, app: app.id, platform: platform)
@@ -29,8 +28,7 @@ public struct DeviceSelection: Equatable, Sendable {
             if project == app.app.path { return .free }
             // Another app of the workspace may be the one that uses it.
             if project == app.workspace?.path {
-                let own = lastRuns.appID(on: id, of: directory, app: app.id, platform: platform)
-                return own != nil && own == usage.appID ? .free : .held(by: nil)
+                return lastRuns.owns(usage, on: id, of: directory, app: app.id, platform: platform) ? .free : .held(by: nil)
             }
             return .held(by: project)
         }

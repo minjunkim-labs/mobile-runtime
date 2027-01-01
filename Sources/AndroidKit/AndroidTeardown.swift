@@ -338,6 +338,10 @@ struct AndroidCleanup: Sendable {
                 )
             }
         } else if let listener {
+            // It ended before its server was recorded, and the one on the port is no server of this project.
+            if !startRunning, try await MetroLaunch.isOutside(anchor.workspaceRoot?.directory ?? anchor.directory, port: port, runner: projectRunner) {
+                return .skipped("metro", "owned Metro already stopped")
+            }
             guard startRunning,
                 try await MetroVerdict.ask(
                     anchor: anchor.directory, runner: projectRunner, port: port

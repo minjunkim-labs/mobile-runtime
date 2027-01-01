@@ -72,6 +72,13 @@ struct RunDefaultsTests {
         // Another app of the workspace ran on it since, also when the window has no record of that run.
         try run("com.test.two")
         #expect(chosen() == "B")
+        // A build that failed leaves only the reservation.
+        try leases.reserve(device: .device(.ios, "A"), owner: LeaseOwner(operationId: "op", command: "up", project: path))
+        #expect(chosen() == "A")
+        // Two apps may have the same ID, and then the newest run in the window tells.
+        try run("com.test.one")
+        try store.record(.ios, device: "A", of: repo.root, app: "apps/other")
+        #expect(chosen() == "B")
     }
 
     @Test("a device whose user cannot be read is not taken, also the one of the last run")
