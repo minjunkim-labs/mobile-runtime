@@ -111,9 +111,8 @@ public enum ToolCleanup {
             if facts.unreadPlatforms.contains(device.platform) { return .unconfirmed(["켜져 있는지 확인하지 못했습니다"]) }
             let users = uses.filter { $0.uses(device, isDefault: facts.defaults[device.platform] == device.id) }.map(\.name)
             if !users.isEmpty { return .needed(users) }
-            // The cleanup's own lease is no use by someone else. An app that a finished run left does not run while the device is off.
-            let isLeftover = device.usage.status == .inUse && device.usage.appID != nil
-            if device.usage.status != .free, !isLeftover, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
+            // The cleanup's own lease is no use by someone else. An app that a finished run left counts, also while the device is off.
+            if device.usage.status != .free, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
             let gaps = uses.compactMap { use in use.deviceGaps[device.platform].map { "\(use.name): \($0)" } }
             return gaps.isEmpty ? nil : .unconfirmed(gaps)
         }
@@ -360,8 +359,8 @@ public enum ToolCleanup {
                         try remove(record, store: store)
                     case .device(let device):
                         if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }
-                        // The lease hides what an earlier run left. Its app does not run, and a result that is not known keeps the device.
-                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { _ in .stopped } } catch let conflict as ResourceConflict {
+                        // The lease hides what an earlier run left: its app, or a result that is not known.
+                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { _ in .unknown("the cleanup observes no app") } } catch let conflict as ResourceConflict {
                             return .kept(.held(conflict.owner?.project))
                         }
                         try await remove(device, environment: environment, runner: runner)
@@ -459,7 +458,7 @@ public extension GUIText {
         case .needed(let projects): "쓰는 프로젝트: " + projects.joined(separator: ", ")
         case .dependedOn(let others): "이것을 쓰는 항목: " + others.joined(separator: ", ")
         case .running: "켜져 있습니다. 먼저 종료하세요."
-        case .held(let project): "다른 작업이 쓰거나 앱 기록이 남아 있습니다" + (project.map { ": \($0)" } ?? "")
+        case .held(let project): "다른 작업이 쓰거나 실행한 앱의 기록이 남아 있습니다" + (project.map { ": \($0). 그 프로젝트에서 종료하면 풀립니다." } ?? "")
         case .unconfirmed(let reasons): "쓰는지 확인하지 못했습니다. " + reasons.joined(separator: " / ")
         }
     }

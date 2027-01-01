@@ -131,11 +131,11 @@ struct ToolCleanupTests {
         user.platforms = [.android]
         #expect(judge(device(), [user]) == nil)
         #expect(judge(device(), [user], facts: .init(defaults: [.android: "avd:Pixel"])) == .needed(["shop"]))
-        // A finished run left its app. It does not run while the device is off, but it shows which project used the device.
+        // A finished run left its app. It shows which project used the device.
         let left = DeviceUsage(hold: .claim(ResourceClaim(device: .device(.android, "avd:Pixel"), platform: .android, handle: "emulator-5554", appID: "dev.shop", owner: owner)))
-        #expect(judge(device(usage: left)) == nil)
+        #expect(judge(device(usage: left)) == .held("/work/shop"))
         #expect(judge(device(usage: left), [ProjectUse(name: "shop", folder: "/work")]) == .needed(["shop"]))
-        #expect(judge(device(usage: left), [ProjectUse(name: "shop", folder: "/work/sho")]) == nil)
+        #expect(judge(device(usage: left), [ProjectUse(name: "shop", folder: "/work/sho")]) == .held("/work/shop"))
         #expect(judge(device(usage: DeviceUsage(hold: .unconfirmed(owner)))) == .held("/work/shop"))
         var unread = ProjectUse(name: "shop")
         unread.toolGap = "까닭"
