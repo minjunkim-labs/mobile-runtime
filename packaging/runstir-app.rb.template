@@ -16,8 +16,9 @@ class RunstirApp < Formula
               "public let runstirProductVersion = \"#{version}\""
     # Homebrew already runs the build in a sandbox, and SwiftPM cannot start a second one inside it.
     # Swift Build is what lets the app find the resources in its own bundle; scripts/package-release.sh says why.
-    args = %w[--configuration release --product Runstir --build-system swiftbuild
-              --disable-sandbox --force-resolved-versions]
+    # It builds for both architectures unless one is named, and --disable-sandbox does not reach its compiler plugins.
+    args = %w[--configuration release --product Runstir --build-system swiftbuild --arch arm64
+              --disable-sandbox -Xswiftc -disable-sandbox --force-resolved-versions]
     system "swift", "build", *args
     products = Utils.safe_popen_read("swift", "build", *args, "--show-bin-path").chomp
     system "scripts/assemble-app.sh", products, version.to_s, prefix/"Runstir.app"

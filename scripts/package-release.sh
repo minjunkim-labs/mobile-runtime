@@ -45,7 +45,8 @@ PY
 # A disposable build path proves the archive cannot use a checkout resource fallback.
 # Only Swift Build makes Bundle.module look in an app's Contents/Resources. The native build system, still the default
 # in Xcode 26, looks beside Contents, where a signed app cannot keep files, and ends the process when it finds nothing.
-build=(--configuration release --build-system swiftbuild --scratch-path "$scratch/build")
+# It builds for both architectures unless one is named.
+build=(--configuration release --build-system swiftbuild --arch arm64 --scratch-path "$scratch/build")
 swift build --force-resolved-versions "${build[@]}"
 cmp Package.resolved "$scratch/resolved.json"
 products=$(swift build --show-bin-path "${build[@]}")
