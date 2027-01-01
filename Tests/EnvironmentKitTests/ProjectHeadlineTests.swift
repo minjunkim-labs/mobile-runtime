@@ -277,7 +277,7 @@ struct ProjectHeadlineTests {
 
     private let broken = UpFailure.domain(DomainError(summary: "boom", remediation: Remediation(summary: "x")))
 
-    @Test("a run that failed while the app is up offers the run again, and the focus goes there and not to 종료")
+    @Test("a run that failed while the app is up and left nothing offers the run again, and the focus goes there")
     func headerAfterFailedRerun() {
         let again = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: stoppedRun(broken))
         #expect(again.lead == .run && again.isFilled)
@@ -290,9 +290,17 @@ struct ProjectHeadlineTests {
         let blocked = ProjectHeaderCommands(action: .approve, isRunning: true, canRun: false, latestRun: stoppedRun(broken))
         #expect(blocked.lead == .stop)
         #expect(blocked.focus(for: .recheck) == nil)
+        // What the failed run left comes before a new run, and a cancelled one leaves the app's own button.
+        let left = stoppedRun(broken, metro: MetroProcess(state: .spawned, pid: 1, listenerPid: 2))
+        let cleanup = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: left)
+        #expect(cleanup.lead == .stop && !cleanup.isFilled)
+        #expect(cleanup.focus(for: .recheck) == nil)
+        let cancelled = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: stoppedRun(.cancelled, state: "cancelled"))
+        #expect(cancelled.lead == .stop)
+        #expect(cancelled.focus(for: .recheck) == nil)
     }
 
-    @Test("a failed first run that left something, or whose next step is the stop, offers 종료 and gives it the focus")
+    @Test("a failed first run that left something, or whose next step is the stop, offers 종료 without giving it the focus")
     func headerAfterFailedFirstRun() throws {
         func header(_ run: WorkflowResult, running: Bool = false) -> ProjectHeaderCommands {
             ProjectHeaderCommands(action: .run, isRunning: running, canRun: true, latestRun: run)
@@ -302,7 +310,7 @@ struct ProjectHeadlineTests {
         #expect(header(stoppedRun(broken, metro: MetroProcess(state: .reused))).lead == .run)
         for left in [stoppedRun(broken, metro: metro), stoppedRun(.cancelled, state: "cancelled", metro: metro)] {
             #expect(header(left).lead == .stop && !header(left).isFilled)
-            #expect(header(left).focus(for: .recheck) == .stop)
+            #expect(header(left).focus(for: .recheck) == nil)
             // Also over a new check, as its text says.
             #expect(ProjectHeaderCommands(action: .recheck, isRunning: false, canRun: true, latestRun: left).lead == .stop)
         }

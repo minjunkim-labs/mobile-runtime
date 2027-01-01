@@ -290,27 +290,24 @@ public struct ProjectHeaderCommands: Equatable, Sendable {
     public let lead: Command?
     /// `lead` is what `ProjectMainAction` names. Another one is a plain button: the filled one, if any, stands elsewhere.
     public let isFilled: Bool
-    /// The failed run's own text names `종료`, so the focus may go there though nobody asked for it.
-    private let stopIsNext: Bool
     public var menu: [Command] { Command.allCases.filter { $0 != lead } }
 
     /// `isRunning`: the app that this window started is up, as in `ProjectRowAction`. `latestRun` as in `ProjectHeadline`.
-    /// Right after a run, the button is what its result tells to do: stopping an app that just started or what a failed run
-    /// left, also over a new check that the environment still needs, and a new run after one that failed while the app was up.
-    /// A later check, or a stop that failed, puts the new check first again.
+    /// Right after a run, its result comes first: stopping an app that just started or what a run that stopped has left, also
+    /// over a new check that the environment still needs. A run that failed while the app was up and left nothing offers the
+    /// run again. A later check, or a stop that failed, puts the new check first again.
     public init(action: ProjectMainAction, isRunning: Bool, canRun: Bool, latestRun: WorkflowResult? = nil) {
         let isUp = latestRun?.operation.kind == .up, state = latestRun?.operation.state
         let justStarted = isRunning && isUp && state == "succeeded"
         let runsAgain = isRunning && canRun && isUp && state == "failed"
-        stopIsNext = latestRun?.asksForStop(appWasUp: isRunning) == true
-        if stopIsNext || justStarted { lead = .stop
+        if latestRun?.leavesStop == true || justStarted { lead = .stop
         } else if action.rechecks { lead = .recheck
         } else if isRunning, !runsAgain { lead = .stop
         } else { lead = canRun ? .run : nil }
         isFilled = lead == .recheck || (lead == .run && action == .run)
     }
 
-    private init(lead: Command?) { self.lead = lead; isFilled = false; stopIsNext = false }
+    private init(lead: Command?) { self.lead = lead; isFilled = false }
 
     /// The header while a task runs; `self` is the one from before it. The command that started the task stays in its place, and
     /// a task from elsewhere moves nothing. Nothing can be pressed, so nothing is filled.
@@ -324,25 +321,25 @@ public struct ProjectHeaderCommands: Equatable, Sendable {
     }
 
     /// Where the focus goes when `command` should have it: the button, or nil for the menu. `종료` takes it only when it was
-    /// asked for or the result names it: a key press must not stop the app by surprise.
+    /// asked for: a key press must not stop the app by surprise.
     public func focus(for command: Command) -> Command? {
-        lead == .stop && command != .stop && !stopIsNext ? nil : lead
+        lead == .stop && command != .stop ? nil : lead
     }
 }
 
 extension WorkflowResult {
     var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
 
-    /// The text of a run that stopped tells to press `종료`. `appWasUp`: the app was up before this run, so what is left is
-    /// that app, and a failure asks for a new run unless its own next step is the stop.
-    func asksForStop(appWasUp: Bool) -> Bool {
+    /// A run that stopped says in a value that `종료` is next: its next step is that command, or it left something to clean
+    /// up. A failure that says so only in its sentence is not seen here, and `종료` stays in the menu then.
+    var leavesStop: Bool {
         guard operation.kind == .up, let up, let failure = up.failure else { return false }
         // The next step of a conflict is for the project that owns the resource.
         if case .domain(let error) = failure, operation.conflict == nil,
            error.remediation.command?.hasPrefix("mobile down") == true { return true }
         // A Flutter app on a simulator may be left once it was built; the result says so in every case.
         if operation.selection?.platform == .ios, operation.selection?.selected?.framework == .flutter, up.context.product != nil { return true }
-        return appWasUp ? operation.state == "cancelled" : up.teardownHint != nil
+        return up.teardownHint != nil
     }
 
     private var message: String? { up?.failure?.message ?? down?.failure?.message }
