@@ -178,7 +178,13 @@ public struct ProjectUse: Equatable, Sendable {
     func uses(_ device: DeviceListEntry, isDefault: Bool) -> Bool {
         if devices.contains(device.id) || isDefault && platforms.contains(device.platform) { return true }
         // A run from the terminal leaves no record of the device but its app.
-        guard let folder, let project = device.usage.project.map(Self.real) else { return false }
+        guard let folder, let project = device.usage.project else { return false }
+        return Self.contains(project, in: folder)
+    }
+
+    /// `project` is that folder or in it, once links are followed.
+    static func contains(_ project: String, in folder: String) -> Bool {
+        let project = real(project), folder = real(folder)
         return project == folder || project.hasPrefix(folder + "/")
     }
 }

@@ -176,6 +176,12 @@ struct ToolCleanupTests {
         unread.toolGap = "까닭"
         unread.deviceGaps = [.ios: "까닭"]
         #expect(judge(device(), [unread]) == nil)
+        let phone = DeviceListEntry(id: "A", platform: .ios, name: "iPhone", os: "iOS 27.0", model: nil, state: .stopped, origin: .runstir,
+            usage: DeviceUsage(hold: .claim(ResourceClaim(device: .device(.ios, "A"), platform: .ios, handle: "A", appID: "dev.shop", owner: owner))), directory: nil)
+        #expect(judge(phone) == nil)
+        #expect(judge(phone, [ProjectUse(name: "shop", folder: "/work/shop")]) == .needed(["shop"]))
+        #expect(ProjectUse.contains("/work/shop/apps/a", in: "/work/shop"))
+        #expect(!ProjectUse.contains("/work/shopping", in: "/work/shop"))
         unread.deviceGaps = [.android: "까닭"]
         #expect(judge(device(), [unread]) == .unconfirmed(["shop: 까닭"]))
         #expect(judge(device(), facts: .init(locked: ["avd:Pixel"])) != nil)
@@ -418,6 +424,27 @@ struct ToolCleanupTests {
         #expect(listed.log.all.contains { $0.arguments == ["simctl", "delete", udid] })
         #expect(outcomes.count == 1)
         #expect(outcomes.allSatisfy { if case .failed = $0.state { true } else { false } })
+    }
+
+    @Test("a simulator stays when its app may still run, and when a project that was added since used it", arguments: ["runs", "unknown", "listed"])
+    func simulatorInUse(_ reason: String) async throws {
+        var runner = simctl("{\"name\": \"Runstir\", \"udid\": \"\(udid)\", \"state\": \"Shutdown\", \"isAvailable\": true}")
+        runner.responses["xcrun simctl spawn \(udid) launchctl list"] = reason == "runs" ? .ok("PID\tStatus\tLabel\n42\t0\tUIKitApplication:dev.shop[a1b2][rb-legacy]\n")
+            : .failed(reason == "listed" ? 149 : 1, reason == "listed" ? "device is not booted" : "no answer")
+        try DeviceOriginStore(leases: leases).record(platform: .ios, id: udid)
+        // Once it is listed its needs are not known, and the record names it too.
+        try repo.write("shop/package.json", "{\"dependencies\": {\"react-native\": \"0.81.0\"}}")
+        let claim = ResourceClaim(device: .device(.ios, udid), platform: .ios, handle: udid, appID: "dev.shop",
+                                  owner: LeaseOwner(operationId: "1", command: "up", project: repo.url("shop").path))
+        try leases.record(claim)
+        let items = try await look(runner: runner).items
+        #expect(items.allSatisfy { $0.kept == nil })
+        if reason == "listed" { try list.add(repo.url("shop")) }
+        let outcomes = try await remove(items, runner: runner)
+        #expect(outcomes.count == 1)
+        #expect(outcomes.allSatisfy { if case .kept = $0.state { true } else { false } })
+        #expect(!runner.log.all.contains { $0.arguments.contains("delete") })
+        #expect(try leases.claim(device: claim.device, project: claim.owner.project) == claim)
     }
 
     @Test("a record that points outside its installation folder names no tool")

@@ -111,13 +111,14 @@ public enum ToolCleanup {
         case .device(let device):
             if device.state != .stopped { return .running }
             if let folder = device.directory.map(ProjectUse.real), let sharing = facts.folders[folder], sharing.count > 1 {
-                return .dependedOn(sharing.filter { $0 != device.name })
+                let others = sharing.filter { $0 != device.name }
+                return .dependedOn(others.isEmpty ? sharing : others)
             }
             if facts.locked.contains(device.id) { return .unconfirmed(["Emulator의 잠금 파일이 있어 켜져 있을 수 있습니다"]) }
             if facts.unreadPlatforms.contains(device.platform) { return .unconfirmed(["켜져 있는지 확인하지 못했습니다"]) }
             let users = uses.filter { $0.uses(device, isDefault: facts.defaults[device.platform] == device.id) }.map(\.name)
             if !users.isEmpty { return .needed(users) }
-            // The cleanup's own lease is no use by someone else. An app that a finished run left counts, also while the device is off.
+            // The cleanup's own lease is no use by someone else. An app that a finished run left counts on Android, also while the device is off.
             if device.usage.status != .free, !device.holdsEndedApp, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
             let gaps = uses.compactMap { use in use.deviceGaps[device.platform].map { "\(use.name): \($0)" } }
             return gaps.isEmpty ? nil : .unconfirmed(gaps)
@@ -373,6 +374,8 @@ public enum ToolCleanup {
                         // The lease hides what an earlier run left: its app, or a result that is not known.
                         do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { claim in
                             guard claim.platform == .ios else { return .unknown("the cleanup observes no Android app") }
+                            // The cleanup's own lease hid whose app it is from the judgement.
+                            guard !projects.contains(where: { ProjectUse.contains(claim.owner.project, in: $0.path) }) else { return .unknown("a listed project used it") }
                             return try await simulatorAppObservation(udid: claim.handle, bundleID: claim.appID, runner: runner,
                                                                      locator: XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"]))
                         } } catch let conflict as ResourceConflict {
