@@ -28,7 +28,8 @@ public enum SimulatorWindow {
         // The same Xcode as the run.
         guard let xcode = try? await XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"]).locate() else { return false }
         // `DEVELOPER_DIR` may name the app itself.
-        let developer = xcode.developerDirectory.hasSuffix(".app") ? xcode.developerDirectory + "/Contents/Developer" : xcode.developerDirectory
+        let selected = URL(fileURLWithPath: xcode.developerDirectory).path
+        let developer = selected.hasSuffix(".app") ? selected + "/Contents/Developer" : selected
         let app = developer + "/Applications/Simulator.app"
         let opened = try? await runner.run(ProcessCommand("/usr/bin/open", ["-a", app, "--args", "-CurrentDeviceUDID", device], timeout: .seconds(30)))
         return opened?.terminationStatus.isSuccess == true
