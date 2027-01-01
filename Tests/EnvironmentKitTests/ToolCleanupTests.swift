@@ -403,14 +403,18 @@ struct ToolCleanupTests {
         #expect(FileManager.default.fileExists(atPath: repo.url("home/.android/avd/Made.ini").path) == starts)
     }
 
-    @Test("a simulator that is still listed after the deletion is a failure")
-    func simulator() async throws {
-        let listed = simctl("{\"name\": \"Runstir\", \"udid\": \"\(udid)\", \"state\": \"Shutdown\", \"isAvailable\": true}")
+    @Test("a simulator that is still listed after the deletion is a failure; an app that a finished run left on it holds nothing", arguments: [false, true])
+    func simulator(_ hadRun: Bool) async throws {
+        var listed = simctl("{\"name\": \"Runstir\", \"udid\": \"\(udid)\", \"state\": \"Shutdown\", \"isAvailable\": true}")
+        listed.responses["xcrun simctl spawn \(udid) launchctl list"] = .failed(149, "Process spawn via launchd failed because device is not booted.")
         try DeviceOriginStore(leases: leases).record(platform: .ios, id: udid)
+        let run = LeaseOwner(operationId: "1", command: "up", project: "/work/gone")
+        if hadRun { try leases.record(ResourceClaim(device: .device(.ios, udid), platform: .ios, handle: udid, appID: "dev.gone", owner: run)) }
         let items = try await look(runner: listed).items
         #expect(items.map(\.id) == ["device:ios:\(udid)"])
         #expect(items.allSatisfy { $0.kept == nil })
         let outcomes = try await remove(items, runner: listed)
+        #expect(listed.log.all.contains { $0.arguments.contains("spawn") } == hadRun)
         #expect(listed.log.all.contains { $0.arguments == ["simctl", "delete", udid] })
         #expect(outcomes.count == 1)
         #expect(outcomes.allSatisfy { if case .failed = $0.state { true } else { false } })

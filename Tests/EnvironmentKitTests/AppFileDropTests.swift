@@ -20,6 +20,11 @@ struct AppFileDropTests {
         #expect(targets([entry("A"), entry("B", state: .running)])[.ios]?.id == "B")
         #expect(targets([entry("A"), entry("B", state: .running, usage: used)])[.ios]?.id == "A")
         #expect(targets([entry("A"), entry("B", state: .running, usage: DeviceUsage(hold: .unreadable("x")))])[.ios]?.id == "A")
+        // An app that a finished run left holds a simulator only while it runs.
+        let left = DeviceUsage(hold: .claim(ResourceClaim(device: .device(.ios, "B"), platform: .ios, handle: "B", appID: "dev.shop",
+                                                          owner: LeaseOwner(operationId: "op", command: "up", project: "/other"))))
+        #expect(targets([entry("B", usage: left)])[.ios]?.id == "B")
+        #expect(targets([entry("B", state: .running, usage: left)]).isEmpty)
         #expect(targets([entry("A", os: "iOS 27.0"), entry("B", os: "iOS 26.0", origin: .runstir)])[.ios]?.id == "B")
         #expect(targets([entry("A", os: "iOS 9.0"), entry("B", os: "iOS 27.0"), entry("C", name: "iPad Pro", os: "iOS 28.0")])[.ios]?.id == "B")
         #expect(targets([entry("A", state: .transitioning)]).isEmpty && targets([]).isEmpty)

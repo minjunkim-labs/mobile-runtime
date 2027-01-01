@@ -25,29 +25,6 @@ public enum DeviceListing {
         }
         return inventory.list(observed: devices, platforms: platforms)
     }
-
-    /// The window's list. An iOS app that a finished run left is looked at again, as the next run would, so a Simulator on
-    /// which it has ended is free (`종료` leaves the record, and a dropped app file has none).
-    public static func settled(environment: [String: String], runner suppliedRunner: (any ProcessRunner)? = nil,
-                               inventory: DeviceInventory = DeviceInventory()) async throws -> DeviceList {
-        let runner = suppliedRunner ?? SystemProcessRunner(environment: environment)
-        let list = try await run(environment: environment, runner: runner, inventory: inventory)
-        let locator = XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"])
-        var isChanged = false
-        for device in list.devices where device.platform == .ios && device.usage.appID != nil {
-            let key = ResourceKey.device(.ios, device.id), owner = LeaseOwner(operationId: UUID().uuidString, command: "devices", project: "runstir")
-            // A work that holds it now settles it itself.
-            guard let lease = try? inventory.leases.acquire([key], owner: owner) else { continue }
-            defer { lease.release() }
-            do {
-                try await inventory.leases.check(device: key, project: owner.project) { claim in
-                    try await simulatorAppObservation(udid: claim.handle, bundleID: claim.appID, runner: runner, locator: locator)
-                }
-                isChanged = true
-            } catch is ResourceConflict { continue }
-        }
-        return isChanged ? try await run(environment: environment, runner: runner, inventory: inventory) : list
-    }
 }
 
 /// Human CLI output only. `--json` and the GUI keep the original values.

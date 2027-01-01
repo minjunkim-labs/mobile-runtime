@@ -22,7 +22,7 @@ public struct AppFileDrop: Equatable, Sendable {
     public static func targets(in list: DeviceList) -> [ProjectPlatform: Target] {
         var found: [ProjectPlatform: Target] = [:]
         for platform in [ProjectPlatform.ios, .android] {
-            let free = list.devices.filter { $0.platform == platform && $0.usage.status == .free && [.running, .stopped].contains($0.state) }
+            let free = list.devices.filter { $0.platform == platform && ($0.usage.status == .free || $0.holdsEndedApp) && [.running, .stopped].contains($0.state) }
             let best = free.min { one, other in
                 func rank(_ device: DeviceListEntry) -> Int {
                     (device.state == .running ? 0 : 4) + (device.name.hasPrefix("iPad") ? 2 : 0) + (device.origin == .runstir ? 0 : 1)

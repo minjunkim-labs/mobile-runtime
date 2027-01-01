@@ -40,17 +40,6 @@ struct DeviceListingTests {
         #expect(list.platforms.map(\.status) == [.unavailable, .observed])
     }
 
-    @Test("the window's list frees a simulator once the app that a run left there has ended", arguments: [false, true])
-    func settled(_ runs: Bool) async throws {
-        let owner = LeaseOwner(operationId: "op", command: "up", project: "/work/a")
-        try leases.record(ResourceClaim(device: .device(.ios, udid), platform: .ios, handle: udid, appID: "com.a", owner: owner))
-        var runner = simctl
-        runner.responses["xcrun simctl spawn \(udid) launchctl list"] = .ok("PID\tStatus\tLabel\n\(runs ? "42" : "-")\t0\tUIKitApplication:com.a[a1b2][rb-legacy]\n")
-        #expect(try await DeviceListing.run(environment: [:], runner: runner, inventory: inventory).devices.map(\.usage.status) == [.inUse])
-        #expect(try await DeviceListing.settled(environment: [:], runner: runner, inventory: inventory).devices.map(\.usage.status) == [runs ? .inUse : .free])
-        #expect(try leases.activeOperations().isEmpty)
-    }
-
     @Test("human output names each device's judgement, flags what could not be read, and escapes tool text")
     func humanOutput() throws {
         let hostile = ObservedDevice(platform: .ios, id: udid, name: "Evil\u{1B}[2J\nname", os: "iOS 18.2", state: .stopped)

@@ -118,7 +118,7 @@ public enum ToolCleanup {
             let users = uses.filter { $0.uses(device, isDefault: facts.defaults[device.platform] == device.id) }.map(\.name)
             if !users.isEmpty { return .needed(users) }
             // The cleanup's own lease is no use by someone else. An app that a finished run left counts, also while the device is off.
-            if device.usage.status != .free, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
+            if device.usage.status != .free, !device.holdsEndedApp, owner == nil || device.usage.project != owner { return .held(device.usage.project) }
             let gaps = uses.compactMap { use in use.deviceGaps[device.platform].map { "\(use.name): \($0)" } }
             return gaps.isEmpty ? nil : .unconfirmed(gaps)
         }
@@ -152,9 +152,7 @@ public enum ToolCleanup {
         note("설치한 도구와 가상 기기 확인 중")
         let records = try ToolOriginStore(leases: leases).installed()
         let inventory = DeviceInventory(origins: DeviceOriginStore(leases: leases), leases: leases)
-        // The cleanup itself holds the devices when it judges again.
-        let list = owner == nil ? try await DeviceListing.settled(environment: environment, runner: runner, inventory: inventory)
-            : try await DeviceListing.run(environment: environment, runner: runner, inventory: inventory)
+        let list = try await DeviceListing.run(environment: environment, runner: runner, inventory: inventory)
         let facts = facts(records: records, list: list, environment: environment)
         let contents = records.map(Item.Content.tool) + list.devices.filter { $0.origin == .runstir }.map(Item.Content.device)
         var items = contents.map { content in
@@ -199,6 +197,7 @@ public enum ToolCleanup {
             device.platform == .android && device.directory.map { manager.fileExists(atPath: $0 + "/hardware-qemu.ini.lock") } == true
         }.map(\.id))
         let standard = ProjectUse.home(environment).appendingPathComponent(".android/avd")
+        var seen: Set<String> = []
         for home in avdHomes(environment) {
             guard manager.fileExists(atPath: home.path) else {
                 // A place that someone names, or that a link names, may be on a volume that is not mounted.
@@ -211,7 +210,7 @@ public enum ToolCleanup {
             let managed = home.appendingPathComponent("gradle-managed")
             let pointers = (names.map { home.appendingPathComponent($0) } + ((try? manager.contentsOfDirectory(atPath: managed.path)) ?? []).map { managed.appendingPathComponent($0) })
                 .filter { $0.pathExtension == "ini" }.sorted { $0.path < $1.path }
-            for pointer in pointers {
+            for pointer in pointers where seen.insert(ProjectUse.real(pointer.path)).inserted {
                 let name = pointer.deletingPathExtension().lastPathComponent
                 facts.avds.append(name)
                 if let folder = value("path", in: pointer) { facts.folders[ProjectUse.real(folder), default: []].append(name) }
@@ -372,7 +371,11 @@ public enum ToolCleanup {
                         let folder = device.directory.flatMap { try? RecordedFolder(URL(fileURLWithPath: $0)) }
                         if let reason = try await change(of: device, owner: owner.project, environment: environment, runner: runner, leases: leases) { return .kept(reason) }
                         // The lease hides what an earlier run left: its app, or a result that is not known.
-                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { _ in .unknown("the cleanup observes no app") } } catch let conflict as ResourceConflict {
+                        do { try await leases.check(device: .device(device.platform, device.id), project: owner.project) { claim in
+                            guard claim.platform == .ios else { return .unknown("the cleanup observes no Android app") }
+                            return try await simulatorAppObservation(udid: claim.handle, bundleID: claim.appID, runner: runner,
+                                                                     locator: XcodeLocator(runner: runner, developerDirOverride: environment["DEVELOPER_DIR"]))
+                        } } catch let conflict as ResourceConflict {
                             return .kept(.held(conflict.owner?.project))
                         }
                         try await remove(device, folder: folder, environment: environment, runner: runner)
@@ -438,6 +441,12 @@ public enum ToolCleanup {
             do { try FileManager.default.removeItem(at: pointer) } catch { throw Unfinished(reason: "가상 기기의 설정 파일이 남았습니다: \(error.localizedDescription)", left: pointer.path) }
         }
     }
+}
+
+extension DeviceListEntry {
+    /// A finished run left its app on a Simulator that is shut down now, which runs nothing. The record itself is settled only by
+    /// the next work on the device, which looks at the app again.
+    var holdsEndedApp: Bool { platform == .ios && state == .stopped && usage.appID != nil }
 }
 
 extension ToolCleanup.Item.Content {
