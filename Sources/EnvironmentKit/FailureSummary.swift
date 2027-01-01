@@ -294,6 +294,13 @@ extension GUIText {
         }
     }
 
+    /// How long a task has run, in whole seconds and at most two units.
+    public static func elapsed(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds)), minutes = total / 60
+        if minutes == 0 { return "\(total)초" }
+        return minutes < 60 ? "\(minutes)분 \(total % 60)초" : "\(minutes / 60)시간 \(minutes % 60)분"
+    }
+
     /// One progress line of a project task. What a tool wrote itself is not reworded.
     public static func progress(_ event: WorkflowEvent) -> String {
         AppFileHumanOutput.escape("\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \(projectText($0))" } ?? "")")

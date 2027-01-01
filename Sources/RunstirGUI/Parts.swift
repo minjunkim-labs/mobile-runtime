@@ -111,6 +111,17 @@ extension StepResult {
     }
 }
 
+extension TrackStep {
+    init(_ stand: ProjectProgress.Stand) {
+        self = switch stand {
+        case .check: .checkEnvironment
+        case .install: .installTools
+        case .device: .chooseDevice
+        case .run: .run
+        }
+    }
+}
+
 /// Warning and unknown are never drawn like a pass: each has its own icon and word.
 func statusMark(_ value: String) -> (word: String, symbol: String, color: AdaptiveRGB) {
     switch value {

@@ -352,6 +352,30 @@ struct ProjectHeadlineTests {
         }
     }
 
+    @Test("only a success that left nothing to look at may shrink to its title")
+    func endedCleanly() {
+        func prebuild(_ state: String, _ changes: ExpoPrebuildChanges?) -> Bool {
+            ExpoPrebuildResult(plan: nil, selection: nil, operation: ExpoPrebuildOperation(id: "op", state: state, changes: changes), exitCode: 0).endedCleanly
+        }
+        #expect(prebuild("succeeded", .init(added: ["ios/a"], modified: ["app.json"])))
+        #expect(!prebuild("succeeded", .init(modified: ["App.js"], unplanned: ["App.js"])))
+        // Without the difference nobody knows.
+        #expect(!prebuild("succeeded", nil))
+        for state in ["failed", "partial", "cancelled", "needs-approval"] { #expect(!prebuild(state, ExpoPrebuildChanges())) }
+
+        func preparation(_ change: (inout PreparationOperation) -> Void) -> Bool {
+            var operation = PreparationOperation(id: "op")
+            operation.state = "succeeded"
+            operation.completed = ["dependencies.node"]
+            change(&operation)
+            return PreparationResult(plan: nil, selection: nil, operation: operation, exitCode: 0).endedCleanly
+        }
+        #expect(preparation { _ in })
+        #expect(!preparation { $0.remaining = ["xcode.license"] })
+        #expect(!preparation { $0.error = "origin not recorded" })
+        for state in ["failed", "partial", "cancelled"] { #expect(!preparation { $0.state = state }) }
+    }
+
     @Test("a managed Expo app is not asked for a platform it does not have yet")
     func prebuildInput() {
         let input = ["--platform", "--device", "--scheme"]

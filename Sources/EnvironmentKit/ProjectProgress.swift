@@ -15,22 +15,30 @@ public struct ProjectProgress: Equatable, Sendable {
     public let device: CheckStatus?
     /// The latest `up`. A build or a stop says nothing about a running app.
     public let run: CheckStatus?
-    /// Where the window stands although an earlier step has not passed: the main action is the run or the choice of its device,
-    /// or the latest `up` was cancelled, which leaves no result to mark. nil: the first step that has not passed.
+    /// Where the window stands although an earlier step has not passed: that step is being worked on, the main
+    /// action is the run or the choice of its device, or the latest `up` was cancelled, which leaves no result to mark. nil: the first step that has not passed.
     public let stand: Stand?
-    public enum Stand: Equatable, Sendable { case device, run }
+    public enum Stand: Equatable, Sendable { case check, install, device, run }
     /// What the check found although it passed here because a plan carries it. Shown instead of a check mark.
     public let left: CheckStatus?
 
     /// `readiness` and `report` must describe the current selection: pass nil while a check runs or after it was cancelled.
     /// `applied` is the last approved preparation; one that succeeded is judged by the plan made after it.
     /// `chosen` is the device and `action` the main action of the window; without them only the results decide.
+    /// `activity` is what runs now: its step is the current one and has no result yet. A prebuild, a build and a stop are no step
+    /// of their own, so they leave the steps as they were.
     /// `runIsLatest`: no check or preparation started and no prebuild ended after `workflow`. An older run only tells that the app started.
     public init(readiness: ProjectReadiness?, report: DoctorReport?, checkFailed: Bool = false,
                 applied: PreparationResult? = nil, workflow: WorkflowResult? = nil, runIsLatest: Bool = true,
-                chosen: RunDevice = .chosen, action: ProjectMainAction? = nil) {
+                chosen: RunDevice = .chosen, action: ProjectMainAction? = nil, activity: ProjectHeadline.Activity? = nil) {
+        let working: Stand? = switch activity {
+        case .checking?: .check
+        case .preparing?: .install
+        case .workflow(.up)?: .run
+        case .prebuild?, .workflow?, nil: nil
+        }
         let latest = Self.run(workflow), run = runIsLatest || latest == .pass ? latest : nil
-        self.run = run
+        self.run = working == .run ? nil : run
         let runCancelled = runIsLatest && workflow?.operation.kind == .up && workflow?.operation.state == "cancelled"
         device = if chosen == .chosen || runCancelled || runIsLatest && run != nil { .pass } else {
             switch chosen { case .absent: .warning; case .unread: .unknown; default: nil }
@@ -39,7 +47,7 @@ public struct ProjectProgress: Equatable, Sendable {
         let leads: Stand? = if checkFailed || readiness == nil || Self.found(report) == .error { nil } else {
             switch action?.next { case .run?: .run; case .device?: device == .pass ? .run : .device; default: nil }
         }
-        stand = runCancelled ? .run : leads
+        stand = working ?? (runCancelled ? .run : leads)
         // A run that stopped later had checked the environment first.
         let validated = (runCancelled || runIsLatest && run == .error) && workflow?.operation.completed.contains("validate") == true
         let steps: (check: CheckStatus?, install: CheckStatus?, manual: CheckStatus?)
@@ -54,9 +62,11 @@ public struct ProjectProgress: Equatable, Sendable {
         } else {
             steps = (nil, nil, nil)
         }
-        (check, install, manual) = steps
+        check = working == .check ? nil : steps.check
+        install = working == .install ? nil : steps.install
+        manual = steps.manual
         let found = Self.found(report)
-        left = steps.check == .pass && found != .pass ? found : nil
+        left = check == .pass && found != .pass ? found : nil
     }
 
     /// An empty report is not a pass.

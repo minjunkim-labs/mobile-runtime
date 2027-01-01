@@ -302,9 +302,18 @@ extension ExpoPrebuildResult {
     public var lasting: Self? {
         waitsForApproval || operation.state == "succeeded" || operation.changes?.unplanned.isEmpty == false ? self : nil
     }
+    /// It succeeded and the difference shows nothing outside the plan, so its title says enough while other work runs.
+    public var endedCleanly: Bool {
+        operation.state == "succeeded" && operation.error == nil && operation.changes?.unplanned.isEmpty == true
+    }
 }
 
 extension PreparationResult {
+    /// It succeeded and left nothing, so its title says enough while other work runs.
+    public var endedCleanly: Bool {
+        operation.state == "succeeded" && operation.error == nil && operation.remaining.isEmpty && operation.manual.isEmpty && operation.requiredInput.isEmpty
+    }
+
     /// It stopped after it changed something. The plan-id covers what is installed and the project's files, so the plan it
     /// came from can no longer be approved.
     public var outdatesPlan: Bool {

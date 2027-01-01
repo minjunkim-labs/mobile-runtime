@@ -123,12 +123,12 @@ struct ProjectView: View {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
                                        applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest,
-                                       chosen: runDevice, action: mainAction)
+                                       chosen: runDevice, action: mainAction, activity: currentActivity)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
                                                   .manualWork: progress.manual, .chooseDevice: progress.device, .run: progress.run]
         return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
                          left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:],
-                         stand: progress.stand.map { $0 == .run ? .run : .chooseDevice })
+                         stand: progress.stand.map(TrackStep.init))
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -146,6 +146,7 @@ struct ProjectView: View {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
+                            if let startedAt = session.startedAt { runningProgress(since: startedAt) }
                             if shownReadiness == .needsPermission { permissionSection }
                             ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
@@ -434,7 +435,9 @@ struct ProjectView: View {
 
     // MARK: Readiness
 
-    private var headline: ProjectHeadline { headline(during: checking ? .checking : activity) }
+    private var currentActivity: ProjectHeadline.Activity? { checking ? .checking : activity }
+
+    private var headline: ProjectHeadline { headline(during: currentActivity) }
 
     private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
@@ -460,6 +463,26 @@ struct ProjectView: View {
             }.font(RunstirFont.title)
             if let detail = headline.detail { Text(detail).foregroundStyle(RunstirPalette.textSecondary.color) }
         }.textSelection(.enabled)
+    }
+
+    /// What runs now, right under the headline: the lines before it, its own line and how long the task has run. It announces
+    /// nothing by itself, as the status in the bottom bar.
+    private func runningProgress(since startedAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(session.recent.enumerated()), id: \.offset) { _, line in
+                Text(line).lineLimit(1).truncationMode(.middle).help(line)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(session.statusText).font(RunstirFont.emphasis).lineLimit(2).help(session.statusText)
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    let elapsed = GUIText.elapsed(context.date.timeIntervalSince(startedAt))
+                    Text(elapsed).font(RunstirFont.body.monospacedDigit()).foregroundStyle(RunstirPalette.textSecondary.color).fixedSize()
+                        .accessibilityLabel("경과 시간").accessibilityValue(elapsed).accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+        }
+        // An approval is pressed further down. Scrolling moves no focus.
+        .onChange(of: startedAt, initial: true) { _, _ in reveal = Region.readiness }
     }
 
     // MARK: Change plan (only when something must change)
@@ -547,24 +570,36 @@ struct ProjectView: View {
         // The plan below keeps the manual steps, so they stand on screen once.
         let plan = planIsOptional ? nil : shownPlan.map { EnvironmentInstallPlan($0, shown: openChecks, prebuildOffered: prebuildIsOffered) }
         let failure = applied.summary?.beside(plan, shown: openChecks, prebuildOffered: prebuildIsOffered)
+        // While work runs, what ended well makes room for the progress above it.
+        let folds = busy && failure == nil && preparation.endedCleanly && headline.source != .preparation
         return VStack(alignment: .leading, spacing: 4) {
             if headline.source != .preparation {
-                resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
-                              failure?.tone ?? Self.tone(preparation.operation.state), exitCode: preparation.exitCode, region: .preparation)
+                let heading = resultHeading(failure?.headline ?? "환경 준비: \(GUIText.state(preparation.operation.state))",
+                                            failure?.tone ?? Self.tone(preparation.operation.state), exitCode: preparation.exitCode, region: .preparation)
+                if folds {
+                    DisclosureGroup { preparationRows(applied).padding(.top, 6) } label: { heading }
+                } else {
+                    heading
+                }
             }
             // A failure, a manual wait and a cancellation share one screen; every other result keeps its lines.
             if let failure {
                 FailureView(summary: failure)
-            } else {
+            } else if !folds {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
-                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                          // What the check shows under the headline or in its plan does not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
-                    + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
-                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
+                preparationRows(applied)
             }
         }.textSelection(.enabled)
+    }
+
+    private func preparationRows(_ applied: AppliedPreparation) -> some View {
+        let preparation = applied.result
+        return FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
+                         // What the check shows under the headline or in its plan does not stand here again.
+                         preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
+            + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
+            + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
+               preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
     }
 
     private static func tone(_ state: String) -> ProjectHeadline.Tone {
