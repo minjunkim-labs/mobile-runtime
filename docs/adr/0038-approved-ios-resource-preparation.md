@@ -3,6 +3,7 @@
 날짜: 2026-10-16
 상태: provider 구현. 공통 setup 연결, 실제 CLI·GUI 검증과 최종 승인은 별도다.
 관련: #199, #206, #202, #204, #205, ADR-0009, ADR-0035, ADR-0036
+2026-12-27: GUI의 `실행`에서는 새 Simulator 생성 계획의 승인과 기기 선택 순서를 [ADR-0050](0050-one-click-run-with-one-approval-scope.md) 결정 1, 7로 대체한다. CLI와 나머지 결정은 그대로다.
 
 ## 준비 경계
 

@@ -8,7 +8,7 @@
 
 네이티브 iOS·Android, Flutter iOS·Android, React Native iOS·Android에 공통 명령을 사용한다. 첫 호스트는 macOS Apple Silicon이다. Flutter는 Runstir `1.0.0` 출시 범위에 포함한다. Xcode 지원 하한은 `27.0`이다. Xcode `26.x` 이하는 제외한다. 각 버전 조합의 실제 지원 증거는 별도 검증 결정에서 정한다.
 
-Flutter·React Native는 iOS·Android 양쪽 환경을 준비한다. 앱 실행에서는 플랫폼을 입력받고 해당 플랫폼의 설치된 Simulator/Emulator 또는 연결된 실기기를 선택한다. 환경 준비 범위를 이번 실행의 플랫폼이나 기기로 축소하지 않는다.
+Flutter·React Native는 iOS·Android 양쪽 환경을 준비한다. 앱 실행에서는 플랫폼을 입력받고 해당 플랫폼의 설치된 Simulator/Emulator 또는 연결된 실기기를 선택한다. 환경 준비 범위를 이번 실행의 플랫폼이나 기기로 축소하지 않는다. 예외로 GUI의 `실행`은 실행할 플랫폼만 준비한다([ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md), 2026-12-27 개정).
 
 CLI와 향후 GUI는 같은 입력·선택 후보·검사·실행 결과 계약을 사용한다. 필요한 항목에는 기본값을 사용한다. GUI 구현은 이번 지도 밖의 후속 effort다.
 
@@ -36,7 +36,7 @@ CLI와 향후 GUI는 같은 입력·선택 후보·검사·실행 결과 계약�
 
 ## 기본값
 
-기본값은 근거와 적용 결과를 확인할 수 있어야 한다. 단일 후보와 프로젝트가 명시한 선택은 입력을 줄이는 근거가 된다. 여러 후보 중 첫 항목이나 임의의 iOS 기본값으로 사용자 의도를 대신 정하지 않는다.
+기본값은 근거와 적용 결과를 확인할 수 있어야 한다. 단일 후보와 프로젝트가 명시한 선택은 입력을 줄이는 근거가 된다. 여러 후보 중 첫 항목이나 임의의 iOS 기본값으로 사용자 의도를 대신 정하지 않는다. 예외로 GUI의 `실행`은 플랫폼과 기기를 [ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md) 결정 6, 7의 순서로 골라 시작하기 전에 보인다.
 
 개발 실행의 build configuration은 프로젝트가 선언한 선택을 우선한다. 별도 선택이 없는 개발 실행은 실제 프로젝트에 해당 후보가 있을 때 개발용 Debug 기본값을 출발점으로 한다. 없는 configuration을 임의로 만들지 않는다. 종류별 configuration 표현과 우선순위는 후속 명세에서 구체화한다.
 

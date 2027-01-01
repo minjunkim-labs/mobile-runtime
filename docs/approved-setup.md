@@ -1,5 +1,10 @@
 # Approved preparation (#202)
 
+> [ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md) changes the GUI rules for approval, repository trust, Android SDK licenses, platform scope,
+> and the use of device origin for cleanup.
+> It is not implemented yet. Until then, this document describes the current app.
+> The CLI rules stay the same.
+
 `mobile setup` and the GUI use `PreparationExecution` in EnvironmentKit. Setup
 inspects React Native iOS and Android together. `--platform` does not narrow the
 preparation plan. A Flutter `pubspec.yaml` produces both platform states and an

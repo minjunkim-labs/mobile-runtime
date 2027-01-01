@@ -2,6 +2,8 @@
 
 관련: #217, #199 AC07·AC09. 기준 main: `b2e18620490fdf3aac9ca36e66d5138214d0f5a6`.
 
+> [ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md)이 프로젝트별 창, 기기 고르기, 포트 충돌, 승인 막대, 저장소 스크립트 허용의 규칙을 바꿨다. 아직 구현하지 않았다. 구현 전까지 이 문서가 지금 앱의 동작이다.
+
 ## 사용하는 계약
 
 GUI는 기존 `AppDelegate.windows[FolderIdentity]`를 사용한다.

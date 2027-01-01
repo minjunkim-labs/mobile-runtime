@@ -3,6 +3,7 @@
 - 상태: Proposed (#203 source/fixture 구현)
 - 날짜: 2026-10-16
 - 근거: [#199](https://github.com/minjunkim-dev/mobile-runtime/issues/199), [#203](https://github.com/minjunkim-dev/mobile-runtime/issues/203)
+- 2026-12-27: GUI의 `실행`에서는 설치 뒤 새 계획의 승인을 [ADR-0050](0050-one-click-run-with-one-approval-scope.md) 결정 1로, 안 쓰는 도구의 정리는 결정 13으로 대체한다. CLI와 나머지 결정은 그대로다.
 
 ## 문맥
 

@@ -28,6 +28,7 @@ Issue #200은 React Native doctor의 공통 입력과 최소 GUI를 제공한다
 폴더 identity는 symlink를 해석한 절대경로와 volume/file identity를 보존한다.
 같은 실제 폴더를 다시 열면 기존 GUI 창을 사용한다.
 서로 다른 worktree 폴더는 별도 창을 사용한다.
+[ADR-0050](./adr/0050-one-click-run-with-one-approval-scope.md)을 구현하면 창 대신 프로젝트 목록의 항목으로 구분한다.
 
 앱 후보는 기존 React Native anchor와 선언한 workspace member에서 찾는다.
 `package.json`의 workspaces 배열/객체와 `pnpm-workspace.yaml`의 packages를 읽는다.
