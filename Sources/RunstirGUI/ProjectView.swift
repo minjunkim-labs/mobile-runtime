@@ -240,7 +240,7 @@ struct ProjectView: View {
         let goesOn = continuation?.runs(mainAction) == true
         // A run that stopped to ask something waits for that answer in the same way.
         let asked = runIsLatest && workflow?.operation.kind == .up && workflow?.operation.state == "needs-selection"
-        waitingRun = goesOn ? nil : (continuation ?? (asked ? RunContinuation(device: pickedDevice ?? "") : nil)).flatMap {
+        waitingRun = goesOn ? nil : (continuation ?? (asked ? RunContinuation(device: device) : nil)).flatMap {
             $0.waitsForChoice(mainAction, requiredInput: requiredInput + (asked ? workflow?.operation.requiredInput ?? [] : [])) ? $0 : nil
         }
         continuation = nil
@@ -271,8 +271,14 @@ struct ProjectView: View {
         case .run where result == nil || needsCheck:
             continuation = RunContinuation(device: pickedDevice ?? "")
             inspect(withPlan: false)
-        case .run: if mainAction == .run { execute(.up) }
+        case .run: if mainAction == .run { execute(.up) } else { waitForChoice() }
         }
+    }
+
+    /// A run was asked for, but something must be chosen before it can start.
+    private func waitForChoice() {
+        let run = RunContinuation(device: pickedDevice ?? "")
+        waitingRun = run.waitsForChoice(mainAction, requiredInput: requiredInput) ? run : nil
     }
 
     @MainActor private func say(_ text: String) { voice.say(text) }
@@ -810,11 +816,11 @@ struct ProjectView: View {
         inspectAfterChoice()
     }
 
-    /// A run that waited for this choice goes on, with a plan: what it still needs is shown before anything is installed.
+    /// A run that waited for this choice goes on. A check with errors makes a plan, which is approved first as always.
     private func inspectAfterChoice() {
         guard !busy else { return }
         continuation = waitingRun
-        inspect(withPlan: waitingRun != nil, keepsPlatform: true)
+        inspect(withPlan: false)
     }
 
     /// A control inside the collapsed 세부 선택 exists only once it is open. The body scrolls to a field that is in it.
@@ -831,7 +837,7 @@ struct ProjectView: View {
 
     /// Only `withPlan`, a choice of platform and a check with errors run the planning tools. Once the folder is allowed, the environment check runs its build tools too
     /// (doctor's offline Gradle model). Before that it runs no code of the folder and makes no plan.
-    /// `keepsPlatform`: the person just settled something of the platform on screen, such as its scheme or a license.
+    /// `keepsPlatform`: the person just agreed to a license of the platform on screen.
     @MainActor private func inspect(keepApplied: Bool = false, withPlan: Bool, keepsPlatform: Bool = false) {
         guard !busy else { return }
         let permitted = permissions.isAllowed(directory)
@@ -857,14 +863,15 @@ struct ProjectView: View {
         let prepared = result?.selection.selected?.framework == .flutter && preparedDependencies
         let planModule = module.isEmpty ? nil : module
         let planVariant = variant.isEmpty ? nil : variant
-        automaticScheme = scheme.isEmpty ? SchemeDefault.choose(ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app)) : nil
-        let planScheme = scheme.isEmpty ? automaticScheme : scheme
         let generation = UUID()
         executionID = generation
         session.progress = "환경 확인 중"
         session.start {
             defer { checking = false; reveal = Region.readiness }
             do {
+                automaticScheme = nil
+                if scheme.isEmpty { automaticScheme = await Self.defaultScheme(ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app)) }
+                let planScheme = scheme.isEmpty ? automaticScheme : scheme
                 @MainActor func projectInput(_ platform: ProjectPlatform?) -> ProjectInspectionInput {
                     ProjectInspectionInput(directory: directory, environment: environment, app: app.isEmpty ? nil : app, platform: platform,
                                            entrypoint: entrypoint.isEmpty ? nil : entrypoint, scheme: planScheme)
@@ -886,7 +893,7 @@ struct ProjectView: View {
                 let checksCode = permitted && permissions.isAllowed(directory)
                 let input = projectInput(chosen ?? selected?.platform)
                 let inspection = try await EnvironmentInspection.run(input: input,
-                    scheme: (try? input.selection())?.platform == .ios ? planScheme : nil, configuration: configuration.isEmpty ? nil : configuration,
+                    configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
@@ -1002,6 +1009,11 @@ struct ProjectView: View {
         inspect(withPlan: true, keepsPlatform: true)
     }
 
+    /// Not on the main thread: it reads files of a folder that may be large.
+    private static func defaultScheme(_ input: ProjectInspectionInput) async -> String? {
+        await Task.detached { SchemeDefault.choose(input) }.value
+    }
+
     private static func sentence(_ error: any Error) -> String {
         guard let error = (error as? ResourceConflict)?.domainError ?? (error as? DomainError) else { return error.localizedDescription }
         return "\(GUIText.projectText(error.message)) \(GUIText.projectText(error.remediation.summary))"
@@ -1028,6 +1040,7 @@ struct ProjectView: View {
         if (kind == .up || (kind == .build && selectedPlatform == .ios && selectedCandidate?.framework == .flutter)), device.isEmpty {
             // First, because a port error is the main action. The headline already says it while the device is all that is missing.
             error = nil
+            if kind == .up { waitForChoice() }
             switch mainAction { case .device: break; default: error = runDevice.title }
             moveFocus(to: runDevice == .open ? .device : .recheck)
             say(runDevice.title ?? "")
@@ -1053,7 +1066,7 @@ struct ProjectView: View {
             platform: selectedPlatform, entrypoint: entrypoint.isEmpty ? nil : entrypoint)
         let input = WorkflowInput(project: project,
             device: (kind == .up || (kind == .build && selectedPlatform == .ios)) && !device.isEmpty ? device : nil,
-            scheme: kind != .down && selectedPlatform == .ios ? scheme.isEmpty ? automaticScheme : scheme : nil,
+            scheme: kind != .down && !scheme.isEmpty ? scheme : nil,
             configuration: kind != .down && !configuration.isEmpty ? configuration : nil,
             module: kind != .down && !module.isEmpty ? module : nil,
             variant: kind != .down && !variant.isEmpty ? variant : nil,
@@ -1067,6 +1080,8 @@ struct ProjectView: View {
             var dependencies: DependencyInput?
             if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
             var input = input
+            // Read again: `mobile.yml` may declare one since the check, and that comes first.
+            if kind != .down, selectedPlatform == .ios, input.scheme == nil { input.scheme = await Self.defaultScheme(project) }
             input.choosesPort = kind == .up && input.port == nil
             if input.choosesPort, let free = try? await PortSelection.run(input: project) {
                 input.port = free

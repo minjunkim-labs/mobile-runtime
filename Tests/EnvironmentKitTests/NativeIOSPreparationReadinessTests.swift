@@ -69,6 +69,13 @@ struct NativeIOSPreparationReadinessTests {
         let chosen = ProjectInspectionInput(directory: fixture.repo.root, environment: fixture.input.environment, app: fixture.input.app, scheme: "App")
         let planned = await PreparationExecution.run(input: chosen, planOnly: true, runner: runner)
         #expect(planned.plan?.steps.isEmpty == true)
+        let checked = try await EnvironmentInspection.run(input: chosen, runner: runner)
+        #expect(checked.report.checks.first { $0.id == "simulator.runtime" }?.status == .pass)
+        // Only a plain file is read: the folder may not be allowed yet.
+        let file = fixture.repo.url("App.xcodeproj/xcshareddata/xcschemes/App.xcscheme")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: URL(fileURLWithPath: "/dev/zero"))
+        #expect(SchemeDefault.choose(fixture.input) == nil)
         try fixture.repo.write("mobile.yml", "ios:\n  scheme: Timing\n")
         #expect(SchemeDefault.choose(fixture.input) == nil)
     }

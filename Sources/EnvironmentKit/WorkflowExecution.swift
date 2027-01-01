@@ -6,7 +6,7 @@ import SimulatorKit
 public struct WorkflowInput: Sendable {
     public let project: ProjectInspectionInput
     public let device: String?
-    public let scheme: String?
+    public var scheme: String?
     public let configuration: String?
     public let module: String?
     public let variant: String?
