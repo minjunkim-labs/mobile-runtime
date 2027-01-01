@@ -227,8 +227,9 @@ struct ApprovalScopeTests {
 
     private func forecast(after plan: String? = nil) throws -> ApprovalForecast {
         let app = try FolderIdentity(directory: repo.root)
-        return ApprovalForecast(platform: .ios, app: app, roots: [app.path], planID: plan,
-                                steps: [step("tools.node", "install", tool()), step("ios.runtime.install", "install", runtime())])
+        // With a plan the tools are in that plan, so only what it could not look at is expected.
+        let node = plan == nil ? [step("tools.node", "install", tool())] : []
+        return ApprovalForecast(platform: .ios, app: app, roots: [app.path], planID: plan, steps: node + [step("ios.runtime.install", "install", runtime())])
     }
 
     @Test("allowing a folder approves only the installs that were shown with it and this folder's dependencies")

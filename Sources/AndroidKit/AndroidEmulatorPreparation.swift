@@ -62,7 +62,8 @@ public struct AndroidEmulatorEnvironment: Sendable {
     public let avdManagerRevision: String?
     public let source: CheckSource
 
-    public static func inspect(context: AndroidDoctorContext) async throws -> Self {
+    /// `readsRunning`: whether it matters which of several AVDs runs now.
+    public static func inspect(context: AndroidDoctorContext, readsRunning: Bool = true) async throws -> Self {
         guard case .resolved(let sdk, _) = context.sdkRoot(), let home = context.environment.avdHome,
               case .model(let model) = try await context.model(),
               case .selected(let module, let variant, let source) = AndroidTargetSelector.resolve(model: model,
@@ -102,7 +103,7 @@ public struct AndroidEmulatorEnvironment: Sendable {
         }
         var running = Set<String>()
         let platformTools = AndroidSDKPackageRequirement(packagePath: "platform-tools", requiredFile: "adb", executable: true, source: source)
-        if resources.count > 1, context.config.configuration?.androidAVD == nil, platformTools.observation(in: sdk).ready {
+        if readsRunning, resources.count > 1, context.config.configuration?.androidAVD == nil, platformTools.observation(in: sdk).ready {
             let devices = try await context.hostRunner.run(context.toolCommand("adb", ["devices"], sdk: sdk))
             guard devices.terminationStatus.isSuccess else { throw failure("Running Emulator identities could not be observed.") }
             for line in devices.standardOutput.split(whereSeparator: \.isNewline) {

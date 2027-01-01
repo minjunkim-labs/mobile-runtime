@@ -78,7 +78,7 @@ struct ProjectHeadlineTests {
         #expect(detail(.manual(steps: 1)) == "직접 준비 필요")
         #expect(detail(.failed("boom")) == "환경 준비를 마치지 못함")
         #expect(detail(nil) == "환경 확인 결과 없음")
-        #expect(detail(.unchecked, warned) == "변경 계획은 아직 확인하지 않았습니다. 환경 확인: 주의 1개")
+        #expect(detail(.unchecked, warned) == "환경 확인: 주의 1개")
         #expect(detail(.manual(steps: 1), warned) == "직접 준비 필요 · 환경 확인: 주의 1개")
         // Already counted in the readiness.
         #expect(detail(.ready(warnings: 1), warned) == "환경 확인: 주의 1개")

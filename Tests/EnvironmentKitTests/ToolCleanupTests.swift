@@ -229,14 +229,14 @@ struct ToolCleanupTests {
         #expect(try read([step("tools.node", "reuse", target: repo.url("shims/node").path), device]).toolGap != nil)
     }
 
-    @Test("a prepared Android app is read whole: its tools and its SDK packages are in use")
+    @Test("a prepared Android app's SDK packages are in use, and only the JDK that could not be located stays unknown")
     func prepared() async throws {
         let fixture = try await SDKFixture()
         let list = ProjectList(directory: repo.url("support"), leases: leases)
         let item = try list.add(fixture.input.directory)
         let use = try await ProjectUse.read(item, isAllowed: { true }, environment: fixture.input.environment, runner: fixture.runner(), lastRuns: lastRuns)
         #expect(use.platforms == [.android])
-        #expect(use.toolGap == nil)
+        #expect(use.toolGap?.hasSuffix(": JDK") == true)
         #expect(use.paths.contains { $0.hasSuffix("/platforms/android-36") })
     }
 

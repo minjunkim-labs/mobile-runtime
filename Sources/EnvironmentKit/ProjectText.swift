@@ -756,7 +756,7 @@ extension GUIText {
         ("Could not record the app claim: {}. The device reservation remains unconfirmed.", "앱 사용 기록을 남기지 못했습니다: {}. 기기 예약은 확인되지 않은 상태입니다."),
         ("Inspect the recorded device and retry this project. Other projects remain blocked until its ownership is confirmed.",
          "기록된 기기를 살펴보고 이 프로젝트를 다시 실행하세요. 누가 쓰는지 확인될 때까지 다른 프로젝트는 이 기기를 쓸 수 없습니다."),
-        ("Inspect the remaining resources and retry down for this project and platform.", "앱이나 기기가 아직 켜져 있을 수 있습니다. 종료를 다시 누르세요."),
+        ("Inspect the remaining resources and retry down for this project and platform.", "앱이나 기기가 아직 켜져 있을 수 있습니다. 끄려면 종료를 누르세요."),
         ("Check the failed tool and its logs. Run mobile doctor for the selected project and platform.", "실패한 도구와 로그를 보고 선택한 프로젝트와 플랫폼을 다시 확인하세요."),
         ("Completed changes remain. Inspect this project's resources before retrying or running down.",
          "끝난 변경은 그대로 있습니다. 앱이나 기기가 켜져 있는지 확인한 뒤 다시 실행하거나 종료하세요."),

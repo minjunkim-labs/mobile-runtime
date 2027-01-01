@@ -5,9 +5,13 @@ import TestSupport
 import Testing
 
 @Suite("what a folder will need is read before it is allowed")
-struct ApprovalForecastTests {
+final class ApprovalForecastTests {
+    /// Its folder is deleted with it, so it lives as long as the test.
+    private var repo: FixtureRepo?
+
     private func project() async throws -> (input: ProjectInspectionInput, runner: ToolPreparationFixtureRunner, environment: [String: String]) {
         let fixture = try await ToolPreparationTests().fixture(manager: false)
+        repo = fixture.repo
         try fixture.repo.write("app/package.json", #"{"dependencies":{"react-native":"0.81.0"}}"#)
         try fixture.repo.write("app/.nvmrc", "22.23.2\n")
         try fixture.repo.directory("app/android")

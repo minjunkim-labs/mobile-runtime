@@ -18,7 +18,7 @@ struct AndroidEmulatorPreparation {
     static func inspect(context: AndroidDoctorContext, runner: any ProcessRunner, choosesDevice: Bool = false) async throws -> Self {
         var plan = Self()
         do {
-            let state = try await AndroidEmulatorEnvironment.inspect(context: context)
+            let state = try await AndroidEmulatorEnvironment.inspect(context: context, readsRunning: !choosesDevice)
             if state.compatible.count > 1, state.declaredAVD == nil {
                 let runtime = try await AndroidSDKPreparation.inspect(state.sdkRequirements(includeImage: false, includeManager: false), runner: runner)
                 if !runtime.checks.allSatisfy({ $0.kind == "reuse" }) {
@@ -35,7 +35,7 @@ struct AndroidEmulatorPreparation {
                 }
             } else {
                 let running = state.compatible.filter { state.running.contains($0.name) }
-                let candidates = running.isEmpty || choosesDevice ? state.compatible : running
+                let candidates = running.isEmpty ? state.compatible : running
                 guard candidates.count <= 1 || choosesDevice else { throw failure("Multiple compatible AVDs exist. Select android.avd in mobile.yml; no device was created.") }
                 // Always the same one, so an approved plan stays the same when an emulator starts meanwhile.
                 selected = candidates.min { $0.name < $1.name }
