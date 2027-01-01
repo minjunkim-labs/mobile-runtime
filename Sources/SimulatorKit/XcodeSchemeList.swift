@@ -123,13 +123,13 @@ struct XcodeSchemeList: Decodable {
 }
 
 public enum SharedSchemes {
-    /// `last` while it is still shared, otherwise the only one that launches an app. It reads files and runs nothing.
+    /// `last` while it is still shared and launches an app, otherwise the only one that launches an app. It reads files and runs nothing.
     public static func choose(in anchor: ProjectAnchor, last: String?) -> String? {
         guard let target = XcodeBuildTarget.locate(inIOSDirectoryOf: anchor) else { return nil }
         let container = XcodeSchemeList.target(inIOSDirectoryOf: anchor, buildTarget: target)
         let names = XcodeSchemeList.sharedSchemes(in: container).map { $0.deletingPathExtension().lastPathComponent }
-        if let last, names.contains(last) { return last }
-        return names.filter { XcodeSchemeList.runnable(scheme: $0, in: container)?["BuildableName"]?.hasSuffix(".app") == true }.only
+        let apps = names.filter { XcodeSchemeList.runnable(scheme: $0, in: container)?["BuildableName"]?.hasSuffix(".app") == true }
+        return last.flatMap { apps.contains($0) ? $0 : nil } ?? apps.only
     }
 }
 
