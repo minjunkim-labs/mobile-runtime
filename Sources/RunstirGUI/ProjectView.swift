@@ -151,7 +151,7 @@ struct ProjectView: View {
                         }
                         if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
                         workflowResult
-                        if let applied { preparationResult(applied.followed(by: runIsLatest ? workflow : nil)) }
+                        if let applied { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice, isShown: isShown,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
@@ -1106,6 +1106,7 @@ struct ProjectView: View {
                 }
             }
             workflow = output
+            applied = applied?.followed(by: output)
             runIsLatest = true
             if output.operation.state == "succeeded", kind != .build { entry.isRunning = kind == .up }
             if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {

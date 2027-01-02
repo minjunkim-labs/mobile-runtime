@@ -109,8 +109,8 @@ public struct AppliedPreparation: Sendable {
     public let leavesOnlyWarnings: Bool
     /// A check was made after it, so that check and its plan say what comes next. The result only keeps what was done.
     public let isRechecked: Bool
-    /// A build or a run ended after it succeeded. Its own next step only says that neither was checked yet, which the
-    /// result of that build or run now answers.
+    /// A build or a run ended after it succeeded. Its own next step only says that neither was checked yet, which is over
+    /// from then on, also after a later stop or while the next run is under way.
     public private(set) var isFollowedByRun = false
 
     public init(_ result: PreparationResult, report: DoctorReport?, isRechecked: Bool = false) {
@@ -119,10 +119,10 @@ public struct AppliedPreparation: Sendable {
         leavesOnlyWarnings = ProjectReadiness.leavesOnlyWarnings(result, report: report)
     }
 
-    /// The same result beside `run`, the build or run on screen that ended after it. A stop builds and starts nothing, and
-    /// a run that only waits for a choice did not start either. A preparation that left something keeps its next step.
-    public func followed(by run: WorkflowResult?) -> AppliedPreparation {
-        guard let run, run.operation.kind != .down, run.operation.state != "needs-selection",
+    /// The same result once `run` ended after it. A stop builds and starts nothing, and a run that only waits for a choice
+    /// did not start either. A preparation that left something keeps its next step.
+    public func followed(by run: WorkflowResult) -> AppliedPreparation {
+        guard run.operation.kind != .down, run.operation.state != "needs-selection",
               result.operation.state == "succeeded" else { return self }
         var copy = self
         copy.isFollowedByRun = true

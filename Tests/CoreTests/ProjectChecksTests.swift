@@ -418,19 +418,20 @@ struct NodeVersionCheckTests {
         #expect(report.hasToolFailure == false)
     }
 
-    /// 127 from a `node` that started and could not find something else is still a Node that would not tell its version.
-    @Test("a Node that ran and ended with 127 for another command is not missing from PATH")
-    func nodeEndsWithCommandNotFound() async throws {
+    /// A wrapper named `node` is on PATH. Its own diagnostic says what it could not find, and that is the thing to fix.
+    @Test("a Node wrapper that could not find the real one is not missing from PATH",
+          arguments: ["/opt/bin/node: line 3: exec: node: not found", "/opt/bin/node: line 3: exec: nodejs: not found", "sh: line 0: exec: nodejs: not found"])
+    func nodeEndsWithCommandNotFound(diagnostic: String) async throws {
         let repo = try FixtureRepo()
         try standardApp(
             repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}, "engines": {"node": ">=20"}}"#
         )
 
-        let (report, _) = await runProjectChecks(repo, node: .failed(127, "node: line 3: exec: nodejs: not found\n"))
+        let (report, _) = await runProjectChecks(repo, node: .failed(127, diagnostic + "\n"))
         let check = try #require(report.checks.first { $0.id == "node.version" })
 
         #expect(check.status == .error)
-        #expect(check.outcome.observed?.contains("exec: nodejs: not found") == true)
+        #expect(check.outcome.observed?.contains(diagnostic) == true)
         #expect(check.outcome.remediation?.summary.contains("reports no version") == true)
     }
 

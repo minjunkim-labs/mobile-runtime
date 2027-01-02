@@ -176,9 +176,11 @@ struct ProjectReadinessTests {
         }
         let done = AppliedPreparation(try result(state: "succeeded"), report: nil)
         // Until then its own line says that neither the build nor the launch was checked (#549).
-        #expect(!done.leavesRestToCheck && !done.followed(by: nil).leavesRestToCheck)
+        #expect(!done.leavesRestToCheck)
         for ended in [run(.up, "succeeded"), run(.up, "failed"), run(.build, "succeeded")] {
             #expect(done.followed(by: ended).leavesRestToCheck, "\(ended.operation.kind) \(ended.operation.state)")
+            // Stopping the app afterwards does not make it unchecked again.
+            #expect(done.followed(by: ended).followed(by: run(.down, "succeeded")).leavesRestToCheck)
         }
         // A stop builds nothing, and a run that waits for a choice did not start.
         #expect(!done.followed(by: run(.down, "succeeded")).leavesRestToCheck)

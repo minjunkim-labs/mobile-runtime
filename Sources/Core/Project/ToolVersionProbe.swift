@@ -31,9 +31,10 @@ func probeVersion(_ command: ProcessCommand, using runner: any ProcessRunner) as
     }
     // A runner that changes directory first starts the command from a shell, and a shell that finds no such executable is
     // no spawn failure: it exits with 127 and says so itself. That is the same answer, not a tool that would not tell.
+    // The runner names its shell `sh`. A wrapper script that cannot find the real tool says so under its own path.
     if result.terminationStatus == .exited(127),
         result.standardError.split(whereSeparator: \.isNewline)
-            .contains(where: { $0.hasSuffix(": exec: \(command.executable): not found") })
+            .contains(where: { $0.hasPrefix("sh: ") && $0.hasSuffix(": exec: \(command.executable): not found") })
     {
         return .notOnPath
     }
