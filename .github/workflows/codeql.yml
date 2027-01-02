@@ -51,8 +51,8 @@ jobs:
                      and (.created_at | fromdateiso8601) > now - 8 * 86400)][0].commit_sha // ""') || BASE_SHA=""
           fi
           include='[{"language":"actions","runner":"ubuntu-24.04","build-mode":"none"},{"language":"python","runner":"ubuntu-24.04","build-mode":"none"},{"language":"ruby","runner":"ubuntu-24.04","build-mode":"none"}'
-          # A PR never analyzes Swift; the main push after the merge does. On a main push, --quiet exits 1 for a change and
-          # 128 for an unreadable diff; both analyze Swift. An empty base is unreadable.
+          # A PR never analyzes Swift; a later main push does when Swift build inputs changed. On a main push, --quiet exits 1
+          # for a change and 128 for an unreadable diff; both analyze Swift. An empty base is unreadable.
           if [ "$GITHUB_EVENT_NAME" != pull_request ] && {
                [ "$GITHUB_EVENT_NAME" != push ] ||
                ! git diff --quiet --no-renames "$BASE_SHA" HEAD -- Sources Tests 'Package*.swift' Package.resolved .github/workflows/codeql.yml; }; then
