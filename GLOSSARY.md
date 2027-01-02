@@ -258,12 +258,12 @@ _Avoid_: 정렬 검증된 의존성, 설치 성공 기록
 Pods를 어떻게 설치하는가에 대한 근거 체인 — 앵커 `package.json`의 관행 이름 스크립트(`pod-install`, `install-pods` 등) → 맨 `pod install`. 스크립트로 인정하려면 **이름이 관행 목록에 있고 본문이 실제로 pod 설치를 돈다**는 두 조건이 함께 성립해야 한다. 한쪽만 보면 `pods`라는 이름의 청소 스크립트를 설치로 돌리거나(이름만), 루트 `postinstall` 전체를 pod 설치로 착각한다(본문만). repo가 설치 방법을 적어두는 것은 맨 `pod install`이 거기서 통하지 않기 때문이다 — mattermost-mobile의 `RCT_NEW_ARCH_ENABLED=1`이 없으면 `Podfile` 평가 자체가 거부된다. up이 돌리는 명령과 실패 remediation이 주는 복붙 명령은 언제나 같은 답에서 나오고, 그 명령을 무엇이 골랐는지도 함께 나간다. ADR-0006 참조.
 
 **Metro 판정 (Metro verdict)**:
-선택한 개발 서버 포트의 질의(`/status`)가 내는 다섯 갈래. **내 것** = 응답 바디가 Metro이고 `X-React-Native-Project-Root` 헤더가 앵커와 같다, **남의 것** = Metro이지만 헤더가 다른 프로젝트를 가리킨다, **확인 불가** = 포트는 답했는데 정체성을 물을 수 없다, **Metro 아님** = 응답이 있으나 Metro의 것이 아니다(연결 자체가 실패한 것과 구분된다 — 연결이 됐는데 말을 끝내지 않은 것도 여기다), **비어 있음** = 연결 실패, 그때만 띄운다. 기본값은 8081이다. 명시적 `--port`는 CLI·GUI의 같은 입력으로 native build와 앱 실행에 전달한다. 전달 근거가 없는 경로는 변경 전에 중단한다. 선택 포트 기록은 `down`의 입력이며 PID 소유권 증거가 아니다. ADR-0042 참조.
+선택한 개발 서버 포트의 질의(`/status`)가 내는 다섯 갈래. **내 것** = 응답 바디가 Metro이고 `X-React-Native-Project-Root` 헤더가 앵커와 같다(URL 인코딩된 값도 읽는다), **남의 것** = Metro이지만 헤더가 다른 프로젝트를 가리킨다, **확인 불가** = 포트는 답했는데 정체성을 물을 수 없거나, 답이 두 폴더에 맞거나 그 폴더를 읽지 못한다, **Metro 아님** = 응답이 있으나 Metro의 것이 아니다(연결 자체가 실패한 것과 구분된다 — 연결이 됐는데 말을 끝내지 않은 것도 여기다), **비어 있음** = 연결 실패, 그때만 띄운다. 기본값은 8081이다. 명시적 `--port`는 CLI·GUI의 같은 입력으로 native build와 앱 실행에 전달한다. 전달 근거가 없는 경로는 변경 전에 중단한다. 선택 포트 기록은 `down`의 입력이며 PID 소유권 증거가 아니다. ADR-0042 참조.
 
 `up`의 재사용 판정과 `down`의 "죽여도 되는가"는 **같은 판정기**를 쓴다 — 기기 셀렉터를 doctor와 up이 공유하는 것과 같은 이유로, up이 내 것이라 재사용한 Metro를 down이 남의 것이라 못 죽이면 그 균열은 사용자에게 나타난다. 내 것만 재사용하고 내 것만 죽인다. 나머지 셋은 멈춘다. ADR-0050을 구현하면 GUI는 사용자가 포트를 정하지 않았을 때만 빈 포트를 고른다.
 
 **확인 불가 (Unidentifiable)**:
-포트가 답했지만 어느 프로젝트의 Metro인지 물을 수 없는 상태. RN 0.76부터 `@react-native-community/cli-server-api`가 없으면 `/status` 미들웨어가 no-op 스텁이 되고, metro 본체는 `/status`를 서빙하지 않아 엔드포인트 자체가 사라진다. doctor의 `unknown`과 같은 급의 1급 상태다 — "Metro 아님"으로 뭉뚱그리면 사용자는 자기 Metro를 남으로 지목하는 문장을 읽는다. 멈추는 것은 같지만 말하는 것이 다르다.
+포트가 답했지만 어느 프로젝트의 Metro인지 물을 수 없거나, 답이 이 Mac의 두 폴더에 맞거나 그 폴더를 읽지 못해 하나로 정할 수 없는 상태. RN 0.76부터 `@react-native-community/cli-server-api`가 없으면 `/status` 미들웨어가 no-op 스텁이 되고, metro 본체는 `/status`를 서빙하지 않아 엔드포인트 자체가 사라진다. doctor의 `unknown`과 같은 급의 1급 상태다 — "Metro 아님"으로 뭉뚱그리면 사용자는 자기 Metro를 남으로 지목하는 문장을 읽는다. 멈추는 것은 같지만 말하는 것이 다르다.
 _Avoid_: 점유(무엇이 잡고 있는지 안다는 뜻이 섞인다)
 
 **Detached spawn**:
@@ -274,7 +274,7 @@ _Avoid_: daemon, background job
 프로젝트 start 스크립트를 detached spawn하고 선택 포트의 listener가 생길 때까지 기다리는 절차다. bind 대기는 시작 PID의 조기 종료를 함께 확인하며 기본 60초다. 새 실행의 readiness는 현재 시작 PID·부모·시작 시각으로 연결한 자식 트리와 프로젝트 cwd를 확인한 뒤 PID-bound listener 조회를 쓴다. Metro 판정이 `mine`이어야 성공한다. 불명확한 트리·PID·cwd와 도구 timeout·취소를 전역 조회나 HTTP-only 성공으로 우회하지 않는다. `down`의 전역 listener 조회와 정체성 판정은 유지한다. iOS와 Android가 같은 기동 절차를 쓰며 플랫폼별 정리 계약은 유지한다(ADR-0007, ADR-0013).
 
 **MetroProcess**:
-up이 남긴 Metro의 보고. `state`(reused/spawned)와, spawn했을 때만 PID·로그 경로. 재사용에는 PID가 없다 — **우리가 띄우지 않은** 프로세스이고, CI는 자기가 띄운 것만 정리해야 한다. 재사용이 성립했다는 것은 그 Metro가 이 프로젝트의 것이라는 뜻이지(Metro 판정), 이 실행이 시작했다는 뜻이 아니다. 실패한 `up`이 `mobile down`을 권하는 것은 `spawned`일 때뿐인 이유가 그것이다.
+up이 남긴 Metro의 보고. `state`(reused/spawned)와, spawn했을 때만 PID·로그 경로. 재사용에는 PID가 없다 — **우리가 띄우지 않은** 프로세스이고, CI는 자기가 띄운 것만 정리해야 한다. 재사용이 성립했다는 것은 그 Metro가 이 프로젝트의 것이라는 뜻이지(Metro 판정), 이 실행이 시작했다는 뜻이 아니다. `up`이 `node_modules`를 다시 만들 때는 재사용하지 않고 끈 뒤 새로 띄운다(ADR-0007 7번). 실패한 `up`이 `mobile down`을 권하는 것은 `spawned`일 때뿐인 이유가 그것이다.
 
 spawn 직후에는 시작 PID·로그 경로·선택 포트를 부분 결과로 보존한다. listener PID는 readiness를 통과한 뒤에만 채운다. 부분 결과는 listener 준비 성공이나 프로세스의 현재 생존을 뜻하지 않는다. iOS 실패·취소는 detached Metro를 자동 종료하지 않는다.
 

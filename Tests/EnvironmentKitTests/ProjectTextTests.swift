@@ -97,8 +97,8 @@ struct ProjectTextTests {
             == "android/local.properties 파일의 sdk.dir에도 ANDROID_HOME에도 SDK 위치가 없습니다; " + gradle)
         #expect(GUIText.projectText("Exact SDK root, AVD home, selected Gradle target and minSdk are required before Emulator preparation.")
             == "Emulator를 준비하려면 SDK 위치, AVD 폴더, Gradle 대상, minSdk가 먼저 정해져야 합니다.")
-        #expect(GUIText.projectText("the compatibility matrix has no row for react-native 0.88.2 from node_modules/react-native (it covers 0.74–0.87)")
-            == "호환표에 react-native 0.88.2 버전이 없습니다. 버전을 읽은 곳: node_modules/react-native, 호환표 범위: 0.74–0.87")
+        #expect(GUIText.projectText("the compatibility matrix has no row for react-native 0.99.0 from node_modules/react-native (it covers 0.74–0.87)")
+            == "호환표에 react-native 0.99.0 버전이 없습니다. 버전을 읽은 곳: node_modules/react-native, 호환표 범위: 0.74–0.87")
     }
 
     @Test("a native project is named in Korean, other frameworks by their own name")

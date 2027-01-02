@@ -16,6 +16,8 @@ struct FactRows: View {
         /// Read instead of the name and the value.
         var spoken: String?
         var help: String?
+        /// Stays on screen when `ResultRows` folds the others: what to do next.
+        var kept = false
     }
 
     let facts: [Fact]
@@ -39,6 +41,25 @@ struct FactRows: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// The rows of a result under its heading. `folds` puts them behind `자세히`, but never the next step or a warning.
+struct ResultRows: View {
+    let facts: [FactRows.Fact]
+    let folds: Bool
+    init(_ facts: [FactRows.Fact?], folds: Bool) { self.facts = facts.compactMap { $0 }; self.folds = folds }
+
+    var body: some View {
+        if folds {
+            let kept = facts.filter { $0.kept || $0.warning }, details = facts.filter { !$0.kept && !$0.warning }
+            if !kept.isEmpty { FactRows(kept) }
+            if !details.isEmpty {
+                DisclosureGroup("자세히") { FactRows(details).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6) }
+            }
+        } else {
+            FactRows(facts)
         }
     }
 }
@@ -107,6 +128,17 @@ extension StepResult {
         case .warning: .warning
         case .unknown: .unknown
         case .error: .failed
+        }
+    }
+}
+
+extension TrackStep {
+    init(_ stand: ProjectProgress.Stand) {
+        self = switch stand {
+        case .check: .checkEnvironment
+        case .install: .installTools
+        case .device: .chooseDevice
+        case .run: .run
         }
     }
 }

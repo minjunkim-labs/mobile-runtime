@@ -216,6 +216,28 @@ struct IOSUpStagesTests {
         #expect(gems < pods)
     }
 
+    /// Running again over a Metro that is already up: the app must not be launched against one whose modules were deleted.
+    @Test("an npm project run again gets a new Metro after its dependencies are reinstalled")
+    func rerunReplacesMetro() async throws {
+        let repo = try settledProject()
+        try FileManager.default.removeItem(at: repo.url("yarn.lock"))
+        try repo.write("package-lock.json", "{}")
+        var fixtures = try runner(repo)
+        fixtures.responses["npm --version"] = .ok("10.9.2\n")
+        fixtures.responses["npm ci"] = .ok("")
+        let project = MetroStatus.StartingRunner(fixtures, projectRoot: repo.root, earlierPID: 65260)
+
+        let report = await pipeline(repo, fixtures, projectRunner: project).run()
+
+        #expect(report.exitCode == 0, Comment(rawValue: report.failure?.message ?? ""))
+        #expect(report.context.metro?.state == .spawned)
+        #expect(report.context.metro?.listenerPid == 70947)
+        let sent = fixtures.log.all.map(\.description)
+        let order = ["kill -TERM 65260", "npm ci", "npm start", launchCommand].map { sent.firstIndex(of: $0) }
+        #expect(!order.contains(nil))
+        #expect(order.compactMap { $0 } == order.compactMap { $0 }.sorted())
+    }
+
     @Test("stage composition keeps host and project commands in their own environments")
     func runnerSelection() async throws {
         let repo = try settledProject()

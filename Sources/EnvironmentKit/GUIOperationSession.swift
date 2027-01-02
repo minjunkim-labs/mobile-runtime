@@ -12,6 +12,19 @@ public final class GUIOperationSession {
     public private(set) var wasCancelled = false
     /// The latest progress line. While cancelling it names the step whose tool has not returned.
     public var progress = ""
+    /// When the operation that runs now started. nil while none runs.
+    public private(set) var startedAt: Date?
+    /// The last lines that the operation that runs now recorded, oldest first.
+    private var recorded: [String] = []
+    /// What it recorded right before the line in `progress`.
+    public var recent: [String] { Array((recorded.last == progress ? recorded.dropLast() : recorded[...]).suffix(2)) }
+    /// Cancellation names the step still returning instead of claiming a stop it cannot force.
+    public var statusText: String {
+        guard cancelling else { return progress }
+        return "취소하는 중 · 실행 중인 도구가 끝나길 기다립니다" + (progress.isEmpty ? "" : ": \(progress)")
+    }
+    /// The status to show under `title`. nil when the title already says it.
+    public func status(under title: String) -> String? { statusText == title ? nil : statusText }
     /// Called each time an operation ended and the next one may start. It does not wait for the window, which may be hidden.
     @ObservationIgnored public var onIdle: (@MainActor () -> Void)?
     @ObservationIgnored private var generation: UUID?
@@ -25,10 +38,13 @@ public final class GUIOperationSession {
         let id = UUID()
         generation = id
         wasCancelled = false
+        startedAt = Date()
+        recorded = []
         task = Task {
             await operation()
             guard generation == id else { return }
             task = nil
+            startedAt = nil
             generation = nil
             cancelling = false
             let callbacks = completions
@@ -49,7 +65,10 @@ public final class GUIOperationSession {
 
     public func stopAcceptingNewOperations() { acceptsNewOperations = false }
 
-    public func record(_ event: WorkflowEvent) { progress = GUIText.progress(event) }
+    public func record(_ event: WorkflowEvent) {
+        progress = GUIText.progress(event)
+        recorded = Array((recorded + [progress]).suffix(3))
+    }
 
     public func cancelAndWait() async {
         await withCheckedContinuation { continuation in

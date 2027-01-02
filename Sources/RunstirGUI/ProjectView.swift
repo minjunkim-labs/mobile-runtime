@@ -8,7 +8,7 @@ import SwiftUI
 /// or the running task at the bottom. The change plan opens by itself only when something must change.
 /// Opening the folder runs the environment check only; nothing is built, installed or run.
 struct ProjectView: View {
-    enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, build }
+    enum Field: Hashable { case app, platform, device, scheme, configuration, module, variant, entrypoint, port, trust, recheck, preparedDependencies, run, down, more, build }
     enum Region: Hashable { case readiness, plan, preparation, workflow }
     /// Its row in the list. It carries the task and what the row says.
     let entry: ProjectEntry
@@ -60,6 +60,8 @@ struct ProjectView: View {
     private var cancelling: Bool { session.cancelling }
     /// The build, run, stop, approved preparation or prebuild that runs now.
     @State private var activity: ProjectHeadline.Activity?
+    /// The header from before a task that clears what it was read from.
+    @State private var headerBefore: ProjectHeaderCommands?
     /// No check or preparation started and no prebuild ended after `workflow`.
     @State private var runIsLatest = false
     @State private var executionID: UUID?
@@ -127,12 +129,12 @@ struct ProjectView: View {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
                                        applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest,
-                                       chosen: runDevice, action: mainAction)
+                                       chosen: runDevice, action: mainAction, activity: currentActivity)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
                                                   .manualWork: progress.manual, .chooseDevice: progress.device, .run: progress.run]
         return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
                          left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:],
-                         stand: progress.stand.map { $0 == .run ? .run : .chooseDevice })
+                         stand: progress.stand.map(TrackStep.init))
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -150,6 +152,7 @@ struct ProjectView: View {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
+                            if let startedAt = session.startedAt { runningProgress(since: startedAt) }
                             if shownReadiness == .needsPermission { permissionSection }
                             if planLeads { changePlan.padding(.top, RunstirMetrics.spacing) }
                             CheckRows(rows: openRows, planShows: planShows)
@@ -230,6 +233,12 @@ struct ProjectView: View {
             .onChange(of: preparedDependencies) { _, _ in
                 // Only Flutter inspection depends on this choice; RN keeps its selected device.
                 if result?.selection.selected?.framework == .flutter { refreshTargets() }
+            }
+            .onChange(of: leadField) { old, _ in
+                // The button that had the focus is gone. What a task asked for when it ended comes first, so this stands before `busy`.
+                guard old != .more, focus == old, nextFocus == nil else { return }
+                nextFocus = old
+                takeFocus()
             }
             .onChange(of: busy) { _, _ in takeFocus() }
             .onChange(of: isShown) { _, shown in
@@ -312,17 +321,58 @@ struct ProjectView: View {
                     .truncationMode(.middle).help(directory.path).textSelection(.enabled)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             devicePicker
-            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").primary(mainAction.rechecks, enabled: !busy).focused($focus, equals: .recheck)
-                .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
-            Button("종료") { execute(.down) }.disabled(busy).focused($focus, equals: .down)
-                .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
-            // A tool install waits for its first approval, so that screen has no run button. After a stopped one it is back.
-            if canRun {
-                Button { execute(.up) } label: { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) }
-                    .primary(mainAction == .run, enabled: !busy)
-                    .focused($focus, equals: .run).accessibilityIdentifier("project.run")
-                    .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 실행하지 않고 무엇이 필요한지 알립니다.")
+            if let lead = commands.lead {
+                commandButton(lead, leads: true).primary(commands.isFilled, enabled: !busy).focused($focus, equals: leadField)
             }
+            Menu {
+                ForEach(commands.menu, id: \.self) { command in
+                    commandButton(command, leads: false)
+                    // A menu has no room for a hint, so what it leaves alone stands in it.
+                    if command == .stop { Text("다른 프로젝트의 자원은 유지합니다.") }
+                }
+            } label: { Image(systemName: "ellipsis").accessibilityLabel("\(entry.item.name) 더 보기") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().focused($focus, equals: .more)
+        }.background {
+            // A closed menu may not listen for the shortcut of its item, and a `hidden()` button takes no interaction.
+            if commands.lead != .recheck {
+                commandButton(.recheck, leads: false).focusable(false).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// Which command is the header's button, and which stand in its menu.
+    private var commands: ProjectHeaderCommands {
+        let settled = ProjectHeaderCommands(action: mainAction, isRunning: entry.isRunning, canRun: canRun, latestRun: runIsLatest ? workflow : nil)
+        let task: ProjectHeadline.Activity? = checking ? .checking : activity
+        return task.map { (headerBefore ?? settled).during($0) } ?? settled
+    }
+
+    @ViewBuilder private func commandButton(_ command: ProjectHeaderCommands.Command, leads: Bool) -> some View {
+        switch command {
+        case .recheck:
+            Button("다시 확인") { inspect(withPlan: true) }.keyboardShortcut("r").disabled(busy)
+                .accessibilityHint("선택한 앱과 플랫폼의 현재 상태와 필요한 변경 계획을 다시 확인합니다. 변경하지 않습니다.")
+        case .stop:
+            Button("종료") { execute(.down) }.disabled(busy)
+                .accessibilityHint("이 프로젝트가 실행한 앱과 개발 서버를 종료합니다. 다른 프로젝트의 자원은 유지합니다.")
+        case .run:
+            // Not while a tool install waits for its first approval. After a stopped one it can be used again.
+            Button { execute(.up) } label: {
+                if leads { Label("실행", systemImage: "play.fill").padding(.horizontal, 10) } else { Text("실행") }
+            }.disabled(busy || !canRun).accessibilityIdentifier("project.run")
+                .accessibilityHint("선택한 기기에 앱을 설치하고 실행합니다. 기기를 고르지 않았다면 실행하지 않고 무엇이 필요한지 알립니다.")
+        }
+    }
+
+    private var leadField: Field { Self.field(of: commands.lead) }
+
+    /// nil is the menu, which is never disabled.
+    private static func field(of command: ProjectHeaderCommands.Command?) -> Field {
+        switch command {
+        case .recheck: .recheck
+        case .stop: .down
+        case .run: .run
+        case nil: .more
         }
     }
 
@@ -379,10 +429,10 @@ struct ProjectView: View {
     /// Never folded: it says what will run on this Mac before anything of the folder does.
     private var permissionSection: some View {
         group("이 폴더의 코드 실행 허용", symbol: "exclamationmark.shield") {
-            Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
+            Text("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
-            Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            Text("코드 실행 허용은 한 번만 묻고 이 폴더에만 적용합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+            Text("실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
             if let forecast, !allowed {
                 Divider()
                 Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
@@ -440,7 +490,9 @@ struct ProjectView: View {
 
     // MARK: Readiness
 
-    private var headline: ProjectHeadline { headline(during: checking ? .checking : activity) }
+    private var currentActivity: ProjectHeadline.Activity? { checking ? .checking : activity }
+
+    private var headline: ProjectHeadline { headline(during: currentActivity) }
 
     private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
@@ -466,6 +518,26 @@ struct ProjectView: View {
             }.font(RunstirFont.title)
             if let detail = headline.detail { Text(detail).foregroundStyle(RunstirPalette.textSecondary.color) }
         }.textSelection(.enabled)
+    }
+
+    /// What runs now, right under the headline: the lines before it, its own line unless the headline says the same, and how long
+    /// the task has run. It announces nothing by itself, as the status in the bottom bar.
+    private func runningProgress(since startedAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(session.recent.enumerated()), id: \.offset) { _, line in
+                Text(line).lineLimit(1).truncationMode(.middle).help(line)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let status = session.status(under: headline.title) { Text(status).font(RunstirFont.emphasis).lineLimit(2).help(status) }
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    let elapsed = GUIText.elapsed(context.date.timeIntervalSince(startedAt))
+                    Text(elapsed).font(RunstirFont.body.monospacedDigit()).foregroundStyle(RunstirPalette.textSecondary.color).fixedSize()
+                        .accessibilityLabel("경과 시간").accessibilityValue(elapsed).accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+        }
+        // An approval is pressed further down. Scrolling moves no focus.
+        .onChange(of: startedAt, initial: true) { _, _ in reveal = Region.readiness }
     }
 
     // MARK: Change plan (only when something must change)
@@ -581,12 +653,13 @@ struct ProjectView: View {
                 FailureView(summary: failure)
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
-                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                          // What the check shows under the headline or in its plan does not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
+                ResultRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
+                            // What the check shows under the headline or in its plan does not stand here again.
+                            preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
-                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
+                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0), kept: true) },
+                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }],
+                           folds: preparation.folds(during: currentActivity))
             }
         }.textSelection(.enabled)
     }
@@ -650,7 +723,9 @@ struct ProjectView: View {
 
     private func workflowLines(_ workflow: WorkflowResult, failed: Bool, asked: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
-        var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
+        // A stop names what it left alone as a finding; why another item had nothing to stop is only here.
+        let items = (workflow.down?.items ?? []).filter { !failed || operation.state == "succeeded" && $0.status == .skipped }
+        var lines: [FactRows.Fact] = items.map {
             .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
         }
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
@@ -875,7 +950,14 @@ struct ProjectView: View {
     }
 
     /// A control inside the collapsed 세부 선택, or inside the settings that a run folds, exists only once it is open. The body scrolls to a field that is in it.
-    private func moveFocus(to field: Field) {
+    /// A header command that is in the menu now gives the focus to the header's button, or to the menu.
+    private func moveFocus(to target: Field) {
+        let field: Field = switch target {
+        case .recheck: Self.field(of: commands.focus(for: .recheck))
+        case .down: Self.field(of: commands.focus(for: .stop))
+        case .run: Self.field(of: commands.focus(for: .run))
+        default: target
+        }
         let inDetails: Set<Field> = [.app, .entrypoint, .port, .preparedDependencies, .build]
         let inSettings = inDetails.union([.platform, .scheme, .configuration, .module, .variant])
         let isFolded = foldsSettings && !settingsOpen && inSettings.contains(field)
@@ -950,7 +1032,7 @@ struct ProjectView: View {
                     configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
-                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
+                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중: \(GUIText.projectText(detail))" } }
                 }
                 var running: Set<String> = []
                 if inspection.targets?.devices.isEmpty == false, let platform = inspection.selection.platform {
@@ -1113,6 +1195,7 @@ struct ProjectView: View {
             say(Self.portError)
             return
         }
+        headerBefore = commands
         error = nil
         workflow = nil
         automaticPort = nil
@@ -1136,7 +1219,7 @@ struct ProjectView: View {
         if kind == .up { startedPlatform = selectedPlatform }
         activity = .workflow(kind)
         session.start {
-            defer { activity = nil }
+            defer { activity = nil; headerBefore = nil }
             let selected = kind == .up ? result?.selection.selected : nil
             var dependencies: DependencyInput?
             if let selected { dependencies = await PreparationExecution.dependencyInput(of: selected) }
@@ -1211,6 +1294,7 @@ struct ProjectView: View {
         let variant = variant.isEmpty || only == .ios ? nil : variant
         let generation = UUID()
         executionID = generation
+        headerBefore = commands
         error = nil
         applied = nil // An earlier outcome is not this run's.
         runIsLatest = false
@@ -1218,7 +1302,7 @@ struct ProjectView: View {
         activity = .preparing
         events = []; session.progress = "준비 조건 확인"
         session.start {
-            defer { activity = nil }
+            defer { activity = nil; headerBefore = nil }
             let output = await PreparationExecution.runApproved(plan, input: input, trustRepository: trust, module: module, variant: variant, only: only, forecast: forecast) { event in
                 Task { @MainActor in
                     guard executionID == generation else { return }

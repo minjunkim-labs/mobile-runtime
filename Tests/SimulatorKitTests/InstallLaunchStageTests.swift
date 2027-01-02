@@ -284,6 +284,45 @@ struct LaunchStageTests {
         #expect(elapsed < .milliseconds(500))
     }
 
+    /// Expo's reporter never prints a BUNDLE label, so a loaded app waited out the whole timeout.
+    @Test("Expo's finished iOS bundle finishes launch without the readiness timeout", arguments: [
+        "iOS Bundled 256ms index.js (715 modules)\n",
+        "\u{1b}[32m\u{1b}[1miOS \u{1b}[22mBundled \u{1b}[39m256ms\u{1b}[0m\u{1b}[2m index.js (715 modules)\u{1b}[22m\u{1b}[0m\n",
+        "iOS Bundling failed 90ms index.js (12 modules)\niOS Bundled 256ms index.js (715 modules)\n",
+    ])
+    func expoBundleIsReady(_ text: String) async throws {
+        let runner = launching()
+        let logs = try RunLogs.temporary()
+        let logFile = try #require(logs.write(text, to: "metro.log"))
+        var context = afterBuild()
+        context.metro = MetroProcess(state: .spawned, logPath: logFile.path)
+
+        let outcome = try await stage(runner, readinessWait: .milliseconds(10)).run(&context)
+
+        #expect(outcome.status == .pass)
+        #expect(outcome.detail?.contains("still bundling") == false)
+    }
+
+    @Test("Expo output that is not the app's finished iOS bundle keeps the readiness hint", arguments: [
+        "iOS ./index.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ 100.0% (715/715)\n",
+        "\u{1b}[31m\u{1b}[1miOS \u{1b}[22mBundling failed \u{1b}[39m90ms\u{1b}[0m\u{1b}[2m index.js (12 modules)\u{1b}[22m\u{1b}[0m\n",
+        "Android Bundled 2807ms index.js (715 modules)\n",
+        "RSC(iOS) Bundled 120ms index.js (40 modules)\n",
+        "λ Bundled 120ms index.js (40 modules)\n",
+    ])
+    func expoOtherOutputIsNotReady(_ text: String) async throws {
+        let runner = launching()
+        let logs = try RunLogs.temporary()
+        let logFile = try #require(logs.write(text, to: "metro.log"))
+        var context = afterBuild()
+        context.metro = MetroProcess(state: .spawned, logPath: logFile.path)
+
+        let outcome = try await stage(runner, readinessWait: .milliseconds(10)).run(&context)
+
+        #expect(outcome.status == .pass)
+        #expect(outcome.detail?.contains("still bundling") == true)
+    }
+
     @Test("a progress-free failed bundle keeps the readiness hint")
     func failedBundleIsReported() async throws {
         let runner = launching()
