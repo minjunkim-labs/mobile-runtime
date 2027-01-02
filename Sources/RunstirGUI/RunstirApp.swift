@@ -110,9 +110,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let active = model.active
-        if active.isEmpty { menu.addItem(withTitle: "진행 중인 작업 없음", action: nil, keyEquivalent: "").isEnabled = false }
-        for task in active {
+        // A folder may have gone or come back, with its disk, since the list was read.
+        model.reload()
+        let projects = ProjectMenuEntry.listed(model.projects) { $0.session.task != nil }
+        let others = model.activeOutsideProjects
+        if projects.isEmpty, others.isEmpty { menu.addItem(withTitle: "진행 중인 작업 없음", action: nil, keyEquivalent: "").isEnabled = false }
+        for (project, name) in zip(projects, ProjectMenuEntry.names(projects.map(\.item.path))) { addProject(project, name: name, to: menu) }
+        let more = model.projects.count - projects.count
+        if more > 0 {
+            let list = menu.addItem(withTitle: GUIText.projectMenuMore(more), action: #selector(showScreen), keyEquivalent: "")
+            list.target = self
+            list.representedObject = SidebarItem.projects.rawValue
+        }
+        if !projects.isEmpty, !others.isEmpty { menu.addItem(.separator()) }
+        for task in others {
             menu.addItem(withTitle: "\(task.name): \(task.session.statusText)", action: nil, keyEquivalent: "").isEnabled = false
             let cancel = menu.addItem(withTitle: "\(task.name) 작업 취소", action: #selector(cancelTask), keyEquivalent: "")
             cancel.target = self
@@ -123,6 +134,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(.separator())
         menu.addItem(withTitle: "Runstir 열기", action: #selector(showWindow), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApplication.shared
+    }
+
+    private func addProject(_ project: ProjectEntry, name: String, to menu: NSMenu) {
+        let action = project.action
+        let entry = ProjectMenuEntry(name: name, row: project.rowText, action: action, isCancelling: project.session.cancelling)
+        let state = menu.addItem(withTitle: entry.state, action: nil, keyEquivalent: "")
+        state.isEnabled = false
+        state.toolTip = project.item.path
+        let command = menu.addItem(withTitle: entry.command, action: nil, keyEquivalent: "")
+        command.toolTip = project.item.path
+        command.target = self
+        // What the title said is done, also when the project's state changed while the menu was open.
+        switch action {
+        case .run: command.action = #selector(runProject); command.representedObject = project
+        case .stop: command.action = #selector(stopProject); command.representedObject = project
+        case .cancel: command.action = #selector(cancelTask); command.representedObject = project.session
+        case .none: break
+        }
+        // While Runstir asks about quitting or waits for it, a new task would be one that nobody waits for.
+        let startsWork = action == .run || action == .stop
+        command.isEnabled = entry.isEnabled && !(startsWork && (terminating || NSApplication.shared.modalWindow != nil))
+    }
+
+    @objc private func runProject(_ sender: NSMenuItem) { request(.run, from: sender) }
+    @objc private func stopProject(_ sender: NSMenuItem) { request(.stop, from: sender) }
+
+    /// The project's own view serves the request, and a closed window may not update its views. So the window comes to the front,
+    /// where a permission, an approval or a choice that is asked for is seen.
+    private func request(_ request: ProjectRequest, from sender: NSMenuItem) {
+        guard let project = sender.representedObject as? ProjectEntry else { return }
+        model.request(request, of: project)
+        // The folder went away since the list was read. Its row says so.
+        if !project.item.isFound { model.page = .home(.projects) }
+        showWindow()
     }
 
     @objc private func cancelTask(_ sender: NSMenuItem) {
