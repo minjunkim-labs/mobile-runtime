@@ -92,7 +92,7 @@ private struct ProjectRowView: View {
                     if entry.status != nil, entry.item.isFound {
                         Image(systemName: entry.tone.mark.symbol).foregroundStyle(entry.tone.mark.color.color).accessibilityHidden(true)
                     } else {
-                        Image(systemName: entry.item.isFound ? "folder" : "questionmark.folder").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
+                        Image(systemName: entry.item.isFound || !entry.item.isRead ? "folder" : "questionmark.folder").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(RunstirFont.emphasis)

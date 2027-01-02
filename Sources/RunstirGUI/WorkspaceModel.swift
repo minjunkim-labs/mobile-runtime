@@ -26,11 +26,15 @@ final class WorkspaceModel {
     /// The tools screen's check and removal run in this one.
     let toolSession = GUIOperationSession()
     let tools = ToolsModel()
-    private let list = ProjectList.user
+    /// Its folders are read without the main thread waiting for a disk that macOS still asks about (#546).
+    private let list = ShownProjectList()
     /// False once Runstir waits to quit: a project or file that comes in then would start a task nobody waits for.
     private var acceptsWork = true
 
-    init() { reload() }
+    init() {
+        list.onChange = { [weak self] in self?.reload() }
+        reload()
+    }
 
     /// The name and the session of each task that runs now, in the order of the screens.
     var active: [(name: String, session: GUIOperationSession)] {
@@ -206,7 +210,7 @@ final class ProjectEntry: Identifiable {
 
     /// The second line of its row, also in the menu bar. A task says its own step; a folder that is gone says so and nothing else.
     var rowText: String {
-        GUIText.projectRow(framework: framework, isFound: item.isFound, status: session.task == nil ? status : session.statusText)
+        GUIText.projectRow(framework: framework, isFound: item.isFound, isRead: item.isRead, status: session.task == nil ? status : session.statusText)
     }
 
     /// Reads declarations only. Nothing of the folder runs.

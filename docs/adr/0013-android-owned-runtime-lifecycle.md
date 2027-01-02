@@ -20,7 +20,7 @@ claim은 이 프로젝트의 Runstir 실행이 그 기기에 남긴 앱을 뜻�
 
 ## 기기에 닿지 않은 up의 reservation (#373, 2026-11-02)
 
-`up`은 단계 전에 기기 reservation을 쓴다. 이때 그 기기에 있던 이 프로젝트의 reservation을 대체한다. `up`이 빌드된 제품 없이 끝나면 fail-fast pipeline이 런타임 단계를 하나도 실행하지 않은 것이다. 이때 `up`은 대체한 reservation을 되돌린다. 이전 claim이 있으면 다시 쓰고, 없으면 파일을 지운다. 빌드 중 취소와 빌드 실패가 여기에 해당한다. 기기에 닿은 뒤의 실패와 강제 종료가 남긴 claim 없는 reservation은 그대로 보존한다. 소유 프로젝트의 `down`은 여전히 그것을 바꾸지 않는다. 다른 프로젝트의 Android `up`이 이 reservation 때문에 거부되면 owner 프로젝트에서 그 AVD를 지정한 `mobile up --platform android --device <AVD>`을 다시 실행해 결과를 기록하고 `mobile down --platform android`을 실행하라고 안내한다. iOS reservation은 바꾸지 않는다.
+`up`은 단계 전에 기기 reservation을 쓴다. 이때 그 기기에 있던 이 프로젝트의 reservation을 대체한다. `up`이 빌드된 제품 없이 끝나면 fail-fast pipeline이 런타임 단계를 하나도 실행하지 않은 것이다. 이때 `up`은 대체한 reservation을 되돌린다. 이전 claim이 있으면 다시 쓰고, 없으면 파일을 지운다. 빌드 중 취소와 빌드 실패가 여기에 해당한다. 기기에 닿은 뒤의 실패와 강제 종료가 남긴 claim 없는 reservation은 그대로 보존한다. 소유 프로젝트의 `down`은 여전히 그것을 바꾸지 않는다. 다른 프로젝트의 Android `up`이 이 reservation 때문에 거부되면 owner 프로젝트에서 그 AVD를 지정한 `mobile up --platform android --device <AVD>`을 다시 실행해 결과를 기록하고 `mobile down --platform android`을 실행하라고 안내한다. iOS reservation은 바꾸지 않는다(2027-01-02에 바꿨다. 아래 「iOS reservation」).
 
 ## AVD 이름을 읽지 못한 다른 Emulator (#383, 2026-11-24)
 
@@ -35,3 +35,12 @@ claim은 이 프로젝트의 Runstir 실행이 그 기기에 남긴 앱을 뜻�
 ### 앞선 확인 불가가 남긴 reservation (#421)
 
 앞선 `up`이나 `down`이 `ps`를 확인하지 못해 claim 없는 reservation과 기록을 보존했고, 같은 프로젝트의 다음 `up`이 기기 단계에서 실패한 뒤 rollback이 소유 Emulator의 부재를 확인해 기록 전체를 정리하면 기록이 지워진다. 그 `up`이 띄운 launcher가 serial 전에 끝난 경우도, 앞선 기록의 불완전한 identity 때문에 실패한 경우도 같다. 이때 되돌릴 "이전" reservation이 claim 없는 것이면 다시 쓰지 않고 지운다. 기록이 사라진 뒤에는 `down`이 기기를 찾지 못하고 `leases.claims`도 claim 없는 reservation을 나열하지 않아 풀 방법이 없기 때문이다. 조건은 rollback이 소유 Emulator의 부재를 확인했고, 기록 전체를 정리했고(`androidRequiresTeardown`이 false), rollback 항목이 모두 `stopped`나 `skipped`일 때뿐이다. 통과한 `down`의 규칙과 같다. 기록이 선택한 기기와 다른 AVD를 가리키는 `up`은 `runAndroidUp`의 사전 검사에서 어떤 단계도 돌기 전에 실패해 이 rollback에 닿지 않고 기록과 reservation을 그대로 둔다. 이전 claim은 이 경우에도 다시 쓴다. 기기를 찾는 `leases.claims` 경로가 남아 있기 때문이다.
+
+## iOS reservation (2027-01-02)
+
+Mac 확인에서 실패한 iOS `up`의 claim 없는 reservation이 `down`으로 풀리지 않았다. 소유자가 고치기로 했다. 위 #373의 규칙 가운데 iOS에 관한 두 가지를 바꾼다.
+
+- **실패한 `up`:** iOS `up`도 빌드된 제품 없이 끝나면 대체한 reservation을 되돌린다. 앱을 바꾸는 단계는 빌드 뒤의 설치와 실행뿐이다. 그 전에는 시뮬레이터를 켜기만 한다. 전에는 이때 이전 claim도 잃었다.
+- **`down`:** 강제 종료나 기록 실패가 남긴 claim 없는 reservation은 소유 프로젝트의 iOS `down`이 푼다. 기기 lease를 잡고 그 시뮬레이터에서 켜진 앱을 본다. 예약은 앱 이름을 남기지 않고, 설치 기록은 같은 워크스페이스의 다른 앱 것일 수 있다. 그래서 Apple 앱 말고 켜진 앱이 하나도 없을 때만 푼다. 꺼졌거나 지워진 시뮬레이터에는 켜진 앱이 없다. 앱이 켜져 있거나 관측할 수 없으면 `ios.reservation` 항목에 이유를 남기고 보존한다. 기록된 앱 말고는 끄지 않는다.
+
+다른 프로젝트의 iOS `up`이 이 reservation 때문에 거부되면 owner 프로젝트와 `mobile down --platform ios`를 안내한다. Android의 규칙은 바꾸지 않는다.

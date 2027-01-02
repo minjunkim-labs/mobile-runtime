@@ -34,7 +34,7 @@ public struct MetroTeardown: Sendable {
     public func run() async throws -> TeardownItem {
         let verdict = try await MetroVerdict.ask(anchor: anchor, runner: runner, port: port)
 
-        // The three answers that stop `up` are the three that block `down`, and they
+        // The answers that stop `up` are the ones that block `down`, and they
         // arrive with the sentence already written — which project the port is
         // serving, and the line that names the process holding it. `blocked` rather
         // than `skipped`: something is there, and "nothing to stop" would report an
@@ -91,6 +91,21 @@ public struct MetroTeardown: Sendable {
                     remediation: Remediation(
                         summary: "It was asked to stop and did not. See what it is doing first, "
                             + "and `kill -9 <pid>` if it has to go.",
+                        command: listenerCommand
+                    )
+                )
+            )
+
+        // A port that says nothing is not "still answering".
+        case .silent:
+            return .failed(
+                Self.id,
+                DomainError(
+                    summary: "\(port) is still held after SIGTERM, and what holds it did not answer in time",
+                    observed: "pid \(listed) was asked to stop",
+                    remediation: Remediation(
+                        summary: "It may still be shutting down. Wait a moment and run mobile down again. "
+                            + "This says what is on the port now.",
                         command: listenerCommand
                     )
                 )

@@ -109,6 +109,9 @@ public struct AppliedPreparation: Sendable {
     public let leavesOnlyWarnings: Bool
     /// A check was made after it, so that check and its plan say what comes next. The result only keeps what was done.
     public let isRechecked: Bool
+    /// A build or a run ended after it succeeded. Its own next step only says that neither was checked yet, which is over
+    /// from then on, also after a later stop or while the next run is under way.
+    public private(set) var isFollowedByRun = false
 
     public init(_ result: PreparationResult, report: DoctorReport?, isRechecked: Bool = false) {
         self.result = result
@@ -116,12 +119,23 @@ public struct AppliedPreparation: Sendable {
         leavesOnlyWarnings = ProjectReadiness.leavesOnlyWarnings(result, report: report)
     }
 
+    /// The same result once `run` ended after it. A stop builds and starts nothing, and a run that only waits for a choice
+    /// did not start either. A preparation that left something keeps its next step.
+    public func followed(by run: WorkflowResult) -> AppliedPreparation {
+        guard run.operation.kind != .down, run.operation.state != "needs-selection",
+              result.operation.state == "succeeded" else { return self }
+        var copy = self
+        copy.isFollowedByRun = true
+        return copy
+    }
+
     /// Nothing is left to approve, so the next check and its plan say what comes next.
     public var isDone: Bool { leavesOnlyWarnings || result.operation.state == "succeeded" }
     /// The result that describes the environment better than the plan it started from. nil once it is done or checked again.
     public var stopped: PreparationResult? { isDone || isRechecked ? nil : result }
-    /// What it left is not said again: warnings stand under the headline, and after another check its plan says the rest.
-    public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked }
+    /// What it left is not said again: warnings stand under the headline, after another check its plan says the rest, and
+    /// after a build or a run that result does.
+    public var leavesRestToCheck: Bool { leavesOnlyWarnings || isRechecked || isFollowedByRun }
     public var summary: FailureSummary? { stopped.flatMap(FailureSummary.init(preparation:)) }
 
     /// The dependency input that it aligned everything from, also when something else is left.

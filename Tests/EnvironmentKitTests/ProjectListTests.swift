@@ -118,16 +118,16 @@ struct ProjectListTests {
         #expect(GUIText.projectRow(framework: .flutter, isFound: false, status: "실행 준비됨").contains("찾을 수 없습니다"))
     }
 
-    @Test("the menu bar offers the row's button, names the project on both lines, and disables what the row does not offer", arguments: [
-        (true, false, false, false, "app 실행", true), (true, false, false, true, "app 종료", true), (true, true, false, false, "app 작업 취소", true),
-        (true, true, true, false, "app 작업 취소", false), (false, false, false, false, "app 실행", false),
+    @Test("the menu bar offers the row's button, names the project once on screen and with the command for VoiceOver, and disables what the row does not offer", arguments: [
+        (true, false, false, false, "실행", true), (true, false, false, true, "종료", true), (true, true, false, false, "작업 취소", true),
+        (true, true, true, false, "작업 취소", false), (false, false, false, false, "실행", false),
     ])
     func menu(_ found: Bool, _ busy: Bool, _ cancelling: Bool, _ running: Bool, _ command: String, _ enabled: Bool) {
         let row = GUIText.projectRow(framework: .flutter, isFound: found, status: "실행 준비됨")
         let entry = ProjectMenuEntry(name: "app", row: row,
             action: ProjectRowAction(isFound: found, isBusy: busy, isCancelling: cancelling, isRunning: running), isCancelling: cancelling)
         #expect(entry.command == command && entry.isEnabled == enabled)
-        #expect(entry.state == "app: \(row)")
+        #expect(entry.state == "app: \(row)" && entry.spokenCommand == "app \(command)")
     }
 
     @Test("a project that says nothing yet is only its name in the menu bar")

@@ -258,6 +258,7 @@ struct WorkflowExecutionTests {
         try logs.recordMetroPort(8097)
         var runner = try iosUpRunner(repo)
         runner.responses["curl -s -i -m 2 http://localhost:8097/status"] = .failed(28, "timed out")
+        runner.responses["curl -s -i -m 8 http://localhost:8097/status"] = .failed(28, "timed out")
         runner.responses["lsof -nP -iTCP:8097 -sTCP:LISTEN -t"] = .failed(1, "")
         var input = WorkflowInput(project: ProjectInspectionInput(directory: repo.root, environment: [:]))
         input.choosesPort = true
@@ -303,6 +304,40 @@ struct WorkflowExecutionTests {
             #expect(down.operation.port == port)
             #expect(downRunner.log.all.map(\.description) == ["curl -s -i -m 2 http://localhost:\(port)/status"])
             #expect(try RunLogs(project: repo.root).metroPort() == port)
+        }
+    }
+
+    // What the start script is given is `MetroStageTests`' to see: it is the same `--port` for every script.
+    @Test("a chosen port is let through to an app with Expo whose start script is Expo's or React Native's own (#547)", arguments: [
+        ("expo start", true), (" expo start\n", true), ("react-native start", true), ("expo start --dev-client", false), ("node server.js", false),
+    ] as [(String, Bool)])
+    func expoPort(start: String, forwards: Bool) async throws {
+        let repo = try iosProject(), port = 8097
+        let manifest: [String: Any] = ["dependencies": ["expo": "~54.0.0", "react-native": "0.81.0"], "scripts": ["start": start]]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: repo.url("package.json"))
+        try repo.write("node_modules/react-native/React-Core.podspec", "RCT_METRO_PORT=${RCT_METRO_PORT}")
+        try repo.write("node_modules/react-native/React/Base/RCTBundleURLProvider.mm", "RCT_jsLocation stringForKey:kRCTJsLocationKey")
+        let base = try iosUpRunner(repo)
+        let settings = "-project \(repo.url("ios/MyApp.xcodeproj").path) -scheme MyApp -configuration Debug -destination platform=iOS Simulator,id=A -derivedDataPath \(try RunLogs(project: repo.root).derivedDataDirectory.path)"
+        var runner = forwards ? base : FakeProcessRunner()
+        if forwards {
+            runner.responses["xcodebuild \(settings) RCT_METRO_PORT=\(port) build"] = base.responses["xcodebuild \(settings) build"]
+            runner.responses["xcodebuild -showBuildSettings -json \(settings) RCT_METRO_PORT=\(port)"] = base.responses["xcodebuild -showBuildSettings -json \(settings)"]
+            runner.responses["curl -s -i -m 2 http://localhost:\(port)/status"] = .ok(MetroStatus.running(projectRoot: repo.root))
+            runner.responses["xcrun simctl launch A com.test.MyApp -RCT_jsLocation localhost:\(port)"] = .ok("com.test.MyApp: 3538")
+        }
+        let result = await WorkflowExecution.run(.up, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:]), port: port), runner: runner, leases: temporaryLeases())
+        #expect(result.exitCode == (forwards ? 0 : 1), Comment(rawValue: result.up?.failure?.message ?? result.operation.nextAction ?? ""))
+        if forwards {
+            #expect(result.up?.context.metro?.port == port)
+            #expect(runner.log.all.contains { $0.arguments.contains("RCT_METRO_PORT=\(port)") && $0.arguments.last == "build" })
+            #expect(runner.log.all.contains { $0.arguments.suffix(2) == ["-RCT_jsLocation", "localhost:\(port)"] })
+        } else {
+            // The way out that is named is one that this project can take.
+            #expect(result.operation.nextAction?.contains("standard expo start or react-native start script") == true)
+            #expect(GUIText.projectText(result.operation.nextAction ?? "").contains("expo start나 react-native start를 쓰거나"))
+            #expect(runner.log.all.isEmpty)
         }
     }
 
@@ -541,25 +576,103 @@ struct WorkflowExecutionTests {
         #expect(result.down?.items.isEmpty == true)
     }
 
-    @Test("an up failure before install leaves a durable unknown device reservation")
-    func failedUpKeepsReservation() async throws {
+    @Test("an up that fails before install leaves the device as it found it", arguments: [false, true])
+    func failedUpRestoresReservation(earlierClaim: Bool) async throws {
         let repo = try iosProject()
         var runner = try iosUpRunner(repo)
         let build = runner.responses.keys.first { $0.hasPrefix("xcodebuild ") && $0.hasSuffix(" build") && $0.contains("id=A") }!
         runner.responses[build] = .failed(65, "compile failed")
         let leases = temporaryLeases()
+        let device = ResourceKey.device(.ios, "A"), project = try FolderIdentity(directory: repo.root).path
+        if earlierClaim {
+            try leases.record(ResourceClaim(device: device, platform: .ios, handle: "A", appID: "com.test.MyApp",
+                owner: LeaseOwner(operationId: "earlier-up", command: "up", project: project)))
+        }
         let result = await WorkflowExecution.run(.up, input: WorkflowInput(project: ProjectInspectionInput(
             directory: repo.root, environment: [:], platform: .ios), device: "A"), runner: runner, leases: leases)
         #expect(result.exitCode == 1)
         #expect(result.operation.completed.contains("dependencies"))
         #expect(!runner.log.all.contains { $0.executable == "xcrun" && $0.arguments.contains("install") })
-        let conflict = try await #require(throws: ResourceConflict.self) {
-            try await leases.check(device: .device(.ios, "A"), project: "/work/other") { _ in
-                Issue.record("An unfinished reservation must not be observed as a completed app claim")
-                return .stopped
+        // The app of an earlier run still holds the device. Without one another project can use it at once.
+        #expect(try leases.claim(device: device, project: project)?.owner.operationId == (earlierClaim ? "earlier-up" : nil))
+        var observed = 0
+        try await leases.check(device: device, project: "/work/other") { _ in observed += 1; return .stopped }
+        #expect(observed == (earlierClaim ? 1 : 0))
+    }
+
+    /// What `simctl spawn A launchctl list` says, whether the project's install record names A, and whether down releases it.
+    enum Unfinished: CaseIterable {
+        case shutDown, onlyApple, recordedAppGone, anotherApp, anotherAppBesideRecorded, recordedAppRunning, unreadable
+
+        var launchctl: FakeProcessRunner.Response {
+            func list(_ app: String) -> FakeProcessRunner.Response { .ok("PID\tStatus\tLabel\n4242\t0\tUIKitApplication:\(app)[a1b2][rb-legacy]\n") }
+            return switch self {
+            case .shutDown: .failed(149, "Process spawn via launchd failed because device is not booted.")
+            case .onlyApple, .recordedAppGone: list("com.apple.mobilesafari")
+            // It may be another app of the same workspace, which the record does not name.
+            case .anotherApp, .anotherAppBesideRecorded: list("com.test.Second")
+            case .recordedAppRunning: list("com.test.MyApp")
+            case .unreadable: .failed(1, "Simulator observation failed")
             }
         }
-        #expect(conflict.owner?.operationId == result.operation.id)
+        var isRecorded: Bool { [.recordedAppGone, .anotherAppBesideRecorded, .recordedAppRunning].contains(self) }
+        var isReleased: Bool { [.shutDown, .onlyApple, .recordedAppGone].contains(self) }
+    }
+
+    @Test("down releases what an unfinished run reserved once nothing of that run can be running there", arguments: Unfinished.allCases)
+    func downSettlesUnfinishedReservation(_ scenario: Unfinished) async throws {
+        let repo = try iosProject(), logs = RunLogs(project: repo.root)
+        defer { try? FileManager.default.removeItem(at: logs.directory) }
+        if scenario.isRecorded { #expect(InstallRecord(udid: "A", bundleId: "com.test.MyApp").write(to: logs) != nil) }
+        let leases = temporaryLeases(), device = ResourceKey.device(.ios, "A")
+        let crashed = LeaseOwner(operationId: "crashed-up", command: "up", project: try FolderIdentity(directory: repo.root).path)
+        try leases.reserve(device: device, owner: crashed)
+        var runner = try iosUpRunner(repo)
+        runner.responses[MetroStatus.command] = .failed(7, "")
+        runner.responses["xcrun simctl spawn A launchctl list"] = scenario.launchctl
+        let result = await WorkflowExecution.run(.down, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:], platform: .ios)), runner: runner, leases: leases)
+        #expect(result.exitCode == 0, Comment(rawValue: result.down?.toolFailures.joined(separator: "\n") ?? ""))
+        let item = result.down?.items.first { $0.id == "ios.reservation" }
+        #expect(item?.status == (scenario.isReleased ? .stopped : .unknown))
+        #expect(leases.hold(on: device) == (scenario.isReleased ? nil : .unconfirmed(crashed)))
+        // Only the recorded app is stopped.
+        #expect(runner.log.all.filter { $0.arguments.contains("terminate") }.map(\.description)
+            == (scenario.isRecorded ? ["xcrun simctl terminate A com.test.MyApp"] : []))
+        #expect(!runner.log.all.contains { $0.arguments.contains("shutdown") || $0.executable == "kill" })
+    }
+
+    @Test("down leaves another project's reservation alone and does not list the Simulators for it")
+    func downLeavesForeignReservation() async throws {
+        let repo = try iosProject()
+        let leases = temporaryLeases(), device = ResourceKey.device(.ios, "A")
+        let other = LeaseOwner(operationId: "other-up", command: "up", project: "/work/other")
+        try leases.reserve(device: device, owner: other)
+        var runner = try iosUpRunner(repo)
+        runner.responses[MetroStatus.command] = .failed(7, "")
+        let result = await WorkflowExecution.run(.down, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:], platform: .ios)), runner: runner, leases: leases)
+        #expect(result.exitCode == 0)
+        #expect(result.down?.items.contains { $0.id == "ios.reservation" } == false)
+        #expect(leases.hold(on: device) == .unconfirmed(other))
+        #expect(!runner.log.all.contains { $0.arguments.contains("simctl") })
+    }
+
+    @Test("a down that cannot list the Simulators says so and keeps the reservation")
+    func downWithoutSimulatorList() async throws {
+        let repo = try iosProject()
+        let leases = temporaryLeases(), device = ResourceKey.device(.ios, "A")
+        let crashed = LeaseOwner(operationId: "crashed-up", command: "up", project: try FolderIdentity(directory: repo.root).path)
+        try leases.reserve(device: device, owner: crashed)
+        var runner = try iosUpRunner(repo)
+        runner.responses[MetroStatus.command] = .failed(7, "")
+        runner.responses["xcrun simctl list devices -j"] = .failed(1, "CoreSimulatorService connection became invalid")
+        let result = await WorkflowExecution.run(.down, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:], platform: .ios)), runner: runner, leases: leases)
+        #expect(result.exitCode == 2)
+        #expect(result.down?.items.first { $0.id == "metro" }?.status == .skipped)
+        #expect(result.down?.items.first { $0.id == "ios.reservation" }?.status == .unknown)
+        #expect(leases.hold(on: device) == .unconfirmed(crashed))
     }
 
     @Test("a failed build's result alone names the stage, the tool's sentence and the log, for CLI and GUI alike")

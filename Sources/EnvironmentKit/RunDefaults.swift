@@ -39,7 +39,7 @@ public struct DeviceSelection: Equatable, Sendable {
             // Another app of the workspace may be the one that uses it.
             if project == app.workspace?.path {
                 switch hold {
-                // A run that ended before it had an app, such as a build that failed. The app of an earlier run may still be there.
+                // A run that ended before it had an app, such as one that was forced to quit. The app of an earlier run may still be there.
                 case .unconfirmed: return lastRuns.owns(nil, on: id, of: directory, app: app.id, platform: platform) ? .free : .held(by: nil)
                 case .claim(let claim): return lastRuns.owns(claim, on: id, of: directory, app: app.id, platform: platform) ? .free : .held(by: nil)
                 case .operation, .unreadable: return .held(by: nil)
@@ -100,9 +100,18 @@ public enum PortSelection {
 
     static func choose(recorded: [Int], isHeld: (Int) -> Bool, isBindable: (Int) -> Bool, ask: (Int) async throws -> MetroVerdict) async throws -> Int? {
         let standard = MetroVerdict.port
-        // This project's own server still runs there.
-        for port in recorded { if try await ask(port) == .mine { return port == standard ? nil : port } }
-        if !isHeld(standard), [.mine, .empty].contains(try await ask(standard)) { return nil }
+        var known: MetroVerdict?
+        for port in recorded {
+            let verdict = try await ask(port)
+            // This project's own server still runs there.
+            if verdict == .mine { return port == standard ? nil : port }
+            // A server that hangs takes seconds to say so. It is not asked twice.
+            if port == standard { known = verdict }
+        }
+        if !isHeld(standard) {
+            let verdict = if let known { known } else { try await ask(standard) }
+            if verdict == .mine || verdict == .empty { return nil }
+        }
         for port in others where !isHeld(port) && isBindable(port) {
             try Task.checkCancellation()
             if try await ask(port) == .empty { return port }

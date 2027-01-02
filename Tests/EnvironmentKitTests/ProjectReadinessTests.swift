@@ -169,6 +169,29 @@ struct ProjectReadinessTests {
         #expect(AppliedPreparation(try result(state: "succeeded"), report: nil).isDone)
     }
 
+    @Test("a preparation that succeeded leaves what comes next to the build or run that ended after it")
+    func followedByRun() throws {
+        func run(_ kind: WorkflowKind, _ state: String) -> WorkflowResult {
+            WorkflowResult(operation: WorkflowOperation(id: "op", kind: kind, state: state), up: nil, down: nil, devicesLoaded: false)
+        }
+        let done = AppliedPreparation(try result(state: "succeeded"), report: nil)
+        // Until then its own line says that neither the build nor the launch was checked (#549).
+        #expect(!done.leavesRestToCheck)
+        for ended in [run(.up, "succeeded"), run(.up, "failed"), run(.build, "succeeded")] {
+            #expect(done.followed(by: ended).leavesRestToCheck, "\(ended.operation.kind) \(ended.operation.state)")
+            // Stopping the app afterwards does not make it unchecked again.
+            #expect(done.followed(by: ended).followed(by: run(.down, "succeeded")).leavesRestToCheck)
+        }
+        // A stop builds nothing, and a run that waits for a choice did not start.
+        #expect(!done.followed(by: run(.down, "succeeded")).leavesRestToCheck)
+        #expect(!done.followed(by: run(.up, "needs-selection")).leavesRestToCheck)
+        // What a preparation left is still to do after a run, and it stays the stopped preparation.
+        var partial = try result(state: "partial", steps: [step("tools.node", "install")])
+        partial.operation.remaining = ["tools.node"]
+        let left = AppliedPreparation(partial, report: nil).followed(by: run(.up, "failed"))
+        #expect(!left.leavesRestToCheck && left.stopped != nil)
+    }
+
     @Test("a settled alignment stays settled for the same dependency input only")
     func alignedInput() throws {
         let warned = report(.warning(remediation: Remediation(summary: "x")))

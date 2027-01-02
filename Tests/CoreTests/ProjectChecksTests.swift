@@ -400,6 +400,53 @@ struct NodeVersionCheckTests {
         #expect(report.exitCode == 1)
     }
 
+    /// A runner that changes directory first starts `node` from a shell. The shell finds no such executable and says so
+    /// with exit 127, where a direct start would have failed to spawn (#548).
+    @Test("Node that the shell could not find is missing from PATH, not a Node that reports no version")
+    func nodeNotFoundByShell() async throws {
+        let repo = try FixtureRepo()
+        try standardApp(
+            repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}, "engines": {"node": ">=20"}}"#
+        )
+
+        let (report, _) = await runProjectChecks(repo, node: .failed(127, "sh: line 0: exec: node: not found\n"))
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .error)
+        #expect(check.outcome.observed == "node is not on PATH")
+        #expect(check.outcome.remediation?.summary.contains("reports no version") == false)
+        #expect(report.hasToolFailure == false)
+    }
+
+    /// A wrapper named `node` is on PATH. Its own diagnostic says what it could not find, and that is the thing to fix.
+    @Test("a Node wrapper that could not find the real one is not missing from PATH",
+          arguments: ["/opt/bin/node: line 3: exec: node: not found", "/opt/bin/node: line 3: exec: nodejs: not found", "sh: line 0: exec: nodejs: not found"])
+    func nodeEndsWithCommandNotFound(diagnostic: String) async throws {
+        let repo = try FixtureRepo()
+        try standardApp(
+            repo, packageJSON: #"{"dependencies": {"react-native": "0.76.5"}, "engines": {"node": ">=20"}}"#
+        )
+
+        let (report, _) = await runProjectChecks(repo, node: .failed(127, diagnostic + "\n"))
+        let check = try #require(report.checks.first { $0.id == "node.version" })
+
+        #expect(check.status == .error)
+        #expect(check.outcome.observed?.contains(diagnostic) == true)
+        #expect(check.outcome.remediation?.summary.contains("reports no version") == true)
+    }
+
+    /// The runner's own shell, so the words the probe reads are the ones `/bin/sh` writes on this system.
+    @Test("a missing tool is not on PATH through the real runner with a working directory")
+    func missingToolThroughTheRunnersShell() async throws {
+        let repo = try FixtureRepo()
+        let runner = SystemProcessRunner(environment: ["PATH": "/usr/bin:/bin"], workingDirectory: repo.root)
+
+        var missing = false
+        if case .notOnPath = try await probeVersion(of: "runstir-tool-that-is-not-installed", using: runner) { missing = true }
+
+        #expect(missing)
+    }
+
     @Test("a timeout while probing Node is a tool failure")
     func nodeProbeTimeout() async throws {
         let repo = try FixtureRepo()

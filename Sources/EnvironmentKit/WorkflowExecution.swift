@@ -220,7 +220,7 @@ public enum WorkflowExecution {
                try platform == .ios || !androidRunIsRecorded(anchor: anchor) {
                 switch try await MetroVerdict.ask(anchor: anchor.directory, runner: wiring.projectRunner, port: earlier) {
                 case .empty, .another: replacedPort = metroPort; recordedPort = nil
-                case .unidentifiable, .notMetro:
+                case .unidentifiable, .notMetro, .silent:
                     guard try await MetroLaunch.isOutside(URL(fileURLWithPath: folder.path), port: earlier, runner: wiring.projectRunner) else { break }
                     replacedPort = metroPort; recordedPort = nil
                 case .mine: break
@@ -251,7 +251,15 @@ public enum WorkflowExecution {
             // Without an active run, this project's app claims still name their devices (#361).
             let leftoverClaims = kind == .down && platform == .android && device == nil
                 ? try leases.claims(project: owner.project, platform: .android) : []
-            let resources = (device.map { [$0] } ?? []) + leftoverClaims.map(\.device) + recordedAndroid + (flutterReentry?.resourceKeys ?? [])
+            // A run that ended without recording its app left a reservation that names no app. Its Simulator need not be the recorded one.
+            var unfinished: [String] = []
+            var unlisted: (any Error)?
+            if kind == .down, platform == .ios {
+                do { unfinished = try await simulatorReservations(project: owner.project, leases: leases, runner: runner, locator: wiring.locator) }
+                catch let error where !(error is CancellationError) { unlisted = error }
+            }
+            let unfinishedDevices: [ResourceKey] = unfinished.map { .device(.ios, $0) }
+            let resources: [ResourceKey] = (device.map { [$0] } ?? []) + unfinishedDevices + leftoverClaims.map(\.device) + recordedAndroid + (flutterReentry?.resourceKeys ?? [])
                 + (kind == .build ? [] : [metroPort, recordedPort].compactMap { $0 }.map(ResourceKey.port))
             let resourceLease = try leases.acquire(resources + (flutterPort.map { [.port($0)] } ?? []), owner: owner)
             defer { resourceLease.release() }
@@ -290,6 +298,30 @@ public enum WorkflowExecution {
                 started("down")
                 down = await iOSTeardown(anchor: anchor, runner: runner, locator: wiring.locator,
                     leases: leases, ownerProject: owner.project).run()
+                if let report = down, !unfinished.isEmpty || unlisted != nil {
+                    var items = report.items
+                    var toolFailures = report.toolFailures
+                    var cancelled = report.cancelled
+                    if let unlisted {
+                        items.append(.unknown(simulatorReservationID, "the Simulators that an unfinished run reserved could not be listed"))
+                        toolFailures.append("\(simulatorReservationID): \(unlisted)")
+                    }
+                    for udid in unfinished {
+                        do {
+                            try Task.checkCancellation()
+                            items.append(try await simulatorReservationCleanup(udid: udid, leases: leases, project: owner.project,
+                                runner: runner, locator: wiring.locator))
+                        } catch is CancellationError {
+                            cancelled = true
+                            items.append(.unknown(simulatorReservationID, "the unfinished reservation on Simulator \(udid) was preserved: cancelled before cleanup"))
+                        } catch {
+                            items.append(.unknown(simulatorReservationID, "the unfinished reservation on Simulator \(udid) was preserved"))
+                            toolFailures.append("\(simulatorReservationID): \(error)")
+                        }
+                    }
+                    down = TeardownReport(items: items, toolFailures: toolFailures, failure: report.failure,
+                        blockedIsFailure: report.blockedIsFailure, cancelled: cancelled)
+                }
             case (.down, .android):
                 started("down")
                 down = await androidTeardown(anchor: anchor, config: config, runner: runner, projectRunner: runner,
@@ -369,8 +401,17 @@ public enum WorkflowExecution {
             case (.build, .ios), (.up, .ios):
                 let flutter: FlutterIOSWorkflow?
                 if anchor.framework == .flutter {
-                    flutter = try await FlutterIOSWorkflow(anchor: anchor, input: input.project, preparation: wiring.flutter,
-                        runner: wiring.projectRunner, trackingRunner: runner)
+                    do {
+                        flutter = try await FlutterIOSWorkflow(anchor: anchor, input: input.project, preparation: wiring.flutter,
+                            runner: wiring.projectRunner, trackingRunner: runner)
+                    } catch {
+                        // No stage ran, so the device is as this up found it.
+                        if let reservation {
+                            do { try leases.restoreAfterRejectedInstallation(reservation) }
+                            catch { operation.remaining.append("The device reservation was preserved: \(error)") }
+                        }
+                        throw error
+                    }
                 } else { flutter = nil }
                 let stages = iOSStages(workflow: kind == .build ? .build : .up,
                     anchor: anchor, doctor: wiring.engine, config: config, lookup: wiring.lookup,
@@ -395,8 +436,8 @@ public enum WorkflowExecution {
                     operation.remaining.append("The recorded Flutter app may remain installed or running. Run mobile down --platform ios for this project.")
                 }
             }
-            if platform == .android, let reservation, let report = up {
-                let restore = reservationRestore(report.context)
+            if let reservation, let report = up {
+                let restore = reservationRestore(report.context, platform: platform)
                 if restore != .keep {
                     do {
                         try leases.restoreAfterRejectedInstallation(reservation,
@@ -535,7 +576,7 @@ public enum WorkflowExecution {
         return config
     }
 
-    /// What a failed Android up does with the reservation it replaced.
+    /// What a failed up does with the reservation it replaced.
     private enum ReservationRestore {
         /// The device may have changed, so the reservation stays unconfirmed.
         case keep
@@ -545,7 +586,10 @@ public enum WorkflowExecution {
         case settleEarlierUnconfirmed
     }
 
-    private static func reservationRestore(_ context: UpContext) -> ReservationRestore {
+    private static func reservationRestore(_ context: UpContext, platform: ProjectPlatform) -> ReservationRestore {
+        // On iOS only install and launch, which follow the build, change what runs on the device. After a build the app claim
+        // is recorded instead.
+        if platform == .ios { return context.product == nil ? .restore : .keep }
         // Without a built product no runtime stage ran, so the device is as this up found it (#373).
         guard let product = context.androidProduct else { return .restore }
         // A device stage that never handed over a device, whose owned Emulator the rollback confirmed
@@ -592,8 +636,13 @@ public enum WorkflowExecution {
     private static func validatePortForwarding(anchor: ProjectAnchor, platform: ProjectPlatform) throws {
         let root = anchor.directory
         let manifest = try? JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("package.json"))) as? [String: Any]
-        guard (manifest?["scripts"] as? [String: String])?["start"]?.trimmingCharacters(in: .whitespacesAndNewlines) == "react-native start" else {
-            throw selectionFailure("This start script has no confirmed --port forwarding path. Use the standard react-native start script or the default port; no project file was changed.")
+        // Expo's own CLI takes the same `--port` (#547). An app with Expo modules may still start with React Native's, and either
+        // way it builds with the React Native inputs that are checked below.
+        let start = (manifest?["scripts"] as? [String: String])?["start"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard start == "react-native start" || (anchor.isExpo && start == "expo start") else {
+            throw selectionFailure(anchor.isExpo
+                ? "This start script has no confirmed --port forwarding path. Use the standard expo start or react-native start script, or the default port; no project file was changed."
+                : "This start script has no confirmed --port forwarding path. Use the standard react-native start script or the default port; no project file was changed.")
         }
         let dependency = (anchor.workspaceRoot?.directory ?? root).appendingPathComponent("node_modules")
         let relative = platform == .ios ? "react-native/React-Core.podspec"

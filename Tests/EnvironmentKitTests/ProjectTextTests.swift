@@ -63,8 +63,10 @@ struct ProjectTextTests {
     func metroPort() {
         #expect(GUIText.projectText("port 8081 is held by another project's Metro — it is serving /tmp/other app") == "다른 프로젝트의 Metro가 8081번 포트를 쓰고 있습니다 — 그 프로젝트: /tmp/other app")
         #expect(GUIText.projectText("port 8081 is held by something that is not Metro — <html>hello</html>") == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — <html>hello</html>")
-        #expect(GUIText.projectText("port 8081 is held by something that is not Metro — curl exited 28 — the port answered but Metro did not")
-            == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — 포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 28)")
+        #expect(GUIText.projectText("port 8081 is held by something that is not Metro — curl exited 52 — the port answered but Metro did not")
+            == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — 포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 52)")
+        #expect(GUIText.projectText(MetroVerdict.silent(observed: "no answer to /status within 8 seconds").blocker(port: 8081)?.message ?? "")
+            == "8081번 포트를 쓰는 프로그램이 제때 응답하지 않았습니다 — 8초 동안 답이 없었습니다")
         #expect(GUIText.projectText("port 8081 answered, but which project's Metro is there could not be confirmed — packager-status:running, with no project root header")
             == "8081번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다 — Metro가 프로젝트 위치를 알려 주지 않았습니다")
         #expect(GUIText.projectText("port:8081 is in use: a running process holds it and its owner record is missing or unreadable")
@@ -154,6 +156,16 @@ struct ProjectTextTests {
         #expect(GUIText.projectText("`node --version` did not report a version") == "`node --version` 명령이 버전을 알려 주지 않았습니다")
         #expect(GUIText.projectText("`node --version` did not report a version, and this project declares no Node version — mobile cannot tell whether the one here would do")
             == "`node --version` 명령이 버전을 알려 주지 않았습니다. 이 프로젝트가 Node 버전을 정하지 않아, 맞는지 알 수 없습니다")
+        // The tool's own words stand in the observed line above, so the advice only says what to do.
+        let said = "the diagnostic above is what"
+        #expect(GUIText.projectText("`node` is on PATH but reports no version, so it cannot be used. Fix whatever provides it — \(said) it said — then re-run mobile doctor.")
+            == "PATH에 있는 `node` 명령을 제공하는 도구를 고치고 다시 확인하세요.")
+        #expect(GUIText.projectText("`ruby` is a shim provided by rbenv, and it reports no version. Fix rbenv — \(said) it said — then re-run mobile doctor.")
+            == "`ruby` 명령은 rbenv의 shim이니 rbenv 설정을 고치고 다시 확인하세요.")
+        #expect(GUIText.projectText("`node` is a shim provided by mise, and mise refused it. Ask mise to diagnose its setup — \(said) mise said.")
+            == "`node` 명령은 mise의 shim이니 mise 설정을 점검하세요.")
+        #expect(GUIText.projectText("`node` is a shim provided by mise, and mise refused it. This repo commits a mise config, so trust it first — \(said) mise said.")
+            == "`node` 명령은 mise의 shim이니 먼저 저장소의 mise 설정을 신뢰하도록 직접 허용하세요.")
         // The same step stands on a screen with nothing to approve, so it does not ask for an approval.
         #expect(!GUIText.projectText("Review mobile setup --plan for approved SDK package installation. Runtime provisioning and license acceptance remain manual.").contains("승인"))
     }

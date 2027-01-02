@@ -87,6 +87,9 @@ public struct ProjectHeadline: Equatable, Sendable {
         return run.operation.state == "needs-selection" && !needed.isEmpty && needed.allSatisfy(choices.contains)
     }
 
+    /// Either line says that the folder's code is not allowed. Not while the project is stopped, nor after a stop that failed.
+    public var asksPermission: Bool { spoken.contains(GUIText.readinessLines(.needsPermission).title) }
+
     /// Both lines as one announcement.
     public var spoken: String { GUIText.spoken(title, [detail]) }
 
@@ -404,13 +407,31 @@ extension DoctorReport {
     /// screen: a step that settles an error or an unknown already names it. A warning stays, because the headline counts it,
     /// and the plan's own list leaves it out.
     /// `run` is the result on screen that lists its own checks.
-    public func openChecks(plan: PreparationPlan?, run: FailureSummary?) -> [CheckResult] {
-        [CheckStatus.error, .warning, .unknown].flatMap { status in
+    /// `asksPermission`: the headline asks to allow the folder's code. A check that was withheld for it, or that waits for
+    /// one that was, would only say so again, once for each check.
+    public func openChecks(plan: PreparationPlan?, run: FailureSummary?, asksPermission: Bool = false) -> [CheckResult] {
+        let withheld = asksPermission ? waitingForPermission : []
+        return [CheckStatus.error, .warning, .unknown].flatMap { status in
             checks.filter { check in
                 check.status == status
-                    && (status == .warning || plan?.steps.contains { check.isNamed(by: $0.id) } != true)
+                    && (status == .warning || plan?.steps.contains { check.isNamed(by: $0.id) || check.isSettled(byInstalling: $0) } != true)
                     && run?.findings.contains { $0.id == check.id && $0.status == status.rawValue } != true
+                    && !withheld.contains(check.id)
             }
+        }
+    }
+
+    /// The checks that were not made because the folder's code is not allowed, and those that wait for one of them.
+    private var waitingForPermission: Set<String> {
+        let unknown = checks.filter { $0.status == .unknown }
+        var waiting = Set(unknown.filter { $0.outcome.reason == WithheldCommand().description }.map(\.id))
+        while true {
+            let next = unknown.filter { check in
+                guard !waiting.contains(check.id), let blocker = PreparationStep.waitsFor(check.outcome.reason) else { return false }
+                return waiting.contains(blocker)
+            }
+            if next.isEmpty { return waiting }
+            waiting.formUnion(next.map(\.id))
         }
     }
 }
@@ -418,4 +439,14 @@ extension DoctorReport {
 extension CheckResult {
     /// The plan names the check of one platform `ios.<id>` or `android.<id>`.
     func isNamed(by step: String) -> Bool { step == id || step.hasSuffix("." + id) }
+
+    /// The step installs the tool that this check did not find, so the plan on screen already says what settles it, and the
+    /// check's own advice to install it by hand is what the approval does. A tool that is there but refuses or has the wrong
+    /// version is a cause that the plan does not name.
+    func isSettled(byInstalling step: PreparationStep) -> Bool {
+        guard step.kind == "install", let tool = Self.installedTools[id] else { return false }
+        return step.id == "tools.\(tool)" && outcome.observed == "\(tool) is not on PATH"
+    }
+
+    private static let installedTools = ["node.version": "node", "ruby.version": "ruby"]
 }
