@@ -113,7 +113,7 @@ public extension GUIText {
             targets[platform].map { "\(kind) → \($0.name) (\($0.os))\($0.boots ? " · 꺼져 있어 켬" : "")" }
         }
     }
-    static let dropRule = "여기에 놓으면 아래 가상 기기에 새로 설치하고 실행합니다. 같은 앱이 이미 있으면 먼저 묻습니다."
+    static let dropRule = "놓으면 아래 가상 기기에 설치하고 실행합니다. 같은 앱이 있으면 먼저 묻습니다."
     static let dropWithoutTarget = "앱 파일을 놓으면 설치할 기기를 먼저 묻습니다."
     static func dropUnknown(_ names: [String]) -> String { "폴더, .app, .apk, .ipa만 놓을 수 있습니다: " + names.joined(separator: ", ") }
 }

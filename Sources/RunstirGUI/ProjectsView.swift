@@ -34,7 +34,6 @@ struct ProjectsView: View {
             }
             if model.projects.isEmpty, model.files.isEmpty {
                 Text("프로젝트 폴더를 추가하세요").font(RunstirFont.heading)
-                Text("폴더를 추가하는 것만으로는 설치하거나 바꾸지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
