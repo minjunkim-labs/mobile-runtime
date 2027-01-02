@@ -111,18 +111,37 @@ struct MetroVerdictTests {
 
     /// `up` would attach to a neighbour's bundler and `down` would stop it.
     @Test("a path that fits two folders here is neither one's", arguments: [
-        ("My App", "My%20App", "My%20App"), ("My App v2", "My%20App v2", "My%20App%20v2"),
+        ("My App", "My%20App", "My%20App"), ("My%20App", "My App", "My%20App"),
+        ("My App v2", "My%20App v2", "My%20App%20v2"), ("My%20App v2", "My App v2", "My%20App%20v2"),
+        // React Native's URL ends at `#` and `?`, and drops a trailing space.
+        ("My App", "My App#2", "My%20App"), ("My App", "My App?", "My%20App"), ("My App", "My App ", "My%20App"),
+        ("내 작업/app", "내 작업/app#2", "%EB%82%B4%20%EC%9E%91%EC%97%85/app"),
     ])
-    func escapedAmbiguous(one: String, other: String, sent: String) async throws {
-        let here = try folders([one, other])
+    func escapedAmbiguous(folder: String, other: String, sent: String) async throws {
+        let here = try folders([folder, other])
         defer { try? FileManager.default.removeItem(at: here) }
 
-        for folder in [one, other] {
-            let verdict = try await ask(.ok(status(root: "\(here.path)/\(sent)")), at: here.appendingPathComponent(folder))
-            guard case .unidentifiable = verdict else {
-                Issue.record("expected unidentifiable for \(folder), got \(verdict)")
-                continue
-            }
+        let verdict = try await ask(.ok(status(root: "\(here.path)/\(sent)")), at: here.appendingPathComponent(folder))
+        guard case .unidentifiable = verdict else {
+            Issue.record("expected unidentifiable, got \(verdict)")
+            return
+        }
+    }
+
+    @Test("a neighbour that cannot be entered may be the server")
+    func escapedPrivate() async throws {
+        let here = try folders(["My App/app", "My%20App/app"])
+        let neighbour = here.appendingPathComponent("My%20App").path
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: neighbour)
+            try? FileManager.default.removeItem(at: here)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: neighbour)
+
+        let verdict = try await ask(.ok(status(root: "\(here.path)/My%20App/app")), at: here.appendingPathComponent("My App/app"))
+        guard case .unidentifiable = verdict else {
+            Issue.record("expected unidentifiable, got \(verdict)")
+            return
         }
     }
 

@@ -22,7 +22,7 @@ public enum MetroVerdict: Sendable, Equatable {
     /// The port answered and the question could not be put to it. From RN 0.76 a
     /// project without `cli-server-api` serves no `/status` at all, and reading that
     /// as somebody else's Metro would hand a user a sentence about their own. A header
-    /// that fits two folders on this disk is here too.
+    /// that fits two folders on this disk, or folders that cannot be read, is here too.
     case unidentifiable(observed: String)
     /// Something answered, and it was not Metro's answer. A connection that opened
     /// and then said nothing is here too — it is held, whatever holds it.
@@ -173,8 +173,8 @@ public enum MetroVerdict: Sendable, Equatable {
         guard root.contains("%") else {
             return normalized(URL(fileURLWithPath: root)) == own ? .mine : .another(projectRoot: root)
         }
-        // Another project's folder is not looked at: only a header that this one could
-        // have sent is worth asking the disk about.
+        // A header whose last name this project could not have sent is settled without
+        // the disk.
         let sent = Array((root.split(separator: "/").last ?? "").utf8)
         guard [anchor.lastPathComponent, URL(fileURLWithPath: own).lastPathComponent].contains(where: { couldSend(sent, from: $0) })
         else { return .another(projectRoot: root) }
@@ -196,8 +196,10 @@ public enum MetroVerdict: Sendable, Equatable {
     /// sender may be in there.
     private static func folders(sending root: String) -> Set<String>? {
         var found = [""]
-        for part in root.split(separator: "/") {
-            guard part.contains("%") else {
+        let parts = root.split(separator: "/")
+        for (index, part) in parts.enumerated() {
+            let isLast = index == parts.count - 1
+            guard part.contains("%") || isLast else {
                 found = found.map { "\($0)/\(part)" }
                 continue
             }
@@ -207,7 +209,8 @@ public enum MetroVerdict: Sendable, Equatable {
                 guard let exists = isFolder(parent + "/") else { return nil }
                 guard exists else { continue }
                 guard let names = try? FileManager.default.contentsOfDirectory(atPath: parent + "/") else { return nil }
-                next += names.filter { couldSend(sent, from: $0) }.map { "\(parent)/\($0)" }
+                next += names.filter { couldSend(sent, from: $0) || (isLast && couldSend(sent, from: cut($0))) }
+                    .map { "\(parent)/\($0)" }
             }
             found = next
         }
@@ -217,6 +220,16 @@ public enum MetroVerdict: Sendable, Equatable {
             if exists { senders.insert(normalized(URL(fileURLWithPath: path))) }
         }
         return senders
+    }
+
+    /// What is left of a name after React Native reads the path as a URL: it ends at
+    /// `#` or `?`, and trailing spaces go. So `My App#2` sends the same as `My App`.
+    private static func cut(_ name: String) -> String {
+        let bytes = Array(name.utf8)
+        if let end = bytes.firstIndex(where: { $0 == UInt8(ascii: "#") || $0 == UInt8(ascii: "?") }) {
+            return String(decoding: bytes[..<end], as: UTF8.self)
+        }
+        return String(decoding: bytes.prefix((bytes.lastIndex { $0 > UInt8(ascii: " ") } ?? -1) + 1), as: UTF8.self)
     }
 
     /// nil when the disk does not say, which is not the same as no folder.
