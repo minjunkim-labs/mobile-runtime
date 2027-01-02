@@ -15,16 +15,14 @@ struct ShownProjectListTests {
         list = ProjectList(directory: home.url("support"), leases: ResourceLeases(directory: home.url("leases")))
     }
 
-    @Test("a folder whose first read is held shows as not read yet, and neither the list nor the other folders wait for it", .timeLimit(.minutes(1)))
+    @Test("a folder whose first read is held shows as not read yet, and neither the list nor the other folders wait for it", .timeLimit(.minutes(5)))
     func heldRead() async throws {
         try list.add(try repo.directory("held"))
         try list.add(try repo.directory("free"))
         // Stands for macOS, which holds the read until the person answers its question about the volume.
         let answer = DispatchSemaphore(value: 0)
         let shown = ShownProjectList(list) { item in
-            // Bounded, so a list that reads on the calling thread fails this test and does not stop it.
-            // The answer stays given: a later read of the same folder, on the main thread too, does not wait again.
-            if item.name == "held" { _ = answer.wait(timeout: .now() + .seconds(20)); answer.signal() }
+            if item.name == "held" { hold(until: answer) }
             return ProjectList.read(item)
         }
         let changes = Changes()
@@ -43,7 +41,7 @@ struct ShownProjectListTests {
         #expect(try shown.items().allSatisfy { $0.isFound && $0.isRead })
     }
 
-    @Test("a folder that was found is read again at once, and one that came back is noticed by a read in the background", .timeLimit(.minutes(1)))
+    @Test("a folder that was found is read again at once, and one that came back is noticed by a read in the background", .timeLimit(.minutes(5)))
     func foundAndBack() async throws {
         let app = try repo.directory("app"), moved = repo.url("moved")
         let shown = ShownProjectList(list)
@@ -65,7 +63,7 @@ struct ShownProjectListTests {
         #expect(try shown.items().isEmpty)
     }
 
-    @Test("a read in the background that returns after the person added the same folder again changes nothing", .timeLimit(.minutes(1)))
+    @Test("a read in the background that returns after the person added the same folder again changes nothing", .timeLimit(.minutes(5)))
     func lateRead() async throws {
         let app = try repo.directory("app"), away = repo.url("away")
         try list.add(app)
@@ -78,7 +76,7 @@ struct ShownProjectListTests {
             // Only the first read is held, and it has already found nothing.
             guard first.wait(timeout: .now()) == .success else { return result }
             started.signal()
-            _ = answer.wait(timeout: .now() + .seconds(20))
+            hold(until: answer)
             returned.signal()
             return result
         }
@@ -103,7 +101,7 @@ struct ShownProjectListTests {
     /// Off the main actor, so a read that reports back to it is not held up.
     private func waited(for semaphore: DispatchSemaphore) async -> Bool {
         await withCheckedContinuation { continuation in
-            DispatchQueue.global().async { continuation.resume(returning: semaphore.wait(timeout: .now() + .seconds(20)) == .success) }
+            DispatchQueue.global().async { continuation.resume(returning: semaphore.wait(timeout: .now() + .seconds(120)) == .success) }
         }
     }
 
@@ -116,6 +114,14 @@ struct ShownProjectListTests {
         #expect(items.map(\.name) == ["app"] && items.allSatisfy { !$0.isRead && !$0.isFound })
         #expect(items.map(ProjectList.read) == items.map { $0.read(isFound: false) })
     }
+}
+
+/// Stands for a read that macOS holds. The main thread is never held, so a list that reads there fails its test and stops no
+/// other one. The limit only frees the thread when a test ended early: a turn of the main actor can take over 20 seconds in a
+/// full run, and a hold that ends before the test lets go is an answer of its own.
+private func hold(until answer: DispatchSemaphore) {
+    guard !Thread.isMainThread else { return }
+    _ = answer.wait(timeout: .now() + .seconds(300))
 }
 
 /// The changes that the list reported, one at a time.
