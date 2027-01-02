@@ -201,7 +201,7 @@ struct DependenciesStageTests {
 
         let sent = runner.log.all.map(\.description)
         #expect(try #require(sent.firstIndex(of: "kill -TERM 65260")) < #require(sent.firstIndex(of: "npm ci")))
-        #expect(outcome.detail == "installed node_modules after stopping this project's Metro (pid 65260)")
+        #expect(outcome.detail == "installed node_modules (stopped this project's Metro first: pid 65260)")
         #expect(context.nodeModulesReinstalled)
     }
 
@@ -244,20 +244,27 @@ struct DependenciesStageTests {
         #expect(runner.log.all.map(\.description) == ["npm ci"])
     }
 
-    @Test("another project's Metro is not stopped")
-    func keepsAnotherMetro() async throws {
+    /// curl 28: it answers too slowly to say whose it is. It may be this project's, so the folder under it stays.
+    @Test("a server that is not known to be this project's alone is not stopped, and node_modules stays", arguments: ["another", "slow", "shared"])
+    func keepsOtherServers(_ server: String) async throws {
         let repo = try app(lockfile: "package-lock.json")
         try repo.directory("node_modules")
         let runner = FakeProcessRunner(responses: [
-            MetroStatus.command: .ok(MetroStatus.running(projectRoot: URL(fileURLWithPath: "/elsewhere"))), "npm ci": .ok(""),
+            MetroStatus.command: server == "slow" ? .failed(28, "")
+                : .ok(MetroStatus.running(projectRoot: server == "another" ? URL(fileURLWithPath: "/elsewhere") : repo.root)),
+            "lsof -nP -iTCP:8081 -sTCP:LISTEN -t": .ok("65260\n65261\n"),
+            "npm ci": .ok(""),
         ])
         var context = UpContext()
 
-        let outcome = try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(),
-            metroPort: 8081, metroGrace: .zero).run(&context)
+        let error = await #expect(throws: DomainError.self) {
+            try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(),
+                metroPort: 8081, metroGrace: .zero).run(&context)
+        }
 
-        #expect(outcome.detail == "installed node_modules")
-        #expect(runner.log.all.map(\.description) == [MetroStatus.command, "npm ci"])
+        #expect(error?.summary.contains("port 8081") == true)
+        #expect(!runner.log.all.contains { $0.executable == "kill" || $0.executable == "npm" })
+        #expect(!FileManager.default.fileExists(atPath: repo.url("node_modules/.mobile-install.incomplete").path))
     }
 
     @Test("a Metro that ignores SIGTERM stops the run before node_modules is touched")
