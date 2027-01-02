@@ -230,6 +230,35 @@ struct ProjectProgressTests {
         }
     }
 
+    @Test("the step of the work that runs now is the one to stand at, without a result, and what the steps before it found stays")
+    func working() throws {
+        let found = report(.unknown(reason: "r"))
+        func progress(_ kinds: [String], _ activity: ProjectHeadline.Activity?, run: WorkflowResult? = nil) throws -> ProjectProgress {
+            let readiness = ProjectReadiness.judge(try preparation("needs-approval", kinds), report: found)
+            return ProjectProgress(readiness: readiness, report: found, workflow: run, action: ProjectMainAction(readiness: readiness, applied: nil, approvable: true),
+                                   activity: activity)
+        }
+        // Manual work is left, which does not hold the run back: the window stands at the run, not at that step.
+        #expect(try progress(["license"], nil).stand == nil)
+        let running = try progress(["license"], .workflow(.up))
+        #expect(running.stand == .run && running.left == .unknown)
+        #expect(steps(running) == [.pass, .pass, nil, nil])
+        // The run has its result before the window is done with it, and until then it is not shown.
+        for run in [up("succeeded", report(.pass())), up("failed")] {
+            #expect(try progress(["license"], .workflow(.up), run: run).run == nil)
+        }
+        let preparing = try progress(["install", "license"], .preparing)
+        #expect(preparing.stand == .install && preparing.left == .unknown)
+        #expect(steps(preparing) == [.pass, nil, nil, nil])
+        // A plan that only aligns has no install left, and the step is still not done while it is applied.
+        let aligning = ProjectProgress(readiness: .ready(warnings: 1), report: report(warning), activity: .preparing)
+        #expect(aligning.stand == .install && steps(aligning) == [.warning, nil, .pass, nil])
+        #expect(ProjectProgress(readiness: nil, report: found, activity: .checking).stand == .check)
+        for other in [ProjectHeadline.Activity.prebuild, .workflow(.build), .workflow(.down)] {
+            #expect(try progress(["license"], other) == progress(["license"], nil))
+        }
+    }
+
     @Test("a stop that failed leaves the steps as they were: only the headline and the button name it")
     func failedStop() {
         let clean = report(.pass())

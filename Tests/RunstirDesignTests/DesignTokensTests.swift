@@ -135,6 +135,27 @@ struct StepTrackTests {
         #expect(ready.map(\.state) == [.done, .done, .done, .done, .current])
     }
 
+    @Test("the step being worked on is current whatever is open before it, and each step before it keeps its mark",
+          arguments: [(StepResult.warning, StepTrack.Mark.warning), (.unknown, .unknown), (.failed, .failed)])
+    func working(result: StepResult, mark: StepTrack.Mark) {
+        // Found by the check although a plan carries it, or held by the check itself.
+        let found: [(results: [TrackStep: StepResult], left: [TrackStep: StepResult])] = [
+            ([.checkEnvironment: .succeeded], [.checkEnvironment: result]), ([.checkEnvironment: result], [:]),
+        ]
+        for (results, left) in found {
+            let installing = StepTrack(.project, results: results, left: left, stand: .installTools).items
+            #expect(installing.map(\.state) == [.behind, .current, .upcoming, .upcoming, .upcoming])
+            #expect(installing.map(\.mark) == [mark, .number(2), .number(3), .number(4), .play])
+            // Manual work is left while the app is being run.
+            var chosen = results
+            chosen[.installTools] = .succeeded
+            chosen[.chooseDevice] = .succeeded
+            let running = StepTrack(.project, results: chosen, left: left, stand: .run).items
+            #expect(running.map(\.state) == [.behind, .done, .upcoming, .done, .current])
+            #expect(running[0].mark == mark && running[4].mark == .play)
+        }
+    }
+
     @Test("the device to choose is the current step after a warning, and an app that ran before does not hide it",
           arguments: [nil, StepResult.warning, .unknown])
     func deviceIsNext(device: StepResult?) {
