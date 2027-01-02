@@ -119,14 +119,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         for (project, name) in zip(projects, ProjectMenuEntry.names(projects.map(\.item.path))) { addProject(project, name: name, to: menu) }
         let more = model.projects.count - projects.count
         if more > 0 {
+            menu.addItem(.separator())
             let list = menu.addItem(withTitle: GUIText.projectMenuMore(more), action: #selector(showScreen), keyEquivalent: "")
             list.target = self
             list.representedObject = SidebarItem.projects.rawValue
         }
-        if !projects.isEmpty, !others.isEmpty { menu.addItem(.separator()) }
         for task in others {
-            menu.addItem(withTitle: "\(task.name): \(task.session.statusText)", action: nil, keyEquivalent: "").isEnabled = false
-            let cancel = menu.addItem(withTitle: "\(task.name) 작업 취소", action: #selector(cancelTask), keyEquivalent: "")
+            addHeader("\(task.name): \(task.session.statusText)", to: menu)
+            let cancel = menu.addItem(withTitle: "작업 취소", action: #selector(cancelTask), keyEquivalent: "")
+            cancel.setAccessibilityLabel("\(task.name) 작업 취소")
             cancel.target = self
             cancel.representedObject = task.session
             cancel.isEnabled = !task.session.cancelling
@@ -137,13 +138,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(withTitle: "Runstir 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApplication.shared
     }
 
+    /// What the command under it belongs to. A line keeps it apart from the one before.
+    @discardableResult private func addHeader(_ title: String, to menu: NSMenu) -> NSMenuItem {
+        if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+        let header = NSMenuItem.sectionHeader(title: title)
+        menu.addItem(header)
+        return header
+    }
+
     private func addProject(_ project: ProjectEntry, name: String, to menu: NSMenu) {
         let action = project.action
         let entry = ProjectMenuEntry(name: name, row: project.rowText, action: action, isCancelling: project.session.cancelling)
-        let state = menu.addItem(withTitle: entry.state, action: nil, keyEquivalent: "")
-        state.isEnabled = false
-        state.toolTip = project.item.path
+        addHeader(entry.state, to: menu).toolTip = project.item.path
         let command = menu.addItem(withTitle: entry.command, action: nil, keyEquivalent: "")
+        command.setAccessibilityLabel(entry.spokenCommand)
         command.toolTip = project.item.path
         command.target = self
         // What the title said is done, also when the project's state changed while the menu was open.

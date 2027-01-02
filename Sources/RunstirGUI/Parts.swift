@@ -64,6 +64,14 @@ struct ResultRows: View {
     }
 }
 
+/// A group that stands right under a headline which already names it.
+@MainActor func group(@ViewBuilder content: () -> some View) -> some View {
+    GroupBox {
+        VStack(alignment: .leading, spacing: 8) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(6)
+    }
+}
+
 /// A header with an icon and words, so the group is never told apart by color alone. `focus` takes the VoiceOver focus of a
 /// new plan.
 @MainActor func group(_ title: String, symbol: String, focus: AccessibilityFocusState<ProjectView.Region?>.Binding? = nil,

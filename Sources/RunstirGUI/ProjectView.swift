@@ -421,25 +421,31 @@ struct ProjectView: View {
     // MARK: Permission
 
     /// Never folded: it says what will run on this Mac before anything of the folder does.
-    private var permissionSection: some View {
-        group("이 폴더의 코드 실행 허용", symbol: "exclamationmark.shield") {
-            Text("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.")
-            FactRows([.init(name: "폴더", value: directory.path, mono: true)])
-            Text("코드 실행 허용은 한 번만 묻고 이 폴더에만 적용합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
-            if let forecast, !allowed {
-                Divider()
-                Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
-                InstallRows(installs: forecast.installs)
-                FollowUpRows(followUps: forecast.followUps)
-                Text(GUIText.forecastNote)
-            }
-            Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
-                .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                // The group's title would stand for it.
-                .accessibilityLabel("허용하고 실행")
-                .accessibilityHint((forecast == nil ? "" : "위 목록의 설치를 함께 승인합니다. ") + "허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
+    @ViewBuilder private var permissionSection: some View {
+        if headline.asksPermission {
+            group { permissionRows }
+        } else {
+            group("이 폴더의 코드 실행 허용", symbol: "lock") { permissionRows }
         }
+    }
+
+    @ViewBuilder private var permissionRows: some View {
+        Label("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.", systemImage: "exclamationmark.shield").font(RunstirFont.emphasis)
+        FactRows([.init(name: "폴더", value: directory.path, mono: true)])
+        Text("코드 실행 허용은 한 번만 묻고 이 폴더에만 적용합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+        Text("실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+        if let forecast, !allowed {
+            Divider()
+            Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
+            InstallRows(installs: forecast.installs)
+            FollowUpRows(followUps: forecast.followUps)
+            Text(GUIText.forecastNote)
+        }
+        Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
+            .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
+            // The group's title, where it has one, would stand for it.
+            .accessibilityLabel("허용하고 실행")
+            .accessibilityHint((forecast == nil ? "" : "위 목록의 설치를 함께 승인합니다. ") + "허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
     }
 
     /// `thenRun`: after the check the window goes on as if `실행` were pressed. What was listed beside the button is installed first; another install waits for its own approval.
@@ -745,11 +751,12 @@ struct ProjectView: View {
     private func platformPicker(_ platforms: [ProjectPlatform]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Picker("플랫폼", selection: $platform) {
-                Text(GUIText.automaticPlatform(automatic?.platform, needed: readiness)).tag("")
+                Text(GUIText.automaticPlatform(allowed ? automatic?.platform : nil, needed: readiness)).tag("")
                 ForEach(platforms, id: \.rawValue) { Text(GUIText.platformName($0)).tag($0.rawValue) }
             }.focused($focus, equals: .platform).id(Field.platform).accessibilityLabel("플랫폼")
                 .accessibilityHint("고른 플랫폼만 확인하고 준비합니다.")
-            if platform.isEmpty, let reason = automatic?.reason {
+            // A choice from before the folder's permission was taken back is not one the window makes now.
+            if platform.isEmpty, allowed, let reason = automatic?.reason {
                 Text(GUIText.platformReason(reason)).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
             }
         }
@@ -801,7 +808,8 @@ struct ProjectView: View {
     /// What the check left, with its cause, right under the headline that counts it.
     private var openChecks: [CheckResult] {
         guard checked, let report = result?.report else { return [] }
-        return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil)
+        return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil,
+                                 asksPermission: shownReadiness == .needsPermission)
     }
 
     @ViewBuilder private var checkDetails: some View {
@@ -1187,6 +1195,7 @@ struct ProjectView: View {
                 }
             }
             workflow = output
+            applied = applied?.followed(by: output)
             runIsLatest = true
             if output.operation.state == "succeeded", kind != .build { entry.isRunning = kind == .up }
             if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
