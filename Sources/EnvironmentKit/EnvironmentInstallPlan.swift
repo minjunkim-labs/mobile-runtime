@@ -135,10 +135,16 @@ extension PreparationPlan {
             || step.id == "ios.resources" && step.observed?.hasPrefix("The runtime's supported device types are unknown") == true
     }
 
+    /// The iOS version is read with Flutter's SDK and generated files, which have steps of their own.
+    private func waitsForFlutter(_ step: PreparationStep) -> Bool {
+        step.id == "ios.simulator.runtime" && step.remediation?.summary.hasPrefix("The iOS deployment target must be measured") == true
+            && steps.contains { ["flutter.sdk", "ios.flutter.generated"].contains($0.id) }
+    }
+
     /// The steps without those that another step already stands for: the SDK check once every package it misses has a step
     /// of its own (installed by the approval, or left to the person with its reason), the check of a tool that has a step
     /// of its own (`android.tools.java` beside `tools.java`), the SDK preparation while the check asks for the SDK's
-    /// location, what only waits for the runtime that the plan installs, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
+    /// location, what only waits for the runtime that the plan installs or for Flutter's own files, the check that the approval repeats itself, and a preparation that only repeats what a check tells the
     /// person to do.
     var listedSteps: [PreparationStep] {
         let packages = Set(steps.filter { $0.target.hasPrefix("/") }.compactMap(\.sdkPackage))
@@ -151,7 +157,7 @@ extension PreparationPlan {
                steps.contains(where: { AndroidLicenseConsent.isWaiting($0) && $0.installation == nil }) { return false }
             if step.id == "android.sdk.root", steps.contains(where: { $0.id == "android.android.sdk" && $0.required == "one unambiguous Android SDK root" }) { return false }
             if step.id.contains(".tools."), steps.contains(where: { $0.id.hasPrefix("tools.") && step.id.hasSuffix("." + $0.id) }) { return false }
-            if isRecheckedByApproval(step) || waitsForRuntime(step) { return false }
+            if isRecheckedByApproval(step) || waitsForRuntime(step) || waitsForFlutter(step) { return false }
             return step.source.origin != "iOS preparation"
                 || !steps.contains { $0.id != step.id && $0.remediation?.summary == step.remediation?.summary }
         }

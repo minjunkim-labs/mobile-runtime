@@ -100,6 +100,12 @@ struct EnvironmentInstallPlanTests {
         #expect(EnvironmentInstallPlan(try plan([jdk, java("install")])).humanSteps.isEmpty)
         #expect(EnvironmentInstallPlan(try plan([jdk])).humanSteps.map(\.id) == ["android.tools.java"])
 
+        // The iOS version is read once Flutter's own files are there, so only those are a task (#556).
+        let version = item("ios.simulator.runtime", "provider", target: "ios", "The iOS deployment target must be measured from the selected Flutter app scheme.")
+        let generated = item("ios.flutter.generated", "provider", target: "/app/ios", "Run this")
+        #expect(EnvironmentInstallPlan(try plan([generated, version])).humanSteps.map(\.id) == ["ios.flutter.generated"])
+        #expect(EnvironmentInstallPlan(try plan([version])).humanSteps.map(\.id) == ["ios.simulator.runtime"])
+
         // The missing SDK location is one task; a preparation that lacks something else stays.
         let location = item("android.android.sdk", "provider", target: "local.properties", observed: "no SDK root", required: "one unambiguous Android SDK root", "Set sdk.dir")
         let root = item("android.sdk.root", "provider", target: "Android SDK", origin: "Android SDK preparation", "no SDK root; no Gradle model")

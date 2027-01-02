@@ -248,7 +248,7 @@ struct FlutterPreparation {
         var issues: [String] = []
         let engine = sdk.root.appendingPathComponent("bin/cache/artifacts/engine/\(platform == .ios ? "ios/Flutter.xcframework/Info.plist" : "android-arm64/flutter.jar")")
         if (try? engine.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) != true {
-            issues.append("selected SDK has no \(platform.rawValue) debug engine artifact marker")
+            issues.append(Self.missingEngine(platform))
         }
         if let issue = pluginMetadataIssue(project: project, sdk: sdk, platform: platform) { issues.append(issue) }
         if platform == .ios {
@@ -257,7 +257,7 @@ struct FlutterPreparation {
             if !pathMatches(values["FLUTTER_ROOT"], sdk.root, relativeTo: directory)
                 || !pathMatches(values["FLUTTER_APPLICATION_PATH"], project.directory, relativeTo: directory)
                 || !pathMatches(values["FLUTTER_TARGET"], project.entrypoint, relativeTo: project.directory) {
-                issues.append("Generated.xcconfig does not identify this SDK, app and entrypoint")
+                issues.append(Self.staleXcconfig)
             }
         } else if !pathMatches(properties(directory.appendingPathComponent("local.properties"))["flutter.sdk"], sdk.root, relativeTo: directory) {
             issues.append("android/local.properties does not identify this Flutter SDK")
@@ -267,7 +267,7 @@ struct FlutterPreparation {
             observed: issues.isEmpty ? "existing debug engine marker and generated native input paths match selected Flutter/Dart and package paths"
                 + (preparedDependencies ? "; explicit manual dependencies: plugin resolver consistency is not revalidated" : "") : issues.joined(separator: "; "),
             required: "existing matching native generated inputs; no source migration", source: CheckSource(tier: 1, origin: directory.path), command: nil,
-            remediation: issues.isEmpty ? nil : Remediation(summary: "Prepare only the listed missing or stale generated inputs with the exact SDK manually. Preserve source and lockfiles, then inspect again. Locked Dart alignment alone does not establish native preparation."))
+            remediation: issues.isEmpty ? nil : generatedInputs(issues, project: project, sdk: sdk, platform: platform))
         return [generated]
     }
 
@@ -361,7 +361,7 @@ struct FlutterPreparation {
                       guard let declaration = value as? [String: Any] else { return false }
                       return declaration["default_package"] == nil
                   }) else {
-                return "plugin metadata requires manual resolution of legacy or federated plugin declarations with the exact Flutter SDK"
+                return Self.manualPlugins
             }
             guard let platformValue = platforms[platform.rawValue] else { continue }
             guard let implementation = platformValue as? [String: Any] else { return unknown }
