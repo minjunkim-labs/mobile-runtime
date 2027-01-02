@@ -83,14 +83,15 @@ public enum ProjectRowAction: Equatable, Sendable {
     }
 }
 
-/// A project in the menu bar's menu: its state on one line and the row's button on the next. VoiceOver reads each line alone,
-/// so both name the project.
+/// A project in the menu bar's menu: a header with its name and state, and the row's button under it. On screen the header names
+/// the project for both. VoiceOver reads each line alone, so for it the command names the project too.
 public struct ProjectMenuEntry: Equatable, Sendable {
     /// How many projects the menu lists. The window lists all of them.
     public static let limit = 8
 
     public let state: String
     public let command: String
+    public let spokenCommand: String
     /// The row has no button now. A menu line stays and says what cannot be done.
     public let isEnabled: Bool
 
@@ -98,7 +99,8 @@ public struct ProjectMenuEntry: Equatable, Sendable {
     public init(name: String, row: String, action: ProjectRowAction, isCancelling: Bool) {
         let shown: ProjectRowAction = action != .none ? action : isCancelling ? .cancel : .run
         state = row.isEmpty ? name : "\(name): \(row)"
-        command = [name, shown.title].compactMap { $0 }.joined(separator: " ")
+        command = shown.title ?? ""
+        spokenCommand = "\(name) \(command)"
         isEnabled = action != .none
     }
 

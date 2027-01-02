@@ -373,8 +373,8 @@ struct ProjectView: View {
 
     /// Never folded: it says what will run on this Mac before anything of the folder does.
     private var permissionSection: some View {
-        group("이 폴더의 코드 실행 허용", symbol: "exclamationmark.shield") {
-            Text("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.")
+        group {
+            Label("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.", systemImage: "exclamationmark.shield").font(RunstirFont.emphasis)
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
             Text("코드 실행 허용은 한 번만 묻고 이 폴더에만 적용합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             Text("실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
@@ -387,8 +387,6 @@ struct ProjectView: View {
             }
             Button("허용하고 실행") { setAllowed(true, thenRun: true) }.primary(mainAction == .allow, enabled: !busy)
                 .focused($focus, equals: .trust).id(Field.trust).accessibilityIdentifier("project.permission.allow")
-                // The group's title would stand for it.
-                .accessibilityLabel("허용하고 실행")
                 .accessibilityHint((forecast == nil ? "" : "위 목록의 설치를 함께 승인합니다. ") + "허용한 뒤 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 켜고, 앱을 빌드해 설치하고 실행합니다. 아니면 멈추고 할 일을 보입니다.")
         }
     }
