@@ -27,6 +27,12 @@ public struct ProjectExecutionEnvironment: Check, Sendable {
         case withheld
     }
 
+    /// A committed mise config is authoritative, so nothing of the project starts without mise itself.
+    public var usesMise: Bool {
+        if case .mise = activation { return true }
+        return false
+    }
+
     private init(runner: any ProcessRunner, activation: Activation,
                  preparedTools: [String: URL] = [:], inheritedPath: String? = nil,
                  unpreparedRunner: (any ProcessRunner)? = nil) {

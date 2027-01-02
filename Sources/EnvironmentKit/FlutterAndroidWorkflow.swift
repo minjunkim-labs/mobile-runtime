@@ -69,7 +69,7 @@ struct FlutterAndroidWorkflow: Sendable {
         if let existingTools { tools = existingTools }
         else {
             let requirements = try await ToolRequirements.resolve(anchor: anchor, platforms: [.android], runner: observed.runner,
-                environment: input.environment)
+                environment: input.environment, machineRunner: host)
             tools = try await ToolPreparation.inspect(requirements: requirements, directory: anchor.directory,
                 environment: input.environment, runner: host, currentToolRunner: observed.runner, planInstallations: false)
         }
