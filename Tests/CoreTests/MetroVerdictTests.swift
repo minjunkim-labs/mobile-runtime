@@ -148,7 +148,7 @@ struct MetroVerdictTests {
             Issue.record("expected unidentifiable, got \(verdict)")
             return
         }
-        #expect(verdict.blocker?.remediation.summary.contains("Allow reading the folders") == true)
+        #expect(verdict.blocker?.remediation.summary.contains("allow reading the folders") == true)
     }
 
     /// Mode 0311: the project is reached, but its neighbours cannot be listed. One of

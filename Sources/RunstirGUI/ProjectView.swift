@@ -618,7 +618,9 @@ struct ProjectView: View {
 
     private func workflowLines(_ workflow: WorkflowResult, failed: Bool, asked: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
-        var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
+        // A stop that left something running names that as a finding; why another item had nothing to stop is only here.
+        let items = (workflow.down?.items ?? []).filter { !failed || operation.state == "succeeded" && $0.status == .skipped }
+        var lines: [FactRows.Fact] = items.map {
             .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
         }
         // The choices stand here only while the pickers of 실행 설정 do not offer them.

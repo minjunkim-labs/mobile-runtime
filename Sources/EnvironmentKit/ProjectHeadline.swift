@@ -313,13 +313,13 @@ extension PreparationResult {
 }
 
 extension FailureSummary {
-    /// How the result is marked: a run that only left unknown results is not a warning.
+    /// How the result is marked: a run that only left unknown results is not a warning. What a stop left running is one.
     public var tone: ProjectHeadline.Tone {
         switch kind {
         case .failed: .failed
         case .cancelled: .cancelled
         case .manual: .warning
-        case .caution: findingCounts.warnings > 0 ? .warning : .unknown
+        case .caution: findingCounts.warnings + findingCounts.errors > 0 ? .warning : .unknown
         }
     }
 }
