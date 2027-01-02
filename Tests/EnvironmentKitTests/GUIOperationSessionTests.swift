@@ -1,3 +1,4 @@
+import Core
 import EnvironmentKit
 import Foundation
 import Testing
@@ -73,6 +74,51 @@ struct GUIOperationSessionTests {
         await session.cancelAndWait()
         #expect(session.task == nil)
         session.onIdle = nil
+    }
+
+    @Test("a running operation has its own start and its own last lines, and the line in progress is not among them")
+    func runningLines() async {
+        func event(_ stage: String) -> WorkflowEvent { WorkflowEvent(operationId: "op", sequence: 1, kind: "stage", stageId: stage, state: "running") }
+        let session = GUIOperationSession(), gate = SessionGate()
+        #expect(session.startedAt == nil && session.recent.isEmpty)
+        session.start { await gate.wait() }
+        await gate.entered()
+        #expect(session.startedAt != nil && session.recent.isEmpty)
+        let lines = ["one", "two", "three", "four"].map { GUIText.progress(event($0)) }
+        session.record(event("one"))
+        #expect(session.progress == lines[0] && session.recent.isEmpty)
+        for stage in ["two", "three", "four"] { session.record(event(stage)) }
+        #expect(session.progress == lines[3] && session.recent == [lines[1], lines[2]])
+        // A line that the window writes itself follows what was recorded.
+        session.progress = "window"
+        #expect(session.recent == [lines[2], lines[3]])
+        await gate.release()
+        await session.cancelAndWait()
+        #expect(session.startedAt == nil)
+        // The next one does not show what the last one did.
+        session.start {}
+        #expect(session.startedAt != nil && session.recent.isEmpty)
+        await session.cancelAndWait()
+    }
+
+    @Test("the status under a title is left out only while it says the same as the title")
+    func statusUnderTitle() async {
+        let session = GUIOperationSession(), gate = SessionGate()
+        let title = ProjectHeadline(activity: .checking, readiness: nil).title
+        session.progress = title
+        session.start { await gate.wait() }
+        await gate.entered()
+        #expect(session.status(under: title) == nil)
+        #expect(session.status(under: "other") == title)
+        session.progress = "\(title) — Xcode"
+        #expect(session.status(under: title) == session.progress)
+        // While cancelling it says more than the title, also when the step has the same name.
+        session.progress = title
+        session.cancel()
+        let cancelling = session.status(under: title)
+        #expect(cancelling == session.statusText && cancelling?.contains(title) == true)
+        await gate.release()
+        await session.cancelAndWait()
     }
 
     @Test("termination prevents new work and waits for every cancellation")

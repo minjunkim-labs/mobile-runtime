@@ -98,10 +98,11 @@ struct ExpoPrebuildSection: View {
                         .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
                     if let error { error }
                 }
-                FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
+                ResultRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0) },
-                     result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
+                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0, kept: true) },
+                     result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }],
+                           folds: result.folds(during: activity))
             }
         }
     }
