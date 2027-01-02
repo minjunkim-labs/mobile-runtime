@@ -797,6 +797,7 @@ extension GUIText {
         // MetroVerdict and MetroLaunch
         ("port {} is held by another project's Metro", "다른 프로젝트의 Metro가 {}번 포트를 쓰고 있습니다"),
         ("it is serving {}", "그 프로젝트: {}"),
+        ("more than one process listens on it: pid {}", "둘 이상의 프로세스가 이 포트를 쓰고 있습니다: {}"),
         ("Select a different development server port or inspect the existing server.", "다른 포트를 고르거나 실행 중인 서버를 확인하세요."),
         ("port {} answered, but which project's Metro is there could not be confirmed", "{}번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다"),
         ("packager-status:running, with no project root header", "Metro가 프로젝트 위치를 알려 주지 않았습니다"),

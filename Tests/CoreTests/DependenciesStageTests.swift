@@ -8,10 +8,10 @@ private let packageJSON = #"{"dependencies": {"react-native": "0.81.0"}}"#
 
 /// A React Native app with a yarn lockfile beside it — the single-repo shape, where
 /// the workspace root and the anchor are the same directory.
-private func app() throws -> FixtureRepo {
+private func app(lockfile: String = "yarn.lock") throws -> FixtureRepo {
     let repo = try FixtureRepo()
     try repo.write("package.json", packageJSON)
-    try repo.write("yarn.lock", "")
+    try repo.write(lockfile, "")
     return repo
 }
 
@@ -29,6 +29,23 @@ private struct CancellingDependencyRunner: ProcessRunner {
     func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
         if command.description == "yarn install --frozen-lockfile" {
             try Data("changed before cancellation\n".utf8).write(to: lockfile)
+        }
+        return try await base.run(command, onLine: onLine)
+    }
+
+    func spawnDetached(_ command: ProcessCommand, logFile: URL) async throws -> Int32 {
+        try await base.spawnDetached(command, logFile: logFile)
+    }
+}
+
+/// The run is cancelled while the stopped Metro's port is asked for the last time.
+private struct CancellingMetroRunner: ProcessRunner {
+    let base: MetroStatus.StartingRunner
+
+    func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
+        if command.description == MetroStatus.command, base.log.all.contains(where: { $0.executable == "kill" }) {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try Task.checkCancellation()
         }
         return try await base.run(command, onLine: onLine)
     }
@@ -185,6 +202,118 @@ struct DependenciesStageTests {
         #expect(runner.base.log.all.map(\.description) == ["yarn install --frozen-lockfile"])
         #expect(try String(contentsOf: lockfile, encoding: .utf8) == "changed before cancellation\n")
         #expect(FileManager.default.fileExists(atPath: repo.url("node_modules/.mobile-install.incomplete").path))
+    }
+
+    /// `npm ci` deletes `node_modules`, and a Metro left running over it answers `/status` but no longer bundles.
+    @Test("this project's Metro is stopped before npm deletes node_modules", arguments: [8081, 8097])
+    func stopsMetroBeforeReplacing(port: Int) async throws {
+        let repo = try app(lockfile: "package-lock.json")
+        try repo.directory("node_modules")
+        let runner = MetroStatus.StartingRunner(
+            FakeProcessRunner(responses: ["npm ci": .ok("")]), projectRoot: repo.root, port: port, earlierPID: 65260)
+        var context = UpContext()
+
+        let outcome = try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(),
+            metroPort: port, metroGrace: .zero).run(&context)
+
+        let sent = runner.log.all.map(\.description)
+        #expect(try #require(sent.firstIndex(of: "kill -TERM 65260")) < #require(sent.firstIndex(of: "npm ci")))
+        #expect(outcome.detail == "installed node_modules (stopped this project's Metro first: pid 65260)")
+        #expect(context.nodeModulesReinstalled)
+    }
+
+    @Test("a Metro is also stopped before a missing or half-installed node_modules is installed", arguments: [false, true])
+    func stopsMetroBeforeFirstInstall(incomplete: Bool) async throws {
+        let repo = try app()
+        if incomplete { try repo.write("node_modules/.mobile-install.incomplete", "") }
+        let runner = MetroStatus.StartingRunner(
+            FakeProcessRunner(responses: ["yarn install --frozen-lockfile": .ok("")]), projectRoot: repo.root, earlierPID: 65260)
+        var context = UpContext()
+
+        _ = try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(),
+            metroPort: 8081, metroGrace: .zero).run(&context)
+
+        let sent = runner.log.all.map(\.description)
+        #expect(try #require(sent.firstIndex(of: "kill -TERM 65260")) < #require(sent.firstIndex(of: "yarn install --frozen-lockfile")))
+    }
+
+    @Test("a manager that changes node_modules in place leaves Metro running")
+    func keepsMetroForInPlaceInstall() async throws {
+        let repo = try app()
+        try repo.directory("node_modules")
+        let runner = FakeProcessRunner(responses: ["yarn install --frozen-lockfile": .ok("")])
+        var context = UpContext()
+
+        _ = try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(), metroPort: 8081).run(&context)
+
+        #expect(runner.log.all.map(\.description) == ["yarn install --frozen-lockfile"])
+    }
+
+    @Test("setup and build stop no server")
+    func keepsMetroWithoutPort() async throws {
+        let repo = try app(lockfile: "package-lock.json")
+        try repo.directory("node_modules")
+        let runner = FakeProcessRunner(responses: ["npm ci": .ok("")])
+        var context = UpContext()
+
+        _ = try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs()).run(&context)
+
+        #expect(runner.log.all.map(\.description) == ["npm ci"])
+    }
+
+    /// curl 52: it took the connection and broke off. It may be this project's, so the folder under it stays.
+    @Test("a server that is not known to be this project's alone is not stopped, and node_modules stays", arguments: ["another", "broken", "shared"])
+    func keepsOtherServers(_ server: String) async throws {
+        let repo = try app(lockfile: "package-lock.json")
+        try repo.directory("node_modules")
+        let runner = FakeProcessRunner(responses: [
+            MetroStatus.command: server == "broken" ? .failed(52, "")
+                : .ok(MetroStatus.running(projectRoot: server == "another" ? URL(fileURLWithPath: "/elsewhere") : repo.root)),
+            "lsof -nP -iTCP:8081 -sTCP:LISTEN -t": .ok("65260\n65261\n"),
+            "npm ci": .ok(""),
+        ])
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) {
+            try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(),
+                metroPort: 8081, metroGrace: .zero).run(&context)
+        }
+
+        #expect(error?.summary.contains("port 8081") == true)
+        #expect(!runner.log.all.contains { $0.executable == "kill" || $0.executable == "npm" })
+        #expect(!FileManager.default.fileExists(atPath: repo.url("node_modules/.mobile-install.incomplete").path))
+    }
+
+    @Test("a Metro that ignores SIGTERM stops the run before node_modules is touched")
+    func keepsNodeModulesUnderSurvivingMetro() async throws {
+        let repo = try app(lockfile: "package-lock.json")
+        try repo.directory("node_modules")
+        let runner = MetroStatus.StartingRunner(
+            FakeProcessRunner(responses: ["npm ci": .ok("")]), projectRoot: repo.root, earlierPID: 65260, ignoresTermination: true)
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) {
+            try await DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(),
+                metroPort: 8081, metroGrace: .zero).run(&context)
+        }
+
+        #expect(error?.summary.contains("still on 8081 after SIGTERM") == true)
+        #expect(runner.log.first(matching: "npm ci") == nil)
+        #expect(!FileManager.default.fileExists(atPath: repo.url("node_modules/.mobile-install.incomplete").path))
+    }
+
+    @Test("a run cancelled while Metro stops ends as cancelled, before node_modules is touched")
+    func cancelledWhileStoppingMetro() async throws {
+        let repo = try app(lockfile: "package-lock.json")
+        try repo.directory("node_modules")
+        let runner = CancellingMetroRunner(base: MetroStatus.StartingRunner(
+            FakeProcessRunner(responses: ["npm ci": .ok("")]), projectRoot: repo.root, earlierPID: 65260))
+        let stage = DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(), metroPort: 8081, metroGrace: .zero)
+
+        let report = await Task { await UpPipeline(stages: [stage]).run() }.value
+
+        #expect(report.exitCode == 130)
+        #expect(runner.base.log.first(matching: "npm ci") == nil)
     }
 
     @Test("without a lockfile an existing install keeps the presence fast path")

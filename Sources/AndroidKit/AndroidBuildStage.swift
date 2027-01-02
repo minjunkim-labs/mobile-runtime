@@ -27,6 +27,7 @@ public enum AndroidUpValidation {
 
 /// The complete Phase 4A Android build pipeline. It deliberately ends at an APK:
 /// Emulator selection, install, Metro and launch belong to the later `up` stages.
+/// - Parameter stopsMetro: only `up`, which starts Metro again after the dependencies are installed.
 public func androidBuildStages(
     anchor: ProjectAnchor,
     doctor: DoctorEngine,
@@ -37,12 +38,13 @@ public func androidBuildStages(
     preparedDependencies: Bool = false,
     validationCheckIDs: Set<String> = AndroidWorkflowValidation.checkIDs,
     metroPort: Int? = nil,
+    stopsMetro: Bool = false,
     note: @escaping @Sendable (String) -> Void
 ) -> [any Stage] {
     var stages: [any Stage] = [ValidateStage(engine: doctor, checkIDs: validationCheckIDs)]
     if anchor.framework == .reactNative || (anchor.framework == .flutter && preparedDependencies) {
         stages.append(DependenciesStage(anchor: anchor, runner: projectRunner, includePods: false,
-            preparedDependencies: preparedDependencies))
+            preparedDependencies: preparedDependencies, metroPort: stopsMetro ? metroPort ?? MetroVerdict.port : nil))
     }
     stages.append(
         AndroidBuildStage(
