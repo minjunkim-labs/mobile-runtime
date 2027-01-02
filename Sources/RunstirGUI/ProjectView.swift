@@ -64,6 +64,8 @@ struct ProjectView: View {
     @State private var runIsLatest = false
     @State private var executionID: UUID?
     @State private var devices: [RuntimeDeviceCandidate] = []
+    /// The ones that were on at the last check, and the one that a run used.
+    @State private var runningDevices: Set<String> = []
     /// The latest plan-only result: what the environment still needs.
     @State private var preparation: PreparationResult?
     /// The Android SDK licenses that the plan waits for, in full. Read with the plan.
@@ -321,7 +323,7 @@ struct ProjectView: View {
     }
 
     private var devicePicker: some View {
-        fitted(devices.first { $0.id == device }.map(Self.deviceTitle)) {
+        fitted(devices.first { $0.id == device }.map(deviceTitle)) {
             Picker("기기", selection: Binding(get: { device }, set: { picked in
                 device = picked; pickedDevice = picked.isEmpty ? nil : picked; automaticDevice = nil
                 guard waitingRun != nil else { return }
@@ -329,13 +331,13 @@ struct ProjectView: View {
                 if mainAction == .run { execute(.up) }
             })) {
                 Text("기기를 선택하세요").tag("")
-                ForEach(devices, id: \.id) { Text(Self.deviceTitle($0)).tag($0.id) }
+                ForEach(devices, id: \.id) { Text(deviceTitle($0)).tag($0.id) }
             }.disabled(busy || devices.isEmpty).focused($focus, equals: .device).accessibilityLabel("기기")
         }
     }
 
-    private static func deviceTitle(_ candidate: RuntimeDeviceCandidate) -> String {
-        "\(candidate.name) / \(candidate.detail)\(candidate.origin.map { " / " + $0.displayName } ?? "")\(candidate.avdDirectory.map { " / " + $0 } ?? "")"
+    private func deviceTitle(_ candidate: RuntimeDeviceCandidate) -> String {
+        GUIText.deviceTitle(candidate, among: devices, running: runningDevices)
     }
 
     /// The person's choice, else the window's, else the only one the app has.
@@ -524,7 +526,7 @@ struct ProjectView: View {
                 } else if let plan {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(GUIText.approvalScope(EnvironmentInstallPlan(plan, forecast: forecast), thenRuns: thenRuns)).font(RunstirFont.emphasis)
-                        if thenRuns { Text(GUIText.runDevice(devices.first { $0.id == device }.map(Self.deviceTitle))) }
+                        if thenRuns { Text(GUIText.runDevice(devices.first { $0.id == device }.map(deviceTitle))) }
                     }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -904,6 +906,10 @@ struct ProjectView: View {
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
                     Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
                 }
+                var running: Set<String> = []
+                if inspection.targets?.devices.isEmpty == false, let platform = inspection.selection.platform {
+                    running = await DeviceListing.running(environment: environment, platform: platform)
+                }
                 automatic = selected
                 result = inspection
                 // What the tools left is judged by the check after them, not by the one from before they were there.
@@ -915,6 +921,7 @@ struct ProjectView: View {
                 if let platform = inspection.selection.platform { settingsPlatform = platform }
                 targets = inspection.targets
                 devices = inspection.targets?.devices ?? []
+                runningDevices = running
                 chooseDevice(inspection)
                 if let continuation {
                     let kept = continuation.device(in: devices, chosen: device)
@@ -1106,6 +1113,7 @@ struct ProjectView: View {
             workflow = output
             runIsLatest = true
             if output.operation.state == "succeeded", kind != .build { entry.isRunning = kind == .up }
+            if output.operation.state == "succeeded", kind == .up, let device = output.operation.device { runningDevices.insert(device) }
             if kind == .up, selectedPlatform == .ios, output.operation.state == "succeeded", let device = output.operation.device {
                 session.progress = "시뮬레이터 창을 여는 중"
                 let shown = await SimulatorWindow.show(device: device, environment: project.environment)
