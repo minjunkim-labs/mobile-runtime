@@ -69,7 +69,8 @@ public struct ApprovalForecast: Sendable, Equatable {
                 let found = try await ToolPreparation.which(tool.rawValue, directory: anchor.directory, runner: runner)?.path
                 if let found, !found.hasPrefix("/usr/bin/") || tool == .java && hasJDK(environment) { continue }
                 let observed = found == "/usr/bin/ruby" ? try await ToolRequirements.systemRuby(runner: runner) : nil
-                let requirements = try await ToolRequirements.resolve(anchor: anchor, platforms: [platform], runner: runner, only: tool, observed: observed)
+                let requirements = try await ToolRequirements.resolve(anchor: anchor, platforms: [platform], runner: runner, only: tool, observed: observed,
+                    environment: environment)
                 guard let first = requirements.first, requirements.allSatisfy({ $0.blocker == nil }),
                       Set(requirements.map(\.exactVersion)).count == 1, let version = first.exactVersion, version != observed, tool != .java || version.hasPrefix("temurin-") else { continue }
                 if !hasManager, try await ToolPreparation.existingManager(tool, directory: anchor.directory, environment: environment, runner: runner) != nil { continue }

@@ -12,8 +12,9 @@ enum ToolRequirements {
     private struct Declaration { let value: String; let origin: String }
 
     /// `only`: this tool alone. No command asks for its version, which `observed` gives where it is known.
+    /// `environment` names the mise store, whose JDKs are used before one is proposed; with `only` they are named and not run.
     static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner, only: PreparedTool? = nil,
-                        observed known: String? = nil) async throws -> [ToolPreparationRequirement] {
+                        observed known: String? = nil, environment: [String: String] = [:]) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
         let podfile = anchor.directory.appendingPathComponent(anchor.framework == .nativeIOS ? "Podfile" : "ios/Podfile")
         if platforms.contains(.ios), anchor.hasGemfile || !anchor.rubyPins.isEmpty || FileManager.default.fileExists(atPath: podfile.path) {
@@ -54,7 +55,14 @@ enum ToolRequirements {
             let unknownJava = tool == .java && !hasBuildInputs && ["An exact Gradle", "One exact AGP", "The bundled"].contains { preflight?.hasPrefix($0) == true }
             let existing = unknownJava ? nil : only != nil ? known : try await observedVersion(tool, directory: anchor.directory, runner: runner)
             observedIdentity = existing
-            let selected = existing.flatMap { compatible($0) ? $0 : nil } ?? (compatible(fixed) ? fixed : nil)
+            var selected = existing.flatMap { compatible($0) ? $0 : nil }
+            var stored: String?
+            if selected == nil, tool == .java {
+                let found = ToolJavaObservation.stored(environment: environment, candidate: fixed, isCompatible: compatible)
+                stored = only != nil ? found.first?.identity : try await ToolJavaObservation.verifiedStored(found, runner: runner)
+                selected = stored
+            }
+            selected = selected ?? (compatible(fixed) ? fixed : nil)
             var origins = declarations.map { "\($0.origin) declares \($0.value)" }
             if origins.isEmpty, tool == .node { origins = anchor.nodeEngines.map { "\($0.origin) engines.node \($0.range)" } }
             if origins.isEmpty, tool == .ruby, let ruby = rubyConstraint(anchor) { origins = ["Gemfile ruby \(ruby)"] }
@@ -62,7 +70,8 @@ enum ToolRequirements {
             let origin = origins.isEmpty ? "Gradle wrapper + AGP/JDK compatibility" : origins.joined(separator: "; ")
             result.append(ToolPreparationRequirement(tool: tool, version: selected ?? declarations.first?.value,
                 source: CheckSource(tier: tier,
-                    origin: origin + (selected == existing && selected != nil ? "; observed existing project tool" : "; fixed candidate (actual validation pending)")),
+                    origin: origin + (selected == existing && selected != nil ? "; observed existing project tool"
+                        : stored != nil ? "; installed in the mise store" : "; fixed candidate (actual validation pending)")),
                 blocker: selected == nil ? "No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually." : nil))
         }
         return result

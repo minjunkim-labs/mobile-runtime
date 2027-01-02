@@ -101,10 +101,49 @@ struct ToolRequirementsTests {
         #expect(try String(contentsOf: repo.url("mise.toml"), encoding: .utf8) == text)
     }
 
-    private func resolve(_ repo: FixtureRepo, runner: (any ProcessRunner)? = nil) async throws -> [ToolPreparationRequirement] {
+    @Test("an installed Temurin that fits is used before the fixed candidate is proposed")
+    func installedJava() async throws {
+        let repo = try project(), store = try FixtureRepo()
+        let environment = ["MISE_DATA_DIR": store.root.path]
+        var runner = FakeProcessRunner(responses: ["node --version": .failed(127, ""), "ruby --version": .failed(127, "")])
+        func install(_ name: String, says runtime: String) throws {
+            let java = try store.write("installs/java/\(name)/bin/java", "fixture")
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: java.path)
+            let home = java.deletingLastPathComponent().deletingLastPathComponent().path
+            runner.responses["\(java.path) -XshowSettings:properties -version"] = .ok("java.version = \(runtime.prefix { $0 != "+" })\n"
+                + "java.runtime.version = \(runtime)\njava.vendor = Eclipse Adoptium\njava.home = \(home)\nos.arch = aarch64\n")
+        }
+        func java(_ environment: [String: String], only: PreparedTool? = nil) async throws -> ToolPreparationRequirement {
+            try #require(try await resolve(repo, runner: runner, environment: environment, only: only).first { $0.tool == .java })
+        }
+        // None is installed, one is too old for this AGP, and one is not what its folder says.
+        #expect(try await java(environment).version == ToolRequirements.javaCandidate)
+        try install("temurin-11.0.28+6", says: "11.0.28+6")
+        try install("temurin-17.0.21+5", says: "17.0.19+4")
+        #expect(try await java(environment).version == ToolRequirements.javaCandidate)
+        try install("temurin-21.0.11+10", says: "21.0.11+10-LTS")
+        #expect(try await java(environment).version == "temurin-21.0.11+10")
+        try install("temurin-17.0.20.1+1", says: "17.0.20.1+1")
+        let found = try await java(environment)
+        #expect(found.version == "temurin-17.0.20.1+1")
+        #expect(found.exactVersion == found.version && found.blocker == nil)
+        #expect(found.source.origin.contains("fixed candidate") == false)
+        // Before the folder is allowed nothing runs: the name alone keeps a second JDK out of the forecast.
+        let before = runner.log.all.count
+        #expect(try await java(environment, only: .java).version == "temurin-17.0.21+5")
+        #expect(runner.log.all.count == before)
+        // A store with a layout of its own, and a declaration that none of them meets, leave the proposal as it was.
+        #expect(try await java(environment.merging(["MISE_INSTALLS_DIR": "/other"]) { $1 }).version == ToolRequirements.javaCandidate)
+        try repo.write(".java-version", "temurin-17.0.18+8\n")
+        #expect(try await java(environment).version == "temurin-17.0.18+8")
+    }
+
+    private func resolve(_ repo: FixtureRepo, runner: (any ProcessRunner)? = nil, environment: [String: String] = [:],
+                         only: PreparedTool? = nil) async throws -> [ToolPreparationRequirement] {
         let anchor = try #require(ProjectAnchor.detect(from: repo.root))
         return try await ToolRequirements.resolve(anchor: anchor, platforms: [.ios, .android],
-            runner: runner ?? FakeProcessRunner(responses: ["node --version": .failed(127, "fixture tool absent"), "ruby --version": .failed(127, "fixture tool absent"), "java -version": .failed(127, "fixture tool absent")]))
+            runner: runner ?? FakeProcessRunner(responses: ["node --version": .failed(127, "fixture tool absent"), "ruby --version": .failed(127, "fixture tool absent"), "java -version": .failed(127, "fixture tool absent")]),
+            only: only, environment: environment)
     }
 
     private func project() throws -> FixtureRepo {

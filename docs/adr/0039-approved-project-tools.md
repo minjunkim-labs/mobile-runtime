@@ -4,6 +4,7 @@
 - 날짜: 2026-10-16
 - 근거: [#199](https://github.com/minjunkim-dev/mobile-runtime/issues/199), [#203](https://github.com/minjunkim-dev/mobile-runtime/issues/203)
 - 2026-12-27: GUI의 `실행`에서는 설치 뒤 새 계획의 승인을 [ADR-0050](0050-one-click-run-with-one-approval-scope.md) 결정 1로, 안 쓰는 도구의 정리는 결정 13으로 대체한다. CLI와 나머지 결정은 그대로다.
+- 2027-01-02: JDK는 고정 후보를 제안하기 전에 mise 저장소를 먼저 본다([#557](https://github.com/minjunkim-labs/mobile-runtime/issues/557)).
 
 ## 문맥
 
@@ -22,7 +23,9 @@ down은 도구 준비를 요구하지 않는다.
 Tier 1 exact 선언을 정본으로 사용한다.
 서로 다른 선언을 임의로 고르지 않는다.
 범위는 적합한 현재 실행 파일을 우선 재사용한다.
-없으면 명시한 exact 고정 후보를 검사한다.
+없으면 mise 저장소에서 선언과 호환 표에 맞는 exact Temurin을 재사용한다.
+그 JDK의 properties가 폴더 이름과 같은 배포일 때만 재사용한다.
+그것도 없으면 명시한 exact 고정 후보를 검사한다.
 후보는 Node `22.23.2`, Ruby `3.2.2`, Temurin `17.0.18+8`이다.
 후보를 실제 VM 검증 완료로 부르지 않는다.
 JDK 21 요구에 JDK 17을 제안하지 않는다.
