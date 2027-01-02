@@ -18,7 +18,12 @@ struct ProjectTextTests {
         // #554: the dialog comes first, and the button is named instead of the command.
         #expect(GUIText.projectText("A permission dialog was open on emulator-5554, and com.a.b (pid 81) sent no bundle request to Metro on 8081 within 120 seconds of its launch. — No bundle request appeared in the Metro log at /v/metro.log after launch. adb reverse tcp:8081 and the Metro identity were confirmed at launch. App process pid 81: still running.")
             == "기기(emulator-5554)에 권한 창이 떠 있었습니다. 앱 com.a.b(pid 81)은 Metro(8081번 포트)에 번들을 120초 동안 요청하지 않았습니다. — 실행한 뒤 Metro 로그(/v/metro.log)에 번들 요청이 없습니다. 포트 연결(tcp:8081)과 Metro는 실행할 때 확인했습니다. 앱 프로세스(pid 81)는 켜져 있습니다.")
-        #expect(GUIText.projectText("Run mobile up again and answer the permission dialog as soon as the device shows it.") == "실행을 다시 누르고, 기기에 권한 창이 뜨면 바로 답하세요.")
+        #expect(GUIText.projectText("Run mobile up again and answer the permission dialog as soon as the device shows it.") == "앱을 다시 실행하고, 기기에 권한 창이 뜨면 바로 답하세요.")
+        // Several generated inputs at once (#560).
+        #expect(GUIText.projectText("selected SDK has no ios debug engine artifact marker; Generated.xcconfig does not identify this SDK, app and entrypoint")
+            == "이 Flutter SDK에 디버그 엔진(ios)이 없습니다; Generated.xcconfig가 이 SDK, 앱, 실행 파일을 가리키지 않습니다")
+        #expect(GUIText.projectText("the offline Gradle model is not locally materialized — The wrapper and project inputs must already exist locally; inspection never downloads them")
+            == "Gradle을 오프라인으로 읽는 데 필요한 파일이 이 Mac에 없습니다 — Gradle과 프로젝트 파일이 이 Mac에 먼저 있어야 합니다. 확인할 때는 내려받지 않습니다")
         // The path holds the full stop that ends the sentence.
         #expect(GUIText.projectText("The whole build log is at /tmp/my. app/build.log.") == "빌드 로그에서 원인을 확인하세요: /tmp/my. app/build.log.")
         #expect(GUIText.projectText("Expected folders are missing: ios. Changes outside the approved plan: app.json, a.txt.")

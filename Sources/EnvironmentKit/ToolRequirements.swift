@@ -35,18 +35,22 @@ enum ToolRequirements {
                 ToolPreparationRequirement(tool: tool, version: $0.value, source: CheckSource(origin: $0.origin)).exactVersion != nil
             }) {
                 let observed = tool == .java && only == nil ? try await observedVersion(tool, directory: anchor.directory, runner: runner) : nil
+                // An app that Finder starts has no JDK on its PATH, so the declared one is also looked for where mise keeps it (#557).
+                var stored: String?
+                if tool == .java, let declared = declarations.first?.value, observed != declared, declarations.allSatisfy({ $0.value == declared }) {
+                    stored = try await storedJava(environment, named: only != nil, runner: runner) { $0 == declared }
+                }
                 for declaration in declarations {
                     result.append(ToolPreparationRequirement(tool: tool, version: declaration.value,
                         source: CheckSource(tier: 1, origin: declaration.origin),
-                        blocker: compatibility(tool, version: declaration.value, anchor: anchor, existing: observed == declaration.value)))
+                        blocker: compatibility(tool, version: declaration.value, anchor: anchor, existing: [observed, stored].contains(declaration.value))))
                 }
                 continue
             }
-            var observedIdentity: String?
-            func compatible(_ version: String) -> Bool {
+            func compatible(_ version: String, isInstalled: Bool) -> Bool {
                 let parsed = tool == .java ? ToolJavaObservation.numeric(version) : SemanticVersion(version)
                 guard let value = parsed, declarations.allSatisfy({ matches($0.value, tool: tool, identity: version, version: value) }) else { return false }
-                return compatibility(tool, version: version, anchor: anchor, existing: version == observedIdentity) == nil
+                return compatibility(tool, version: version, anchor: anchor, existing: isInstalled) == nil
             }
             let fixed = switch tool { case .node: nodeCandidate; case .ruby: rubyCandidate; case .java: javaCandidate }
             let preflight = compatibility(tool, version: fixed, anchor: anchor)
@@ -54,15 +58,18 @@ enum ToolRequirements {
             let hasBuildInputs = ["build.gradle", "build.gradle.kts", "app/build.gradle", "app/build.gradle.kts", "gradle/wrapper/gradle-wrapper.properties"].contains { FileManager.default.fileExists(atPath: android.appendingPathComponent($0).path) }
             let unknownJava = tool == .java && !hasBuildInputs && ["An exact Gradle", "One exact AGP", "The bundled"].contains { preflight?.hasPrefix($0) == true }
             let existing = unknownJava ? nil : only != nil ? known : try await observedVersion(tool, directory: anchor.directory, runner: runner)
-            observedIdentity = existing
-            var selected = existing.flatMap { compatible($0) ? $0 : nil }
+            var selected = existing.flatMap { compatible($0, isInstalled: true) ? $0 : nil }
             var stored: String?
             if selected == nil, tool == .java {
-                let found = ToolJavaObservation.stored(environment: environment, candidate: fixed, isCompatible: compatible)
-                stored = only != nil ? found.first?.identity : try await ToolJavaObservation.verifiedStored(found, runner: runner)
+                // React Native keeps the AGP version in its own package. Nobody chose a JDK of the store that no declaration names,
+                // so without that version only the candidate's major is taken; Gradle's own model still has the last word.
+                stored = try await storedJava(environment, named: only != nil, runner: runner) { name in
+                    let isExpected = !declarations.isEmpty || ToolJavaObservation.numeric(name)?.major == ToolJavaObservation.numeric(fixed)?.major
+                    return compatible(name, isInstalled: !unknownJava && isExpected)
+                }
                 selected = stored
             }
-            selected = selected ?? (compatible(fixed) ? fixed : nil)
+            selected = selected ?? (compatible(fixed, isInstalled: false) ? fixed : nil)
             var origins = declarations.map { "\($0.origin) declares \($0.value)" }
             if origins.isEmpty, tool == .node { origins = anchor.nodeEngines.map { "\($0.origin) engines.node \($0.range)" } }
             if origins.isEmpty, tool == .ruby, let ruby = rubyConstraint(anchor) { origins = ["Gemfile ruby \(ruby)"] }
@@ -75,6 +82,13 @@ enum ToolRequirements {
                 blocker: selected == nil ? "No exact existing tool or fixed candidate satisfies all project declarations and known compatibility conditions. Preserve declarations and select an exact compatible distribution manually." : nil))
         }
         return result
+    }
+
+    /// `named`: by the folder's name alone, because nothing runs yet.
+    private static func storedJava(_ environment: [String: String], named: Bool, runner: any ProcessRunner,
+                                   where isSuitable: (String) -> Bool) async throws -> String? {
+        let found = ToolJavaObservation.stored(environment: environment, candidate: javaCandidate, isCompatible: isSuitable)
+        return named ? found.first?.identity : try await ToolJavaObservation.verifiedStored(found, runner: runner)
     }
 
     /// The shared reader doctor uses too; unsupported syntax keeps its sentinel value
