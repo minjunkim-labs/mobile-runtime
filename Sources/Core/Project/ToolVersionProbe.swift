@@ -29,6 +29,14 @@ func probeVersion(_ command: ProcessCommand, using runner: any ProcessRunner) as
         guard case .spawnFailed = error else { throw error }
         return .notOnPath
     }
+    // A runner that changes directory first starts the command from a shell, and a shell that finds no such executable is
+    // no spawn failure: it exits with 127 and says so itself. That is the same answer, not a tool that would not tell.
+    if result.terminationStatus == .exited(127),
+        result.standardError.split(whereSeparator: \.isNewline)
+            .contains(where: { $0.hasSuffix(": exec: \(command.executable): not found") })
+    {
+        return .notOnPath
+    }
 
     // Not every tool answers with the bare number — `ruby --version` says
     // "ruby 3.2.2 (2023-03-30 …)" — so the first word that reads as a version wins

@@ -151,7 +151,7 @@ struct ProjectView: View {
                         }
                         if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
                         workflowResult
-                        if let applied { preparationResult(applied) }
+                        if let applied { preparationResult(applied.followed(by: runIsLatest ? workflow : nil)) }
                         if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice, isShown: isShown,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
@@ -670,11 +670,12 @@ struct ProjectView: View {
     private func platformPicker(_ platforms: [ProjectPlatform]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Picker("플랫폼", selection: $platform) {
-                Text(GUIText.automaticPlatform(automatic?.platform, needed: readiness)).tag("")
+                Text(GUIText.automaticPlatform(allowed ? automatic?.platform : nil, needed: readiness)).tag("")
                 ForEach(platforms, id: \.rawValue) { Text(GUIText.platformName($0)).tag($0.rawValue) }
             }.focused($focus, equals: .platform).id(Field.platform).accessibilityLabel("플랫폼")
                 .accessibilityHint("고른 플랫폼만 확인하고 준비합니다.")
-            if platform.isEmpty, let reason = automatic?.reason {
+            // A choice from before the folder's permission was taken back is not one the window makes now.
+            if platform.isEmpty, allowed, let reason = automatic?.reason {
                 Text(GUIText.platformReason(reason)).font(RunstirFont.caption).foregroundStyle(RunstirPalette.textSecondary.color)
             }
         }
@@ -726,7 +727,8 @@ struct ProjectView: View {
     /// What the check left, with its cause, right under the headline that counts it.
     private var openChecks: [CheckResult] {
         guard checked, let report = result?.report else { return [] }
-        return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil)
+        return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil,
+                                 asksPermission: shownReadiness == .needsPermission)
     }
 
     @ViewBuilder private var checkDetails: some View {
