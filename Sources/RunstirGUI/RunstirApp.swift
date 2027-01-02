@@ -8,6 +8,8 @@ import SwiftUI
 @main
 struct RunstirApp {
     @MainActor static func main() {
+        // First, while nothing else has read the environment: every later command starts from this process's own.
+        for (name, value) in LocaleDefault.additions(to: ProcessInfo.processInfo.environment) { setenv(name, value, 1) }
         FlutterAndroidChildClient.runIfRequested()
         let application = NSApplication.shared
         let delegate = AppDelegate()
