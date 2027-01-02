@@ -6,7 +6,7 @@ import Foundation
 /// What the stage does with 8081 is `MetroVerdict`'s answer plus two actions: this
 /// project's own Metro is reused, an empty port gets one started detached — `up`
 /// exits when the app is on screen, and a bundler that died with it would take Fast
-/// Refresh along — and the three remaining answers stop the run with a sentence.
+/// Refresh along — and the remaining answers stop the run with a sentence.
 public struct MetroStage: Stage {
     public let id = "metro"
 

@@ -197,6 +197,8 @@ extension GUIText {
          "다른 기기를 고르거나 소유 작업을 종료한 뒤 다시 확인하세요. 자동으로 바꾼 것은 없습니다."),
         ("Run {} in {} so its result is recorded, then run mobile down --platform android there and check again. Nothing was switched, stopped, queued or removed.",
          "다음 명령을 실행해 결과를 기록하세요: {} (폴더: {}). 그다음 같은 폴더에서 mobile down --platform android를 실행하고 다시 확인하세요. 자동으로 바꾼 것은 없습니다."),
+        ("Run mobile down --platform ios in {} to release this unfinished reservation, then check again. Nothing was switched, stopped, queued or removed.",
+         "{} 폴더에서 mobile down --platform ios를 실행해 끝나지 않은 예약을 푼 뒤 다시 확인하세요. 자동으로 바꾼 것은 없습니다."),
         ("Start this AVD if it is off, run mobile down --platform android in {} to stop {} and release its claim, then check again. Nothing was switched, stopped, queued or removed.",
          "이 AVD가 꺼져 있으면 켜고, {} 폴더에서 mobile down --platform android를 실행해 {} 앱을 종료한 뒤 다시 확인하세요. 자동으로 바꾼 것은 없습니다."),
         ("held by {} operation {} for {} (pid {})", "진행 중인 작업이 쓰고 있습니다. 명령: {}, 작업: {}, 프로젝트: {} (pid {})"),

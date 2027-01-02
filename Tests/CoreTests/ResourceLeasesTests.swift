@@ -164,6 +164,24 @@ struct ResourceLeasesTests {
         #expect(appFile.next == nil)
     }
 
+    @Test("an iOS reservation without a claim points at its owner's down")
+    func simulatorReservationRemediation() async throws {
+        let leases = store()
+        let device = ResourceKey.device(.ios, "A")
+        #expect(try !leases.hasUnconfirmed(project: "/work/first"))
+        try leases.reserve(device: device, owner: owner("first", project: "/work/first"))
+        #expect(try leases.hasUnconfirmed(project: "/work/first"))
+        #expect(try !leases.hasUnconfirmed(project: "/work/second"))
+        let conflict = try await #require(throws: ResourceConflict.self) {
+            try await leases.check(device: device, project: "/work/second") { _ in .stopped }
+        }
+        #expect(conflict.next?.summary.contains("/work/first") == true)
+        #expect(conflict.next?.command == "mobile down --platform ios")
+        // An app that a finished run recorded is no unfinished reservation.
+        try leases.record(ResourceClaim(device: device, platform: .ios, handle: "A", appID: "com.first", owner: owner("first", project: "/work/first")))
+        #expect(try !leases.hasUnconfirmed(project: "/work/first"))
+    }
+
     @Test("an unconfirmed reservation blocks other projects without observing an unknown app")
     func unconfirmedReservation() async throws {
         let leases = store()

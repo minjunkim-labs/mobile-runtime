@@ -330,6 +330,21 @@ extension ResourceLeases {
     /// their devices. A redirected, oversized, unreadable or misplaced file names no owner and
     /// is left alone; reservations without a claim are never listed.
     public func claims(project: String, platform: ProjectPlatform) throws -> [ResourceClaim] {
+        try savedReservations().compactMap { location, reservation in
+            guard let claim = reservation.claim, claim.owner.project == project, claim.platform == platform,
+                  file(claim.device, "claim") == location else { return nil }
+            return claim
+        }
+    }
+
+    /// Whether an operation of this project ended without recording its result on some device. Such a
+    /// reservation does not name its device, so the caller asks `hold(on:)` of each device it knows.
+    public func hasUnconfirmed(project: String) throws -> Bool {
+        try savedReservations().contains { $0.reservation.claim == nil && $0.reservation.owner.project == project }
+    }
+
+    /// Every record that can be read, in a fixed order. The rest names no owner and is left alone.
+    private func savedReservations() throws -> [(location: URL, reservation: DeviceReservation)] {
         let names: [String]
         do {
             guard try FileManager.default.attributesOfItem(atPath: directory.path)[.type] as? FileAttributeType == .typeDirectory else {
@@ -339,10 +354,9 @@ extension ResourceLeases {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile { return [] }
         return names.filter { $0.hasSuffix(".claim") }.sorted().compactMap { name in
             let location = directory.appendingPathComponent(name)
-            guard (try? regularClaimFile(location)) == true, let data = try? Data(contentsOf: location), let claim = Self.decode(data)?.claim,
-                  claim.owner.project == project, claim.platform == platform,
-                  file(claim.device, "claim") == location else { return nil }
-            return claim
+            guard (try? regularClaimFile(location)) == true, let data = try? Data(contentsOf: location),
+                  let reservation = Self.decode(data) else { return nil }
+            return (location, reservation)
         }
     }
 
@@ -364,6 +378,10 @@ extension ResourceLeases {
                 next = Remediation(
                     summary: "Run \(up) in \(owner.project) so its result is recorded, then run mobile down --platform android there and check again. Nothing was switched, stopped, queued or removed.",
                     command: up)
+            } else if owner.command == "up", device.rawValue.hasPrefix("device:\(ProjectPlatform.ios.rawValue):") {
+                next = Remediation(
+                    summary: "Run mobile down --platform ios in \(owner.project) to release this unfinished reservation, then check again. Nothing was switched, stopped, queued or removed.",
+                    command: "mobile down --platform ios")
             }
             throw ResourceConflict(key: device, owner: owner,
                 reason: "the result of \(owner.command) operation \(owner.operationId) for \(owner.project) is unconfirmed; its device reservation stays at \(file.path)",

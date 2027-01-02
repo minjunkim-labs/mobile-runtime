@@ -8,7 +8,7 @@ change.
 |-----|----------|
 | `folder:<volume>:<file>` — the real workspace folder | `setup`, `build`, `up`, `down` |
 | `destination:<canonical path>` — a tool installation destination | `setup` (shared Bundle destination) |
-| `device:<platform>:<identity>` — the selected or recorded execution device | `up`, `down` with a recorded device |
+| `device:<platform>:<identity>` — the selected or recorded execution device | `up`, `down` with a recorded device or, on iOS, an unfinished reservation |
 | `app:<platform>:<device>:<app id>` — the app a run replaces | named in post-run conflicts |
 | `port:8081` — the development server port | `up`, `down` |
 
@@ -28,7 +28,11 @@ change.
 5. Before `up` changes resources, it saves an unfinished device reservation.
    After the run, it records the app it may have left running. A failed final
    write leaves the unfinished reservation and reports the error. Another
-   project cannot use a device with an unfinished reservation.
+   project cannot use a device with an unfinished reservation. An `up` that ends
+   before it has a built app puts the earlier reservation back: nothing on the
+   device changed. On iOS, `down` of the owning project releases an unfinished
+   reservation after it observes that no app of that run can be running on the
+   Simulator ([ADR-0013](adr/0013-android-owned-runtime-lifecycle.md)).
 6. The lease ends with the command; the claim does not. The next `up` or `down`
    of another project on that device observes the app again (`simctl spawn …
    launchctl list` or `adb shell pidof`). Only an observed stop removes the

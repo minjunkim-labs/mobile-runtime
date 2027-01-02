@@ -293,6 +293,14 @@ struct FlutterIOSRuntimeTests {
         #expect(!runner.commands.contains { $0.arguments.last == "build" })
         #expect(try String(contentsOf: file, encoding: .utf8) == before)
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == target.path)
+        // An up that stops here has run no stage, so the app of an earlier run keeps its claim.
+        let app = try #require(result.operation.selection?.selected?.app.path), device = ResourceKey.device(.ios, "A")
+        let claim = ResourceClaim(device: device, platform: .ios, handle: "A", appID: "dev.earlier",
+            owner: LeaseOwner(operationId: "earlier-up", command: "up", project: app))
+        try f.leases.record(claim)
+        let up = await WorkflowExecution.run(.up, input: f.input(), runner: FlutterIOSRunner(fixture: f), leases: f.leases)
+        #expect(up.up?.failure?.message == message)
+        #expect(f.leases.hold(on: device) == .claim(claim))
         print("#208 symlink rejection receipt: source=\(relative); workflowExit=\(result.exitCode); nativeBuild=false")
     }
 

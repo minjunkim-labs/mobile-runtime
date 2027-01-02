@@ -178,10 +178,7 @@ public struct AndroidBuildStage: Stage {
             output: .streamed(to: log)
         )
         note("android.build running… — \(assembleTask)")
-        let excerpt = LineExcerpt(limit: 10) { line in
-            line.hasPrefix("FAILURE:") || line.hasPrefix("* What went wrong:")
-                || line.localizedCaseInsensitiveContains("error:")
-        }
+        let excerpt = GradleFailureExcerpt()
         let artifactLine = LineExcerpt(limit: 1) {
             $0.hasPrefix(AndroidGradleModelProbe.artifactMarker)
         }
@@ -349,6 +346,88 @@ public struct AndroidBuildStage: Stage {
                 summary: "Phase 4A supports one universal APK only; disable splits or choose a supported debug variant."
             )
         )
+    }
+}
+
+/// What a failed Gradle run said went wrong. Gradle writes the cause on the lines after `* What went wrong:`,
+/// up to the next `* ` heading, and a native build puts the whole output of CMake or ninja there. So the lines are
+/// ranked: the failed task and its first sentence, then the first error in the cause with the lines under it, then the
+/// lines that name an error wherever they stand, then what follows such a line in the cause, then the rest.
+private final class GradleFailureExcerpt: @unchecked Sendable {
+    private enum Rank: Int { case task, first, error, detail, rest }
+    private struct Line {
+        let rank: Rank
+        let order: Int
+        let text: String
+    }
+
+    private static let limit = 10
+    /// A compiler command can be thousands of characters long.
+    private static let width = 300
+
+    private let lock = NSLock()
+    private let fallback = LineExcerpt(limit: GradleFailureExcerpt.limit) { $0.hasPrefix("FAILURE:") }
+    private var kept: [Line] = []
+    private var seen: Set<String> = []
+    private var inCause = false
+    /// How many more lines of the cause still belong to the error above them: CMake writes its reason there.
+    private var details = 0
+    /// One missing folder makes CMake print many errors, so the reason of the first one is kept before the others.
+    private var detailRank = Rank.first
+    private var foundFirst = false
+    private var order = 0
+
+    func append(_ line: String) {
+        fallback.append(line)
+        lock.withLock {
+            if line.hasPrefix("* ") || line.hasPrefix("===") {
+                inCause = line.hasPrefix("* What went wrong:")
+                details = 0
+                return
+            }
+            // The plugin repeats ninja's lines with this prefix as they come.
+            var said = line.trimmingCharacters(in: .whitespaces)
+            if said.hasPrefix("C/C++: ") { said = String(said.dropFirst("C/C++: ".count)) }
+            guard !said.isEmpty else { return }
+            said = Self.withoutSettings(said)
+            // `[3/77] …` and `-- …` are how ninja and CMake say what went well.
+            let isCause = inCause && !said.hasPrefix("> Task ") && !said.hasPrefix("-- ")
+                && said.range(of: #"^\[\d+/\d+\] "#, options: .regularExpression) == nil
+            let rank: Rank
+            if isCause, kept.filter({ $0.rank == .task }).count < 2 { rank = .task }
+            else if Self.namesError(said) {
+                rank = inCause && !foundFirst ? .first : .error
+                detailRank = rank == .first ? .first : .detail
+                details = inCause ? 3 : 0
+                foundFirst = foundFirst || inCause
+            } else if isCause, details > 0 { rank = detailRank; details -= 1 }
+            else if isCause { rank = .rest }
+            else { return }
+            guard kept.filter({ $0.rank == rank }).count < Self.limit, seen.insert(said).inserted else { return }
+            order += 1
+            kept.append(Line(rank: rank, order: order, text: said.count > Self.width ? String(said.prefix(Self.width)) + "…" : said))
+        }
+    }
+
+    /// The project's own values stay in the log: a compiler command carries them after its first `-D`, and an address
+    /// can carry a user name.
+    private static func withoutSettings(_ line: String) -> String {
+        line.replacingOccurrences(of: #"\s["']?-D.*$"#, with: " …", options: .regularExpression)
+            .replacingOccurrences(of: #"://[^/\s]+@"#, with: "://", options: .regularExpression)
+    }
+
+    /// `e: ` is Kotlin's.
+    private static func namesError(_ line: String) -> Bool {
+        line.localizedCaseInsensitiveContains("error:") || line.hasPrefix("e: ")
+            || ["CMake Error", "command not found", "No such file or directory"].contains { line.contains($0) }
+    }
+
+    var text: String {
+        lock.withLock {
+            guard !kept.isEmpty else { return fallback.text }
+            return kept.sorted { ($0.rank.rawValue, $0.order) < ($1.rank.rawValue, $1.order) }.prefix(Self.limit)
+                .sorted { $0.order < $1.order }.map(\.text).joined(separator: "\n")
+        }
     }
 }
 

@@ -73,7 +73,7 @@ struct RunDefaultsTests {
         #expect(chosen() == "B")
         try store.record(.ios, device: "A", appID: "com.test.one", of: repo.root, app: app.id)
         #expect(chosen() == "A")
-        // A build that failed leaves only the reservation. An operation that runs now uses the device.
+        // A run that was forced to quit leaves only the reservation. An operation that runs now uses the device.
         try reserve()
         #expect(chosen() == "A")
         let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op2", command: "up", project: path))
@@ -128,6 +128,13 @@ struct RunDefaultsTests {
         #expect(try await PortSelection.choose(recorded: [8085, 8082], isHeld: { _ in false }, isBindable: { _ in true }, ask: { $0 == 8082 ? .mine : .empty }) == 8082)
         // This platform's own server comes first, also on the default port.
         #expect(try await PortSelection.choose(recorded: [8081, 8090], isHeld: { _ in false }, isBindable: { _ in true }, ask: { _ in .mine }) == nil)
+        // A default port that hangs takes seconds to say so. It is asked once.
+        var asked: [Int] = []
+        #expect(try await PortSelection.choose(recorded: [8081], isHeld: { _ in false }, isBindable: { _ in true }, ask: {
+            asked.append($0)
+            return $0 == 8081 ? .silent(observed: "x") : .empty
+        }) == 8082)
+        #expect(asked == [8081, 8082])
         // Nothing free: the run itself stops with the reason.
         #expect(try await PortSelection.choose(recorded: [], isHeld: { _ in false }, isBindable: { _ in false }, ask: { _ in .notMetro(observed: "x") }) == nil)
     }

@@ -547,15 +547,15 @@ struct MetroStageTests {
     @Test("a port that answers slowly is held, not empty")
     func slowOccupant() async throws {
         let repo = try app()
-        // curl 28: the `-m 2` deadline passed with the connection open.
-        let runner = FakeProcessRunner(responses: [MetroStatus.command: .failed(28, "")])
+        // curl 28: both deadlines passed with the connection open.
+        let runner = FakeProcessRunner(responses: [MetroStatus.command: .failed(28, ""), MetroStatus.patientCommand: .failed(28, "")])
         var context = UpContext()
 
         let error = await #expect(throws: DomainError.self) {
             try await run(repo, runner, context: &context)
         }
 
-        #expect(error?.observed?.contains("28") == true)
+        #expect(error?.summary.contains("did not answer in time") == true)
         #expect(runner.log.spawned.isEmpty)
     }
 

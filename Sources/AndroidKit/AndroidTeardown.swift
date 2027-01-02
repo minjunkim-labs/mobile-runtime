@@ -326,9 +326,10 @@ struct AndroidCleanup: Sendable {
                     )
                 )
             }
-            guard try await MetroVerdict.ask(
-                anchor: anchor.directory, runner: projectRunner, port: port
-            ) == .mine else {
+            let verdict = try await MetroVerdict.ask(anchor: anchor.directory, runner: projectRunner, port: port)
+            // A busy Metro has not said that it is another one.
+            if case .silent = verdict, let blocker = verdict.blocker(port: port) { return .blocked("metro", blocker) }
+            guard verdict == .mine else {
                 return .blocked(
                     "metro",
                     identityMismatch(

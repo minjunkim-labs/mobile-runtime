@@ -98,6 +98,9 @@ public enum MetroStatus {
     /// Keyed by the full command line, like every other canned response.
     public static let command = "curl -s -i -m 2 http://localhost:8081/status"
 
+    /// The second question, after the first one timed out.
+    public static let patientCommand = "curl -s -i -m 8 http://localhost:8081/status"
+
     /// What curl `-i` hands back from the Metro serving `projectRoot`: the status
     /// line, the headers, a blank line, the body.
     public static func running(projectRoot: URL) -> String {

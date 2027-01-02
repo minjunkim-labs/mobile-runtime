@@ -54,8 +54,10 @@ struct ProjectTextTests {
     func metroPort() {
         #expect(GUIText.projectText("port 8081 is held by another project's Metro — it is serving /tmp/other app") == "다른 프로젝트의 Metro가 8081번 포트를 쓰고 있습니다 — 그 프로젝트: /tmp/other app")
         #expect(GUIText.projectText("port 8081 is held by something that is not Metro — <html>hello</html>") == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — <html>hello</html>")
-        #expect(GUIText.projectText("port 8081 is held by something that is not Metro — curl exited 28 — the port answered but Metro did not")
-            == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — 포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 28)")
+        #expect(GUIText.projectText("port 8081 is held by something that is not Metro — curl exited 52 — the port answered but Metro did not")
+            == "Metro가 아닌 프로그램이 8081번 포트를 쓰고 있습니다 — 포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 52)")
+        #expect(GUIText.projectText(MetroVerdict.silent(observed: "no answer to /status within 8 seconds").blocker(port: 8081)?.message ?? "")
+            == "8081번 포트를 쓰는 프로그램이 제때 응답하지 않았습니다 — 8초 동안 답이 없었습니다")
         #expect(GUIText.projectText("port 8081 answered, but which project's Metro is there could not be confirmed — packager-status:running, with no project root header")
             == "8081번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다 — Metro가 프로젝트 위치를 알려 주지 않았습니다")
         #expect(GUIText.projectText("port:8081 is in use: a running process holds it and its owner record is missing or unreadable")

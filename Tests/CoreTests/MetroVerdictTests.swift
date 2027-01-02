@@ -219,12 +219,28 @@ struct MetroVerdictTests {
         #expect(verdict.blocker == nil)
     }
 
-    /// A connection that opened and then said nothing is held, not empty.
-    @Test("a port that answers slowly is held, not empty")
-    func slowOccupant() async throws {
-        let verdict = try await ask(.failed(28, ""))
+    /// A connection that opened and then said nothing is held, not empty. What holds it
+    /// may be this project's own busy Metro, so it is not called something else either.
+    @Test("a port that never answers is held, and is not called something that is not Metro")
+    func silentOccupant() async throws {
+        let verdict = try await MetroVerdict.ask(anchor: anchor, runner: FakeProcessRunner(responses: [
+            MetroStatus.command: .failed(28, ""), MetroStatus.patientCommand: .failed(28, ""),
+        ]))
 
-        #expect(verdict.blocker?.observed?.contains("28") == true)
+        guard case .silent = verdict else { Issue.record("expected silent, got \(verdict)"); return }
+        let blocker = try #require(verdict.blocker)
+        #expect(!blocker.summary.contains("not Metro"))
+        #expect(blocker.remediation.command == "lsof -nP -iTCP:8081 -sTCP:LISTEN")
+    }
+
+    @Test("a late answer is still read for whose it is", arguments: [true, false])
+    func lateAnswer(own: Bool) async throws {
+        let root = own ? anchor : URL(fileURLWithPath: "/Users/me/other")
+        let verdict = try await MetroVerdict.ask(anchor: anchor, runner: FakeProcessRunner(responses: [
+            MetroStatus.command: .failed(28, ""), MetroStatus.patientCommand: .ok(MetroStatus.running(projectRoot: root)),
+        ]))
+
+        #expect(verdict == (own ? .mine : .another(projectRoot: root.path)))
     }
 
     /// No answer at all is not a verdict — guessing "empty" starts a second Metro
