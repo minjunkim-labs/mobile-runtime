@@ -36,7 +36,8 @@ public func iOSStages(
         ),
     ]
     if anchor.framework == .reactNative || (anchor.framework == .flutter && preparedDependencies) {
-        stages.append(DependenciesStage(anchor: anchor, runner: projectRunner, preparedDependencies: preparedDependencies))
+        stages.append(DependenciesStage(anchor: anchor, runner: projectRunner, preparedDependencies: preparedDependencies,
+                                        metroPort: workflow == .up ? metroPort ?? MetroVerdict.port : nil))
     }
     if !buildWithoutDevice {
         stages.append(DeviceStage(

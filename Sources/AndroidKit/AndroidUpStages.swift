@@ -318,9 +318,15 @@ actor AndroidRuntime {
                     throw blocker
                 }
             case .spawned:
-                guard let listener = existing.listenerPID,
-                    try await MetroLaunch.listeners(runner: projectRunner, port: port).first == listener,
-                    try await MetroVerdict.ask(anchor: anchor.directory, runner: projectRunner, port: port) == .mine
+                let verdict = try await MetroVerdict.ask(anchor: anchor.directory, runner: projectRunner, port: port)
+                // It ended, or `dependencies` stopped it before it replaced `node_modules`.
+                if verdict == .empty {
+                    value.metro = nil
+                    try save(value)
+                    break
+                }
+                guard verdict == .mine, let listener = existing.listenerPID,
+                    try await MetroLaunch.listeners(runner: projectRunner, port: port).first == listener
                 else {
                     throw DomainError(
                         summary: "the active-run Metro identity can no longer be confirmed",
@@ -1040,6 +1046,7 @@ public func androidUpStages(
         preparedDependencies: preparedDependencies,
         validationCheckIDs: AndroidUpValidation.checkIDs,
         metroPort: metroPort,
+        stopsMetro: true,
         note: note
     ) + androidRuntimeStages(anchor: anchor, runtime: runtime, metroPort: metroPort)
 }
@@ -1163,6 +1170,7 @@ public func runAndroidUp(
             preparedDependencies: preparedDependencies,
             validationCheckIDs: AndroidUpValidation.checkIDs,
             metroPort: metroPort,
+            stopsMetro: true,
             note: note
         ) + androidRuntimeStages(anchor: anchor, runtime: runtime, metroPort: metroPort)
         let report = await UpPipeline(stages: stages).run(
