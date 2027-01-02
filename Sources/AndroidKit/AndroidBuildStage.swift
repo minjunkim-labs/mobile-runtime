@@ -349,10 +349,10 @@ public struct AndroidBuildStage: Stage {
 
 /// What a failed Gradle run said went wrong. Gradle writes the cause on the lines after `* What went wrong:`,
 /// up to the next `* ` heading, and a native build puts the whole output of CMake or ninja there. So the lines are
-/// ranked: the failed task and its first sentence, then the lines that name an error wherever they stand, then what
-/// follows such a line in the cause, then the rest.
+/// ranked: the failed task and its first sentence, then the first error in the cause with the lines under it, then the
+/// lines that name an error wherever they stand, then what follows such a line in the cause, then the rest.
 private final class GradleFailureExcerpt: @unchecked Sendable {
-    private enum Rank: Int { case task, error, detail, rest }
+    private enum Rank: Int { case task, first, error, detail, rest }
     private struct Line {
         let rank: Rank
         let order: Int
@@ -370,6 +370,9 @@ private final class GradleFailureExcerpt: @unchecked Sendable {
     private var inCause = false
     /// How many more lines of the cause still belong to the error above them: CMake writes its reason there.
     private var details = 0
+    /// One missing folder makes CMake print many errors, so the reason of the first one is kept before the others.
+    private var detailRank = Rank.first
+    private var foundFirst = false
     private var order = 0
 
     func append(_ line: String) {
@@ -389,8 +392,12 @@ private final class GradleFailureExcerpt: @unchecked Sendable {
                 && said.range(of: #"^\[\d+/\d+\] "#, options: .regularExpression) == nil
             let rank: Rank
             if isCause, kept.filter({ $0.rank == .task }).count < 2 { rank = .task }
-            else if Self.namesError(said) { rank = .error; details = inCause ? 3 : 0 }
-            else if isCause, details > 0 { rank = .detail; details -= 1 }
+            else if Self.namesError(said) {
+                rank = inCause && !foundFirst ? .first : .error
+                detailRank = rank == .first ? .first : .detail
+                details = inCause ? 3 : 0
+                foundFirst = foundFirst || inCause
+            } else if isCause, details > 0 { rank = detailRank; details -= 1 }
             else if isCause { rank = .rest }
             else { return }
             guard kept.filter({ $0.rank == rank }).count < Self.limit, seen.insert(said).inserted else { return }

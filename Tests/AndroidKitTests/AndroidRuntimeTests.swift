@@ -853,6 +853,32 @@ struct AndroidRuntimeTests {
         #expect(!state.all.contains { $0.arguments.first == "-TERM" })
     }
 
+    @Test("down leaves a recorded Metro that does not answer in time, and does not call it another one")
+    func cleanupOfSilentMetro() async throws {
+        let scenario = try runtimeScenario()
+        let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
+        var record = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
+        record.metro = .init(state: .spawned, startPID: 7001, listenerPID: 7002, logPath: nil)
+        try store.write(record)
+        let state = ScriptedProcessState([
+            "kill -0 7001": [.ok("")],
+            "kill -0 7002": [.ok("")],
+            command("lsof", MetroVerdict.listenerArguments + ["-t"]): [.ok("7002\n")],
+            MetroStatus.command: [.failed(28, "")],
+            MetroStatus.patientCommand: [.failed(28, "")],
+        ])
+        let runner = ScriptedProcessRunner(state: state)
+        let report = await androidTeardown(anchor: scenario.anchor, config: scenario.config,
+            runner: runner, projectRunner: runner, environment: scenario.environment,
+            logs: scenario.logs, timeouts: AndroidRuntimeTimeouts(cleanupGrace: .zero))
+
+        let metro = report.items.first { $0.id == "metro" }
+        #expect(metro?.status == .blocked)
+        #expect(metro?.detail?.contains("did not answer in time") == true)
+        #expect(try store.read() == record)
+        #expect(!state.all.contains { $0.arguments.first == "-TERM" })
+    }
+
     @Test("down settles a Metro that ended before its server was recorded only when the server on its port is from another folder", arguments: [false, true])
     func cleanupAfterMetroStartEnded(outside: Bool) async throws {
         let scenario = try runtimeScenario()

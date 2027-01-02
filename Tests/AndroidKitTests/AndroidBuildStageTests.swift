@@ -551,6 +551,34 @@ struct AndroidBuildStageTests {
         #expect(error?.observed?.contains("Detecting feature 1 ") == false)
     }
 
+    /// Each missing folder is its own error, and the plugin prints them once more above the cause.
+    @Test("many CMake errors do not push out the reason of the first one")
+    func manyCMakeErrors() async throws {
+        let errors = (1...12).map { "CMake Error at Android-autolinking.cmake:\($0) (add_subdirectory):" }
+        let cause = errors.enumerated().map { index, line in
+            "  \(line)\n    add_subdirectory given source\n    \"/fixture/library\(index + 1)/jni/\" which is not an existing directory."
+        }
+        let scenario = try buildScenario(assembleResponse: .failed(1, """
+            \(errors.map { "C/C++: \($0)" }.joined(separator: "\n"))
+            FAILURE: Build failed with an exception.
+            * What went wrong:
+            Execution failed for task ':app:configureCMakeDebug[arm64-v8a]'.
+            > [CXX1429] error when building with cmake using /fixture/CMakeLists.txt
+            \(cause.joined(separator: "\n"))
+            * Try:
+            > Run with --stacktrace option to get the stack trace.
+            """))
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) { try await scenario.stage.run(&context) }
+
+        let lines = (error?.observed ?? "").split(separator: "\n").map(String.init)
+        #expect(lines.contains("Execution failed for task ':app:configureCMakeDebug[arm64-v8a]'."))
+        #expect(lines.contains(errors[0]))
+        #expect(lines.contains("\"/fixture/library1/jni/\" which is not an existing directory."))
+        #expect(lines.count <= 10)
+    }
+
     @Test("pipeline is validate, Node dependencies, then Android build only")
     func pipelineOrder() throws {
         let scenario = try buildScenario()

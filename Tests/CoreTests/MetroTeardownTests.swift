@@ -22,11 +22,15 @@ private final class PortSequence: ProcessRunner, @unchecked Sendable {
     private let lock = NSLock()
     private var asked = 0
     private(set) var killed: [String] = []
+    private let silentAfter: Bool
+    private let patientCommand: String
     private let statusCommand: String
     private let selectedListCommand: String
 
-    init(before: String, after: String?, port: Int = 8081) {
+    init(before: String, after: String?, silentAfter: Bool = false, port: Int = 8081) {
         answers = [before, after]
+        self.silentAfter = silentAfter
+        patientCommand = "curl -s -i -m 8 http://localhost:\(port)/status"
         statusCommand = "curl -s -i -m 2 http://localhost:\(port)/status"
         selectedListCommand = "lsof -nP -iTCP:\(port) -sTCP:LISTEN -t"
     }
@@ -36,6 +40,8 @@ private final class PortSequence: ProcessRunner, @unchecked Sendable {
     ) async throws -> ProcessResult {
         lock.withLock {
             switch command.description {
+            case statusCommand where silentAfter && asked > 0, patientCommand:
+                return ProcessResult(terminationStatus: .exited(28), standardOutput: "", standardError: "")
             case statusCommand:
                 let answer = answers[min(asked, answers.count - 1)]
                 asked += 1
@@ -151,6 +157,18 @@ struct MetroTeardownTests {
 
         #expect(item.status == .failed)
         #expect(item.detail?.contains("no longer be confirmed stopped") == true)
+    }
+
+    @Test("a port that says nothing after SIGTERM is not said to be left alone or to answer")
+    func silentAfterSignal() async throws {
+        let runner = PortSequence(before: MetroStatus.running(projectRoot: anchor), after: nil, silentAfter: true)
+
+        let item = try await MetroTeardown(anchor: anchor, runner: runner, grace: .zero).run()
+
+        #expect(item.status == .failed)
+        #expect(item.detail?.contains("is still held after SIGTERM") == true)
+        #expect(item.remediation?.summary.contains("neither reused nor stopped") == false)
+        #expect(runner.killed == [killCommand])
     }
 
     /// The port says one thing and lsof says another. Two of our own probes

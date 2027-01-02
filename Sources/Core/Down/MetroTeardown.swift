@@ -75,8 +75,6 @@ public struct MetroTeardown: Sendable {
         let after = (try? await MetroVerdict.ask(anchor: anchor, runner: runner, port: port)) ?? .unidentifiable(
             observed: "the port could not be asked again after SIGTERM"
         )
-        // A port that says nothing is not "still answering".
-        if case .silent = after, let blocker = after.blocker(port: port) { return .failed(Self.id, blocker) }
         let listed = pids.map(String.init).joined(separator: ", ")
         switch after {
         case .empty:
@@ -98,7 +96,22 @@ public struct MetroTeardown: Sendable {
                 )
             )
 
-        case .another, .unidentifiable, .notMetro, .silent:
+        // A port that says nothing is not "still answering".
+        case .silent:
+            return .failed(
+                Self.id,
+                DomainError(
+                    summary: "\(port) is still held after SIGTERM, and what holds it did not answer in time",
+                    observed: "pid \(listed) was asked to stop",
+                    remediation: Remediation(
+                        summary: "It may still be shutting down. Wait a moment and run mobile down again. "
+                            + "This says what is on the port now.",
+                        command: listenerCommand
+                    )
+                )
+            )
+
+        case .another, .unidentifiable, .notMetro:
             return .failed(
                 Self.id,
                 DomainError(
