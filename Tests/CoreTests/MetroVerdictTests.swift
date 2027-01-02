@@ -126,6 +126,27 @@ struct MetroVerdictTests {
         }
     }
 
+    /// Mode 0311: the project is reached, but its neighbours cannot be listed. One of
+    /// them may be the server.
+    @Test("neighbours that cannot be read leave an escaped path undecided")
+    func escapedUnreadable() async throws {
+        let here = try folders(["My App"])
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: here.path)
+            try? FileManager.default.removeItem(at: here)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: here.path)
+        let root = "\(here.path)/My%20App"
+
+        let verdict = try await ask(.ok(status(root: root)), at: here.appendingPathComponent("My App"))
+        guard case .unidentifiable = verdict else {
+            Issue.record("expected unidentifiable, got \(verdict)")
+            return
+        }
+        // A project that could not have sent the header needs no look at the disk.
+        #expect(try await ask(.ok(status(root: root)), at: here.appendingPathComponent("Other")) == .another(projectRoot: root))
+    }
+
     /// RN 0.76+ without `cli-server-api` serves no `/status` at all. Calling that
     /// "not Metro" would tell a user their own Metro belongs to somebody else.
     @Test("a port that answers without a /status is unidentifiable, not somebody else's")

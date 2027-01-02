@@ -173,8 +173,14 @@ public enum MetroVerdict: Sendable, Equatable {
         guard root.contains("%") else {
             return normalized(URL(fileURLWithPath: root)) == own ? .mine : .another(projectRoot: root)
         }
-        // The sender's own folder is always among these, so a single one is the sender.
-        let senders = folders(sending: root)
+        // Another project's folder is not looked at: only a header that this one could
+        // have sent is worth asking the disk about.
+        let sent = Array((root.split(separator: "/").last ?? "").utf8)
+        guard [anchor.lastPathComponent, URL(fileURLWithPath: own).lastPathComponent].contains(where: { couldSend(sent, from: $0) })
+        else { return .another(projectRoot: root) }
+        guard let senders = folders(sending: root) else {
+            return .unidentifiable(observed: "\(root) is URL-escaped, and the folders it could name could not be read")
+        }
         guard senders.contains(own) else { return .another(projectRoot: root) }
         guard senders.count == 1 else {
             return .unidentifiable(observed: "\(root) fits two folders, with and without URL escapes")
@@ -186,8 +192,9 @@ public enum MetroVerdict: Sendable, Equatable {
     /// `encodeURI(path)`, React Native a URL's `pathname`, which leaves a literal `%`
     /// as it is, and older servers the path itself. So `My%20App` is sent by the folder
     /// `My App` and also by one really named `My%20App`, and the header does not say
-    /// which server wrote it (#563).
-    private static func folders(sending root: String) -> Set<String> {
+    /// which server wrote it (#563). nil when a folder on the way cannot be read: the
+    /// sender may be in there.
+    private static func folders(sending root: String) -> Set<String>? {
         var found = [""]
         for part in root.split(separator: "/") {
             guard part.contains("%") else {
@@ -195,15 +202,28 @@ public enum MetroVerdict: Sendable, Equatable {
                 continue
             }
             let sent = Array(part.utf8)
-            found = found.flatMap { parent in
-                let names = (try? FileManager.default.contentsOfDirectory(atPath: parent + "/")) ?? []
-                return names.filter { couldSend(sent, from: $0) }.map { "\(parent)/\($0)" }
+            var next: [String] = []
+            for parent in found {
+                guard let exists = isFolder(parent + "/") else { return nil }
+                guard exists else { continue }
+                guard let names = try? FileManager.default.contentsOfDirectory(atPath: parent + "/") else { return nil }
+                next += names.filter { couldSend(sent, from: $0) }.map { "\(parent)/\($0)" }
             }
+            found = next
         }
-        return Set(found.filter { path in
-            var isDirectory: ObjCBool = false
-            return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
-        }.map { normalized(URL(fileURLWithPath: $0)) })
+        var senders: Set<String> = []
+        for path in found {
+            guard let exists = isFolder(path) else { return nil }
+            if exists { senders.insert(normalized(URL(fileURLWithPath: path))) }
+        }
+        return senders
+    }
+
+    /// nil when the disk does not say, which is not the same as no folder.
+    private static func isFolder(_ path: String) -> Bool? {
+        var status = stat()
+        guard stat(path, &status) == 0 else { return errno == ENOENT || errno == ENOTDIR ? false : nil }
+        return status.st_mode & S_IFMT == S_IFDIR
     }
 
     /// Whether `sent` is `name` with each byte either as it is or as `%XX`. A Korean

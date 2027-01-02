@@ -263,7 +263,7 @@ Pods를 어떻게 설치하는가에 대한 근거 체인 — 앵커 `package.js
 `up`의 재사용 판정과 `down`의 "죽여도 되는가"는 **같은 판정기**를 쓴다 — 기기 셀렉터를 doctor와 up이 공유하는 것과 같은 이유로, up이 내 것이라 재사용한 Metro를 down이 남의 것이라 못 죽이면 그 균열은 사용자에게 나타난다. 내 것만 재사용하고 내 것만 죽인다. 나머지 셋은 멈춘다. ADR-0050을 구현하면 GUI는 사용자가 포트를 정하지 않았을 때만 빈 포트를 고른다.
 
 **확인 불가 (Unidentifiable)**:
-포트가 답했지만 어느 프로젝트의 Metro인지 물을 수 없거나, 답이 이 Mac의 두 폴더에 맞아 하나로 정할 수 없는 상태. RN 0.76부터 `@react-native-community/cli-server-api`가 없으면 `/status` 미들웨어가 no-op 스텁이 되고, metro 본체는 `/status`를 서빙하지 않아 엔드포인트 자체가 사라진다. doctor의 `unknown`과 같은 급의 1급 상태다 — "Metro 아님"으로 뭉뚱그리면 사용자는 자기 Metro를 남으로 지목하는 문장을 읽는다. 멈추는 것은 같지만 말하는 것이 다르다.
+포트가 답했지만 어느 프로젝트의 Metro인지 물을 수 없거나, 답이 이 Mac의 두 폴더에 맞거나 그 폴더를 읽지 못해 하나로 정할 수 없는 상태. RN 0.76부터 `@react-native-community/cli-server-api`가 없으면 `/status` 미들웨어가 no-op 스텁이 되고, metro 본체는 `/status`를 서빙하지 않아 엔드포인트 자체가 사라진다. doctor의 `unknown`과 같은 급의 1급 상태다 — "Metro 아님"으로 뭉뚱그리면 사용자는 자기 Metro를 남으로 지목하는 문장을 읽는다. 멈추는 것은 같지만 말하는 것이 다르다.
 _Avoid_: 점유(무엇이 잡고 있는지 안다는 뜻이 섞인다)
 
 **Detached spawn**:
