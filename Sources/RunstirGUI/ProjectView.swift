@@ -691,9 +691,9 @@ struct ProjectView: View {
 
     /// The same run's paths and the port's reason, for who looks for them.
     @ViewBuilder private var runFacts: some View {
-        let facts: [FactRows.Fact?] = [automaticPort.map { .init(name: "Metro 포트", value: GUIText.automaticPort($0)) }]
-            + (runSummary?.logs ?? []).map { .init(name: $0.label, value: $0.path, mono: true) }
-        if facts.contains(where: { $0 != nil }) { FactRows(facts).textSelection(.enabled) }
+        let port = automaticPort.map { FactRows.Fact(name: "Metro 포트", value: GUIText.automaticPort($0)) }
+        let logs: [FactRows.Fact?] = (runSummary?.logs ?? []).map { FactRows.Fact(name: $0.label, value: $0.path, mono: true) }
+        if automaticPort != nil || !logs.isEmpty { FactRows([port] + logs).textSelection(.enabled) }
     }
 
     private var settingsAreAndroid: Bool { runPlatform == .android }
