@@ -261,13 +261,13 @@ struct DependenciesStageTests {
         #expect(runner.log.all.map(\.description) == ["npm ci"])
     }
 
-    /// curl 28: it answers too slowly to say whose it is. It may be this project's, so the folder under it stays.
-    @Test("a server that is not known to be this project's alone is not stopped, and node_modules stays", arguments: ["another", "slow", "shared"])
+    /// curl 52: it took the connection and broke off. It may be this project's, so the folder under it stays.
+    @Test("a server that is not known to be this project's alone is not stopped, and node_modules stays", arguments: ["another", "broken", "shared"])
     func keepsOtherServers(_ server: String) async throws {
         let repo = try app(lockfile: "package-lock.json")
         try repo.directory("node_modules")
         let runner = FakeProcessRunner(responses: [
-            MetroStatus.command: server == "slow" ? .failed(28, "")
+            MetroStatus.command: server == "broken" ? .failed(52, "")
                 : .ok(MetroStatus.running(projectRoot: server == "another" ? URL(fileURLWithPath: "/elsewhere") : repo.root)),
             "lsof -nP -iTCP:8081 -sTCP:LISTEN -t": .ok("65260\n65261\n"),
             "npm ci": .ok(""),

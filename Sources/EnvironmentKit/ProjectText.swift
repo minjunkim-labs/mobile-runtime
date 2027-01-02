@@ -797,6 +797,7 @@ extension GUIText {
         // MetroVerdict and MetroLaunch
         ("port {} is held by another project's Metro", "다른 프로젝트의 Metro가 {}번 포트를 쓰고 있습니다"),
         ("it is serving {}", "그 프로젝트: {}"),
+        ("more than one process listens on it: pid {}", "둘 이상의 프로세스가 이 포트를 쓰고 있습니다: {}"),
         ("Select a different development server port or inspect the existing server.", "다른 포트를 고르거나 실행 중인 서버를 확인하세요."),
         ("port {} answered, but which project's Metro is there could not be confirmed", "{}번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다"),
         ("packager-status:running, with no project root header", "Metro가 프로젝트 위치를 알려 주지 않았습니다"),
@@ -806,7 +807,6 @@ extension GUIText {
         ("Select a different development server port or inspect the existing listener.", "다른 포트를 고르거나 그 프로그램을 확인하세요."),
         ("curl exited {} — the port answered but Metro did not", "포트는 응답했지만 Metro의 응답이 아닙니다(curl 종료 코드 {})"),
         ("curl was killed by signal {}", "curl이 신호 {}번으로 끝났습니다"),
-        ("more than one process listens on it: pid {}", "둘 이상의 프로세스가 이 포트를 쓰고 있습니다: {}"),
         ("The started Metro process identity could not be confirmed.", "시작한 Metro 프로세스를 확인하지 못했습니다."),
         ("Inspect this run's Metro log and current processes. Existing servers were preserved.", "Metro 로그와 실행 중인 프로세스를 확인하세요. 있던 서버는 그대로 뒀습니다."),
         ("{} still answers after SIGTERM, and it can no longer be confirmed stopped", "종료를 요청했지만 {}번 포트가 아직 응답합니다. 꺼졌는지 확인하지 못했습니다"),
