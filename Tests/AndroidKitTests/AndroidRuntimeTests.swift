@@ -514,6 +514,64 @@ struct AndroidRuntimeTests {
         #expect(try scenario.logs.metroPort(platform: .android) == 8097)
     }
 
+    /// `dependencies` stops the recorded Metro before npm deletes `node_modules`, or it ended by itself.
+    @Test("a run again starts a new Metro in place of the recorded one that ended, and keeps one it cannot confirm", arguments: [true, false])
+    func rerunReplacesEndedMetro(ended: Bool) async throws {
+        let scenario = try runtimeScenario()
+        let store = AndroidActiveRunStore(project: scenario.repo.root, logs: scenario.logs)
+        var active = AndroidActiveRun(project: scenario.repo.root, product: scenario.product)
+        active.metro = .init(state: .spawned, startPID: 6001, listenerPID: 6003, logPath: nil)
+        try store.write(active)
+        let running = FakeProcessRunner.Response.ok(MetroStatus.running(projectRoot: scenario.repo.root))
+        var responses = readyResponses(serial).merging([
+            command("emulator", ["-list-avds"]): [.ok("Pixel\n")],
+            command("adb", ["devices"]): [.ok("List of devices attached\n\(serial) device\n")],
+            command("adb", ["-s", serial, "emu", "avd", "name"]): [.ok("Pixel\n")],
+            MetroStatus.command: ended ? [.failed(7, ""), .failed(7, ""), running] : [running],
+            command("lsof", MetroVerdict.listenerArguments + ["-t"]): [.ok("9001\n")],
+        ]) { $1 }
+        for (command, response) in MetroStatus.startupResponses(
+            projectRoot: scenario.repo.root, startPID: 7001, listenerPID: 7003
+        ) { responses[command] = [response] }
+        let runner = ScriptedProcessRunner(state: ScriptedProcessState(responses))
+        let runtime = AndroidRuntime(anchor: scenario.anchor, config: scenario.config, hostRunner: runner, projectRunner: runner,
+            environment: scenario.environment, logs: scenario.logs, timeouts: AndroidRuntimeTimeouts(poll: .zero))
+        _ = try await runtime.device(for: scenario.product)
+
+        if ended {
+            let metro = try await runtime.metro()
+            #expect(metro.state == .spawned)
+            #expect(metro.listenerPid == 7003)
+            #expect(try store.read()?.metro?.startPID == 7001)
+            #expect(try store.read()?.metro?.listenerPID == 7003)
+        } else {
+            let error = await #expect(throws: DomainError.self) { try await runtime.metro() }
+            #expect(error?.summary.contains("can no longer be confirmed") == true)
+            #expect(try store.read()?.metro == active.metro)
+        }
+    }
+
+    @Test("only up stops this project's Metro before npm reinstalls the dependencies", arguments: [false, true])
+    func stopsMetroOnlyInUp(up: Bool) async throws {
+        let scenario = try runtimeScenario()
+        try scenario.repo.write("package-lock.json", "{}")
+        try scenario.repo.directory("node_modules")
+        let runner = MetroStatus.StartingRunner(FakeProcessRunner(responses: ["npm ci": .ok("")]),
+            projectRoot: scenario.repo.root, port: 8097, earlierPID: 6003)
+        let anchor = try #require(ProjectAnchor.detect(from: scenario.repo.root))
+        let stages = up
+            ? androidUpStages(anchor: anchor, doctor: DoctorEngine(checks: []), config: scenario.config, hostRunner: runner,
+                projectRunner: runner, environment: scenario.environment, logs: scenario.logs, metroPort: 8097, note: { _ in })
+            : androidBuildStages(anchor: anchor, doctor: DoctorEngine(checks: []), config: scenario.config, hostRunner: runner,
+                projectRunner: runner, environment: scenario.environment, metroPort: 8097, note: { _ in })
+        var context = UpContext()
+
+        _ = try await #require(stages.first { $0.id == "dependencies" }).run(&context)
+
+        #expect(runner.log.all.contains { $0.description == "kill -TERM 6003" } == up)
+        #expect(runner.log.all.last?.description == "npm ci")
+    }
+
     @Test("native Android universal APK uses the owned lifecycle without Metro or reverse")
     func nativeRuntimeStages() async throws {
         let scenario = try runtimeScenario(native: true, abis: [])

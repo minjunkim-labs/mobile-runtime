@@ -355,8 +355,12 @@ private struct MetroReadiness: Sendable {
                 ) != nil
                 let completedBundle = line.uppercased().hasPrefix("BUNDLE ")
                     && (greenBundle || line.contains("100.0%") || line.contains("100%"))
+                // `expo start` has its own reporter: no BUNDLE label, and it drops the app's
+                // `Running "main"` log. The app's finished bundle is `iOS Bundled 256ms index.js`;
+                // server and React Server bundles carry `λ` or `RSC(iOS)` instead of `iOS`.
+                let completedExpoBundle = line.hasPrefix("iOS Bundled ")
                 let connectedApp = line.contains("Running \"") && line.contains(" with {")
-                return completedBundle || connectedApp
+                return completedBundle || completedExpoBundle || connectedApp
             }
         case .reused:
             guard let verdict = try? await MetroVerdict.ask(anchor: project, runner: runner, port: port)

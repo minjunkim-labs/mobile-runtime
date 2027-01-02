@@ -48,6 +48,13 @@ struct GUITextTests {
         #expect(GUIText.outcome("blocked") == .failed)
     }
 
+    @Test("elapsed time is whole seconds in at most two units, never below zero", arguments: [
+        (-1.0, "0초"), (0.9, "0초"), (59.9, "59초"), (60.0, "1분 0초"), (80.0, "1분 20초"), (3599.0, "59분 59초"), (3600.0, "1시간 0분"), (7384.0, "2시간 3분"),
+    ])
+    func elapsed(seconds: Double, text: String) {
+        #expect(GUIText.elapsed(seconds) == text)
+    }
+
     @Test("prebuild changes are counted per folder and every change outside the plan is named")
     func prebuildChanges() {
         var changes = ExpoPrebuildChanges(added: ["android/a", "ios/b", "ios/c"], modified: ["app.json"], filesBefore: 4, filesAfter: 7)

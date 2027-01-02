@@ -14,7 +14,8 @@ public struct FailureSummary: Equatable, Sendable {
         case manual
         /// The user cancelled. Neither a failure nor a success.
         case cancelled
-        /// The run ended with exit 0, but a warning or unknown result is left. Never shown as plain success.
+        /// The run ended with exit 0, but a warning or unknown result is left, or a stop left an item it
+        /// may not touch. Never shown as plain success.
         case caution
     }
 
@@ -68,7 +69,7 @@ public struct FailureSummary: Equatable, Sendable {
 
     // MARK: Workflow (build, up, down)
 
-    /// nil for a run that succeeded without a warning or unknown, and for one that only waits for a choice.
+    /// nil for a run that succeeded with no warning, unknown or blocked item, and for one that only waits for a choice.
     public init?(workflow result: WorkflowResult) {
         let operation = result.operation
         let state = operation.state
@@ -119,8 +120,8 @@ public struct FailureSummary: Equatable, Sendable {
 
         switch state {
         case "succeeded":
-            // Exit 0 does not mean every check passed: a warning or unknown result stays on screen.
-            guard findings.contains(where: { $0.status == "warning" || $0.status == "unknown" }) else { return nil }
+            // Exit 0 does not mean every check passed: a warning or unknown result stays on screen, and so does what a stop left.
+            guard findings.contains(where: { ["warning", "unknown", "blocked"].contains($0.status) }) else { return nil }
             kind = .caution
         case "cancelled": kind = .cancelled
         case "needs-selection", "needs-approval", "running": return nil
@@ -263,7 +264,10 @@ public struct FailureSummary: Equatable, Sendable {
         case .cancelled:
             details = ["실패가 아니라 취소입니다", nextAction.map(GUIText.projectText)]
         case .caution:
-            details = ["주의 \(counts.warnings)개, 확인 불가 \(counts.unknown)개가 남았습니다. 성공으로 확인되지 않았습니다"]
+            // Only a stop can end well with an item it left alone.
+            let left = findings.filter { $0.status == "blocked" }.compactMap { $0.detail.map(GUIText.projectText) }
+            details = left + (counts.warnings + counts.unknown == 0 ? []
+                : ["주의 \(counts.warnings)개, 확인 불가 \(counts.unknown)개가 남았습니다. 성공으로 확인되지 않았습니다"])
         }
         return GUIText.spoken(headline, details)
     }
@@ -292,6 +296,13 @@ extension GUIText {
         case "cancelled": "작업 취소"
         default: stepName(id) ?? id
         }
+    }
+
+    /// How long a task has run, in whole seconds and at most two units.
+    public static func elapsed(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds)), minutes = total / 60
+        if minutes == 0 { return "\(total)초" }
+        return minutes < 60 ? "\(minutes)분 \(total % 60)초" : "\(minutes / 60)시간 \(minutes % 60)분"
     }
 
     /// One progress line of a project task. What a tool wrote itself is not reworded.

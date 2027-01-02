@@ -46,7 +46,7 @@ struct FailureView: View {
 
     @ViewBuilder private var neutralBody: some View {
         if summary.kind == .caution {
-            section("성공으로 확인되지 않은 항목 \(summary.findings.count)개") { findingRows }
+            section("확인할 항목 \(summary.findings.count)개") { findingRows }
         } else {
             if !summary.saysChangesStay { Text("완료한 변경은 그대로 있습니다.") }
             findings

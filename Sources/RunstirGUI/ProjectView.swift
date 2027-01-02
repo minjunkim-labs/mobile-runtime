@@ -123,12 +123,12 @@ struct ProjectView: View {
         let progress = ProjectProgress(readiness: shownReadiness, report: result?.report,
                                        checkFailed: checkFailed || (checked && result?.selection.error != nil),
                                        applied: applied?.stopped, workflow: workflow, runIsLatest: runIsLatest,
-                                       chosen: runDevice, action: mainAction)
+                                       chosen: runDevice, action: mainAction, activity: currentActivity)
         let results: [TrackStep: CheckStatus?] = [.checkEnvironment: progress.check, .installTools: progress.install,
                                                   .manualWork: progress.manual, .chooseDevice: progress.device, .run: progress.run]
         return StepTrack(.project, results: results.compactMapValues { $0.map(StepResult.init) },
                          left: progress.left.map { [.checkEnvironment: StepResult($0)] } ?? [:],
-                         stand: progress.stand.map { $0 == .run ? .run : .chooseDevice })
+                         stand: progress.stand.map(TrackStep.init))
     }
 
     /// The device is a choice for the run, not a mismatch of the environment: 실행 asks for it.
@@ -146,6 +146,7 @@ struct ProjectView: View {
                     VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
+                            if let startedAt = session.startedAt { runningProgress(since: startedAt) }
                             if shownReadiness == .needsPermission { permissionSection }
                             ForEach(openChecks, id: \.id) { checkRow($0) }
                         }
@@ -373,10 +374,10 @@ struct ProjectView: View {
     /// Never folded: it says what will run on this Mac before anything of the folder does.
     private var permissionSection: some View {
         group("이 폴더의 코드 실행 허용", symbol: "exclamationmark.shield") {
-            Text("환경 준비, 빌드, 실행은 이 폴더에 있는 스크립트와 빌드 설정을 이 Mac에서 실행합니다. 믿을 수 있는 폴더만 허용하세요.")
+            Text("이 폴더의 스크립트와 빌드 설정이 이 Mac에서 실행되니 믿을 수 있는 폴더만 허용하세요.")
             FactRows([.init(name: "폴더", value: directory.path, mono: true)])
-            Text("한 번 허용하면 이 폴더에서는 다시 묻지 않습니다. 다른 폴더에는 적용하지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
-            Text("허용하면 환경을 확인합니다. 바로 실행할 수 있으면 기기를 골라 앱을 실행합니다. 승인할 것, 고를 것, 직접 할 일이나 확인 오류가 있으면 멈추고 먼저 보입니다. 실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
+            Text("코드 실행 허용은 한 번만 묻고 이 폴더에만 적용합니다.").foregroundStyle(RunstirPalette.textSecondary.color)
+            Text("실행할 때 이 폴더의 의존성을 잠금 파일에 맞춰 설치할 수 있습니다.")
             if let forecast, !allowed {
                 Divider()
                 Text(GUIText.forecastTitle(forecast)).font(RunstirFont.emphasis).accessibilityAddTraits(.isHeader)
@@ -434,7 +435,9 @@ struct ProjectView: View {
 
     // MARK: Readiness
 
-    private var headline: ProjectHeadline { headline(during: checking ? .checking : activity) }
+    private var currentActivity: ProjectHeadline.Activity? { checking ? .checking : activity }
+
+    private var headline: ProjectHeadline { headline(during: currentActivity) }
 
     private func headline(during activity: ProjectHeadline.Activity?) -> ProjectHeadline {
         ProjectHeadline(activity: activity, readiness: shownReadiness, report: checked ? result?.report : nil,
@@ -460,6 +463,26 @@ struct ProjectView: View {
             }.font(RunstirFont.title)
             if let detail = headline.detail { Text(detail).foregroundStyle(RunstirPalette.textSecondary.color) }
         }.textSelection(.enabled)
+    }
+
+    /// What runs now, right under the headline: the lines before it, its own line unless the headline says the same, and how long
+    /// the task has run. It announces nothing by itself, as the status in the bottom bar.
+    private func runningProgress(since startedAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(session.recent.enumerated()), id: \.offset) { _, line in
+                Text(line).lineLimit(1).truncationMode(.middle).help(line)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let status = session.status(under: headline.title) { Text(status).font(RunstirFont.emphasis).lineLimit(2).help(status) }
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    let elapsed = GUIText.elapsed(context.date.timeIntervalSince(startedAt))
+                    Text(elapsed).font(RunstirFont.body.monospacedDigit()).foregroundStyle(RunstirPalette.textSecondary.color).fixedSize()
+                        .accessibilityLabel("경과 시간").accessibilityValue(elapsed).accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+        }
+        // An approval is pressed further down. Scrolling moves no focus.
+        .onChange(of: startedAt, initial: true) { _, _ in reveal = Region.readiness }
     }
 
     // MARK: Change plan (only when something must change)
@@ -557,12 +580,13 @@ struct ProjectView: View {
                 FailureView(summary: failure)
             } else {
                 if let error = preparation.operation.error { Text("\(outcomeLabel(preparation.operation.state)): \(GUIText.projectText(error))").foregroundStyle(RunstirPalette.danger.color) }
-                FactRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
-                          // What the check shows under the headline or in its plan does not stand here again.
-                          preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
+                ResultRows([preparation.operation.completed.isEmpty ? nil : .init(name: "완료", value: GUIText.projectItems(preparation.operation.completed), help: preparation.operation.completed.joined(separator: ", ")),
+                            // What the check shows under the headline or in its plan does not stand here again.
+                            preparation.operation.remaining.isEmpty || (applied.leavesRestToCheck && !needsCheck) ? nil : .init(name: "남음", value: GUIText.projectItems(preparation.operation.remaining), help: preparation.operation.remaining.joined(separator: ", "))]
                     + preparation.operation.changedFiles.map { .init(name: "변경 파일", value: $0) }
-                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0)) },
-                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }])
+                    + [applied.leavesRestToCheck ? nil : preparation.operation.nextAction.map { .init(name: "다음 단계", value: GUIText.projectText($0), kept: true) },
+                       preparation.operation.log.map { .init(name: "설치 로그", value: $0, mono: true, oneLine: true) }],
+                           folds: preparation.folds(during: currentActivity))
             }
         }.textSelection(.enabled)
     }
@@ -618,7 +642,9 @@ struct ProjectView: View {
 
     private func workflowLines(_ workflow: WorkflowResult, failed: Bool, asked: Bool) -> [FactRows.Fact] {
         let operation = workflow.operation
-        var lines: [FactRows.Fact] = failed ? [] : (workflow.down?.items ?? []).map {
+        // A stop names what it left alone as a finding; why another item had nothing to stop is only here.
+        let items = (workflow.down?.items ?? []).filter { !failed || operation.state == "succeeded" && $0.status == .skipped }
+        var lines: [FactRows.Fact] = items.map {
             .init(name: GUIText.projectItem($0.id), value: GUIText.state($0.status.rawValue) + ($0.detail.map { " — \(GUIText.projectText($0))" } ?? ""), help: $0.id)
         }
         // The choices stand here only while the pickers of 실행 설정 do not offer them.
@@ -902,7 +928,7 @@ struct ProjectView: View {
                     configuration: configuration.isEmpty ? nil : configuration,
                     module: module.isEmpty ? nil : module, variant: variant.isEmpty ? nil : variant, includeTargets: true,
                     preparedDependencies: prepared, allowsRepositoryCode: checksCode) { detail in
-                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중 — \(GUIText.projectText(detail))" } }
+                    Task { @MainActor in if executionID == generation, session.task != nil { session.progress = "환경 확인 중: \(GUIText.projectText(detail))" } }
                 }
                 automatic = selected
                 result = inspection

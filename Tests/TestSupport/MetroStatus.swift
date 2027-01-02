@@ -36,13 +36,17 @@ public enum MetroStatus {
         private let bindDelay: Duration
         private let listenerPID: Int32
         private let port: Int
+        /// This project's Metro from an earlier run, until it gets SIGTERM. It keeps the port when `ignoresTermination`.
+        private let earlierPID: Int32?
+        private let ignoresTermination: Bool
+        private var earlierEnded = false
         private var spawnedAt: ContinuousClock.Instant?
         public nonisolated let log: FakeProcessRunner.CallLog
         public nonisolated let spawnedPID: Int32
 
         public init(
             _ inner: FakeProcessRunner, projectRoot: URL, bindDelay: Duration = .zero,
-            listenerPID: Int32 = 70947, port: Int = 8081
+            listenerPID: Int32 = 70947, port: Int = 8081, earlierPID: Int32? = nil, ignoresTermination: Bool = false
         ) {
             var inner = inner
             inner.responses.merge(MetroStatus.startupResponses(projectRoot: projectRoot, startPID: inner.spawnedPID,
@@ -52,6 +56,8 @@ public enum MetroStatus {
             self.bindDelay = bindDelay
             self.listenerPID = listenerPID
             self.port = port
+            self.earlierPID = earlierPID
+            self.ignoresTermination = ignoresTermination
             self.log = inner.log
             self.spawnedPID = inner.spawnedPID
         }
@@ -66,6 +72,17 @@ public enum MetroStatus {
                         ? .ok("\(listenerPID)\n") : .failed(1, "")
                 } else if command.description == "curl -s -i -m 2 http://localhost:\(port)/status" {
                     response.responses[command.description] = .ok(MetroStatus.running(projectRoot: root))
+                }
+            } else if let earlierPID {
+                switch command.description {
+                case "curl -s -i -m 2 http://localhost:\(port)/status":
+                    response.responses[command.description] = earlierEnded ? .failed(7, "") : .ok(MetroStatus.running(projectRoot: root))
+                case "lsof -nP -iTCP:\(port) -sTCP:LISTEN -t":
+                    response.responses[command.description] = earlierEnded ? .failed(1, "") : .ok("\(earlierPID)\n")
+                case "kill -TERM \(earlierPID)":
+                    earlierEnded = !ignoresTermination
+                    response.responses[command.description] = .ok("")
+                default: break
                 }
             }
             return try await response.run(command, onLine: onLine)
