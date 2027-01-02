@@ -41,6 +41,16 @@ struct OpenChecksTests {
         #expect(pinned.openChecks(plan: try plan(("tools.node", "install")), run: nil).map(\.id) == ["node.version"])
     }
 
+    @Test("the permission's own group keeps its heading whenever the headline says something else")
+    func permissionHeadline() {
+        #expect(ProjectHeadline(readiness: .needsPermission).asksPermission)
+        // A mistyped port leads, and the line under it still names the permission.
+        #expect(ProjectHeadline(readiness: .needsPermission, portInvalid: true).asksPermission)
+        // A project can be stopped while its folder is not allowed.
+        #expect(!ProjectHeadline(activity: .workflow(.down), readiness: .needsPermission).asksPermission)
+        #expect(!ProjectHeadline(readiness: .ready(warnings: 0)).asksPermission)
+    }
+
     @Test("checks that only wait for the folder's permission are not listed under the headline that asks for it")
     func waitingForPermission() {
         let withheld = CheckOutcome.unknown(reason: WithheldCommand().description)

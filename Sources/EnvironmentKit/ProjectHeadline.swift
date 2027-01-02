@@ -84,6 +84,9 @@ public struct ProjectHeadline: Equatable, Sendable {
         return run.operation.state == "needs-selection" && !needed.isEmpty && needed.allSatisfy(choices.contains)
     }
 
+    /// Either line says that the folder's code is not allowed. Not while the project is stopped, nor after a stop that failed.
+    public var asksPermission: Bool { spoken.contains(GUIText.readinessLines(.needsPermission).title) }
+
     /// Both lines as one announcement.
     public var spoken: String { GUIText.spoken(title, [detail]) }
 
