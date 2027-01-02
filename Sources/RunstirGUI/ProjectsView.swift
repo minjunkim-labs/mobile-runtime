@@ -34,7 +34,6 @@ struct ProjectsView: View {
             }
             if model.projects.isEmpty, model.files.isEmpty {
                 Text("프로젝트 폴더를 추가하세요").font(RunstirFont.heading)
-                Text("폴더를 추가하는 것만으로는 설치하거나 바꾸지 않습니다.").foregroundStyle(RunstirPalette.textSecondary.color)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -85,9 +84,6 @@ private struct ProjectRowView: View {
     let model: WorkspaceModel
     let row: FocusState<ShellPage?>.Binding
 
-    /// A task says its own step; a folder that is gone says so and nothing else.
-    private var status: String? { entry.session.task == nil ? entry.status : entry.session.statusText }
-
     var body: some View {
         let name = entry.item.name, action = entry.action
         HStack(spacing: RunstirMetrics.spacing) {
@@ -100,7 +96,7 @@ private struct ProjectRowView: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(RunstirFont.emphasis)
-                        Text(GUIText.projectRow(framework: entry.framework, isFound: entry.item.isFound, isRead: entry.item.isRead, status: status))
+                        Text(entry.rowText)
                             .foregroundStyle(RunstirPalette.textSecondary.color).lineLimit(2)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())

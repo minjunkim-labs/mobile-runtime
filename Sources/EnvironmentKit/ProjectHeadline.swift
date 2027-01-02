@@ -293,6 +293,11 @@ extension WorkflowResult {
     }
 }
 
+extension ProjectHeadline.Activity {
+    /// Not a check: the window starts one by itself right after a success, which must stay readable.
+    fileprivate var foldsEarlierResults: Bool { self != .checking }
+}
+
 extension ExpoPrebuildResult {
     /// The plan is on screen and only the user can go on: approve it, or allow the repository's scripts first.
     /// Any other result has ended, planned or run, and is newer than the run before it.
@@ -302,9 +307,18 @@ extension ExpoPrebuildResult {
     public var lasting: Self? {
         waitsForApproval || operation.state == "succeeded" || operation.changes?.unplanned.isEmpty == false ? self : nil
     }
+    /// It succeeded and the difference shows nothing outside the plan, so its details make room for the work that runs now.
+    public func folds(during activity: ProjectHeadline.Activity?) -> Bool {
+        activity?.foldsEarlierResults == true && operation.state == "succeeded" && operation.error == nil && operation.changes?.unplanned.isEmpty == true
+    }
 }
 
 extension PreparationResult {
+    /// It succeeded and left nothing, so its details make room for the work that runs now.
+    public func folds(during activity: ProjectHeadline.Activity?) -> Bool {
+        activity?.foldsEarlierResults == true && operation.state == "succeeded" && operation.error == nil && operation.remaining.isEmpty && operation.manual.isEmpty && operation.requiredInput.isEmpty
+    }
+
     /// It stopped after it changed something. The plan-id covers what is installed and the project's files, so the plan it
     /// came from can no longer be approved.
     public var outdatesPlan: Bool {

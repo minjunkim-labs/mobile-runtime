@@ -802,6 +802,8 @@ extension GUIText {
         ("Select a different development server port or inspect the existing server.", "다른 포트를 고르거나 실행 중인 서버를 확인하세요."),
         ("port {} answered, but which project's Metro is there could not be confirmed", "{}번 포트가 응답했지만 어느 프로젝트의 Metro인지 확인하지 못했습니다"),
         ("packager-status:running, with no project root header", "Metro가 프로젝트 위치를 알려 주지 않았습니다"),
+        ("{} fits two folders, with and without URL escapes", "Metro가 알려 준 위치에 맞는 폴더가 두 개입니다: {}"),
+        ("{} is URL-escaped, and the folders it could name could not be read", "Metro가 알려 준 위치의 폴더를 읽지 못했습니다: {}"),
         ("A React Native project without `@react-native-community/cli-server-api` serves no `/status`, and neither does anything that is not Metro — from here the two look alike. This says which process is listening on {}.",
          "`@react-native-community/cli-server-api`가 없는 프로젝트의 Metro는 `/status`에 응답하지 않아 다른 프로그램과 구분되지 않습니다. 아래 명령으로 {}번 포트를 쓰는 프로세스를 확인하세요."),
         ("port {} is held by something that is not Metro", "Metro가 아닌 프로그램이 {}번 포트를 쓰고 있습니다"),

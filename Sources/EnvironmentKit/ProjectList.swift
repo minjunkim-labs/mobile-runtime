@@ -68,6 +68,14 @@ public struct ProjectList: Sendable {
         try records.change { $0.removeAll { $0.folder == item.folder } }
     }
 
+    /// The entries on screen that stay although `items` no longer has them, in their order. A task that still runs must be seen and
+    /// cancelled, and waited for before quitting, also when the list file is gone. Without a task an entry goes at the next read.
+    public static func kept<Entry: Identifiable>(_ entries: [Entry], besides items: [Item], isBusy: (Entry) -> Bool) -> [Entry]
+    where Entry.ID == String {
+        let listed = Set(items.map(\.id))
+        return entries.filter { !listed.contains($0.id) && isBusy($0) }
+    }
+
     private static func item(_ record: Record) -> Item {
         Item(folder: record.folder, path: record.path, isFound: (try? RecordedFolder(URL(fileURLWithPath: record.path))) == record.folder)
     }
@@ -93,6 +101,58 @@ public enum ProjectRowAction: Equatable, Sendable {
     }
 }
 
+/// A project in the menu bar's menu: its state on one line and the row's button on the next. VoiceOver reads each line alone,
+/// so both name the project.
+public struct ProjectMenuEntry: Equatable, Sendable {
+    /// How many projects the menu lists. The window lists all of them.
+    public static let limit = 8
+
+    public let state: String
+    public let command: String
+    /// The row has no button now. A menu line stays and says what cannot be done.
+    public let isEnabled: Bool
+
+    /// `name`: from `names(_:)`. `row`: the second line of the project's row in the window.
+    public init(name: String, row: String, action: ProjectRowAction, isCancelling: Bool) {
+        let shown: ProjectRowAction = action != .none ? action : isCancelling ? .cancel : .run
+        state = row.isEmpty ? name : "\(name): \(row)"
+        command = [name, shown.title].compactMap { $0 }.joined(separator: " ")
+        isEnabled = action != .none
+    }
+
+    /// What the menu calls the folders at `paths`. Only those that share a name get parent folders, as many as tell them apart.
+    /// The home folder is `~`, so its own path is never spelled out.
+    public static func names(_ paths: [String], home: String = NSHomeDirectory()) -> [String] {
+        let folders = paths.map { path -> [Substring] in
+            let parts = path.split(separator: "/")
+            guard path.hasPrefix(home + "/") else { return parts }
+            return ["~"] + parts.dropFirst(home.split(separator: "/").count)
+        }
+        // A folder that is gone and the one that took its path cannot be told apart by it. Their state lines do that.
+        let distinct = Set(folders)
+        return folders.map { folder in
+            guard let name = folder.last else { return "/" }
+            let parents: ArraySlice<Substring> = folder.dropLast()
+            let others: [ArraySlice<Substring>] = distinct.filter { $0 != folder && $0.last == name }.map { $0.dropLast() }
+            guard !others.isEmpty, !parents.isEmpty else { return String(name) }
+            var depth = 1
+            while depth < parents.count, others.contains(where: { $0.suffix(depth) == parents.suffix(depth) }) { depth += 1 }
+            return "\(name) (\(parents.suffix(depth).joined(separator: "/")))"
+        }
+    }
+
+    /// The first ones in the order of the list. One with a task is never left out, because the menu is where it is cancelled
+    /// while the window is closed.
+    public static func listed<Project>(_ projects: [Project], isBusy: (Project) -> Bool) -> [Project] {
+        var room = limit - projects.filter(isBusy).count
+        return projects.filter { project in
+            if isBusy(project) { return true }
+            room -= 1
+            return room >= 0
+        }
+    }
+}
+
 public extension GUIText {
     /// The second line of a row. `status`: what the project's own view says now, nil while it was not opened.
     /// `isRead`: false while the folder was not read yet, which is not the same as a folder that is gone.
@@ -101,4 +161,7 @@ public extension GUIText {
         guard isFound else { return "폴더를 찾을 수 없습니다. 옮겼으면 다시 추가하세요." }
         return [framework.map(Self.framework), status].compactMap { $0 }.joined(separator: " · ")
     }
+
+    /// Under the projects of the menu bar's menu. It opens the list.
+    static func projectMenuMore(_ count: Int) -> String { "프로젝트 \(count)개 더 보기" }
 }
