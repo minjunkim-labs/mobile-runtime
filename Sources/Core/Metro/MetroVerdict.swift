@@ -8,7 +8,8 @@ import Foundation
 /// The identity comes from `X-React-Native-Project-Root`, the header the status page
 /// has carried since `@react-native-community/cli-server-api` 12.3.7 — and it is the
 /// same comparison React Native's own `isDevServerRunning` makes. Orchestrate, don't
-/// replace: we do not invent a rule where the platform already has one.
+/// replace: we do not invent a rule where the platform already has one. Newer servers
+/// send the path URL-escaped, which `read` undoes (#563).
 ///
 /// `up`'s "may I reuse this" and `down`'s "may I kill this" are the same question,
 /// so they read the same verdict (ADR-0007).
@@ -167,8 +168,24 @@ public enum MetroVerdict: Sendable, Equatable {
         guard let root = header(projectRootHeader, in: head) else {
             return .unidentifiable(observed: "\(runningMarker), with no project root header")
         }
-        return normalized(URL(fileURLWithPath: root)) == normalized(anchor)
-            ? .mine : .another(projectRoot: root)
+        // `/a/My%20App` is `/a/My App` from a server that escapes its path, and a folder
+        // really named `My%20App` from one that does not. Nothing in the answer says
+        // which, so when both folders are here neither may be reused or stopped.
+        let readings = [root, unescaped(root)].compactMap { $0 }.map { normalized(URL(fileURLWithPath: $0)) }
+        let own = normalized(anchor)
+        guard readings.contains(own) else { return .another(projectRoot: root) }
+        if readings.contains(where: { $0 != own && FileManager.default.fileExists(atPath: $0) }) {
+            return .unidentifiable(observed: "\(root) fits two folders, with and without URL escapes")
+        }
+        return .mine
+    }
+
+    /// Expo CLI sends `encodeURI(path)`, React Native a URL's `pathname`. The second
+    /// leaves a literal `%` as it is, so only `%` before two hex digits is an escape.
+    /// nil when the escapes do not spell UTF-8, which neither of them sends.
+    private static func unescaped(_ path: String) -> String? {
+        path.replacingOccurrences(of: "%(?![0-9A-Fa-f]{2})", with: "%25", options: .regularExpression)
+            .removingPercentEncoding
     }
 
     /// Head and body, at the blank line curl leaves between them. A response with no

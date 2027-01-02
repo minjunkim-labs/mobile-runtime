@@ -15,6 +15,19 @@ private func ask(_ response: FakeProcessRunner.Response, at directory: URL = anc
     )
 }
 
+private func status(root: String) -> String {
+    MetroStatus.reply(headers: ["X-React-Native-Project-Root": root], body: "packager-status:running")
+}
+
+/// Real folders under a root of this test's own: the verdict looks at which ones exist.
+private func folders(_ names: [String]) throws -> URL {
+    let here = FileManager.default.temporaryDirectory.appendingPathComponent("mobile-tests-\(UUID().uuidString)")
+    for name in names {
+        try FileManager.default.createDirectory(at: here.appendingPathComponent(name), withIntermediateDirectories: true)
+    }
+    return here
+}
+
 @Suite("metro verdict")
 struct MetroVerdictTests {
     /// The header is what `up` reuses on and what `down` kills on — one query,
@@ -50,6 +63,52 @@ struct MetroVerdictTests {
         let verdict = try await ask(.ok(MetroStatus.running(projectRoot: anchor.appendingPathComponent("."))))
 
         #expect(verdict == .mine)
+    }
+
+    /// What each server sends for a folder: as it is (`cli-server-api` before #2491),
+    /// `encodeURI(path)` (Expo CLI), or `new URL("file:///" + path).pathname` (React
+    /// Native). The last one leaves `%` alone (#563).
+    @Test("a server that escapes its path is still mine, and so is one that does not", arguments: [
+        ("My App", "My App"), ("My App", "My%20App"), ("내 앱", "%EB%82%B4%20%EC%95%B1"),
+        ("100%", "100%"), ("100%", "100%25"), ("100% 앱", "100%25%20%EC%95%B1"), ("100% 앱", "100%%20%EC%95%B1"),
+        ("My%20App", "My%20App"), ("My%20App", "My%2520App"), ("a[b]", "a%5Bb%5D"),
+    ])
+    func escapedRoot(folder: String, sent: String) async throws {
+        let here = try folders([folder])
+        defer { try? FileManager.default.removeItem(at: here) }
+        let anchor = here.appendingPathComponent(folder)
+        let response = FakeProcessRunner.Response.ok(status(root: "\(here.path)/\(sent)"))
+
+        #expect(try await ask(response, at: anchor) == .mine)
+        // The first run asks through this one.
+        #expect(try await MetroVerdict.startupReady(
+            anchor: anchor, runner: FakeProcessRunner(responses: [MetroStatus.command: response])))
+    }
+
+    @Test("an escaped path of another project stays another's", arguments: [
+        ("My App", "My%2520App"), ("My App", "My%20App2"), ("My App", "%EB%82%B4%20%EC%95%B1"), ("My App", "My%FFApp"),
+        ("My%20App", "My%252520App"),
+    ])
+    func escapedOther(folder: String, sent: String) async throws {
+        let here = try folders([folder])
+        defer { try? FileManager.default.removeItem(at: here) }
+        let root = "\(here.path)/\(sent)"
+
+        #expect(try await ask(.ok(status(root: root)), at: here.appendingPathComponent(folder)) == .another(projectRoot: root))
+    }
+
+    /// `up` would attach to a neighbour's bundler and `down` would stop it.
+    @Test("a path that fits two folders here is neither one's", arguments: ["My App", "My%20App"])
+    func escapedAmbiguous(folder: String) async throws {
+        let here = try folders(["My App", "My%20App"])
+        defer { try? FileManager.default.removeItem(at: here) }
+
+        let verdict = try await ask(.ok(status(root: "\(here.path)/My%20App")), at: here.appendingPathComponent(folder))
+
+        guard case .unidentifiable = verdict else {
+            Issue.record("expected unidentifiable, got \(verdict)")
+            return
+        }
     }
 
     /// RN 0.76+ without `cli-server-api` serves no `/status` at all. Calling that

@@ -101,6 +101,12 @@ HTTP 종료 경로가 없으므로 프로세스를 죽인다. `SIGTERM` 후 짧�
 기본 포트는 유지한다. 선택 포트에서도 현재 listener와 프로젝트 root를 다시 확인한다.
 선택 포트 기록을 PID 소유권이나 종료 허가로 사용하지 않는다.
 
+2027-01-02: #563에 따라 헤더를 URL 인코딩된 값으로도 읽는다. Expo CLI는 `encodeURI(projectRoot)`
+([expo#39366](https://github.com/expo/expo/pull/39366))를, React Native CLI는 URL의 `pathname`
+([cli#2491](https://github.com/react-native-community/cli/pull/2491))을 보낸다. 그 전 버전은 경로를 그대로 보낸다.
+헤더만으로는 `/a/My%20App`이 `My App`인지 `My%20App`인지 알 수 없다. 두 폴더가 모두 있으면
+확인 불가로 멈춘다. 재사용도 종료도 하지 않는다.
+
 - `down`이 앱을 **uninstall**하지는 않는다. 요구가 실측되면 다시 연다.
 - 시뮬레이터 shutdown은 `down`의 일이 아니다. 재판정 조건: 부팅된 시뮬레이터가 남아서 생기는 실패가 관측될 때.
 - 설치 기록을 여러 기기로 확장하지 않는다. `up`은 한 번에 한 기기를 쓴다.
