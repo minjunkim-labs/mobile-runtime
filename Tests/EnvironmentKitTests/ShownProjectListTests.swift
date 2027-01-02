@@ -65,7 +65,7 @@ struct ShownProjectListTests {
         #expect(try shown.items().isEmpty)
     }
 
-    @Test("a read in the background that returns after the folder was added or taken off the list changes nothing", .timeLimit(.minutes(5)))
+    @Test("a read in the background that returns after the person added the folder again changes nothing", .timeLimit(.minutes(5)))
     func lateRead() async throws {
         let app = try repo.directory("app"), moved = repo.url("moved")
         try list.add(app)
