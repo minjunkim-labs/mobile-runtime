@@ -153,13 +153,13 @@ struct ProjectView: View {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
                             if let startedAt = session.startedAt { runningProgress(since: startedAt) }
-                            if shownReadiness == .needsPermission { permissionSection }
-                            if !resultLeads { planAndChecks }
+                            if shownReadiness == .needsPermission, !permissionFollows { permissionSection }
+                            if !resultLeads { nextSteps }
                         }
                         if let error, error != Self.portError || !detailsOpen || (foldsSettings && !settingsOpen) { errorLabel(error) }
                         workflowResult
-                        if resultLeads, planLeads || !openChecks.isEmpty {
-                            VStack(alignment: .leading, spacing: RunstirMetrics.spacing) { planAndChecks }
+                        if resultLeads, hasNextSteps {
+                            VStack(alignment: .leading, spacing: RunstirMetrics.spacing) { nextSteps }
                         }
                         if let heldDevice { Text(heldDevice).textSelection(.enabled) }
                         if let applied, !foldsPreparation { preparationResult(applied) }
@@ -578,11 +578,20 @@ struct ProjectView: View {
     /// The approval is what to do next, so what it changes stands right under the headline and the checks follow it (#561).
     private var planLeads: Bool { mainAction == .approve && !planIsOptional && shownPlan != nil }
 
-    /// Why the last run or stop needs a look is read before what to approve next. The result keeps its place in the view and the
+    /// Why the last run, build or stop needs a look is read before what to do next. The result keeps its place in the view and the
     /// others move, so that the focus stays on it when a new plan arrives.
     private var resultLeads: Bool { runIsLatest && workflow?.leavesCause == true }
 
-    @ViewBuilder private var planAndChecks: some View {
+    private var hasNextSteps: Bool {
+        let rows = openRows
+        return planLeads || !rows.causes.isEmpty || !rows.waiting.isEmpty || permissionFollows
+    }
+
+    /// The headline is about the result alone. One that asks for the permission keeps it right below.
+    private var permissionFollows: Bool { shownReadiness == .needsPermission && resultLeads && !headline.asksPermission }
+
+    @ViewBuilder private var nextSteps: some View {
+        if permissionFollows { permissionSection }
         if planLeads { changePlan.padding(.top, resultLeads ? 0 : RunstirMetrics.spacing) }
         CheckRows(rows: openRows, planShows: planShows)
     }
