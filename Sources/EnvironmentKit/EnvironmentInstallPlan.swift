@@ -210,13 +210,20 @@ public extension GUIText {
         case "ios.runtime": ("iOS 시뮬레이터 런타임", nil)
         case "ios.simulator": ("iOS 시뮬레이터 기기", nil)
         case "android.avd": ("Android 에뮬레이터 기기", nil)
+        case _ where id.hasPrefix("flutter;"): ("Flutter", nil)
         default: (id, nil)
         }
     }
 
     /// An SDK package has a revision of its own beside the version in its name (`platforms;android-36`, revision 2).
     static func plannedVersion(_ install: EnvironmentInstallPlan.Install) -> String {
-        install.id.hasPrefix("android.sdk.package.") ? "리비전 \(install.version)" : install.version
+        install.id.hasPrefix("android.sdk.package.") ? "리비전 \(install.version)" : plannedVersion(package: install.package, revision: install.version)
+    }
+
+    /// Flutter's revision is a commit; its version stands in the package, `flutter;3.41.9;stable;arm64`.
+    static func plannedVersion(package: String, revision: String) -> String {
+        let parts = package.components(separatedBy: ";")
+        return parts.count > 1 && parts[0] == "flutter" ? parts[1] : revision
     }
 
     /// The most that is downloaded, rounded up so it is never understated.

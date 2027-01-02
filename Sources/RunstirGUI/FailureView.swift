@@ -27,7 +27,8 @@ struct FailureView: View {
     // MARK: Kinds
 
     @ViewBuilder private var failedBody: some View {
-        FactRows([.init(name: "멈춘 단계", value: summary.stageText, help: summary.stage)])
+        // A run can also stop between stages. Then the reason says all that is known.
+        if summary.stage != nil { FactRows([.init(name: "멈춘 단계", value: summary.stageText, help: summary.stage)]) }
         if let reason = summary.reason.map(GUIText.projectText) { Text(reason).font(RunstirFont.emphasis).accessibilityLabel("원인, \(reason)") }
         findings
         manualTasks

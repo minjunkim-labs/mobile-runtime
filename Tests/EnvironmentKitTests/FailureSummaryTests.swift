@@ -321,6 +321,16 @@ struct FailureSummaryTests {
         }
         #expect(line("build", "running", "xcodebuild -scheme App") == "빌드: 진행 중 — xcodebuild -scheme App")
         #expect(line(nil, "later") == "작업 시작: later")
+        // #560: what an event says of itself is no word of the window.
+        func said(_ kind: String, _ stage: String? = nil, _ detail: String) -> String {
+            GUIText.progress(WorkflowEvent(operationId: "op", sequence: 1, kind: kind, stageId: stage, state: "running", detail: detail))
+        }
+        #expect(said("detail", nil, "android.build running… — :app:assembleDebug") == "빌드 중 · :app:assembleDebug")
+        #expect(said("detail", nil, FlutterAndroidWorkflow.viewReadyDetail) == GUIText.projectText(FlutterAndroidWorkflow.viewReadyDetail))
+        #expect(said("stage", "tools.00.mise", "tools.mise revision 2026.10.7") == "mise 2026.10.7 설치 중")
+        #expect(said("stage", "flutter.sdk", "flutter;3.41.9;stable;arm64 revision 00b0c91f06") == "Flutter 3.41.9 설치 중")
+        #expect(said("stage", "android.sdk.package.platforms;android-36", "platforms;android-36 revision 2") == "platforms;android-36 리비전 2 설치 중")
+        #expect(said("stage", "dependencies.node", "npm ci").hasSuffix(" — npm ci"))
         // A step without a word of its own is named once.
         #expect(GUIText.stage("dependencies.other") == "dependencies.other")
     }
