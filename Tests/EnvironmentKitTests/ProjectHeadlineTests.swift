@@ -582,6 +582,22 @@ struct ProjectHeadlineTests {
         #expect(ProjectHeadline(readiness: .unchecked, latestRun: down("succeeded", .stopped("metro", "pid 1"))).source == .readiness)
     }
 
+    @Test("a result with a cause stands before the plan and the checks; a clean, a cancelled and a waiting one do not")
+    func resultWithCause() {
+        func down(_ state: String, _ item: TeardownItem) -> WorkflowResult {
+            WorkflowResult(operation: WorkflowOperation(id: "op", kind: .down, state: state), up: nil, down: TeardownReport(items: [item]), devicesLoaded: false)
+        }
+        let left = DomainError(summary: "still on 8081", remediation: Remediation(summary: "x"))
+        for result in [stoppedRun(broken), workflow("failed", kind: .build, failure: broken), workflow("succeeded", warning),
+                       down("failed", .failed("metro", left)), down("succeeded", .blocked("metro", left))] {
+            #expect(result.leavesCause)
+        }
+        for result in [workflow("succeeded", .pass()), stoppedRun(.cancelled, state: "cancelled"), workflow("needs-selection"),
+                       down("succeeded", .stopped("metro", "pid 1"))] {
+            #expect(!result.leavesCause)
+        }
+    }
+
     @Test("a run that waits for a choice adds nothing to a headline that asks for all of it")
     func askedChoice() {
         func asks(_ readiness: ProjectReadiness, _ input: [String], state: String = "needs-selection", portInvalid: Bool = false) -> Bool {

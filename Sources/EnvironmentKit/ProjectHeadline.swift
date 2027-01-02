@@ -56,7 +56,7 @@ public struct ProjectHeadline: Equatable, Sendable {
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
         } else if device == .unread, report?.missesGradleFiles == true {
-            // What to do and its command stand right below, so this only says why the list of devices is empty.
+            // What to do and its command stand in their row below, so this only says why the list of devices is empty.
             self.init("Gradle 파일 내려받기 필요", "이 파일이 없어서 기기 목록도 읽지 못했습니다.", .warning, .readiness)
         } else if let device, let title = device.title {
             self.init(title, Self.joined(device.guidance, Self.joined(environment, Self.warnings(readiness, report))), device.tone, .readiness)
@@ -335,6 +335,13 @@ public struct ProjectHeaderCommands: Equatable, Sendable {
 
 extension WorkflowResult {
     var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
+
+    /// It says what went wrong or what it left, so it stands before the change plan and the open checks. The person who cancelled
+    /// needs no cause.
+    public var leavesCause: Bool {
+        guard let kind = FailureSummary(workflow: self)?.kind else { return false }
+        return kind != .cancelled
+    }
 
     /// A run that stopped says in a value that `종료` is next: its next step is that command, or it left something to clean
     /// up. A failure that says so only in its sentence is not seen here, and `종료` may stay in the menu then.

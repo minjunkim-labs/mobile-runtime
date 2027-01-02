@@ -4,7 +4,7 @@ import EnvironmentKit
 import RunstirDesign
 import SwiftUI
 
-/// What the check left, right under the headline that counts it: each cause with its next step, then one line for the checks
+/// What the check left, under the headline or a result with a cause: each cause with its next step, then one line for the checks
 /// that wait for those.
 struct CheckRows: View {
     let rows: OpenCheckRows
