@@ -9,8 +9,16 @@ public struct ProjectList: Sendable {
         public let path: String
         /// The same folder is still at that path. A moved one is found again once the person adds it.
         public let isFound: Bool
+        /// false while only the list file was read, and the folder itself not yet. Such an item is not found either.
+        public let isRead: Bool
         public var id: String { "\(folder.volume)/\(folder.file)/\(folder.created.timeIntervalSinceReferenceDate)" }
         public var name: String { URL(fileURLWithPath: path).lastPathComponent }
+
+        init(folder: RecordedFolder, path: String, isFound: Bool, isRead: Bool = true) {
+            self.folder = folder; self.path = path; self.isFound = isFound; self.isRead = isRead
+        }
+
+        func read(isFound: Bool) -> Item { Item(folder: folder, path: path, isFound: isFound) }
     }
 
     struct Record: Codable, Sendable {
@@ -32,6 +40,15 @@ public struct ProjectList: Sendable {
     }
 
     public func items() throws -> [Item] { try records.all().map(Self.item) }
+
+    /// The list as its file has it. No listed folder is read, so nothing here waits for a disk.
+    public func unread() throws -> [Item] {
+        try records.all().map { Item(folder: $0.folder, path: $0.path, isFound: false, isRead: false) }
+    }
+
+    /// Reads the folder of one item. macOS may hold the first read of a folder until the person answers its question about the
+    /// volume, so the main thread reads none that was not found before (`ShownProjectList`).
+    public static func read(_ item: Item) -> Item { item.read(isFound: (try? RecordedFolder(URL(fileURLWithPath: item.path))) == item.folder) }
 
     /// The folder on top of the list. One that is listed already moves up, with the path it has now.
     @discardableResult
@@ -77,7 +94,9 @@ public enum ProjectRowAction: Equatable, Sendable {
 
 public extension GUIText {
     /// The second line of a row. `status`: what the project's own view says now, nil while it was not opened.
-    static func projectRow(framework: ProjectFramework?, isFound: Bool, status: String?) -> String {
+    /// `isRead`: false while the folder was not read yet, which is not the same as a folder that is gone.
+    static func projectRow(framework: ProjectFramework?, isFound: Bool, isRead: Bool = true, status: String?) -> String {
+        guard isRead else { return "폴더 확인 중" }
         guard isFound else { return "폴더를 찾을 수 없습니다. 옮겼으면 다시 추가하세요." }
         return [framework.map(Self.framework), status].compactMap { $0 }.joined(separator: " · ")
     }

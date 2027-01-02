@@ -100,7 +100,7 @@ private struct ProjectRowView: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(RunstirFont.emphasis)
-                        Text(GUIText.projectRow(framework: entry.framework, isFound: entry.item.isFound, status: status))
+                        Text(GUIText.projectRow(framework: entry.framework, isFound: entry.item.isFound, isRead: entry.item.isRead, status: status))
                             .foregroundStyle(RunstirPalette.textSecondary.color).lineLimit(2)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
