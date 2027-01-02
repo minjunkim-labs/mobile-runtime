@@ -16,7 +16,7 @@
 
 SDK 58이 안 뜨면 SDK 57(`expo-template-blank@sdk-57` `57.0.36`, `react-native 0.86.3`)에 위 `enableSceneSupport`를 켜서 쓴다. 템플릿을 고치게 되므로 그 변경을 기록에 함께 남긴다. SDK 57의 `react-native 0.86`은 [호환 매트릭스](../Sources/Core/Resources/matrix.json)에 행이 있다.
 
-**호환 매트릭스.** SDK 58의 `react-native 0.88`은 매트릭스에 행이 없다(가장 높은 행이 `0.87`). 그래서 iOS Tier 2 요구(Xcode·런타임) 판정은 `unknown`이 나온다. 이것은 Expo 때문이 아니라 매트릭스가 0.88을 아직 모르는 것이고, 이 PR은 매트릭스를 바꾸지 않는다. 매트릭스에는 `expo` 행이 없고 판정은 React Native 버전으로 한다.
+**호환 매트릭스.** SDK 58의 `react-native 0.88`은 2027-01-02부터 [호환 매트릭스](../Sources/Core/Resources/matrix.json)에 행이 있다. 아래 실행 기록은 행을 더하기 전에 만든 것이라, 세 표본 모두 doctor의 Xcode 판정이 `unknown`이다. iOS 런타임 판정은 managed와 expo-router 표본에서 `unknown`이고, prebuild된 앱에서는 통과(`iOS 27.2 installed and available`)다. 매트릭스에는 `expo` 행이 없고 판정은 React Native 버전으로 한다.
 
 **고정되는 것과 아닌 것.** 템플릿 버전과 tarball 무결성은 고정된다. 템플릿 안의 `expo ~58.1.2`·`expo-router ~58.0.35`는 범위이고 tarball에 lockfile이 없다. 그래서 `npm install`은 실행하는 날마다 다른 하위 의존성을 고를 수 있다. 실행 기록을 만들 때 첫 설치가 만든 `package-lock.json`의 sha256과 설치된 `expo`·`@expo/cli`·`react-native` 정확한 버전을 함께 기록한다. 그 기록이 있어야 표본이 고정된 것이다.
 

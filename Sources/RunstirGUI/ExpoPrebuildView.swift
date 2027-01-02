@@ -69,8 +69,11 @@ struct ExpoPrebuildSection: View {
             FactRows([.init(name: "작업 폴더", value: plan.directory),
                       .init(name: "만들 폴더", value: plan.creates.joined(separator: ", "), help: ".expo/는 Expo의 로컬 캐시입니다."),
                       .init(name: "바뀔 수 있는 파일", value: plan.mayModify.isEmpty ? "없음" : plan.mayModify.joined(separator: ", ")),
-                      .init(name: "실행할 명령", value: plan.command.joined(separator: " "), mono: true),
-                      .init(name: "plan-id", value: plan.id, mono: true)])
+                      .init(name: "실행할 명령", value: plan.command.joined(separator: " "), mono: true)])
+            DisclosureGroup("자세히") {
+                FactRows([.init(name: "plan-id", value: plan.id, mono: true)])
+                    .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(.top, 6)
+            }
             Text("CocoaPods와 npm은 설치하지 않습니다.").foregroundStyle(secondary)
             Text("Expo 설정과 플러그인을 실행합니다.")
             HStack(spacing: RunstirMetrics.spacing) {
@@ -98,10 +101,11 @@ struct ExpoPrebuildSection: View {
                         .font(RunstirFont.heading).accessibilityAddTraits(.isHeader).accessibilityFocused($region, equals: .preparation)
                     if let error { error }
                 }
-                FactRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
+                ResultRows((result.operation.changes.map(GUIText.prebuildChanges) ?? []).map {
                     .init(name: $0.name, value: $0.value, warning: $0.warning, spoken: $0.spoken)
-                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0) },
-                     result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }])
+                } + [(checkedAfter ? GUIText.prebuildChecked : GUIText.prebuildNextStep(result.operation)).map { .init(name: "다음 단계", value: $0, kept: true) },
+                     result.operation.log.map { .init(name: "prebuild 로그", value: $0, mono: true, oneLine: true) }],
+                           folds: result.folds(during: activity))
             }
         }
     }

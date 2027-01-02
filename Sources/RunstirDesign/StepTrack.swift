@@ -86,8 +86,9 @@ public struct StepTrack: Equatable, Sendable {
 
     /// The first step that has not succeeded is current, whatever later steps report, unless the run failed or left
     /// something, or that step ended with a warning or an unknown and the run has a result. `left` is what a step that let
-    /// the track move on still found: it takes the place of its check mark. `stand`: the caller's step to do now, current
-    /// without a result of its own although an earlier one is open or the run succeeded before. Steps of the other flow are ignored.
+    /// the track move on still found: it takes the place of its check mark. `stand`: the caller's step to do now,
+    /// or the one it works on, current without a result of its own although an earlier one is open or the run succeeded
+    /// before. Steps of the other flow are ignored.
     public init(_ flow: Flow, results: [TrackStep: StepResult] = [:], left: [TrackStep: StepResult] = [:], stand: TrackStep? = nil) {
         let steps = flow.steps, run = results[.run]
         let open = steps.firstIndex { results[$0] != .succeeded } ?? steps.count

@@ -503,6 +503,37 @@ struct ProjectHeadlineTests {
         }
     }
 
+    @Test("only a success that left nothing to look at folds, and not during the check that follows it by itself")
+    func foldedResults() {
+        func prebuild(_ state: String, _ changes: ExpoPrebuildChanges?, during activity: ProjectHeadline.Activity? = .workflow(.up)) -> Bool {
+            ExpoPrebuildResult(plan: nil, selection: nil, operation: ExpoPrebuildOperation(id: "op", state: state, changes: changes), exitCode: 0).folds(during: activity)
+        }
+        #expect(prebuild("succeeded", ExpoPrebuildChanges(added: ["ios/a"], modified: ["app.json"])))
+        #expect(!prebuild("succeeded", ExpoPrebuildChanges(modified: ["App.js"], unplanned: ["App.js"])))
+        // Without the difference nobody knows.
+        #expect(!prebuild("succeeded", nil))
+        for state in ["failed", "partial", "cancelled", "needs-approval"] { #expect(!prebuild(state, ExpoPrebuildChanges())) }
+
+        func preparation(during activity: ProjectHeadline.Activity? = .workflow(.up), _ change: (inout PreparationOperation) -> Void) -> Bool {
+            var operation = PreparationOperation(id: "op")
+            operation.state = "succeeded"
+            operation.completed = ["dependencies.node"]
+            change(&operation)
+            return PreparationResult(plan: nil, selection: nil, operation: operation, exitCode: 0).folds(during: activity)
+        }
+        #expect(preparation { _ in })
+        #expect(!preparation { $0.remaining = ["xcode.license"] })
+        #expect(!preparation { $0.error = "origin not recorded" })
+        for state in ["failed", "partial", "cancelled"] { #expect(!preparation { $0.state = state }) }
+
+        for activity in [ProjectHeadline.Activity.prebuild, .preparing, .workflow(.build), .workflow(.down)] {
+            #expect(prebuild("succeeded", ExpoPrebuildChanges(), during: activity) && preparation(during: activity) { _ in })
+        }
+        for activity in [nil, ProjectHeadline.Activity.checking] {
+            #expect(!prebuild("succeeded", ExpoPrebuildChanges(), during: activity) && !preparation(during: activity) { _ in })
+        }
+    }
+
     @Test("a managed Expo app is not asked for a platform it does not have yet")
     func prebuildInput() {
         let input = ["--platform", "--device", "--scheme"]
