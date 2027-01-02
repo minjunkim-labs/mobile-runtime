@@ -387,6 +387,7 @@ private final class GradleFailureExcerpt: @unchecked Sendable {
             var said = line.trimmingCharacters(in: .whitespaces)
             if said.hasPrefix("C/C++: ") { said = String(said.dropFirst("C/C++: ".count)) }
             guard !said.isEmpty else { return }
+            said = Self.withoutSettings(said)
             // `[3/77] …` and `-- …` are how ninja and CMake say what went well.
             let isCause = inCause && !said.hasPrefix("> Task ") && !said.hasPrefix("-- ")
                 && said.range(of: #"^\[\d+/\d+\] "#, options: .regularExpression) == nil
@@ -404,6 +405,13 @@ private final class GradleFailureExcerpt: @unchecked Sendable {
             order += 1
             kept.append(Line(rank: rank, order: order, text: said.count > Self.width ? String(said.prefix(Self.width)) + "…" : said))
         }
+    }
+
+    /// The project's own values stay in the log: a compiler command carries them after its first `-D`, and an address
+    /// can carry a user name.
+    private static func withoutSettings(_ line: String) -> String {
+        line.replacingOccurrences(of: #"\s["']?-D.*$"#, with: " …", options: .regularExpression)
+            .replacingOccurrences(of: #"://[^/\s]+@"#, with: "://", options: .regularExpression)
     }
 
     /// `e: ` is Kotlin's.

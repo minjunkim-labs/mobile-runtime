@@ -483,8 +483,8 @@ struct AndroidBuildStageTests {
             Execution failed for task ':app:buildCMakeDebug[arm64-v8a]'.
             > com.android.ide.common.process.ProcessException: ninja: Entering directory `/fixture/arm64-v8a'
             \(steps)
-              FAILED: CMakeFiles/app.dir/file31.cpp.o
-              ccache /fixture/clang++ \(String(repeating: "-DLONG_FLAG ", count: 100))
+              FAILED: CMakeFiles/app.dir/\(String(repeating: "long/", count: 100))file31.cpp.o
+              ccache /fixture/clang++ -DFIXTURE_KEY="fixture value" -c file31.cpp
               /bin/sh: ccache: command not found
               ninja: build stopped: subcommand failed.
             * Try:
@@ -498,6 +498,7 @@ struct AndroidBuildStageTests {
         let lines = (error?.observed ?? "").split(separator: "\n").map(String.init)
         #expect(lines.first == "Execution failed for task ':app:buildCMakeDebug[arm64-v8a]'.")
         #expect(lines.contains("/bin/sh: ccache: command not found"))
+        #expect(lines.contains("ccache /fixture/clang++ …"))
         #expect(!lines.contains { $0.contains("Building CXX") || $0.contains("--stacktrace") || $0.contains("BUILD FAILED") })
         #expect(lines.count <= 10)
         #expect(lines.allSatisfy { $0.count <= 301 })
@@ -549,6 +550,21 @@ struct AndroidBuildStageTests {
 
         #expect(error?.observed?.contains("which is not an existing directory.") == true)
         #expect(error?.observed?.contains("Detecting feature 1 ") == false)
+    }
+
+    @Test("an address in the cause loses its user name and keeps the rest")
+    func addressInCause() async throws {
+        let scenario = try buildScenario(assembleResponse: .failed(1, """
+            * What went wrong:
+            Execution failed for task ':app:checkDebugAarMetadata'.
+            > Could not GET 'https://name@example.test/library.pom'.
+            """))
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) { try await scenario.stage.run(&context) }
+
+        #expect(error?.observed?.contains("'https://example.test/library.pom'") == true)
+        #expect(error?.observed?.contains("name@") == false)
     }
 
     /// Each missing folder is its own error, and the plugin prints them once more above the cause.
