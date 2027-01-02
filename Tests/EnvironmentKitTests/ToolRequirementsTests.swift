@@ -164,7 +164,8 @@ struct ToolRequirementsTests {
                 + "java.runtime.version = \(runtime)\njava.vendor = Eclipse Adoptium\njava.home = \(home)\nos.arch = aarch64\n"),
         ])
         let environment = ["MISE_DATA_DIR": store.root.path]
-        let project = await ProjectExecutionEnvironment.resolve(anchor: anchor, hostRunner: runner).runner
+        let projectEnvironment = await ProjectExecutionEnvironment.resolve(anchor: anchor, hostRunner: runner), project = projectEnvironment.runner
+        #expect(projectEnvironment.usesMise == (declared != nil))
         func resolved(only: PreparedTool? = nil) async throws -> ToolPreparationRequirement {
             let found = try await ToolRequirements.resolve(anchor: anchor, platforms: [.android], runner: project, only: only, environment: environment, machineRunner: runner)
             return try #require(found.first { $0.tool == .java })

@@ -28,7 +28,6 @@ Tier 1 exact 선언을 정본으로 사용한다.
 Finder로 켠 앱처럼 PATH에 JDK가 없을 때는 exact로 선언한 JDK도 같은 저장소에서 찾는다.
 React Native처럼 AGP 버전이 프로젝트 파일에 없어도 이미 설치된 JDK는 재사용한다.
 이때 선언이 없으면 후보와 같은 major만 쓰고, 조합은 Gradle 모델을 읽은 뒤 다시 판정한다.
-커밋된 mise 설정이 있는데 Runstir가 mise를 찾지 못하면, 도구가 모두 있어도 고정한 mise 설치를 제안한다.
 그것도 없으면 명시한 exact 고정 후보를 검사한다.
 후보는 Node `22.23.2`, Ruby `3.2.2`, Temurin `17.0.18+8`이다.
 후보를 실제 VM 검증 완료로 부르지 않는다.
@@ -39,6 +38,7 @@ Java의 새 설치는 기존 AGP/Gradle/JDK 표에서 호환을 확인해야 한
 
 지원하는 현재 manager와 정확한 도구를 재사용한다.
 manager가 없으면 정확한 mise bootstrap을 계획에 제안한다.
+프로젝트가 커밋된 mise 설정을 쓰면, 저장소의 도구를 재사용하기만 할 때도 그렇게 제안한다.
 다른 manager의 숨은 install, default packages와 Ruby compile은 실행하지 않는다.
 새 payload는 공식 metadata의 URL, 크기와 SHA256으로 계획에 고정한다.
 승인 조건이 바뀌면 새 계획을 요구한다.
