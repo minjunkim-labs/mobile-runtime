@@ -362,11 +362,13 @@ extension CheckResult {
     /// The plan names the check of one platform `ios.<id>` or `android.<id>`.
     func isNamed(by step: String) -> Bool { step == id || step.hasSuffix("." + id) }
 
-    /// The step installs the tool whose version this check reads, so the plan on screen already says what settles it.
-    /// The check's own advice is to install that tool by hand, which the approval does.
+    /// The step installs the tool that this check did not find, so the plan on screen already says what settles it, and the
+    /// check's own advice to install it by hand is what the approval does. A tool that is there but refuses or has the wrong
+    /// version is a cause that the plan does not name.
     func isSettled(byInstalling step: PreparationStep) -> Bool {
-        step.kind == "install" && step.id == Self.toolInstalls[id]
+        guard step.kind == "install", let tool = Self.installedTools[id] else { return false }
+        return step.id == "tools.\(tool)" && outcome.observed == "\(tool) is not on PATH"
     }
 
-    private static let toolInstalls = ["node.version": "tools.node", "ruby.version": "tools.ruby"]
+    private static let installedTools = ["node.version": "node", "ruby.version": "ruby"]
 }
