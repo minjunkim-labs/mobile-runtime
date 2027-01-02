@@ -126,6 +126,11 @@ struct MetroVerdictTests {
             Issue.record("expected unidentifiable, got \(verdict)")
             return
         }
+        // The next step names the other folder and how to find the process, not a missing package.
+        let next = try #require(verdict.blocker).remediation
+        #expect(next.summary.hasSuffix(": " + here.appendingPathComponent(other).resolvingSymlinksInPath().path))
+        #expect(!next.summary.contains("cli-server-api"))
+        #expect(next.command == "lsof -nP -iTCP:8081 -sTCP:LISTEN")
     }
 
     @Test("a neighbour that cannot be entered may be the server")
@@ -143,6 +148,7 @@ struct MetroVerdictTests {
             Issue.record("expected unidentifiable, got \(verdict)")
             return
         }
+        #expect(verdict.blocker?.remediation.summary.contains("Allow reading the folders") == true)
     }
 
     /// Mode 0311: the project is reached, but its neighbours cannot be listed. One of

@@ -23,12 +23,22 @@ public enum MetroVerdict: Sendable, Equatable {
     /// project without `cli-server-api` serves no `/status` at all, and reading that
     /// as somebody else's Metro would hand a user a sentence about their own. A header
     /// that fits two folders on this disk, or folders that cannot be read, is here too.
-    case unidentifiable(observed: String)
+    case unidentifiable(observed: String, cause: Undecided = .noAnswer)
     /// Something answered, and it was not Metro's answer. A connection that opened
     /// and then said nothing is here too — it is held, whatever holds it.
     case notMetro(observed: String)
     /// Nothing is listening. The only branch that starts one.
     case empty
+
+    /// Why a port that answered stays undecided. What to do next differs, the stop does not.
+    public enum Undecided: Sendable, Equatable {
+        /// The port did not say which project it serves.
+        case noAnswer
+        /// The path it sent fits this project and these other folders.
+        case fitsAlso([String])
+        /// The path it sent may fit a folder that cannot be read.
+        case unreadableFolders
+    }
 
     /// Legacy default. Explicit workflow ports also reach the native Debug build.
     public static let port = 8081
@@ -109,18 +119,12 @@ public enum MetroVerdict: Sendable, Equatable {
                 )
             )
 
-        case .unidentifiable(let observed):
+        case .unidentifiable(let observed, let cause):
             return DomainError(
                 summary: "port \(port) answered, but which project's Metro is there "
                     + "could not be confirmed",
                 observed: observed,
-                remediation: Remediation(
-                    summary: "A React Native project without `@react-native-community/cli-server-api` "
-                        + "serves no `/status`, and neither does anything that is not Metro — from "
-                        + "here the two look alike. This says which process is listening on "
-                        + "\(port).",
-                    command: Self.listenerCommand(port: port)
-                )
+                remediation: Remediation(summary: Self.nextStep(cause, port: port), command: Self.listenerCommand(port: port))
             )
 
         case .notMetro(let observed):
@@ -133,6 +137,23 @@ public enum MetroVerdict: Sendable, Equatable {
                     command: Self.listenerCommand(port: port)
                 )
             )
+        }
+    }
+
+    /// Stopping comes before renaming: a server keeps sending the path it started in, so
+    /// with the other folder gone its Metro would read as this project's.
+    private static func nextStep(_ cause: Undecided, port: Int) -> String {
+        switch cause {
+        case .noAnswer:
+            "A React Native project without `@react-native-community/cli-server-api` "
+                + "serves no `/status`, and neither does anything that is not Metro — from "
+                + "here the two look alike. This says which process is listening on "
+                + "\(port)."
+        case .fitsAlso(let folders):
+            "Find the process listening on \(port) and stop it yourself. Then rename this project's "
+                + "folder or the other one before running again: \(folders.joined(separator: ", "))"
+        case .unreadableFolders:
+            "Allow reading the folders next to this project, or find the process listening on \(port) and stop it yourself."
         }
     }
 
@@ -179,11 +200,13 @@ public enum MetroVerdict: Sendable, Equatable {
         guard [anchor.lastPathComponent, URL(fileURLWithPath: own).lastPathComponent].contains(where: { couldSend(sent, from: $0) })
         else { return .another(projectRoot: root) }
         guard let senders = folders(sending: root) else {
-            return .unidentifiable(observed: "\(root) is URL-escaped, and the folders it could name could not be read")
+            return .unidentifiable(observed: "\(root) is URL-escaped, and the folders it could name could not be read",
+                                   cause: .unreadableFolders)
         }
         guard senders.contains(own) else { return .another(projectRoot: root) }
         guard senders.count == 1 else {
-            return .unidentifiable(observed: "\(root) fits two folders, with and without URL escapes")
+            return .unidentifiable(observed: "\(root) fits two folders, with and without URL escapes",
+                                   cause: .fitsAlso(senders.subtracting([own]).sorted()))
         }
         return .mine
     }

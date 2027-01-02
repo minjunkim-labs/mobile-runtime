@@ -178,6 +178,26 @@ struct FailureSummaryTests {
         #expect(summary.findings.first?.status == "unknown")
     }
 
+    /// Exit 0, as ADR-0007 has it: the port is not this project's to stop, or it cannot be told whose it is.
+    @Test("a down that left a server running is not shown as plain success")
+    func downWithBlocked() throws {
+        let blocker = try #require(MetroVerdict.unidentifiable(observed: "/a/My%20App fits two folders, with and without URL escapes",
+                                                               cause: .fitsAlso(["/a/My%20App"])).blocker)
+        let down = TeardownReport(items: [.blocked("metro", blocker), .stopped("app", "stopped")])
+        #expect(down.exitCode == 0)
+        let result = workflow(.down, state: "succeeded", down: down, remaining: ["metro: \(blocker.message)"])
+        let summary = try #require(FailureSummary(workflow: result))
+        #expect(summary.headline == "종료: 확인할 항목 있음")
+        #expect(summary.findings.map(\.id) == ["metro"])
+        #expect(summary.findings.first?.command == "lsof -nP -iTCP:8081 -sTCP:LISTEN")
+        #expect(summary.findings.first?.remediation.map(GUIText.projectText)
+            == "아래 명령으로 8081번 포트를 쓰는 프로세스를 찾아 직접 끄세요. 그다음 이 폴더나 다른 폴더의 이름을 바꾸고 실행하세요. 다른 폴더: /a/My%20App")
+        // The item says it, so what remains does not say it again.
+        #expect(summary.remaining.isEmpty)
+        #expect(summary.spoken.contains("8081번 포트가 응답했지만"))
+        #expect(!summary.spoken.contains("확인 불가 0개"))
+    }
+
     @Test("a down that could not stop something names that item")
     func downFailure() throws {
         let down = TeardownReport(items: [.stopped("app", "stopped"), .failed("metro", DomainError(summary: "port 8081 is held", remediation: Remediation(summary: "Stop it")))])
