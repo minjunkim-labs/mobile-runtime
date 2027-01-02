@@ -306,6 +306,40 @@ struct WorkflowExecutionTests {
         }
     }
 
+    // What the start script is given is `MetroStageTests`' to see: it is the same `--port` for every script.
+    @Test("a chosen port is let through to an app with Expo whose start script is Expo's or React Native's own (#547)", arguments: [
+        ("expo start", true), (" expo start\n", true), ("react-native start", true), ("expo start --dev-client", false), ("node server.js", false),
+    ] as [(String, Bool)])
+    func expoPort(start: String, forwards: Bool) async throws {
+        let repo = try iosProject(), port = 8097
+        let manifest: [String: Any] = ["dependencies": ["expo": "~54.0.0", "react-native": "0.81.0"], "scripts": ["start": start]]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: repo.url("package.json"))
+        try repo.write("node_modules/react-native/React-Core.podspec", "RCT_METRO_PORT=${RCT_METRO_PORT}")
+        try repo.write("node_modules/react-native/React/Base/RCTBundleURLProvider.mm", "RCT_jsLocation stringForKey:kRCTJsLocationKey")
+        let base = try iosUpRunner(repo)
+        let settings = "-project \(repo.url("ios/MyApp.xcodeproj").path) -scheme MyApp -configuration Debug -destination platform=iOS Simulator,id=A -derivedDataPath \(try RunLogs(project: repo.root).derivedDataDirectory.path)"
+        var runner = forwards ? base : FakeProcessRunner()
+        if forwards {
+            runner.responses["xcodebuild \(settings) RCT_METRO_PORT=\(port) build"] = base.responses["xcodebuild \(settings) build"]
+            runner.responses["xcodebuild -showBuildSettings -json \(settings) RCT_METRO_PORT=\(port)"] = base.responses["xcodebuild -showBuildSettings -json \(settings)"]
+            runner.responses["curl -s -i -m 2 http://localhost:\(port)/status"] = .ok(MetroStatus.running(projectRoot: repo.root))
+            runner.responses["xcrun simctl launch A com.test.MyApp -RCT_jsLocation localhost:\(port)"] = .ok("com.test.MyApp: 3538")
+        }
+        let result = await WorkflowExecution.run(.up, input: WorkflowInput(project: ProjectInspectionInput(
+            directory: repo.root, environment: [:]), port: port), runner: runner, leases: temporaryLeases())
+        #expect(result.exitCode == (forwards ? 0 : 1), Comment(rawValue: result.up?.failure?.message ?? result.operation.nextAction ?? ""))
+        if forwards {
+            #expect(result.up?.context.metro?.port == port)
+            #expect(runner.log.all.contains { $0.arguments.contains("RCT_METRO_PORT=\(port)") && $0.arguments.last == "build" })
+            #expect(runner.log.all.contains { $0.arguments.suffix(2) == ["-RCT_jsLocation", "localhost:\(port)"] })
+        } else {
+            // The way out that is named is one that this project can take.
+            #expect(result.operation.nextAction?.contains("standard expo start or react-native start script") == true)
+            #expect(GUIText.projectText(result.operation.nextAction ?? "").contains("expo start나 react-native start를 쓰거나"))
+            #expect(runner.log.all.isEmpty)
+        }
+    }
+
     @Test("down acquires the recorded selected endpoint and preserves another client's lease")
     func recordedPortConflict() async throws {
         let repo = try iosProject()

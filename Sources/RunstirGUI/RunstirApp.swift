@@ -111,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         // A folder may have gone or come back, with its disk, since the list was read.
+        // One that was not found before is read in the background, so this menu still shows it as it was.
         model.reload()
         let projects = ProjectMenuEntry.listed(model.projects) { $0.session.task != nil }
         let others = model.activeOutsideProjects
