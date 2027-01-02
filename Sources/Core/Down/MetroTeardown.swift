@@ -75,6 +75,8 @@ public struct MetroTeardown: Sendable {
         let after = (try? await MetroVerdict.ask(anchor: anchor, runner: runner, port: port)) ?? .unidentifiable(
             observed: "the port could not be asked again after SIGTERM"
         )
+        // A port that says nothing is not "still answering".
+        if case .silent = after, let blocker = after.blocker(port: port) { return .failed(Self.id, blocker) }
         let listed = pids.map(String.init).joined(separator: ", ")
         switch after {
         case .empty:

@@ -348,10 +348,11 @@ public struct AndroidBuildStage: Stage {
 }
 
 /// What a failed Gradle run said went wrong. Gradle writes the cause on the lines after `* What went wrong:`,
-/// up to the next `* ` heading, and a native build puts ninja's whole output there. So the lines are ranked: the
-/// failed task and its first sentence, then the lines that name an error wherever they stand, then the rest.
+/// up to the next `* ` heading, and a native build puts the whole output of CMake or ninja there. So the lines are
+/// ranked: the failed task and its first sentence, then the lines that name an error wherever they stand, then what
+/// follows such a line in the cause, then the rest.
 private final class GradleFailureExcerpt: @unchecked Sendable {
-    private enum Rank: Int { case task, error, rest }
+    private enum Rank: Int { case task, error, detail, rest }
     private struct Line {
         let rank: Rank
         let order: Int
@@ -367,6 +368,8 @@ private final class GradleFailureExcerpt: @unchecked Sendable {
     private var kept: [Line] = []
     private var seen: Set<String> = []
     private var inCause = false
+    /// How many more lines of the cause still belong to the error above them: CMake writes its reason there.
+    private var details = 0
     private var order = 0
 
     func append(_ line: String) {
@@ -374,23 +377,32 @@ private final class GradleFailureExcerpt: @unchecked Sendable {
         lock.withLock {
             if line.hasPrefix("* ") || line.hasPrefix("===") {
                 inCause = line.hasPrefix("* What went wrong:")
+                details = 0
                 return
             }
             // The plugin repeats ninja's lines with this prefix as they come.
             var said = line.trimmingCharacters(in: .whitespaces)
             if said.hasPrefix("C/C++: ") { said = String(said.dropFirst("C/C++: ".count)) }
             guard !said.isEmpty else { return }
-            let isError = said.localizedCaseInsensitiveContains("error:") || said.contains("CMake Error")
-                || said.contains("command not found")
+            // `[3/77] …` and `-- …` are how ninja and CMake say what went well.
+            let isCause = inCause && !said.hasPrefix("> Task ") && !said.hasPrefix("-- ")
+                && said.range(of: #"^\[\d+/\d+\] "#, options: .regularExpression) == nil
             let rank: Rank
-            if inCause, !said.hasPrefix("> Task "), kept.filter({ $0.rank == .task }).count < 2 { rank = .task }
-            else if isError { rank = .error }
-            else if inCause, !said.hasPrefix("> Task "), said.range(of: #"^\[\d+/\d+\] "#, options: .regularExpression) == nil { rank = .rest }
+            if isCause, kept.filter({ $0.rank == .task }).count < 2 { rank = .task }
+            else if Self.namesError(said) { rank = .error; details = inCause ? 3 : 0 }
+            else if isCause, details > 0 { rank = .detail; details -= 1 }
+            else if isCause { rank = .rest }
             else { return }
             guard kept.filter({ $0.rank == rank }).count < Self.limit, seen.insert(said).inserted else { return }
             order += 1
             kept.append(Line(rank: rank, order: order, text: said.count > Self.width ? String(said.prefix(Self.width)) + "…" : said))
         }
+    }
+
+    /// `e: ` is Kotlin's.
+    private static func namesError(_ line: String) -> Bool {
+        line.localizedCaseInsensitiveContains("error:") || line.hasPrefix("e: ")
+            || ["CMake Error", "command not found", "No such file or directory"].contains { line.contains($0) }
     }
 
     var text: String {

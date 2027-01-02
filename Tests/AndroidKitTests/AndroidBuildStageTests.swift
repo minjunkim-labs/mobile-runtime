@@ -519,10 +519,36 @@ struct AndroidBuildStageTests {
 
         let error = await #expect(throws: DomainError.self) { try await scenario.stage.run(&context) }
 
-        #expect((error?.observed ?? "").split(separator: "\n").map(String.init) == errors.prefix(8) + [
-            "Execution failed for task ':app:compileDebugJavaWithJavac'.",
-            "> Compilation failed; see the compiler error output for details.",
-        ])
+        let expected = errors.prefix(8).joined(separator: "\n") + """
+
+            Execution failed for task ':app:compileDebugJavaWithJavac'.
+            > Compilation failed; see the compiler error output for details.
+            """
+        #expect(error?.observed == expected)
+    }
+
+    @Test("a failed CMake configuration shows its reason under the status lines")
+    func cmakeFailureReason() async throws {
+        let status = (1...20).map { "  -- Detecting feature \($0) - done" }.joined(separator: "\n")
+        let scenario = try buildScenario(assembleResponse: .failed(1, """
+            FAILURE: Build failed with an exception.
+            * What went wrong:
+            Execution failed for task ':app:configureCMakeDebug[arm64-v8a]'.
+            > [CXX1429] error when building with cmake using /fixture/CMakeLists.txt: -- The C compiler identification is Clang 18.0.0
+            \(status)
+              CMake Error at CMakeLists.txt:37 (add_subdirectory):
+                add_subdirectory given source
+                "/fixture/codegen/jni/" which is not an existing directory.
+              -- Configuring incomplete, errors occurred!
+            * Try:
+            > Run with --stacktrace option to get the stack trace.
+            """))
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) { try await scenario.stage.run(&context) }
+
+        #expect(error?.observed?.contains("which is not an existing directory.") == true)
+        #expect(error?.observed?.contains("Detecting feature 1 ") == false)
     }
 
     @Test("pipeline is validate, Node dependencies, then Android build only")

@@ -568,19 +568,20 @@ struct WorkflowExecutionTests {
 
     /// What `simctl spawn A launchctl list` says, whether the project's install record names A, and whether down releases it.
     enum Unfinished: CaseIterable {
-        case shutDown, onlyApple, recordedAppGone, anotherApp, recordedAppRunning, unreadable
+        case shutDown, onlyApple, recordedAppGone, anotherApp, anotherAppBesideRecorded, recordedAppRunning, unreadable
 
         var launchctl: FakeProcessRunner.Response {
             func list(_ app: String) -> FakeProcessRunner.Response { .ok("PID\tStatus\tLabel\n4242\t0\tUIKitApplication:\(app)[a1b2][rb-legacy]\n") }
             return switch self {
             case .shutDown: .failed(149, "Process spawn via launchd failed because device is not booted.")
-            case .onlyApple: list("com.apple.mobilesafari")
-            case .recordedAppGone, .anotherApp: list("com.someone.else")
+            case .onlyApple, .recordedAppGone: list("com.apple.mobilesafari")
+            // It may be another app of the same workspace, which the record does not name.
+            case .anotherApp, .anotherAppBesideRecorded: list("com.test.Second")
             case .recordedAppRunning: list("com.test.MyApp")
             case .unreadable: .failed(1, "Simulator observation failed")
             }
         }
-        var isRecorded: Bool { self == .recordedAppGone || self == .recordedAppRunning }
+        var isRecorded: Bool { [.recordedAppGone, .anotherAppBesideRecorded, .recordedAppRunning].contains(self) }
         var isReleased: Bool { [.shutDown, .onlyApple, .recordedAppGone].contains(self) }
     }
 

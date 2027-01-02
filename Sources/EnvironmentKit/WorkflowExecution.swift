@@ -227,14 +227,12 @@ public enum WorkflowExecution {
                 }
             }
             let device: ResourceKey?
-            var installed: InstallRecord?
             switch kind {
             case .up: device = operation.device.map { .device(platform, $0) }
             case .down:
                 switch platform {
                 case .ios:
-                    installed = try InstallRecord.read(from: RunLogs(project: anchor.directory), leases: leases, ownerProject: owner.project)
-                    device = installed.map { .device(.ios, $0.udid) }
+                    device = try InstallRecord.read(from: RunLogs(project: anchor.directory), leases: leases, ownerProject: owner.project).map { .device(.ios, $0.udid) }
                 case .android:
                     device = try androidTeardownDeviceKey(anchor: anchor)
                 }
@@ -261,7 +259,7 @@ public enum WorkflowExecution {
                 catch let error where !(error is CancellationError) { unlisted = error }
             }
             let unfinishedDevices: [ResourceKey] = unfinished.map { .device(.ios, $0) }
-            let resources = (device.map { [$0] } ?? []) + unfinishedDevices + leftoverClaims.map(\.device) + recordedAndroid + (flutterReentry?.resourceKeys ?? [])
+            let resources: [ResourceKey] = (device.map { [$0] } ?? []) + unfinishedDevices + leftoverClaims.map(\.device) + recordedAndroid + (flutterReentry?.resourceKeys ?? [])
                 + (kind == .build ? [] : [metroPort, recordedPort].compactMap { $0 }.map(ResourceKey.port))
             let resourceLease = try leases.acquire(resources + (flutterPort.map { [.port($0)] } ?? []), owner: owner)
             defer { resourceLease.release() }
@@ -311,8 +309,8 @@ public enum WorkflowExecution {
                     for udid in unfinished {
                         do {
                             try Task.checkCancellation()
-                            items.append(try await simulatorReservationCleanup(udid: udid, installed: installed, leases: leases,
-                                project: owner.project, runner: runner, locator: wiring.locator))
+                            items.append(try await simulatorReservationCleanup(udid: udid, leases: leases, project: owner.project,
+                                runner: runner, locator: wiring.locator))
                         } catch is CancellationError {
                             cancelled = true
                             items.append(.unknown(simulatorReservationID, "the unfinished reservation on Simulator \(udid) was preserved: cancelled before cleanup"))
@@ -403,8 +401,17 @@ public enum WorkflowExecution {
             case (.build, .ios), (.up, .ios):
                 let flutter: FlutterIOSWorkflow?
                 if anchor.framework == .flutter {
-                    flutter = try await FlutterIOSWorkflow(anchor: anchor, input: input.project, preparation: wiring.flutter,
-                        runner: wiring.projectRunner, trackingRunner: runner)
+                    do {
+                        flutter = try await FlutterIOSWorkflow(anchor: anchor, input: input.project, preparation: wiring.flutter,
+                            runner: wiring.projectRunner, trackingRunner: runner)
+                    } catch {
+                        // No stage ran, so the device is as this up found it.
+                        if let reservation {
+                            do { try leases.restoreAfterRejectedInstallation(reservation) }
+                            catch { operation.remaining.append("The device reservation was preserved: \(error)") }
+                        }
+                        throw error
+                    }
                 } else { flutter = nil }
                 let stages = iOSStages(workflow: kind == .build ? .build : .up,
                     anchor: anchor, doctor: wiring.engine, config: config, lookup: wiring.lookup,

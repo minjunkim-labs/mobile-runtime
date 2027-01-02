@@ -8,7 +8,7 @@ change.
 |-----|----------|
 | `folder:<volume>:<file>` — the real workspace folder | `setup`, `build`, `up`, `down` |
 | `destination:<canonical path>` — a tool installation destination | `setup` (shared Bundle destination) |
-| `device:<platform>:<identity>` — the selected or recorded execution device | `up`, `down` with a recorded device |
+| `device:<platform>:<identity>` — the selected or recorded execution device | `up`, `down` with a recorded device or, on iOS, an unfinished reservation |
 | `app:<platform>:<device>:<app id>` — the app a run replaces | named in post-run conflicts |
 | `port:8081` — the development server port | `up`, `down` |
 

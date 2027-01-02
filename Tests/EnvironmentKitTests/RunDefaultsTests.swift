@@ -73,7 +73,7 @@ struct RunDefaultsTests {
         #expect(chosen() == "B")
         try store.record(.ios, device: "A", appID: "com.test.one", of: repo.root, app: app.id)
         #expect(chosen() == "A")
-        // A build that failed leaves only the reservation. An operation that runs now uses the device.
+        // A run that was forced to quit leaves only the reservation. An operation that runs now uses the device.
         try reserve()
         #expect(chosen() == "A")
         let lease = try leases.acquire([.device(.ios, "A")], owner: LeaseOwner(operationId: "op2", command: "up", project: path))

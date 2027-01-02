@@ -91,21 +91,17 @@ public func simulatorReservations(project: String, leases: ResourceLeases, runne
 }
 
 /// Releases one of `simulatorReservations` once nothing that run could have left is running there. Call while
-/// holding the device, after `AppTeardown` stopped the recorded app. Nothing else is stopped here.
+/// holding the device, after `AppTeardown` stopped the recorded app. Nothing is stopped here.
 ///
-/// - Parameter installed: what the project's install record names. It names the app only for its own
-///   Simulator; on another one the run may have left any app, so every app but Apple's own counts.
-public func simulatorReservationCleanup(udid: String, installed: InstallRecord?, leases: ResourceLeases, project: String,
+/// The reservation names no app, and the install record may be another app's of the same workspace. So every
+/// running app but Apple's own counts.
+public func simulatorReservationCleanup(udid: String, leases: ResourceLeases, project: String,
                                         runner: any ProcessRunner, locator: XcodeLocator) async throws -> TeardownItem {
     switch try await runningApps(udid: udid, runner: runner, locator: locator) {
     case .unknown(let said):
         return .unknown(simulatorReservationID, "the unfinished reservation on Simulator \(udid) was preserved; its apps could not be observed: \(said)")
     case .running(let apps):
-        let left = apps.first { app in
-            if let installed, installed.udid == udid { return app.bundleID == installed.bundleId }
-            return !app.bundleID.hasPrefix("com.apple.")
-        }
-        if let left {
+        if let left = apps.first(where: { !$0.bundleID.hasPrefix("com.apple.") }) {
             return .unknown(simulatorReservationID, "the unfinished reservation on Simulator \(udid) was preserved because \(left.bundleID) is still running there. "
                 + "Stop that app or shut down the Simulator, then run mobile down --platform ios again.")
         }

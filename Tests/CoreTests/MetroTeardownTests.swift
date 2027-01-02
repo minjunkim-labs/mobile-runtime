@@ -57,6 +57,15 @@ private final class PortSequence: ProcessRunner, @unchecked Sendable {
 
 @Suite("metro teardown")
 struct MetroTeardownTests {
+    @Test("a port that says nothing is not stopped, and is not said to answer")
+    func silent() async throws {
+        let runner = FakeProcessRunner(responses: [MetroStatus.command: .failed(28, ""), MetroStatus.patientCommand: .failed(28, "")])
+        let item = try await teardown(runner)
+        #expect(item.status == .blocked)
+        #expect(item.detail?.contains("did not answer in time") == true)
+        #expect(!runner.log.all.contains { $0.executable == "kill" })
+    }
+
     /// The kill is SIGTERM and the pid comes from the port at that moment — no state
     /// file, because a pid in a file goes stale without saying so (ADR-0007).
     @Test("this project's selected Metro endpoint is stopped with SIGTERM and named by pid", arguments: [8081, 8097])
