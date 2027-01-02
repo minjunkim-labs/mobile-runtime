@@ -11,11 +11,18 @@ struct InstallRows: View {
     var body: some View {
         // A note that several installs share stands once under them, with their names unless it holds for all.
         let notes = Dictionary(grouping: installs.filter { $0.note != nil }) { $0.note! }.filter { $0.value.count > 1 }
-        ForEach(installs, id: \.id) { install in
-            if install.id != installs.first?.id { Divider() }
-            row(install, note: install.note.flatMap { notes[$0] == nil ? $0 : nil })
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: RunstirMetrics.spacing, verticalSpacing: 8) {
+            ForEach(installs, id: \.id) { install in
+                // As wide as the table, so the columns stay together.
+                if install.id != installs.first?.id { Divider().gridCellUnsizedAxes(.horizontal) }
+                row(install)
+                if let note = install.note, notes[note] == nil {
+                    Text(GUIText.projectText(note)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
-        if let total = GUIText.plannedTotal(installs) { Divider(); Text(total).font(RunstirFont.emphasis) }
+        // One install has its size in its own row.
+        if installs.count > 1, let total = GUIText.plannedTotal(installs) { Divider(); Text(total).font(RunstirFont.emphasis) }
         if !notes.isEmpty { Divider() }
         ForEach(notes.keys.sorted(), id: \.self) { note in
             let names = notes[note]!.count == installs.count ? "" : notes[note]!.map { GUIText.plannedPackage($0.package).name }.joined(separator: ", ") + ": "
@@ -34,18 +41,16 @@ struct InstallRows: View {
         }
     }
 
-    private func row(_ install: EnvironmentInstallPlan.Install, note: String?) -> some View {
-        let package = GUIText.plannedPackage(install.package)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(package.name).font(RunstirFont.emphasis)
-                if let device = install.device { Text(device) }
-                Text(GUIText.plannedVersion(install)).font(RunstirFont.mono)
-                if let purpose = package.purpose { Text(purpose).foregroundStyle(RunstirPalette.textSecondary.color) }
-                if let size = GUIText.plannedSize(install) { Text(size) }
-            }
-            if let note { Text(GUIText.projectText(note)).fixedSize(horizontal: false, vertical: true) }
-        }.accessibilityElement(children: .combine)
+    /// VoiceOver reads the row as one: the first cell says all of it.
+    private func row(_ install: EnvironmentInstallPlan.Install) -> some View {
+        let package = GUIText.plannedPackage(install.package), version = GUIText.plannedVersion(install), size = GUIText.plannedSize(install)
+        return GridRow {
+            Text(package.name).font(RunstirFont.emphasis)
+                .accessibilityLabel([package.name, install.device ?? package.purpose, version, size].compactMap { $0 }.joined(separator: ", "))
+            Text(version).font(RunstirFont.mono).accessibilityHidden(true)
+            Text(size ?? "").accessibilityHidden(true)
+            Text(install.device ?? package.purpose ?? "").foregroundStyle(RunstirPalette.textSecondary.color).accessibilityHidden(true)
+        }
     }
 }
 

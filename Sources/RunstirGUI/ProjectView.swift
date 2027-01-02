@@ -85,6 +85,8 @@ struct ProjectView: View {
     @State private var allowed = false
     private let permissions = RepositoryPermissionStore.user
     @State private var detailsOpen = false
+    /// What a run folds while it goes on and once its app is up.
+    @State private var settingsOpen = false
     /// The plan of a project that can already run (dependency alignment only) stays folded until it is asked for.
     @State private var planOpen = false
     @State private var refreshAfterIdle = false
@@ -149,11 +151,13 @@ struct ProjectView: View {
                         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                             readinessHeadline.id(Region.readiness)
                             if shownReadiness == .needsPermission { permissionSection }
-                            ForEach(openChecks, id: \.id) { checkRow($0) }
+                            if planLeads { changePlan.padding(.top, RunstirMetrics.spacing) }
+                            CheckRows(rows: openRows, planShows: planShows)
                         }
-                        if let error, error != Self.portError || !detailsOpen { errorLabel(error) }
+                        if let error, error != Self.portError || !detailsOpen || (foldsSettings && !settingsOpen) { errorLabel(error) }
                         workflowResult
-                        if let applied { preparationResult(applied) }
+                        if let heldDevice { Text(heldDevice).textSelection(.enabled) }
+                        if let applied, !(foldsSettings && applied.isDone) { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice, isShown: isShown,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
@@ -161,19 +165,19 @@ struct ProjectView: View {
                                 refreshAfterIdle = checks
                             }
                         }
-                        if let preparation, let plan = shownPlan {
-                            if planIsOptional {
-                                DisclosureGroup(isExpanded: $planOpen) {
-                                    planSection(preparation, plan).padding(.top, 6)
-                                } label: { Text("의존성 정렬 계획").accessibilityIdentifier("project.plan") }
-                            } else {
-                                planSection(preparation, plan)
-                            }
+                        if !planLeads, !(foldsSettings && planIsOptional) { changePlan }
+                        if foldsSettings {
+                            DisclosureGroup(isExpanded: $settingsOpen) {
+                                VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
+                                    runFacts
+                                    if let applied, applied.isDone { preparationResult(applied) }
+                                    if planIsOptional { changePlan }
+                                    settings
+                                }.padding(.top, 6)
+                            } label: { Text("실행 설정과 기록").accessibilityIdentifier("project.settings") }
+                        } else {
+                            settings
                         }
-                        if selectedCandidate != nil { runSettings }
-                        detailSelection
-                        checkDetails
-                        progressLog
                     }.padding(RunstirMetrics.padding)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }.onChange(of: reveal) { _, target in
@@ -488,6 +492,21 @@ struct ProjectView: View {
     /// The plan on screen is the one being applied, until the check after it makes a new one.
     private var planIsApproved: Bool { activity == .preparing || (checking && applied?.isDone == true) }
 
+    /// The approval is what to do next, so what it changes stands right under the headline and the checks follow it (#561).
+    private var planLeads: Bool { mainAction == .approve && !planIsOptional && shownPlan != nil }
+
+    @ViewBuilder private var changePlan: some View {
+        if let preparation, let plan = shownPlan {
+            if planIsOptional {
+                DisclosureGroup(isExpanded: $planOpen) {
+                    planSection(preparation, plan).padding(.top, 6)
+                } label: { Text("의존성 정렬 계획").accessibilityIdentifier("project.plan") }
+            } else {
+                planSection(preparation, plan)
+            }
+        }
+    }
+
     private func planSection(_ preparation: PreparationResult, _ plan: PreparationPlan) -> some View {
         VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
             if let error = preparation.operation.error {
@@ -595,12 +614,20 @@ struct ProjectView: View {
             let errors = failure == nil && !asked ? workflowErrors(workflow) : []
             let lines = workflowLines(workflow, failed: failure != nil, asked: asked)
             // Nothing is left to show under a headline that already gives a clean result.
-            if !titled || failure != nil || !errors.isEmpty || !lines.isEmpty {
+            let summary = runSummary
+            if !titled || failure != nil || !errors.isEmpty || !lines.isEmpty || summary?.line != nil || summary?.logs.isEmpty == false {
                 VStack(alignment: .leading, spacing: 4) {
                     // A success with a warning or unknown left must not read "완료" in the heading the focus lands on.
                     if !titled {
                         resultHeading(failure?.headline ?? "\(GUIText.operation(workflow.operation.kind)): \(GUIText.state(workflow.operation.state))",
                                       failure?.tone ?? Self.tone(workflow.operation.state), exitCode: workflow.exitCode, region: .workflow)
+                    }
+                    if let summary {
+                        HStack(alignment: .firstTextBaseline, spacing: RunstirMetrics.spacing) {
+                            if let line = summary.line { Text(line).font(RunstirFont.emphasis) }
+                            // A result that left something to look at lists its logs itself.
+                            if failure == nil { LogButton(logs: summary.logs) }
+                        }
                     }
                     if let failure { FailureView(summary: failure) }
                     ForEach(Array(errors.enumerated()), id: \.offset) {
@@ -635,14 +662,39 @@ struct ProjectView: View {
             lines += operation.remaining.map { .init(name: "남음", value: GUIText.projectItem($0), help: $0) }
         }
         if windowFailed { lines.append(.init(name: "Simulator", value: GUIText.simulatorWindowFailed)) }
-        if let automaticPort { lines.append(.init(name: "Metro 포트", value: GUIText.automaticPort(automaticPort))) }
+        if let automaticPort, runSummary == nil { lines.append(.init(name: "Metro 포트", value: GUIText.automaticPort(automaticPort))) }
         if let uri = operation.developmentServiceURI { lines.append(.init(name: "Flutter VM 서비스", value: uri, mono: true)) }
         if operation.preparedDependencies == true { lines.append(.init(name: "직접 준비한 의존성 사용", value: "재설치와 정합성 검증 생략")) }
-        if !failed, let log = workflow.up?.context.buildLog { lines.append(.init(name: "빌드 로그", value: log, mono: true, oneLine: true)) }
+        if !failed, runSummary == nil, let log = workflow.up?.context.buildLog { lines.append(.init(name: "빌드 로그", value: log, mono: true, oneLine: true)) }
         return lines
     }
 
     // MARK: Run settings
+
+    @ViewBuilder private var settings: some View {
+        if selectedCandidate != nil { runSettings }
+        detailSelection
+        checkDetails
+        progressLog
+    }
+
+    private var foldsSettings: Bool {
+        ProjectHeadline.foldsSettings(activity: checking ? .checking : activity, latestRun: runIsLatest ? workflow : nil, readiness: readiness, targets: targets)
+    }
+
+    private var runSummary: RunSummary? {
+        RunSummary(runIsLatest ? workflow : nil, device: devices.first { $0.id == workflow?.operation.device }.map { GUIText.deviceTitle($0, among: devices) })
+    }
+
+    /// A device that was passed over for another project's. The settings say it too, so only while they are folded.
+    private var heldDevice: String? { foldsSettings && automaticDevice?.held != nil ? GUIText.deviceNotes(automaticDevice).last : nil }
+
+    /// The same run's paths and the port's reason, for who looks for them.
+    @ViewBuilder private var runFacts: some View {
+        let facts: [FactRows.Fact?] = [automaticPort.map { .init(name: "Metro 포트", value: GUIText.automaticPort($0)) }]
+            + (runSummary?.logs ?? []).map { .init(name: $0.label, value: $0.path, mono: true) }
+        if facts.contains(where: { $0 != nil }) { FactRows(facts).textSelection(.enabled) }
+    }
 
     private var settingsAreAndroid: Bool { runPlatform == .android }
 
@@ -661,8 +713,11 @@ struct ProjectView: View {
                     choicePicker("Scheme", selection: $scheme, options: targets?.schemes ?? [], defaultValue: targets?.scheme, field: .scheme)
                     choicePicker("빌드 구성", selection: $configuration, options: targets?.configurations ?? [], defaultValue: targets?.configuration, field: .configuration)
                 }
-                if let action = targets?.nextAction {
-                    Label("선택 항목을 확인하지 못했습니다: \(GUIText.projectText(action))", systemImage: statusMark("unknown").symbol)
+                // A check that says the same stands right under the headline.
+                if let action = targets?.nextAction, result?.report.says(action) != true {
+                    let said = ToolText(action)
+                    Label("선택 항목을 확인하지 못했습니다: \(said.summary)", systemImage: statusMark("unknown").symbol)
+                    OriginalText(said.original)
                 }
             }.disabled(busy).frame(maxWidth: .infinity, alignment: .leading).padding(6)
         } label: { Text("실행 설정").font(RunstirFont.heading).accessibilityAddTraits(.isHeader) }
@@ -731,16 +786,18 @@ struct ProjectView: View {
         return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil)
     }
 
+    private var openRows: OpenCheckRows { OpenCheckRows(openChecks, plan: planIsOptional ? nil : pendingPlan) }
+
     @ViewBuilder private var checkDetails: some View {
         if let result {
-            let shown = Set(openChecks.map(\.id))
+            let shown = openRows.shownInFull
             let rest = result.report.checks.filter { !shown.contains($0.id) }
             let count = { (status: CheckStatus) in rest.filter { $0.status == status }.count }
             let left = GUIText.problemCounts(errors: count(.error), unknown: count(.unknown))
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: RunstirMetrics.spacing) {
                     if let selectionError = result.selection.error { Text("실패: \(GUIText.projectText(selectionError))").foregroundStyle(RunstirPalette.danger.color) }
-                    ForEach(rest, id: \.id) { checkRow($0) }
+                    ForEach(rest, id: \.id) { CheckRow(check: $0, planShows: planShows) }
                 }.textSelection(.enabled).padding(.top, 6)
             } label: { Text(left.isEmpty ? "환경 확인 상세" : "환경 확인 상세 · \(left)").accessibilityIdentifier("project.checks") }
         }
@@ -749,26 +806,6 @@ struct ProjectView: View {
     private func planShows(_ command: String) -> Bool {
         guard let plan = shownPlan, !planIsOptional || planOpen else { return false }
         return EnvironmentInstallPlan(plan).aligns(with: command)
-    }
-
-    private func checkRow(_ check: CheckResult) -> some View {
-        let mark = statusMark(check.status.rawValue)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Label(mark.word, systemImage: mark.symbol).foregroundStyle(mark.color.color)
-                Text(GUIText.checkTitle(check)).font(RunstirFont.emphasis)
-            }
-            // An unknown often gives what was observed again as the start of its reason.
-            if let observed = check.outcome.observed, check.outcome.reason?.contains(observed) != true { Text(GUIText.projectText(observed)) }
-            if let reason = check.outcome.reason { Text(GUIText.projectText(reason)) }
-            // The plan leaves a warning out, so what it must reach stands here.
-            if check.status != .pass, let required = check.outcome.required { FactRows([.init(name: "요구", value: GUIText.projectText(required))]) }
-            if let remediation = check.outcome.remediation {
-                Text(GUIText.projectText(remediation.summary))
-                // The plan on screen shows the command that its approval runs.
-                if let command = remediation.command, !planShows(command) { Text(command).font(RunstirFont.mono) }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).help(check.id).accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var progressLog: some View {
@@ -831,11 +868,14 @@ struct ProjectView: View {
         inspect(withPlan: false)
     }
 
-    /// A control inside the collapsed 세부 선택 exists only once it is open. The body scrolls to a field that is in it.
+    /// A control inside the collapsed 세부 선택, or inside the settings that a run folds, exists only once it is open. The body scrolls to a field that is in it.
     private func moveFocus(to field: Field) {
         let inDetails: Set<Field> = [.app, .entrypoint, .port, .preparedDependencies, .build]
-        guard inDetails.contains(field), !detailsOpen else { reveal = field; focus = field; return }
-        detailsOpen = true
+        let inSettings = inDetails.union([.platform, .scheme, .configuration, .module, .variant])
+        let isFolded = foldsSettings && !settingsOpen && inSettings.contains(field)
+        guard isFolded || inDetails.contains(field) && !detailsOpen else { reveal = field; focus = field; return }
+        if isFolded { settingsOpen = true }
+        if inDetails.contains(field) { detailsOpen = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
             reveal = field
