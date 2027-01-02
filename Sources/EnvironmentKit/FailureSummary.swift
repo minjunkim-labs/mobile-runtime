@@ -307,6 +307,6 @@ extension GUIText {
 
     /// One progress line of a project task. What a tool wrote itself is not reworded.
     public static func progress(_ event: WorkflowEvent) -> String {
-        AppFileHumanOutput.escape("\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \(projectText($0))" } ?? "")")
+        AppFileHumanOutput.escape(activity(event) ?? "\(stage(event.stageId ?? event.kind)): \(state(event.state))\(event.detail.map { " — \(projectText($0))" } ?? "")")
     }
 }

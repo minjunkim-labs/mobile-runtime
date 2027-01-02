@@ -55,6 +55,9 @@ public struct ProjectHeadline: Equatable, Sendable {
             self.init("Android SDK 라이선스 동의 필요", Self.joined("전문을 읽고 동의할지 정하세요.", Self.warnings(readiness, report)), .warning, .readiness)
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
+        } else if device == .unread, report?.missesGradleFiles == true {
+            // What to do and its command stand right below, so this only says why the list of devices is empty.
+            self.init("Gradle 파일 내려받기 필요", "이 파일이 없어서 기기 목록도 읽지 못했습니다.", .warning, .readiness)
         } else if let device, let title = device.title {
             self.init(title, Self.joined(device.guidance, Self.joined(environment, Self.warnings(readiness, report))), device.tone, .readiness)
         } else {
@@ -188,7 +191,7 @@ public enum RunDevice: Equatable, Sendable {
         switch self {
         case .chosen, .open: nil
         case .absent: "기기를 준비한 뒤 다시 확인하세요."
-        case .unread: "원인은 실행 설정에 있습니다."
+        case .unread: "원인은 아래에 있습니다."
         }
     }
 

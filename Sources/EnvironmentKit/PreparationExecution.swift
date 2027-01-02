@@ -522,7 +522,8 @@ public enum PreparationExecution {
         }
         let activatedRunner: any ProcessRunner = flutter.map { FlutterChildRunner(base: runner, environment: $0.activeEnvironment) } ?? runner
         let currentEnvironment = await ProjectExecutionEnvironment.resolve(anchor: anchor, hostRunner: activatedRunner)
-        let toolRequirements = try await ToolRequirements.resolve(anchor: anchor, platforms: preparationPlatforms, runner: currentEnvironment.runner)
+        let toolRequirements = try await ToolRequirements.resolve(anchor: anchor, platforms: preparationPlatforms, runner: currentEnvironment.runner,
+            environment: input.environment)
         let toolPreparation = try await ToolPreparation.inspect(requirements: toolRequirements, directory: anchor.directory,
             environment: input.environment, runner: runner, currentToolRunner: currentEnvironment.runner)
         steps += toolPreparation.steps

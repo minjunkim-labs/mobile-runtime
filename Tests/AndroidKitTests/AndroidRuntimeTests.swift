@@ -400,7 +400,7 @@ struct AndroidRuntimeTests {
 
     private final class LogPath: @unchecked Sendable { var path: String? }
 
-    enum BundleCase: String, CaseIterable { case expoBundled, metroBundled, stillBundling, expoBundling, metroFailed, expoFailed, noRequest, appExited, reusedMetro }
+    enum BundleCase: String, CaseIterable { case expoBundled, metroBundled, stillBundling, expoBundling, metroFailed, expoFailed, noRequest, permissionDialog, activityUnread, appExited, reusedMetro }
 
     /// #473: a launched pid alone passed while the app never asked Metro for its bundle.
     @Test("android.launch passes only when Metro sees the app's bundle request", arguments: BundleCase.allCases)
@@ -409,6 +409,14 @@ struct AndroidRuntimeTests {
         let start = command("adb", ["-s", serial, "shell", "am", "start", "-W", "-n",
                                     "dev.mobile.fixture/dev.mobile.fixture.MainActivity"])
         let pidof = command("adb", ["-s", serial, "shell", "pidof", scenario.product.applicationId])
+        // At launch the app's own activity is the resumed one; the permission dialog comes over it.
+        let resumed = FakeProcessRunner.Response.ok("mResumedActivity dev.mobile.fixture/dev.mobile.fixture.MainActivity\n")
+        let activities: [FakeProcessRunner.Response] = switch bundleCase {
+        case .permissionDialog: [resumed, .ok("  * Hist #0: ActivityRecord{1a2 u0 dev.mobile.fixture/.MainActivity t9}\n  topResumedActivity=ActivityRecord{3dc u0 "
+            + "com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t9}\n")]
+        case .activityUnread: [resumed, .failed(1, "error: closed")]
+        default: [resumed]
+        }
         var responses: [String: [FakeProcessRunner.Response]] = [
             command("emulator", ["-list-avds"]): [.ok("Pixel\n")],
             command("adb", ["devices"]): [.ok("List of devices attached\n\(serial) device\n")],
@@ -427,7 +435,7 @@ struct AndroidRuntimeTests {
             command("adb", ["-s", serial, "shell", "am", "force-stop", scenario.product.applicationId]): [.ok("")],
             start: [.ok("Status: ok\n")],
             pidof: bundleCase == .appExited ? [.ok("8123\n"), .failed(1, "")] : [.ok("8123\n")],
-            command("adb", ["-s", serial, "shell", "dumpsys", "activity", "activities"]): [.ok("mResumedActivity dev.mobile.fixture/dev.mobile.fixture.MainActivity\n")],
+            command("adb", ["-s", serial, "shell", "dumpsys", "activity", "activities"]): activities,
         ].merging(readyResponses(serial)) { $1 }
         for (command, response) in MetroStatus.startupResponses(
             projectRoot: scenario.repo.root, startPID: 7001, listenerPID: 7003
@@ -442,7 +450,7 @@ struct AndroidRuntimeTests {
         case .expoBundling: "\u{1b}[1mAndroid \u{1b}[22m./index.js \u{1b}[1m 36.6% \u{1b}[22m\u{1b}[2m( 790/7922)\u{1b}[22m\n"
         case .metroFailed: "\u{1b}[31m\u{1b}[7m\u{1b}[1m BUNDLE \u{1b}[22m\u{1b}[27m\u{1b}[39m ./index.js\n"
         case .expoFailed: "\u{1b}[31m\u{1b}[1mAndroid \u{1b}[22mBundling failed \u{1b}[39m2807ms index.js (715 modules)\n"
-        case .noRequest, .appExited, .reusedMetro: ""
+        case .noRequest, .permissionDialog, .activityUnread, .appExited, .reusedMetro: ""
         }
         let state = ScriptedProcessState(responses)
         var runner = ScriptedProcessRunner(state: state)
@@ -480,12 +488,15 @@ struct AndroidRuntimeTests {
             let error = await #expect(throws: DomainError.self) { try await launch.run(&context) }
             #expect(error?.summary.contains("Metro failed to bundle dev.mobile.fixture") == true)
             #expect(error?.observed?.contains("shows a failed bundle") == true)
-        case .noRequest, .appExited:
+        case .noRequest, .permissionDialog, .activityUnread, .appExited:
             let error = await #expect(throws: DomainError.self) { try await launch.run(&context) }
             let observed = error?.observed ?? ""
             #expect(observed.contains("No bundle request appeared in the Metro log at \(metroLog.path ?? "")"))
-            if bundleCase == .noRequest {
-                #expect(error?.summary.contains("no bundle request reached Metro on 8081") == true)
+            if bundleCase != .appExited {
+                #expect(error?.summary.contains("no bundle request") == true && error?.summary.contains("Metro on 8081") == true)
+                // #554: the dialog is named only when it was seen; what could not be read leaves the same failure.
+                #expect((error?.summary.hasPrefix("A permission dialog was open on \(serial), and dev.mobile.fixture (pid 8123) ") == true) == (bundleCase == .permissionDialog))
+                #expect((error?.remediation.summary.hasPrefix("Run mobile up again and answer the permission dialog") == true) == (bundleCase == .permissionDialog))
                 #expect(observed.contains("App process pid 8123: still running."))
             } else {
                 #expect(error?.summary.contains("exited before it loaded its bundle") == true)

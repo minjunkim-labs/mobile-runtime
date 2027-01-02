@@ -95,7 +95,7 @@ public struct EnvironmentInspection: Sendable {
                 targets.nextAction = String(describing: error)
             }
             try Task.checkCancellation()
-            return Self(selection: selection, report: report, targets: targets)
+            return Self(selection: selection, report: report.whereDeviceIsPicked(), targets: targets)
         }
         if let anchor, anchor.framework == .flutter, selection.platform == .android {
             guard allowsRepositoryCode else {

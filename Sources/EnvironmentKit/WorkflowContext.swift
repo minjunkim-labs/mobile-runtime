@@ -67,7 +67,8 @@ public struct WorkflowContext: Sendable {
             }
             if let current = projectEnvironment, anchor.framework != .flutter {
                 do {
-                    let requirements = try await ToolRequirements.resolve(anchor: anchor, platforms: [platform], runner: current.runner)
+                    let requirements = try await ToolRequirements.resolve(anchor: anchor, platforms: [platform], runner: current.runner,
+                        environment: input.environment)
                     let tools = try await ToolPreparation.inspect(requirements: requirements, directory: anchor.directory,
                         environment: input.environment, runner: runner, currentToolRunner: current.runner, planInstallations: false)
                     projectEnvironment = current.activatingTools(tools.activeTools, environment: input.environment)

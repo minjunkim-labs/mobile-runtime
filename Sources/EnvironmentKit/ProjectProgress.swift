@@ -41,10 +41,11 @@ public struct ProjectProgress: Equatable, Sendable {
         self.run = working == .run ? nil : run
         let runCancelled = runIsLatest && workflow?.operation.kind == .up && workflow?.operation.state == "cancelled"
         device = if chosen == .chosen || runCancelled || runIsLatest && run != nil { .pass } else {
-            switch chosen { case .absent: .warning; case .unread: .unknown; default: nil }
+            // Gradle's missing files keep the list from being read, and that is no finding about a device.
+            switch chosen { case .absent: .warning; case .unread: report?.missesGradleFiles == true ? nil : .unknown; default: nil }
         }
         // An unknown or a warning holds no run back, and neither does a plan that was not made. An error does.
-        let leads: Stand? = if checkFailed || readiness == nil || Self.found(report) == .error { nil } else {
+        let leads: Stand? = if checkFailed || readiness == nil || Self.found(report) == .error || chosen == .unread && report?.missesGradleFiles == true { nil } else {
             switch action?.next { case .run?: .run; case .device?: device == .pass ? .run : .device; default: nil }
         }
         stand = working ?? (runCancelled ? .run : leads)

@@ -567,7 +567,7 @@ actor AndroidRuntime {
         let sdk = try doctorContext.requiredSDKRoot()
         let deadline = ContinuousClock.now + timeouts.bundle
         var requested = false
-        var app = "could not be observed"
+        var app = "App process pid \(pid): could not be observed."
         while true {
             guard let log = Self.metroLog(path, from: logStart) else {
                 return " — bundle request not observed: the Metro log at \(path) could not be read"
@@ -587,36 +587,55 @@ actor AndroidRuntime {
             let pids = answer.standardOutput.split(whereSeparator: \.isWhitespace)
             let silentExit = answer.terminationStatus == .exited(1) && answer.combinedOutput.allSatisfy(\.isWhitespace)
             if pids.contains(Substring("\(pid)")) {
-                app = "still running"
+                app = "App process pid \(pid): still running."
             } else if silentExit || answer.terminationStatus.isSuccess && !pids.isEmpty {
                 // Only pidof's silent exit 1, or another pid, shows the launched process is gone.
                 throw DomainError(
-                    summary: "\(product.applicationId) (pid \(pid)) exited before it loaded its bundle from Metro on \(metro.port)",
+                    summary: "\(product.applicationId) (pid \(pid)) exited before it loaded its bundle from Metro (port \(metro.port))",
                     observed: "pidof \(product.applicationId) on \(device.serial) no longer lists pid \(pid). "
-                        + (requested ? "Metro had started a bundle for it" : "No bundle request appeared in the Metro log")
-                        + " at \(path).",
+                        + (requested ? "Metro had started a bundle for it; its log is at \(path)." : "No bundle request appeared in the Metro log at \(path)."),
                     remediation: bundleRemediation
                 )
             } else {
-                app = "could not be observed (\(answer.combinedOutput.lastLines(2)))"
+                app = "App process pid \(pid): could not be observed (\(answer.combinedOutput.lastLines(2)))."
             }
             if requested && ContinuousClock.now >= deadline { return " — Metro still bundling; log at \(path)" }
             guard ContinuousClock.now < deadline else { break }
             try await pause()
         }
+        let observed = "No bundle request appeared in the Metro log at \(path) after launch. "
+            + "adb reverse tcp:\(metro.port) and the Metro identity were confirmed at launch. " + app
+        let waited = timeouts.bundle.components.seconds
+        if try await showsPermissionDialog(serial: device.serial, sdk: sdk) {
+            throw DomainError(
+                summary: "A permission dialog was open on \(device.serial), and \(product.applicationId) (pid \(pid)) sent no bundle request to Metro "
+                    + "on \(metro.port) within \(waited) seconds of its launch.",
+                observed: observed,
+                remediation: Remediation(summary: "Run mobile up again and answer the permission dialog as soon as the device shows it.")
+            )
+        }
         throw DomainError(
-            summary: "\(product.applicationId) started (pid \(pid)) but no bundle request reached Metro on \(metro.port) within \(timeouts.bundle)",
-            observed: "No bundle request appeared in the Metro log at \(path) after launch. "
-                + "adb reverse tcp:\(metro.port) and the Metro identity were confirmed at launch. "
-                + "App process pid \(pid): \(app).",
+            summary: "\(product.applicationId) (pid \(pid)) started, but no bundle request reached Metro on \(metro.port) within \(waited) seconds of its launch.",
+            observed: observed,
             remediation: bundleRemediation
         )
     }
 
+    /// The run stops the app when it fails, so what the device showed is gone by the time this is read.
     private var bundleRemediation: Remediation {
-        Remediation(summary: "Run mobile up again and watch the Emulator screen: a system dialog over the app "
-            + "or a red \"Unable to load script\" screen means the app could not load its bundle. "
-            + "Reload from the app's developer menu, and read adb logcat and the Metro log for the cause.")
+        Remediation(summary: "Run mobile up again and watch the device screen: a system dialog over the app or a red \"Unable to load script\" screen "
+            + "means the app could not load its bundle. adb logcat and the Metro log have the cause.")
+    }
+
+    /// Android asks for a runtime permission in an activity of its own, which then is the resumed one (#554). What cannot be
+    /// read is no dialog: the failure that asked stands either way.
+    private func showsPermissionDialog(serial: String, sdk: URL) async throws -> Bool {
+        do {
+            let activities = try await hostRunner.run(adb(["-s", serial, "shell", "dumpsys", "activity", "activities"], sdk: sdk))
+            return activities.terminationStatus.isSuccess && activities.standardOutput.split(whereSeparator: \.isNewline).contains {
+                $0.contains("esumedActivity") && $0.contains("GrantPermissionsActivity")
+            }
+        } catch is CancellationError { throw CancellationError() } catch { return false }
     }
 
     enum BundleProgress { case none, requested, failed, finished }

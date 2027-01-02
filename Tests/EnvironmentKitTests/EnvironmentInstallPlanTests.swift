@@ -27,6 +27,8 @@ struct EnvironmentInstallPlanTests {
         #expect(plan.installs.map(GUIText.plannedVersion) == ["22.23.2"])
         #expect(GUIText.plannedVersion(.init(id: "android.sdk.package.platforms;android-36", package: "platforms;android-36", version: "2",
                                              destinations: [], note: nil)) == "리비전 2")
+        let flutter = EnvironmentInstallPlan.Install(id: "flutter.sdk", package: "flutter;3.41.9;stable;arm64", version: "00b0c91f06", destinations: [], note: nil)
+        #expect(GUIText.plannedPackage(flutter.package).name == "Flutter" && GUIText.plannedVersion(flutter) == "3.41.9")
         #expect(plan.humanSteps.map(\.kind) == [.license, .adminRights, .executionTrust, .manual, .manual])
         // The person sees where to act, e.g. the folder that needs write access.
         #expect(plan.humanSteps.first { $0.kind == .adminRights }?.target == "/target/host.workspace-access")
@@ -99,6 +101,12 @@ struct EnvironmentInstallPlanTests {
         #expect(EnvironmentInstallPlan(try plan([jdk, reinspect, java("provider")])).humanSteps.map(\.id) == ["android.tools.reinspect", "tools.java"])
         #expect(EnvironmentInstallPlan(try plan([jdk, java("install")])).humanSteps.isEmpty)
         #expect(EnvironmentInstallPlan(try plan([jdk])).humanSteps.map(\.id) == ["android.tools.java"])
+
+        // The iOS version is read once Flutter's own files are there, so only those are a task (#556).
+        let version = item("ios.simulator.runtime", "provider", target: "ios", "The iOS deployment target must be measured from the selected Flutter app scheme.")
+        let generated = item("ios.flutter.generated", "provider", target: "/app/ios", "Run this")
+        #expect(EnvironmentInstallPlan(try plan([generated, version])).humanSteps.map(\.id) == ["ios.flutter.generated"])
+        #expect(EnvironmentInstallPlan(try plan([version])).humanSteps.map(\.id) == ["ios.simulator.runtime"])
 
         // The missing SDK location is one task; a preparation that lacks something else stays.
         let location = item("android.android.sdk", "provider", target: "local.properties", observed: "no SDK root", required: "one unambiguous Android SDK root", "Set sdk.dir")
