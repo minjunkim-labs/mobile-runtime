@@ -472,6 +472,59 @@ struct AndroidBuildStageTests {
         #expect(scenario.runner.log.all.contains { $0.executable == "aapt2" } == false)
     }
 
+    /// Shaped as the Android plugin prints a failed native build: ninja's output stands inside the cause.
+    @Test("a failed native build shows the line that stopped it, not only the heading over it")
+    func nativeBuildFailureCause() async throws {
+        let steps = (1...30).map { "  [\($0)/77] Building CXX object CMakeFiles/app.dir/file\($0).cpp.o" }.joined(separator: "\n")
+        let scenario = try buildScenario(assembleResponse: .failed(1, """
+            > Task :app:buildCMakeDebug[arm64-v8a] FAILED
+            FAILURE: Build failed with an exception.
+            * What went wrong:
+            Execution failed for task ':app:buildCMakeDebug[arm64-v8a]'.
+            > com.android.ide.common.process.ProcessException: ninja: Entering directory `/fixture/arm64-v8a'
+            \(steps)
+              FAILED: CMakeFiles/app.dir/file31.cpp.o
+              ccache /fixture/clang++ \(String(repeating: "-DLONG_FLAG ", count: 100))
+              /bin/sh: ccache: command not found
+              ninja: build stopped: subcommand failed.
+            * Try:
+            > Run with --stacktrace option to get the stack trace.
+            BUILD FAILED in 9s
+            """))
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) { try await scenario.stage.run(&context) }
+
+        let lines = (error?.observed ?? "").split(separator: "\n").map(String.init)
+        #expect(lines.first == "Execution failed for task ':app:buildCMakeDebug[arm64-v8a]'.")
+        #expect(lines.contains("/bin/sh: ccache: command not found"))
+        #expect(!lines.contains { $0.contains("Building CXX") || $0.contains("--stacktrace") || $0.contains("BUILD FAILED") })
+        #expect(lines.count <= 10)
+        #expect(lines.allSatisfy { $0.count <= 301 })
+    }
+
+    @Test("compiler errors above the cause stay, with the task that failed")
+    func compilerErrorsStay() async throws {
+        let errors = (1...12).map { "/fixture/Main.java:\($0): error: cannot find symbol" }
+        let scenario = try buildScenario(assembleResponse: .failed(1, """
+            \(errors.joined(separator: "\n"))
+            FAILURE: Build failed with an exception.
+            * What went wrong:
+            Execution failed for task ':app:compileDebugJavaWithJavac'.
+            > Compilation failed; see the compiler error output for details.
+            * Try:
+            > Run with --info option to get more log output.
+            """))
+        var context = UpContext()
+
+        let error = await #expect(throws: DomainError.self) { try await scenario.stage.run(&context) }
+
+        #expect((error?.observed ?? "").split(separator: "\n").map(String.init) == errors.prefix(8) + [
+            "Execution failed for task ':app:compileDebugJavaWithJavac'.",
+            "> Compilation failed; see the compiler error output for details.",
+        ])
+    }
+
     @Test("pipeline is validate, Node dependencies, then Android build only")
     func pipelineOrder() throws {
         let scenario = try buildScenario()

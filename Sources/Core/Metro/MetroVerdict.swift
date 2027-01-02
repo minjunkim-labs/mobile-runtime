@@ -1,6 +1,6 @@
 import Foundation
 
-/// What one query to 8081 found there. Five answers, and only the first is this
+/// What one query to 8081 found there. Six answers, and only the first is this
 /// project's bundler: the `/status` body says `packager-status:running` for *any*
 /// Metro, so a run that reads only the body attaches this project's app to whatever
 /// bundler happened to be up and calls it a success (#45).
@@ -22,9 +22,12 @@ public enum MetroVerdict: Sendable, Equatable {
     /// project without `cli-server-api` serves no `/status` at all, and reading that
     /// as somebody else's Metro would hand a user a sentence about their own.
     case unidentifiable(observed: String)
-    /// Something answered, and it was not Metro's answer. A connection that opened
-    /// and then said nothing is here too — it is held, whatever holds it.
+    /// Something answered, and it was not Metro's answer. A connection that broke off
+    /// is here too — it is held, whatever holds it.
     case notMetro(observed: String)
+    /// The connection opened and no answer came in time. A Metro that is busy bundling
+    /// looks the same as anything else that hangs, so this names neither.
+    case silent(observed: String)
     /// Nothing is listening. The only branch that starts one.
     case empty
 
@@ -44,8 +47,15 @@ public enum MetroVerdict: Sendable, Equatable {
     /// is how `up` starts a second Metro that cannot bind and reports it as started,
     /// which is exactly the blank screen this verdict exists to replace with a
     /// sentence.
+    ///
+    /// A timeout is asked once more with more time: this project's own Metro can need
+    /// longer than the first limit on a busy Mac, and its late answer still says whose
+    /// it is.
     public static func ask(anchor: URL, runner: any ProcessRunner, port: Int = Self.port) async throws -> MetroVerdict {
-        let result = try await probe(runner: runner, port: port)
+        var result = try await probe(runner: runner, port: port)
+        if result.terminationStatus == .exited(Self.ranOutOfTime) {
+            result = try await probe(runner: runner, port: port, seconds: Self.patience)
+        }
         return verdict(result, anchor: anchor)
     }
 
@@ -54,17 +64,17 @@ public enum MetroVerdict: Sendable, Equatable {
     public static func startupReady(anchor: URL, runner: any ProcessRunner, port: Int = Self.port) async throws -> Bool {
         let result = try await probe(runner: runner, port: port)
         try Task.checkCancellation()
-        if result.terminationStatus == .exited(28) { return false }
+        if result.terminationStatus == .exited(Self.ranOutOfTime) { return false }
         let observed = verdict(result, anchor: anchor)
         if let blocker = observed.blocker(port: port) { throw blocker }
         return observed == .mine
     }
 
-    private static func probe(runner: any ProcessRunner, port: Int) async throws -> ProcessResult {
+    private static func probe(runner: any ProcessRunner, port: Int, seconds: Int = 2) async throws -> ProcessResult {
         try await runner.run(
             ProcessCommand(
-                "curl", ["-s", "-i", "-m", "2", "http://localhost:\(port)/status"],
-                timeout: .seconds(10)
+                "curl", ["-s", "-i", "-m", "\(seconds)", "http://localhost:\(port)/status"],
+                timeout: .seconds(seconds + 8)
             )
         )
     }
@@ -73,6 +83,8 @@ public enum MetroVerdict: Sendable, Equatable {
         switch result.terminationStatus {
         case .exited(0): return read(result.standardOutput, anchor: anchor)
         case .exited(Self.couldNotConnect): return .empty
+        case .exited(Self.ranOutOfTime):
+            return .silent(observed: "no answer to /status within \(Self.patience) seconds")
         case .exited(let code):
             return .notMetro(observed: "curl exited \(code) — the port answered but Metro did not")
         // A probe that was killed brought back no answer at all. Reading it as held is
@@ -131,6 +143,18 @@ public enum MetroVerdict: Sendable, Equatable {
                     command: Self.listenerCommand(port: port)
                 )
             )
+
+        case .silent(let observed):
+            return DomainError(
+                summary: "what holds port \(port) did not answer in time",
+                observed: observed,
+                remediation: Remediation(
+                    summary: "A busy Metro of this project looks the same, so it was neither reused nor "
+                        + "stopped. Wait a moment and run this again. If it stays silent, this says "
+                        + "which process is listening on \(port).",
+                    command: Self.listenerCommand(port: port)
+                )
+            )
         }
     }
 
@@ -148,6 +172,12 @@ public enum MetroVerdict: Sendable, Equatable {
 
     /// curl's `CURLE_COULDNT_CONNECT`.
     private static let couldNotConnect: Int32 = 7
+
+    /// curl's `CURLE_OPERATION_TIMEDOUT`.
+    private static let ranOutOfTime: Int32 = 28
+
+    /// The second limit, in seconds.
+    private static let patience = 8
 
     /// What Metro answers `/status` with.
     private static let runningMarker = "packager-status:running"

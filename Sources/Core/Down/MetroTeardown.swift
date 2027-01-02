@@ -34,7 +34,7 @@ public struct MetroTeardown: Sendable {
     public func run() async throws -> TeardownItem {
         let verdict = try await MetroVerdict.ask(anchor: anchor, runner: runner, port: port)
 
-        // The three answers that stop `up` are the three that block `down`, and they
+        // The answers that stop `up` are the ones that block `down`, and they
         // arrive with the sentence already written — which project the port is
         // serving, and the line that names the process holding it. `blocked` rather
         // than `skipped`: something is there, and "nothing to stop" would report an
@@ -96,7 +96,7 @@ public struct MetroTeardown: Sendable {
                 )
             )
 
-        case .another, .unidentifiable, .notMetro:
+        case .another, .unidentifiable, .notMetro, .silent:
             return .failed(
                 Self.id,
                 DomainError(

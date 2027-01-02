@@ -176,10 +176,7 @@ public struct AndroidBuildStage: Stage {
             output: .streamed(to: log)
         )
         note("android.build running… — \(assembleTask)")
-        let excerpt = LineExcerpt(limit: 10) { line in
-            line.hasPrefix("FAILURE:") || line.hasPrefix("* What went wrong:")
-                || line.localizedCaseInsensitiveContains("error:")
-        }
+        let excerpt = GradleFailureExcerpt()
         let artifactLine = LineExcerpt(limit: 1) {
             $0.hasPrefix(AndroidGradleModelProbe.artifactMarker)
         }
@@ -347,6 +344,61 @@ public struct AndroidBuildStage: Stage {
                 summary: "Phase 4A supports one universal APK only; disable splits or choose a supported debug variant."
             )
         )
+    }
+}
+
+/// What a failed Gradle run said went wrong. Gradle writes the cause on the lines after `* What went wrong:`,
+/// up to the next `* ` heading, and a native build puts ninja's whole output there. So the lines are ranked: the
+/// failed task and its first sentence, then the lines that name an error wherever they stand, then the rest.
+private final class GradleFailureExcerpt: @unchecked Sendable {
+    private enum Rank: Int { case task, error, rest }
+    private struct Line {
+        let rank: Rank
+        let order: Int
+        let text: String
+    }
+
+    private static let limit = 10
+    /// A compiler command can be thousands of characters long.
+    private static let width = 300
+
+    private let lock = NSLock()
+    private let fallback = LineExcerpt(limit: GradleFailureExcerpt.limit) { $0.hasPrefix("FAILURE:") }
+    private var kept: [Line] = []
+    private var seen: Set<String> = []
+    private var inCause = false
+    private var order = 0
+
+    func append(_ line: String) {
+        fallback.append(line)
+        lock.withLock {
+            if line.hasPrefix("* ") || line.hasPrefix("===") {
+                inCause = line.hasPrefix("* What went wrong:")
+                return
+            }
+            // The plugin repeats ninja's lines with this prefix as they come.
+            var said = line.trimmingCharacters(in: .whitespaces)
+            if said.hasPrefix("C/C++: ") { said = String(said.dropFirst("C/C++: ".count)) }
+            guard !said.isEmpty else { return }
+            let isError = said.localizedCaseInsensitiveContains("error:") || said.contains("CMake Error")
+                || said.contains("command not found")
+            let rank: Rank
+            if inCause, !said.hasPrefix("> Task "), kept.filter({ $0.rank == .task }).count < 2 { rank = .task }
+            else if isError { rank = .error }
+            else if inCause, !said.hasPrefix("> Task "), said.range(of: #"^\[\d+/\d+\] "#, options: .regularExpression) == nil { rank = .rest }
+            else { return }
+            guard kept.filter({ $0.rank == rank }).count < Self.limit, seen.insert(said).inserted else { return }
+            order += 1
+            kept.append(Line(rank: rank, order: order, text: said.count > Self.width ? String(said.prefix(Self.width)) + "…" : said))
+        }
+    }
+
+    var text: String {
+        lock.withLock {
+            guard !kept.isEmpty else { return fallback.text }
+            return kept.sorted { ($0.rank.rawValue, $0.order) < ($1.rank.rawValue, $1.order) }.prefix(Self.limit)
+                .sorted { $0.order < $1.order }.map(\.text).joined(separator: "\n")
+        }
     }
 }
 
