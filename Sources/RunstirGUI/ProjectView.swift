@@ -154,11 +154,13 @@ struct ProjectView: View {
                             readinessHeadline.id(Region.readiness)
                             if let startedAt = session.startedAt { runningProgress(since: startedAt) }
                             if shownReadiness == .needsPermission { permissionSection }
-                            if planLeads { changePlan.padding(.top, RunstirMetrics.spacing) }
-                            CheckRows(rows: openRows, planShows: planShows)
+                            if !resultLeads { planAndChecks }
                         }
                         if let error, error != Self.portError || !detailsOpen || (foldsSettings && !settingsOpen) { errorLabel(error) }
                         workflowResult
+                        if resultLeads, planLeads || !openChecks.isEmpty {
+                            VStack(alignment: .leading, spacing: RunstirMetrics.spacing) { planAndChecks }
+                        }
                         if let heldDevice { Text(heldDevice).textSelection(.enabled) }
                         if let applied, !foldsPreparation { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
@@ -575,6 +577,15 @@ struct ProjectView: View {
 
     /// The approval is what to do next, so what it changes stands right under the headline and the checks follow it (#561).
     private var planLeads: Bool { mainAction == .approve && !planIsOptional && shownPlan != nil }
+
+    /// Why the last run or stop needs a look is read before what to approve next. The result keeps its place in the view and the
+    /// others move, so that the focus stays on it when a new plan arrives.
+    private var resultLeads: Bool { runIsLatest && workflow?.leavesCause == true }
+
+    @ViewBuilder private var planAndChecks: some View {
+        if planLeads { changePlan.padding(.top, resultLeads ? 0 : RunstirMetrics.spacing) }
+        CheckRows(rows: openRows, planShows: planShows)
+    }
 
     @ViewBuilder private var changePlan: some View {
         if let preparation, let plan = shownPlan {

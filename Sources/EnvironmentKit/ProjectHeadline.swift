@@ -336,6 +336,13 @@ public struct ProjectHeaderCommands: Equatable, Sendable {
 extension WorkflowResult {
     var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
 
+    /// It says what went wrong or what it left, so it stands before the change plan and the open checks. The person who cancelled
+    /// needs no cause.
+    public var leavesCause: Bool {
+        guard let kind = FailureSummary(workflow: self)?.kind else { return false }
+        return kind != .cancelled
+    }
+
     /// A run that stopped says in a value that `종료` is next: its next step is that command, or it left something to clean
     /// up. A failure that says so only in its sentence is not seen here, and `종료` may stay in the menu then.
     var leavesStop: Bool {
