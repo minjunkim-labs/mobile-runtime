@@ -139,6 +139,7 @@ struct ToolRequirementsTests {
     }
 
     /// Expo and React Native keep the AGP version in a package, and an app that Finder starts has no JDK on its PATH.
+    /// Nor has it the mise that the committed config asks for.
     @Test("an installed Temurin is used where the project's own files do not name the AGP version", arguments: [
         ("temurin-17.0.20.1+1", nil, "temurin-17.0.20.1+1"), ("temurin-17.0.20.1+1", "temurin-17.0.20.1+1", "temurin-17.0.20.1+1"),
         ("temurin-21.0.11+10", "21", "temurin-21.0.11+10"),
@@ -148,12 +149,13 @@ struct ToolRequirementsTests {
     func installedJavaWithoutAGP(_ installed: String, declared: String?, expected: String?) async throws {
         let repo = try project(), store = try FixtureRepo()
         try repo.write("android/build.gradle", "buildscript { dependencies { classpath('com.android.tools.build:gradle') } }\n")
-        if let declared { try repo.write(".mise.toml", "[tools]\njava = \"\(declared)\"\n") }
+        try repo.write(".mise.toml", "[tools]\n" + (declared.map { "java = \"\($0)\"\n" } ?? "node = \"22.23.2\"\n"))
+        let anchor = try #require(ProjectAnchor.detect(from: repo.root))
         let java = try store.write("installs/java/\(installed)/bin/java", "fixture")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: java.path)
         let runtime = String(installed.dropFirst("temurin-".count)), home = java.deletingLastPathComponent().deletingLastPathComponent().path
         let runner = FakeProcessRunner(responses: [
-            "node --version": .failed(127, ""), "ruby --version": .failed(127, ""),
+            "git -C \(anchor.directory.path) ls-files --error-unmatch -- .mise.toml": .ok(".mise.toml\n"),
             // macOS's own java, which finds no runtime.
             "java -XshowSettings:properties -version": .failed(1, "Unable to locate a Java Runtime."),
             "/usr/bin/which java": .ok("/usr/bin/java\n"), "/usr/bin/java -XshowSettings:properties -version": .failed(1, "Unable to locate a Java Runtime."),
@@ -162,14 +164,19 @@ struct ToolRequirementsTests {
                 + "java.runtime.version = \(runtime)\njava.vendor = Eclipse Adoptium\njava.home = \(home)\nos.arch = aarch64\n"),
         ])
         let environment = ["MISE_DATA_DIR": store.root.path]
-        let requirement = try #require(try await resolve(repo, runner: runner, environment: environment).first { $0.tool == .java })
+        let project = await ProjectExecutionEnvironment.resolve(anchor: anchor, hostRunner: runner).runner
+        func java(only: PreparedTool? = nil) async throws -> ToolPreparationRequirement {
+            let found = try await ToolRequirements.resolve(anchor: anchor, platforms: [.android], runner: project, only: only, environment: environment, machineRunner: runner)
+            return try #require(found.first { $0.tool == .java })
+        }
+        let requirement = try await java()
         #expect((requirement.blocker == nil) == (expected != nil))
         #expect(expected == nil || requirement.version == expected)
-        let forecast = try #require(try await resolve(repo, runner: runner, environment: environment, only: .java).first { $0.tool == .java })
+        let forecast = try await java(only: .java)
         #expect((forecast.blocker == nil) == (expected != nil))
         // The preparation then activates that very JDK and proposes none.
         let tools = try await ToolPreparation.inspect(requirements: [requirement], directory: repo.root, environment: environment, runner: runner,
-            host: ToolPreparationHost(architecture: "arm64", macOS: SemanticVersion("26.0")!))
+            currentToolRunner: project, host: ToolPreparationHost(architecture: "arm64", macOS: SemanticVersion(major: 27)))
         #expect(tools.activeTools["java"]?.path == (expected == nil ? nil : java.path))
         #expect(tools.actions.isEmpty)
     }

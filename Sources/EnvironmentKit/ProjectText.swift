@@ -647,6 +647,7 @@ extension GUIText {
         ("android/local.properties does not identify this Flutter SDK", "android/local.properties가 이 Flutter SDK를 가리키지 않습니다"),
         ("selected SDK has no {} debug engine artifact marker", "이 Flutter SDK에 디버그 엔진({})이 없습니다"),
         ("plugin metadata cannot be confirmed from the current resolved package graph and package manifests", "지금 패키지 목록으로는 플러그인 정보를 확인할 수 없습니다"),
+        ("plugin metadata is missing for reachable Flutter plugins", "이 앱이 쓰는 플러그인의 정보 파일이 없습니다"),
         ("plugin metadata requires manual resolution of legacy or federated plugin declarations with the exact Flutter SDK", "Runstir가 확인하지 못하는 플러그인이 있습니다"),
         ("Flutter iOS requires the selected SDK, app, entrypoint and an effective debug configuration.",
          "Flutter iOS에는 SDK, 앱, 실행 파일과 debug 빌드 구성이 모두 있어야 합니다."),

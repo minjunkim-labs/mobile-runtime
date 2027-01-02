@@ -13,8 +13,10 @@ enum ToolRequirements {
 
     /// `only`: this tool alone. No command asks for its version, which `observed` gives where it is known.
     /// `environment` names the mise store, whose JDKs are used before one is proposed; with `only` they are named and not run.
+    /// `machineRunner` starts those: `runner` may go through a committed mise config, and the mise of Finder's apps is not on their PATH.
     static func resolve(anchor: ProjectAnchor, platforms: [ProjectPlatform], runner: any ProcessRunner, only: PreparedTool? = nil,
-                        observed known: String? = nil, environment: [String: String] = [:]) async throws -> [ToolPreparationRequirement] {
+                        observed known: String? = nil, environment: [String: String] = [:],
+                        machineRunner: (any ProcessRunner)? = nil) async throws -> [ToolPreparationRequirement] {
         var tools: [PreparedTool] = anchor.framework == .reactNative ? [.node] : []
         let podfile = anchor.directory.appendingPathComponent(anchor.framework == .nativeIOS ? "Podfile" : "ios/Podfile")
         if platforms.contains(.ios), anchor.hasGemfile || !anchor.rubyPins.isEmpty || FileManager.default.fileExists(atPath: podfile.path) {
@@ -38,7 +40,7 @@ enum ToolRequirements {
                 // An app that Finder starts has no JDK on its PATH, so the declared one is also looked for where mise keeps it (#557).
                 var stored: String?
                 if tool == .java, let declared = declarations.first?.value, observed != declared, declarations.allSatisfy({ $0.value == declared }) {
-                    stored = try await storedJava(environment, named: only != nil, runner: runner) { $0 == declared }
+                    stored = try await storedJava(environment, named: only != nil, runner: machineRunner ?? runner) { $0 == declared }
                 }
                 for declaration in declarations {
                     result.append(ToolPreparationRequirement(tool: tool, version: declaration.value,
@@ -63,7 +65,7 @@ enum ToolRequirements {
             if selected == nil, tool == .java {
                 // React Native keeps the AGP version in its own package. Nobody chose a JDK of the store that no declaration names,
                 // so without that version only the candidate's major is taken; Gradle's own model still has the last word.
-                stored = try await storedJava(environment, named: only != nil, runner: runner) { name in
+                stored = try await storedJava(environment, named: only != nil, runner: machineRunner ?? runner) { name in
                     let isExpected = !declarations.isEmpty || ToolJavaObservation.numeric(name)?.major == ToolJavaObservation.numeric(fixed)?.major
                     return compatible(name, isInstalled: !unknownJava && isExpected)
                 }
