@@ -14,8 +14,8 @@ public struct FailureSummary: Equatable, Sendable {
         case manual
         /// The user cancelled. Neither a failure nor a success.
         case cancelled
-        /// The run ended with exit 0, but a warning or unknown result is left, or a stop left something
-        /// running that it may not stop. Never shown as plain success.
+        /// The run ended with exit 0, but a warning or unknown result is left, or a stop left an item it
+        /// may not touch. Never shown as plain success.
         case caution
     }
 

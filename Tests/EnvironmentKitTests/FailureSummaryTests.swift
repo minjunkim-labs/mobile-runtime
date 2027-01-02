@@ -192,7 +192,7 @@ struct FailureSummaryTests {
         #expect(summary.findings.map(\.id) == ["metro"])
         #expect(summary.findings.first?.command == "lsof -nP -iTCP:8081 -sTCP:LISTEN")
         #expect(summary.findings.first?.remediation.map(GUIText.projectText)
-            == "아래 명령으로 8081번 포트를 쓰는 프로세스를 찾아 직접 끄세요. 그다음 이 프로젝트의 폴더 이름을 바꾸고 실행하세요. 경로가 겹치는 폴더: /a/My%20App")
+            == "아래 명령으로 8081번 포트를 쓰는 프로세스를 찾아 끄고, 겹치는 폴더에서 켠 Metro도 끄세요. 그다음 그 폴더의 이름을 바꾸고 실행하세요: /a/My%20App")
         // The item says it, so what remains does not say it again.
         #expect(summary.remaining.isEmpty)
         #expect(summary.spoken.contains("8081번 포트가 응답했지만"))

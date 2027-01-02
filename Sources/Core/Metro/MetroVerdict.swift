@@ -140,8 +140,9 @@ public enum MetroVerdict: Sendable, Equatable {
         }
     }
 
-    /// This project's folder is the one to rename. A server keeps sending the path it
-    /// started in, so with the other folder renamed its Metro would read as this project's.
+    /// The other folder is the one to rename: the stopped run reserved its device under
+    /// this project's path. Its Metro has to stop first, because a server keeps sending the
+    /// path it started in and would then read as this project's.
     private static func nextStep(_ cause: Undecided, port: Int) -> String {
         switch cause {
         case .noAnswer:
@@ -150,8 +151,8 @@ public enum MetroVerdict: Sendable, Equatable {
                 + "here the two look alike. This says which process is listening on "
                 + "\(port)."
         case .fitsAlso(let folders):
-            "Find the process listening on \(port) and stop it yourself. Then rename this project's "
-                + "folder before running again. Folders that send the same path: \(folders.joined(separator: ", "))"
+            "Find the process listening on \(port) and stop it yourself, and any Metro started in the other "
+                + "folder. Then rename that folder before running again: \(folders.joined(separator: ", "))"
         case .unreadableFolders:
             "Find the process listening on \(port) and stop it yourself. Then allow reading the folders above "
                 + "and next to this project before running again."
