@@ -12,7 +12,8 @@ public struct ProjectList: Sendable {
         /// false while only the list file was read, and the folder itself not yet. Such an item is not found either.
         public let isRead: Bool
         public var id: String { "\(folder.volume)/\(folder.file)/\(folder.created.timeIntervalSinceReferenceDate)" }
-        public var name: String { URL(fileURLWithPath: path).lastPathComponent }
+        /// From the text of the path alone: a file URL would ask the disk whether the path is a folder.
+        public var name: String { (path as NSString).lastPathComponent }
 
         init(folder: RecordedFolder, path: String, isFound: Bool, isRead: Bool = true) {
             self.folder = folder; self.path = path; self.isFound = isFound; self.isRead = isRead
@@ -48,7 +49,7 @@ public struct ProjectList: Sendable {
 
     /// Reads the folder of one item. macOS may hold the first read of a folder until the person answers its question about the
     /// volume, so the main thread reads none that was not found before (`ShownProjectList`).
-    public static func read(_ item: Item) -> Item { item.read(isFound: (try? RecordedFolder(URL(fileURLWithPath: item.path))) == item.folder) }
+    public static func read(_ item: Item) -> Item { Self.item(Record(folder: item.folder, path: item.path)) }
 
     /// The folder on top of the list. One that is listed already moves up, with the path it has now.
     @discardableResult

@@ -306,8 +306,9 @@ struct WorkflowExecutionTests {
         }
     }
 
-    @Test("an Expo app takes a port through its own start script, and through no other one (#547)", arguments: [
-        ("expo start", true), (" expo start\n", true), ("react-native start", false), ("expo start --dev-client", false),
+    // What the start script is given is `MetroStageTests`' to see: it is the same `--port` for every script.
+    @Test("a chosen port is let through to an app with Expo whose start script is Expo's or React Native's own (#547)", arguments: [
+        ("expo start", true), (" expo start\n", true), ("react-native start", true), ("expo start --dev-client", false), ("node server.js", false),
     ] as [(String, Bool)])
     func expoPort(start: String, forwards: Bool) async throws {
         let repo = try iosProject(), port = 8097
@@ -333,8 +334,8 @@ struct WorkflowExecutionTests {
             #expect(runner.log.all.contains { $0.arguments.suffix(2) == ["-RCT_jsLocation", "localhost:\(port)"] })
         } else {
             // The way out that is named is one that this project can take.
-            #expect(result.operation.nextAction?.contains("standard expo start script") == true)
-            #expect(GUIText.projectText(result.operation.nextAction ?? "").contains("expo start를 쓰거나"))
+            #expect(result.operation.nextAction?.contains("standard expo start or react-native start script") == true)
+            #expect(GUIText.projectText(result.operation.nextAction ?? "").contains("expo start나 react-native start를 쓰거나"))
             #expect(runner.log.all.isEmpty)
         }
     }

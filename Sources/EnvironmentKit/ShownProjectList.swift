@@ -10,7 +10,8 @@ public final class ShownProjectList {
     private let read: @Sendable (ProjectList.Item) -> ProjectList.Item
     /// What the last read of each folder found, by the id of its item. No entry while it was never read.
     private var found: [String: Bool] = [:]
-    private var reading: Set<String> = []
+    /// The path that a read in the background was started for, by the id of its item.
+    private var reading: [String: String] = [:]
     /// A read in the background found something else than `items()` last gave.
     public var onChange: (@MainActor () -> Void)?
 
@@ -38,17 +39,21 @@ public final class ShownProjectList {
     public func remove(_ item: ProjectList.Item) throws {
         try list.remove(item)
         found[item.id] = nil
+        reading[item.id] = nil
     }
 
     private func note(_ item: ProjectList.Item) -> ProjectList.Item {
         found[item.id] = item.isFound
+        // A read in the background that was started for another path of this folder is older than this one.
+        if reading[item.id] != item.path { reading[item.id] = nil }
         return item
     }
 
     private func readInBackground(_ item: ProjectList.Item) {
-        guard reading.insert(item.id).inserted else { return }
+        guard reading[item.id] == nil else { return }
+        reading[item.id] = item.path
         let read = read
-        // A queue of its own threads: each read may wait for the person, and the threads of the concurrency pool are few.
+        // Not the concurrency pool: each read may wait for the person, and that pool has few threads.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = read(item)
             Task { @MainActor [weak self] in self?.finish(result) }
@@ -56,7 +61,8 @@ public final class ShownProjectList {
     }
 
     private func finish(_ item: ProjectList.Item) {
-        reading.remove(item.id)
+        guard reading[item.id] == item.path else { return }
+        reading[item.id] = nil
         guard found[item.id] != item.isFound else { return }
         found[item.id] = item.isFound
         onChange?()

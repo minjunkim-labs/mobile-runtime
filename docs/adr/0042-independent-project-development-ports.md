@@ -4,7 +4,7 @@
 - 날짜: 2026-10-19
 - 관련: #188, #199 AC07·AC09, #216, #217, ADR-0007·0013
 - 2026-12-27: 폴더별 창은 [ADR-0050](0050-one-click-run-with-one-approval-scope.md) 결정 10으로, GUI에서 포트를 정하지 않았을 때의 충돌 처리는 결정 8로 대체한다. 폴더 identity, CLI, 나머지 결정은 그대로다.
-- 2027-01-02: Expo 앱은 표준 start script `expo start`에 같은 `--port`를 전달한다(#547). 설치된 native 입력 확인과 나머지 결정은 그대로다.
+- 2027-01-02: `expo`를 의존성에 둔 앱은 표준 start script `expo start`에도 같은 `--port`를 전달한다(#547). `react-native start`는 전과 같이 받는다. 설치된 native 입력 확인과 나머지 결정은 그대로다.
 
 ## 결정
 

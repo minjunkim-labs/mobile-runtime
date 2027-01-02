@@ -592,10 +592,12 @@ public enum WorkflowExecution {
     private static func validatePortForwarding(anchor: ProjectAnchor, platform: ProjectPlatform) throws {
         let root = anchor.directory
         let manifest = try? JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("package.json"))) as? [String: Any]
-        // Expo's own CLI takes the same `--port` (#547). An Expo app builds with the same React Native inputs as checked below.
-        guard (manifest?["scripts"] as? [String: String])?["start"]?.trimmingCharacters(in: .whitespacesAndNewlines) == (anchor.isExpo ? "expo start" : "react-native start") else {
+        // Expo's own CLI takes the same `--port` (#547). An app with Expo modules may still start with React Native's, and either
+        // way it builds with the React Native inputs that are checked below.
+        let start = (manifest?["scripts"] as? [String: String])?["start"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard start == "react-native start" || (anchor.isExpo && start == "expo start") else {
             throw selectionFailure(anchor.isExpo
-                ? "This start script has no confirmed --port forwarding path. Use the standard expo start script or the default port; no project file was changed."
+                ? "This start script has no confirmed --port forwarding path. Use the standard expo start or react-native start script, or the default port; no project file was changed."
                 : "This start script has no confirmed --port forwarding path. Use the standard react-native start script or the default port; no project file was changed.")
         }
         let dependency = (anchor.workspaceRoot?.directory ?? root).appendingPathComponent("node_modules")
