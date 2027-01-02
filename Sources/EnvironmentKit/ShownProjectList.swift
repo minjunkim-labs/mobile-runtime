@@ -10,8 +10,8 @@ public final class ShownProjectList {
     private let read: @Sendable (ProjectList.Item) -> ProjectList.Item
     /// What the last read of each folder found, by the id of its item. No entry while it was never read.
     private var found: [String: Bool] = [:]
-    /// The path that a read in the background was started for, by the id of its item.
-    private var reading: [String: String] = [:]
+    /// The read in the background whose answer is still wanted, by the id of its item.
+    private var reading: [String: UUID] = [:]
     /// A read in the background found something else than `items()` last gave.
     public var onChange: (@MainActor () -> Void)?
 
@@ -44,24 +44,24 @@ public final class ShownProjectList {
 
     private func note(_ item: ProjectList.Item) -> ProjectList.Item {
         found[item.id] = item.isFound
-        // A read in the background that was started for another path of this folder is older than this one.
-        if reading[item.id] != item.path { reading[item.id] = nil }
+        // A read in the background that is still under way is older than this one, so its answer is not taken.
+        reading[item.id] = nil
         return item
     }
 
     private func readInBackground(_ item: ProjectList.Item) {
         guard reading[item.id] == nil else { return }
-        reading[item.id] = item.path
-        let read = read
+        let read = read, token = UUID()
+        reading[item.id] = token
         // Not the concurrency pool: each read may wait for the person, and that pool has few threads.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = read(item)
-            Task { @MainActor [weak self] in self?.finish(result) }
+            Task { @MainActor [weak self] in self?.finish(result, of: token) }
         }
     }
 
-    private func finish(_ item: ProjectList.Item) {
-        guard reading[item.id] == item.path else { return }
+    private func finish(_ item: ProjectList.Item, of token: UUID) {
+        guard reading[item.id] == token else { return }
         reading[item.id] = nil
         guard found[item.id] != item.isFound else { return }
         found[item.id] = item.isFound
