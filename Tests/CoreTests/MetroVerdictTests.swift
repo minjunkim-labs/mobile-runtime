@@ -66,12 +66,14 @@ struct MetroVerdictTests {
     }
 
     /// What each server sends for a folder: as it is (`cli-server-api` before #2491),
-    /// `encodeURI(path)` (Expo CLI), or `new URL("file:///" + path).pathname` (React
-    /// Native). The last one leaves `%` alone (#563).
+    /// `encodeURI(path)` (Expo CLI), or ``new URL(`file:///${path}`).pathname.slice(1)``
+    /// (React Native). The last one leaves `%` alone (#563).
     @Test("a server that escapes its path is still mine, and so is one that does not", arguments: [
         ("My App", "My App"), ("My App", "My%20App"), ("내 앱", "%EB%82%B4%20%EC%95%B1"),
+        // The same name, sent in its other Unicode spelling.
+        ("내 앱", "%E1%84%82%E1%85%A2%20%E1%84%8B%E1%85%A2%E1%86%B8"),
         ("100%", "100%"), ("100%", "100%25"), ("100% 앱", "100%25%20%EC%95%B1"), ("100% 앱", "100%%20%EC%95%B1"),
-        ("My%20App", "My%20App"), ("My%20App", "My%2520App"), ("a[b]", "a%5Bb%5D"),
+        ("My%20App", "My%20App"), ("My%20App", "My%2520App"), ("My%20App v2", "My%20App%20v2"), ("a[b]", "a%5Bb%5D"),
     ])
     func escapedRoot(folder: String, sent: String) async throws {
         let here = try folders([folder])
@@ -85,12 +87,22 @@ struct MetroVerdictTests {
             anchor: anchor, runner: FakeProcessRunner(responses: [MetroStatus.command: response])))
     }
 
+    @Test("an escaped folder above the project is read the same way")
+    func escapedParent() async throws {
+        let here = try folders(["내 작업/apps/My App"])
+        defer { try? FileManager.default.removeItem(at: here) }
+        let root = "\(here.path)/%EB%82%B4%20%EC%9E%91%EC%97%85/apps/My%20App"
+
+        #expect(try await ask(.ok(status(root: root)), at: here.appendingPathComponent("내 작업/apps/My App")) == .mine)
+        #expect(try await ask(.ok(status(root: root)), at: here.appendingPathComponent("내 작업/apps")) == .another(projectRoot: root))
+    }
+
     @Test("an escaped path of another project stays another's", arguments: [
-        ("My App", "My%2520App"), ("My App", "My%20App2"), ("My App", "%EB%82%B4%20%EC%95%B1"), ("My App", "My%FFApp"),
-        ("My%20App", "My%252520App"),
+        ("My App", "My%20App", "My%2520App"), ("My App", "My App2", "My%20App2"), ("My App", "내 앱", "%EB%82%B4%20%EC%95%B1"),
+        ("My App", "gone", "My%FFApp"),
     ])
-    func escapedOther(folder: String, sent: String) async throws {
-        let here = try folders([folder])
+    func escapedOther(folder: String, other: String, sent: String) async throws {
+        let here = try folders([folder, other])
         defer { try? FileManager.default.removeItem(at: here) }
         let root = "\(here.path)/\(sent)"
 
@@ -98,16 +110,19 @@ struct MetroVerdictTests {
     }
 
     /// `up` would attach to a neighbour's bundler and `down` would stop it.
-    @Test("a path that fits two folders here is neither one's", arguments: ["My App", "My%20App"])
-    func escapedAmbiguous(folder: String) async throws {
-        let here = try folders(["My App", "My%20App"])
+    @Test("a path that fits two folders here is neither one's", arguments: [
+        ("My App", "My%20App", "My%20App"), ("My App v2", "My%20App v2", "My%20App%20v2"),
+    ])
+    func escapedAmbiguous(one: String, other: String, sent: String) async throws {
+        let here = try folders([one, other])
         defer { try? FileManager.default.removeItem(at: here) }
 
-        let verdict = try await ask(.ok(status(root: "\(here.path)/My%20App")), at: here.appendingPathComponent(folder))
-
-        guard case .unidentifiable = verdict else {
-            Issue.record("expected unidentifiable, got \(verdict)")
-            return
+        for folder in [one, other] {
+            let verdict = try await ask(.ok(status(root: "\(here.path)/\(sent)")), at: here.appendingPathComponent(folder))
+            guard case .unidentifiable = verdict else {
+                Issue.record("expected unidentifiable for \(folder), got \(verdict)")
+                continue
+            }
         }
     }
 

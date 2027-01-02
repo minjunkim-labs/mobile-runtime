@@ -9,7 +9,7 @@ import Foundation
 /// has carried since `@react-native-community/cli-server-api` 12.3.7 — and it is the
 /// same comparison React Native's own `isDevServerRunning` makes. Orchestrate, don't
 /// replace: we do not invent a rule where the platform already has one. Newer servers
-/// send the path URL-escaped, which `read` undoes (#563).
+/// send the path URL-escaped, and `folders(sending:)` reads that too (#563).
 ///
 /// `up`'s "may I reuse this" and `down`'s "may I kill this" are the same question,
 /// so they read the same verdict (ADR-0007).
@@ -21,7 +21,8 @@ public enum MetroVerdict: Sendable, Equatable {
     case another(projectRoot: String)
     /// The port answered and the question could not be put to it. From RN 0.76 a
     /// project without `cli-server-api` serves no `/status` at all, and reading that
-    /// as somebody else's Metro would hand a user a sentence about their own.
+    /// as somebody else's Metro would hand a user a sentence about their own. A header
+    /// that fits two folders on this disk is here too.
     case unidentifiable(observed: String)
     /// Something answered, and it was not Metro's answer. A connection that opened
     /// and then said nothing is here too — it is held, whatever holds it.
@@ -168,24 +169,59 @@ public enum MetroVerdict: Sendable, Equatable {
         guard let root = header(projectRootHeader, in: head) else {
             return .unidentifiable(observed: "\(runningMarker), with no project root header")
         }
-        // `/a/My%20App` is `/a/My App` from a server that escapes its path, and a folder
-        // really named `My%20App` from one that does not. Nothing in the answer says
-        // which, so when both folders are here neither may be reused or stopped.
-        let readings = [root, unescaped(root)].compactMap { $0 }.map { normalized(URL(fileURLWithPath: $0)) }
         let own = normalized(anchor)
-        guard readings.contains(own) else { return .another(projectRoot: root) }
-        if readings.contains(where: { $0 != own && FileManager.default.fileExists(atPath: $0) }) {
+        guard root.contains("%") else {
+            return normalized(URL(fileURLWithPath: root)) == own ? .mine : .another(projectRoot: root)
+        }
+        // The sender's own folder is always among these, so a single one is the sender.
+        let senders = folders(sending: root)
+        guard senders.contains(own) else { return .another(projectRoot: root) }
+        guard senders.count == 1 else {
             return .unidentifiable(observed: "\(root) fits two folders, with and without URL escapes")
         }
         return .mine
     }
 
-    /// Expo CLI sends `encodeURI(path)`, React Native a URL's `pathname`. The second
-    /// leaves a literal `%` as it is, so only `%` before two hex digits is an escape.
-    /// nil when the escapes do not spell UTF-8, which neither of them sends.
-    private static func unescaped(_ path: String) -> String? {
-        path.replacingOccurrences(of: "%(?![0-9A-Fa-f]{2})", with: "%25", options: .regularExpression)
-            .removingPercentEncoding
+    /// Every folder on this disk whose server could send `root`. Expo CLI sends
+    /// `encodeURI(path)`, React Native a URL's `pathname`, which leaves a literal `%`
+    /// as it is, and older servers the path itself. So `My%20App` is sent by the folder
+    /// `My App` and also by one really named `My%20App`, and the header does not say
+    /// which server wrote it (#563).
+    private static func folders(sending root: String) -> Set<String> {
+        var found = [""]
+        for part in root.split(separator: "/") {
+            guard part.contains("%") else {
+                found = found.map { "\($0)/\(part)" }
+                continue
+            }
+            let sent = Array(part.utf8)
+            found = found.flatMap { parent in
+                let names = (try? FileManager.default.contentsOfDirectory(atPath: parent + "/")) ?? []
+                return names.filter { couldSend(sent, from: $0) }.map { "\(parent)/\($0)" }
+            }
+        }
+        return Set(found.filter { path in
+            var isDirectory: ObjCBool = false
+            return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        }.map { normalized(URL(fileURLWithPath: $0)) })
+    }
+
+    /// Whether `sent` is `name` with each byte either as it is or as `%XX`. A Korean
+    /// name has two Unicode spellings, and the server's need not be the disk's.
+    private static func couldSend(_ sent: [UInt8], from name: String) -> Bool {
+        let spellings = [name, name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping]
+        return spellings.contains { spelling in
+            // `%` can be sent as `%` or `%25`, so more than one position may be open.
+            var positions: Set<Int> = [0]
+            for byte in spelling.utf8 {
+                let forms = [[byte], Array(String(format: "%%%02X", Int(byte)).utf8)]
+                positions = Set(positions.flatMap { start in
+                    forms.filter { sent[start...].starts(with: $0) }.map { start + $0.count }
+                })
+                if positions.isEmpty { return false }
+            }
+            return positions.contains(sent.count)
+        }
     }
 
     /// Head and body, at the blank line curl leaves between them. A response with no
