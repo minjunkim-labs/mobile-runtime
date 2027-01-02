@@ -87,7 +87,7 @@ struct ToolsView: View {
                 Button("안 쓰는 항목 찾기") { model.check(session: session, say: voice.say) }.primary(model.survey == nil, enabled: !busy)
                     .accessibilityIdentifier("tools.check").accessibilityHint("목록의 프로젝트가 쓰는 도구와 비교합니다. 지우지 않습니다.")
             }
-            Text("Runstir가 설치한 도구와 만든 가상 기기 중에서 목록의 어떤 프로젝트도 쓰지 않는 것을 골라 지웁니다. 스스로 지우지 않습니다.").foregroundStyle(secondary)
+            Text("Runstir가 설치한 도구와 만든 가상 기기 중에서 목록의 어떤 프로젝트도 쓰지 않는 것만 지울 수 있습니다.").foregroundStyle(secondary)
             if let error = model.error { Label(error, systemImage: statusMark("error").symbol).foregroundStyle(RunstirPalette.danger.color).textSelection(.enabled) }
             ForEach(model.outcomes) { outcome in
                 Label(GUIText.cleanupOutcome(outcome), systemImage: outcome.state == .removed ? "checkmark.circle" : "exclamationmark.triangle")

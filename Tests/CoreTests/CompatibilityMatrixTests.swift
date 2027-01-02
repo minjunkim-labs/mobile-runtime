@@ -13,7 +13,7 @@ struct CompatibilityMatrixTests {
         let matrix = try CompatibilityMatrix.bundled()
 
         #expect(matrix.schemaVersion == CompatibilityMatrix.supportedSchemaVersion)
-        #expect(matrix.coverage(framework: "react-native") == "0.73–0.87")
+        #expect(matrix.coverage(framework: "react-native") == "0.73–0.89")
     }
 
     @Test("every react-native row carries iOS requirements")
@@ -21,7 +21,7 @@ struct CompatibilityMatrixTests {
         let matrix = try CompatibilityMatrix.bundled()
         let rows = try #require(matrix.frameworks.first { $0.framework == "react-native" }?.rows)
 
-        #expect(rows.count == 15)
+        #expect(rows.count == 17)
         for row in rows {
             #expect(row.ios != nil, "react-native \(row.version) has no iOS requirements")
         }
@@ -191,7 +191,21 @@ struct MatrixLookupTests {
             anchor: try anchor(repo, installed: "0.99.0"))
 
         #expect(reason(lookup.xcode).contains("no row for react-native 0.99.0"))
-        #expect(reason(lookup.xcode).contains("0.73–0.87"))
+        #expect(reason(lookup.xcode).contains("0.73–0.89"))
+    }
+
+    /// A released React Native with no row reads as "not confirmed" after a run that worked.
+    @Test("a project on a recently released React Native gets requirements, not a missing row", arguments: ["0.88.2", "0.89.1"])
+    func recentReleasesAreCovered(installed: String) throws {
+        let repo = try FixtureRepo()
+        let lookup = MatrixLookup.resolve(anchor: try anchor(repo, installed: installed))
+
+        let (xcode, xcodeSource) = try #require(lookup.xcode.requirement)
+        let (runtime, runtimeSource) = try #require(lookup.runtime.requirement)
+        #expect(xcode.text == "26.0")
+        #expect(runtime.text == "15.1")
+        #expect(xcodeSource.origin.contains("react-native \(installed)"))
+        #expect(runtimeSource.origin.contains("react-native \(installed)"))
     }
 
     @Test("an unreadable installed version is unavailable")

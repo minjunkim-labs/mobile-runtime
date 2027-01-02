@@ -256,7 +256,8 @@ public enum ProjectMainAction: Equatable, Sendable {
         if self == .run, device != .chosen { self = readiness == nil ? .choose : .device(device) }
     }
 
-    /// `다시 확인` is the filled button.
+    /// A new check is next, and `다시 확인` the filled button. Right after a run its result may put another command first:
+    /// `ProjectHeaderCommands`.
     public var rechecks: Bool {
         if case .recheckAfterStop = self { return true }
         return [.recheck, .device(.absent), .device(.unread)].contains(self)
@@ -284,8 +285,65 @@ public enum ProjectMainAction: Equatable, Sendable {
     }
 }
 
+/// The header of the project's view: one button at most, and every other command in the menu beside it.
+public struct ProjectHeaderCommands: Equatable, Sendable {
+    public enum Command: CaseIterable, Sendable { case recheck, stop, run }
+
+    /// The button on screen. nil while the next thing is elsewhere and no run is allowed yet.
+    public let lead: Command?
+    /// `lead` is what `ProjectMainAction` names. Another one is a plain button: the filled one, if any, stands elsewhere.
+    public let isFilled: Bool
+    public var menu: [Command] { Command.allCases.filter { $0 != lead } }
+
+    /// `isRunning`: the app that this window started is up, as in `ProjectRowAction`. `latestRun` as in `ProjectHeadline`.
+    /// Right after a run, its result comes first: stopping an app that just started or what a run that stopped has left, also
+    /// over a new check that the environment still needs. A run that failed while the app was up and left nothing offers the
+    /// run again. A later check, or a stop that failed, puts the new check first again.
+    public init(action: ProjectMainAction, isRunning: Bool, canRun: Bool, latestRun: WorkflowResult? = nil) {
+        let isUp = latestRun?.operation.kind == .up, state = latestRun?.operation.state
+        let justStarted = isRunning && isUp && state == "succeeded"
+        let runsAgain = isRunning && canRun && isUp && state == "failed"
+        if latestRun?.leavesStop == true || justStarted { lead = .stop
+        } else if action.rechecks { lead = .recheck
+        } else if isRunning, !runsAgain { lead = .stop
+        } else { lead = canRun ? .run : nil }
+        isFilled = lead == .recheck || (lead == .run && action == .run)
+    }
+
+    private init(lead: Command?) { self.lead = lead; isFilled = false }
+
+    /// The header while a task runs; `self` is the one from before it. The command that started the task stays in its place, and
+    /// a task from elsewhere moves nothing. Nothing can be pressed, so nothing is filled.
+    public func during(_ activity: ProjectHeadline.Activity) -> Self {
+        switch activity {
+        case .checking: Self(lead: .recheck)
+        case .workflow(.up): Self(lead: .run)
+        case .workflow(.down): Self(lead: .stop)
+        case .workflow(.build), .preparing, .prebuild: Self(lead: lead)
+        }
+    }
+
+    /// Where the focus goes when `command` should have it: the button, or nil for the menu. `종료` takes it only when it was
+    /// asked for: a key press must not stop the app by surprise.
+    public func focus(for command: Command) -> Command? {
+        lead == .stop && command != .stop ? nil : lead
+    }
+}
+
 extension WorkflowResult {
     var stopFailed: Bool { operation.kind == .down && FailureSummary(workflow: self)?.kind == .failed }
+
+    /// A run that stopped says in a value that `종료` is next: its next step is that command, or it left something to clean
+    /// up. A failure that says so only in its sentence is not seen here, and `종료` may stay in the menu then.
+    var leavesStop: Bool {
+        guard operation.kind == .up, let up, let failure = up.failure else { return false }
+        // The next step of a conflict is for the project that owns the resource.
+        if case .domain(let error) = failure, operation.conflict == nil,
+           error.remediation.command?.hasPrefix("mobile down") == true { return true }
+        // A Flutter app on a simulator may be left once it was built; the result says so in every case.
+        if operation.selection?.platform == .ios, operation.selection?.selected?.framework == .flutter, up.context.product != nil { return true }
+        return up.teardownHint != nil
+    }
 
     private var message: String? { up?.failure?.message ?? down?.failure?.message }
     /// The next step, unless the message above it is the same sentence.
@@ -294,6 +352,11 @@ extension WorkflowResult {
     public var unsaidInput: [String] {
         operation.requiredInput.allSatisfy { message?.contains($0) == true } ? [] : operation.requiredInput
     }
+}
+
+extension ProjectHeadline.Activity {
+    /// Not a check: the window starts one by itself right after a success, which must stay readable.
+    fileprivate var foldsEarlierResults: Bool { self != .checking }
 }
 
 extension ExpoPrebuildResult {
@@ -305,9 +368,18 @@ extension ExpoPrebuildResult {
     public var lasting: Self? {
         waitsForApproval || operation.state == "succeeded" || operation.changes?.unplanned.isEmpty == false ? self : nil
     }
+    /// It succeeded and the difference shows nothing outside the plan, so its details make room for the work that runs now.
+    public func folds(during activity: ProjectHeadline.Activity?) -> Bool {
+        activity?.foldsEarlierResults == true && operation.state == "succeeded" && operation.error == nil && operation.changes?.unplanned.isEmpty == true
+    }
 }
 
 extension PreparationResult {
+    /// It succeeded and left nothing, so its details make room for the work that runs now.
+    public func folds(during activity: ProjectHeadline.Activity?) -> Bool {
+        activity?.foldsEarlierResults == true && operation.state == "succeeded" && operation.error == nil && operation.remaining.isEmpty && operation.manual.isEmpty && operation.requiredInput.isEmpty
+    }
+
     /// It stopped after it changed something. The plan-id covers what is installed and the project's files, so the plan it
     /// came from can no longer be approved.
     public var outdatesPlan: Bool {
@@ -316,13 +388,13 @@ extension PreparationResult {
 }
 
 extension FailureSummary {
-    /// How the result is marked: a run that only left unknown results is not a warning.
+    /// How the result is marked: a run that only left unknown results is not a warning. What a stop left alone is one.
     public var tone: ProjectHeadline.Tone {
         switch kind {
         case .failed: .failed
         case .cancelled: .cancelled
         case .manual: .warning
-        case .caution: findingCounts.warnings > 0 ? .warning : .unknown
+        case .caution: findingCounts.warnings + findingCounts.errors > 0 ? .warning : .unknown
         }
     }
 }

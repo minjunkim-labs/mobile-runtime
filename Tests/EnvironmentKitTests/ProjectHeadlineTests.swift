@@ -191,6 +191,157 @@ struct ProjectHeadlineTests {
         #expect(action(.needsSelection([])) == .recheck)
     }
 
+    private let actions: [ProjectMainAction] = [.approve, .recheck, .run, .consent, .allow, .choose, .prebuild, .device(.open), .device(.absent), .device(.unread),
+                                                .recheckAfterStop(next: .run), .fixPort(next: .run), .fixPort(next: .recheck)]
+
+    @Test("the header has one button at most, no command is lost, and it fills only the command that is next")
+    func headerCommands() {
+        for action in actions {
+            for isRunning in [true, false] {
+                for canRun in [true, false] {
+                    for run in [nil, workflow("succeeded"), workflow("failed"), workflow("succeeded", kind: .down), workflow("succeeded", kind: .build)] {
+                        let header = ProjectHeaderCommands(action: action, isRunning: isRunning, canRun: canRun, latestRun: run)
+                        let all = (header.lead.map { [$0] } ?? []) + header.menu
+                        #expect(all.count == 3 && Set(all) == [.recheck, .stop, .run])
+                        if header.isFilled { #expect(header.lead == .recheck ? action.rechecks : header.lead == .run && action == .run) }
+                        // Offered as a button only where it can be used.
+                        // While the app is up, only a run that failed is offered again.
+                        if header.lead == .run { #expect(canRun && (!isRunning || run?.operation.state == "failed")) }
+                        if header.lead == .stop { #expect(isRunning) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("the header's button is the new check when that is next, 종료 while the app runs, and the run otherwise")
+    func headerLead() {
+        func header(_ action: ProjectMainAction, running: Bool = false, canRun: Bool = true, run: WorkflowResult? = nil) -> ProjectHeaderCommands {
+            ProjectHeaderCommands(action: action, isRunning: running, canRun: canRun, latestRun: run)
+        }
+        #expect(header(.run).lead == .run && header(.run).isFilled)
+        for action in actions where action.rechecks {
+            #expect(header(action).lead == .recheck && header(action).isFilled)
+            // A check after the run asks for another one, e.g. it failed.
+            #expect(header(action, running: true).lead == .recheck)
+        }
+        for action in actions where !action.rechecks {
+            #expect(header(action, running: true).lead == .stop && !header(action, running: true).isFilled)
+        }
+        // The approval and the permission are filled where they stand, so the header fills nothing.
+        for action: ProjectMainAction in [.approve, .allow, .consent, .prebuild] {
+            #expect(!header(action).isFilled)
+            #expect(header(action, canRun: false).lead == nil)
+        }
+    }
+
+    @Test("a run that just succeeded leads to 종료 though manual steps are left, and a stop that failed leads to a new check")
+    func headerAfterRun() {
+        func header(_ run: WorkflowResult) -> ProjectHeaderCommands {
+            ProjectHeaderCommands(action: ProjectMainAction(readiness: .manual(steps: 1), applied: nil, approvable: false, latestRun: run),
+                                  isRunning: true, canRun: true, latestRun: run)
+        }
+        #expect(header(workflow("succeeded")).lead == .stop)
+        #expect(!header(workflow("succeeded")).isFilled)
+        #expect(header(workflow("failed", kind: .down)).lead == .recheck)
+        #expect(header(workflow("failed", kind: .down)).isFilled)
+    }
+
+    @Test("while a task runs, the command that started it stays the header's button, and nothing is filled")
+    func headerDuringTask() {
+        for action in actions {
+            for isRunning in [true, false] {
+                for canRun in [true, false] {
+                    let before = ProjectHeaderCommands(action: action, isRunning: isRunning, canRun: canRun)
+                    #expect(before.during(.workflow(.up)).lead == .run)
+                    #expect(before.during(.workflow(.down)).lead == .stop)
+                    #expect(before.during(.checking).lead == .recheck)
+                    // Started elsewhere, so the header does not move.
+                    for task: ProjectHeadline.Activity in [.workflow(.build), .preparing, .prebuild] { #expect(before.during(task).lead == before.lead) }
+                    for task: ProjectHeadline.Activity in [.checking, .preparing, .prebuild, .workflow(.build), .workflow(.up), .workflow(.down)] {
+                        let header = before.during(task)
+                        #expect(!header.isFilled)
+                        #expect(Set(header.menu + [header.lead].compactMap { $0 }) == [.recheck, .stop, .run])
+                    }
+                }
+            }
+        }
+    }
+
+    private func stoppedRun(_ failure: UpFailure, state: String = "failed", metro: MetroProcess? = nil) -> WorkflowResult {
+        var context = UpContext()
+        context.metro = metro
+        return WorkflowResult(operation: WorkflowOperation(id: "op", kind: .up, state: state),
+                              up: UpReport(stages: [], context: context, failure: failure), down: nil, devicesLoaded: false)
+    }
+
+    private let broken = UpFailure.domain(DomainError(summary: "boom", remediation: Remediation(summary: "x")))
+
+    @Test("a run that failed while the app is up and left nothing offers the run again, and the focus goes there")
+    func headerAfterFailedRerun() {
+        let again = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: stoppedRun(broken))
+        #expect(again.lead == .run && again.isFilled)
+        #expect(again.focus(for: .recheck) == .run)
+        // Something else is next, so the run is a plain button; what has to be checked first still comes first.
+        let waiting = ProjectHeaderCommands(action: .device(.open), isRunning: true, canRun: true, latestRun: stoppedRun(broken))
+        #expect(waiting.lead == .run && !waiting.isFilled)
+        #expect(ProjectHeaderCommands(action: .recheck, isRunning: true, canRun: true, latestRun: stoppedRun(broken)).lead == .recheck)
+        // No run is allowed: the app can still be stopped, but a key press must not do it by surprise.
+        let blocked = ProjectHeaderCommands(action: .approve, isRunning: true, canRun: false, latestRun: stoppedRun(broken))
+        #expect(blocked.lead == .stop)
+        #expect(blocked.focus(for: .recheck) == nil)
+        // What the failed run left comes before a new run, and a cancelled one leaves the app's own button.
+        let left = stoppedRun(broken, metro: MetroProcess(state: .spawned, pid: 1, listenerPid: 2))
+        let cleanup = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: left)
+        #expect(cleanup.lead == .stop && !cleanup.isFilled)
+        #expect(cleanup.focus(for: .recheck) == nil)
+        let cancelled = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: stoppedRun(.cancelled, state: "cancelled"))
+        #expect(cancelled.lead == .stop)
+        #expect(cancelled.focus(for: .recheck) == nil)
+    }
+
+    @Test("a failed first run that left something, or whose next step is the stop, offers 종료 without giving it the focus")
+    func headerAfterFailedFirstRun() throws {
+        func header(_ run: WorkflowResult, running: Bool = false) -> ProjectHeaderCommands {
+            ProjectHeaderCommands(action: .run, isRunning: running, canRun: true, latestRun: run)
+        }
+        let metro = MetroProcess(state: .spawned, pid: 1, listenerPid: 2)
+        #expect(header(stoppedRun(broken)).lead == .run)
+        #expect(header(stoppedRun(broken, metro: MetroProcess(state: .reused))).lead == .run)
+        for left in [stoppedRun(broken, metro: metro), stoppedRun(.cancelled, state: "cancelled", metro: metro)] {
+            #expect(header(left).lead == .stop && !header(left).isFilled)
+            #expect(header(left).focus(for: .recheck) == nil)
+            // Also over a new check, as its text says.
+            #expect(ProjectHeaderCommands(action: .recheck, isRunning: false, canRun: true, latestRun: left).lead == .stop)
+        }
+        // The recorded run holds the port or the device, so nothing but the stop goes on, whether or not this window started it.
+        let held = DomainError(summary: "s", remediation: Remediation(summary: "x", command: "mobile down --platform android"))
+        for running in [true, false] { #expect(header(stoppedRun(.domain(held)), running: running).lead == .stop) }
+        // A built Flutter app may be left on the simulator.
+        let app = #"{"path":"/a","volume":1,"file":1}"#
+        let candidate = #"{"id":"a","app":\#(app),"platforms":["ios"],"framework":"flutter","isExpo":false}"#
+        var operation = WorkflowOperation(id: "op", kind: .up, state: "failed")
+        operation.selection = try JSONDecoder().decode(ProjectSelection.self, from: Data(
+            #"{"directory":\#(app),"candidates":[\#(candidate)],"selected":\#(candidate),"platform":"ios","requiredInput":[]}"#.utf8))
+        for (product, lead) in [(nil, .run), (BuiltProduct(path: "/a.app", bundleIdentifier: "a"), .stop)] as [(BuiltProduct?, ProjectHeaderCommands.Command)] {
+            var context = UpContext()
+            context.product = product
+            let run = WorkflowResult(operation: operation, up: UpReport(stages: [], context: context, failure: broken), down: nil, devicesLoaded: false)
+            #expect(header(run).lead == lead)
+        }
+    }
+
+    @Test("the focus goes to 종료 only when it was asked for, and to the menu otherwise")
+    func headerFocus() {
+        let up = ProjectHeaderCommands(action: .run, isRunning: true, canRun: true, latestRun: workflow("succeeded"))
+        #expect(up.focus(for: .stop) == .stop)
+        #expect(up.focus(for: .recheck) == nil)
+        #expect(up.focus(for: .run) == nil)
+        let down = ProjectHeaderCommands(action: .run, isRunning: false, canRun: true)
+        #expect(down.focus(for: .recheck) == .run)
+        #expect(down.focus(for: .stop) == .run)
+    }
+
     @Test("a run without a device names the device, and the run is no filled button until one is chosen")
     func device() {
         var listed = WorkflowOperation(id: "op", kind: .up, state: "ready")
@@ -349,6 +500,37 @@ struct ProjectHeadlineTests {
         for (unplanned, stays) in [(["app.json"], true), ([], false)] {
             let operation = ExpoPrebuildOperation(id: "op", state: "partial", changes: .init(modified: ["app.json"], unplanned: unplanned))
             #expect((ExpoPrebuildResult(plan: plan, selection: nil, operation: operation, exitCode: 1).lasting != nil) == stays)
+        }
+    }
+
+    @Test("only a success that left nothing to look at folds, and not during the check that follows it by itself")
+    func foldedResults() {
+        func prebuild(_ state: String, _ changes: ExpoPrebuildChanges?, during activity: ProjectHeadline.Activity? = .workflow(.up)) -> Bool {
+            ExpoPrebuildResult(plan: nil, selection: nil, operation: ExpoPrebuildOperation(id: "op", state: state, changes: changes), exitCode: 0).folds(during: activity)
+        }
+        #expect(prebuild("succeeded", ExpoPrebuildChanges(added: ["ios/a"], modified: ["app.json"])))
+        #expect(!prebuild("succeeded", ExpoPrebuildChanges(modified: ["App.js"], unplanned: ["App.js"])))
+        // Without the difference nobody knows.
+        #expect(!prebuild("succeeded", nil))
+        for state in ["failed", "partial", "cancelled", "needs-approval"] { #expect(!prebuild(state, ExpoPrebuildChanges())) }
+
+        func preparation(during activity: ProjectHeadline.Activity? = .workflow(.up), _ change: (inout PreparationOperation) -> Void) -> Bool {
+            var operation = PreparationOperation(id: "op")
+            operation.state = "succeeded"
+            operation.completed = ["dependencies.node"]
+            change(&operation)
+            return PreparationResult(plan: nil, selection: nil, operation: operation, exitCode: 0).folds(during: activity)
+        }
+        #expect(preparation { _ in })
+        #expect(!preparation { $0.remaining = ["xcode.license"] })
+        #expect(!preparation { $0.error = "origin not recorded" })
+        for state in ["failed", "partial", "cancelled"] { #expect(!preparation { $0.state = state }) }
+
+        for activity in [ProjectHeadline.Activity.prebuild, .preparing, .workflow(.build), .workflow(.down)] {
+            #expect(prebuild("succeeded", ExpoPrebuildChanges(), during: activity) && preparation(during: activity) { _ in })
+        }
+        for activity in [nil, ProjectHeadline.Activity.checking] {
+            #expect(!prebuild("succeeded", ExpoPrebuildChanges(), during: activity) && !preparation(during: activity) { _ in })
         }
     }
 
