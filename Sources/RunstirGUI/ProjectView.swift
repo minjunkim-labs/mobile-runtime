@@ -888,7 +888,7 @@ struct ProjectView: View {
         } label: { Text("세부 선택").accessibilityIdentifier("project.details") }
     }
 
-    /// What the check left, with its cause, right under the headline that counts it.
+    /// What the check left, with its cause, under the headline that counts it.
     private var openChecks: [CheckResult] {
         guard checked, let report = result?.report else { return [] }
         return report.openChecks(plan: planIsOptional ? nil : pendingPlan, run: runIsLatest ? workflow.flatMap { FailureSummary(workflow: $0) } : nil,
