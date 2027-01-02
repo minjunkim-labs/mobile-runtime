@@ -26,17 +26,23 @@ public struct ToolText: Equatable, Sendable {
         }
     }
 
-    /// Gradle names the cause under its own heading. Elsewhere the first error says it, and without one the first line.
+    /// Gradle says what failed under its own heading and why in the lines below that start with `>`, each deeper than the last,
+    /// so all of them stay. A long output can arrive without its start. Elsewhere the first error says it, and without one the first line.
     private static func cause(in printed: String) -> String {
         let lines = printed.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        if let heading = lines.firstIndex(where: { $0.hasPrefix("* What went wrong:") }), heading + 1 < lines.count { return lines[heading + 1] }
+        let heading = lines.firstIndex { $0.hasPrefix("* What went wrong:") }
+        let reasons = lines[(heading.map { $0 + 1 } ?? 0)...].prefix { !$0.hasPrefix("* ") }
+        // `> Task :app:compile` is only progress.
+        let why = reasons.filter { $0.hasPrefix("> ") && !$0.hasPrefix("> Task ") && !$0.hasPrefix("> Configure ") }.map { String($0.dropFirst(2)) }
+        let said = (heading == nil ? [] : Array(reasons.prefix(1))) + why
+        if !said.isEmpty { return said.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: " ") }
         return lines.first { $0.localizedCaseInsensitiveContains("error:") } ?? lines.first ?? printed
     }
 }
 
 /// The checks under the window's headline, each cause once. A check that only waits for one of them has nothing to do yet, so
-/// those share one line that names them (#555). What an approval on screen settles by itself is left to the folded details,
-/// as `openChecks` does for a step that the plan names (#561).
+/// those share one line that names them (#555). What the plan on screen settles, by its approval or by a manual step that it
+/// lists, is left to the folded details, as `openChecks` does for a step that the plan names (#561).
 public struct OpenCheckRows: Equatable, Sendable {
     public let causes: [CheckResult]
     public let waiting: [CheckResult]
@@ -76,15 +82,15 @@ public struct OpenCheckRows: Equatable, Sendable {
         }
         guard !lacksNode(check) else { return true }
         guard check.status == .unknown, let blocker = PreparationStep.waitsFor(check.outcome.reason) else { return false }
-        return open.contains { $0.id == blocker && lacksNode($0) }
+        return installs.contains { $0 == blocker || $0.hasSuffix(".\(blocker)") } || open.contains { $0.id == blocker && lacksNode($0) }
     }
 }
 
 extension DoctorReport {
     /// Gradle has not downloaded what this project needs. Nothing about Android can be read before that, its devices included,
-    /// so this is what the window names (#555).
+    /// so this is what the window names (#555). Without the project's own dependencies Gradle is not even asked, and those come first.
     public var missesGradleFiles: Bool {
-        checks.contains {
+        !checks.contains { $0.id == "android.project" && $0.status != .pass } && checks.contains {
             $0.status == .warning && ["android.target", "android.gradle.wrapper"].contains($0.id)
                 && $0.outcome.remediation?.summary.hasPrefix("Materialize the ") == true
         }

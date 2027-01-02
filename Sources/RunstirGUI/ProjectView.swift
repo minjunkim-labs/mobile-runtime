@@ -483,9 +483,12 @@ struct ProjectView: View {
     /// A run is allowed without the approval, and the plan says so.
     private var runNeedsNoApproval: Bool { if case .alignment? = readiness { true } else { planIsOptional } }
 
+    /// An optional plan has its own fold, which a run puts inside the one of the settings.
+    private var planIsUnfolded: Bool { !planIsOptional || planOpen && (!foldsSettings || settingsOpen) }
+
     /// Only a plan that is on screen can be approved.
     private var approvablePlan: PreparationPlan? {
-        guard let plan = shownPlan, !planIsOptional || planOpen, EnvironmentInstallPlan(plan).isApprovable else { return nil }
+        guard let plan = shownPlan, planIsUnfolded, EnvironmentInstallPlan(plan).isApprovable else { return nil }
         return plan
     }
 
@@ -804,7 +807,7 @@ struct ProjectView: View {
     }
 
     private func planShows(_ command: String) -> Bool {
-        guard let plan = shownPlan, !planIsOptional || planOpen else { return false }
+        guard let plan = shownPlan, planIsUnfolded else { return false }
         return EnvironmentInstallPlan(plan).aligns(with: command)
     }
 

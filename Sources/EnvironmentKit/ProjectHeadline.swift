@@ -56,8 +56,8 @@ public struct ProjectHeadline: Equatable, Sendable {
         } else if let applied, let stopped = Self.stopped(applied) {
             self = stopped
         } else if device == .unread, report?.missesGradleFiles == true {
-            // The devices are fine. What is missing, and its command, stand right below, so no count stands here.
-            self.init("Gradle 파일 내려받기 필요", "아래 명령을 터미널에서 실행한 뒤 다시 확인하세요.", .warning, .readiness)
+            // What to do and its command stand right below, so this only says why the list of devices is empty.
+            self.init("Gradle 파일 내려받기 필요", "이 파일이 없어서 기기 목록도 읽지 못했습니다.", .warning, .readiness)
             return
         } else if let device, let title = device.title {
             self.init(title, Self.joined(device.guidance, Self.joined(environment, Self.warnings(readiness, report))), device.tone, .readiness)
