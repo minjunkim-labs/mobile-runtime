@@ -67,7 +67,11 @@ struct Setup: AsyncParsableCommand {
                 plan.inspectionLines.forEach { print($0) }
                 for step in plan.steps {
                     print("\(step.id) [\(step.kind)] \(step.target)\(step.command.map { " — \($0)" } ?? "")")
-                    if let advice = step.remediation { print(advice.summary) }
+                    if let advice = step.remediation {
+                        print(advice.summary)
+                        // "Run this command" needs its command (#556).
+                        if let command = advice.command, command != step.command { print("  \(command)") }
+                    }
                 }
                 for platform in plan.platforms { print("\(platform.platform.rawValue): \(platform.state)") }
             }
