@@ -77,7 +77,7 @@ struct OpenCheckRowsTests {
         let action = ProjectMainAction(readiness: readiness, applied: nil, approvable: false, device: .unread)
         let headline = ProjectHeadline(readiness: readiness, report: report, action: action, notChecked: .ios)
         #expect(headline.title == "Gradle 파일 내려받기 필요" && headline.tone == .warning)
-        #expect(headline.detail == "이 파일이 없어서 기기 목록도 읽지 못했습니다.")
+        #expect(headline.detail == "이 파일이 없어서 기기 목록도 읽지 못했습니다. iOS는 확인하지 않았습니다.")
         let progress = ProjectProgress(readiness: readiness, report: report, chosen: .unread, action: action)
         #expect(progress.stand == nil && progress.device == nil && progress.check != .pass)
         // Another reason keeps the line about the devices.

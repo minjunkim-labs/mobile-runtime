@@ -602,10 +602,10 @@ actor AndroidRuntime {
         let waited = timeouts.bundle.components.seconds
         if try await showsPermissionDialog(serial: device.serial, sdk: sdk) {
             throw DomainError(
-                summary: "A permission dialog is open over \(product.applicationId) (pid \(pid)) on \(device.serial), "
-                    + "and no bundle request reached Metro on \(metro.port) within \(waited) seconds of its launch.",
+                summary: "A permission dialog was open on \(device.serial), and \(product.applicationId) (pid \(pid)) sent no bundle request to Metro "
+                    + "on \(metro.port) within \(waited) seconds of its launch.",
                 observed: observed,
-                remediation: Remediation(summary: "Answer the permission dialog on the device, then run mobile up again.")
+                remediation: Remediation(summary: "Run mobile up again and answer the permission dialog as soon as the device shows it.")
             )
         }
         throw DomainError(
@@ -615,10 +615,10 @@ actor AndroidRuntime {
         )
     }
 
+    /// The run stops the app when it fails, so what the device showed is gone by the time this is read.
     private var bundleRemediation: Remediation {
-        Remediation(summary: "Look at the device screen: a system dialog over the app or a red \"Unable to load script\" screen "
-            + "means the app could not load its bundle. Close it and run mobile up again. "
-            + "adb logcat and the Metro log have the cause.")
+        Remediation(summary: "Run mobile up again and watch the device screen: a system dialog over the app or a red \"Unable to load script\" screen "
+            + "means the app could not load its bundle. adb logcat and the Metro log have the cause.")
     }
 
     /// Android asks for a runtime permission in an activity of its own, which then is the resumed one (#554). What cannot be

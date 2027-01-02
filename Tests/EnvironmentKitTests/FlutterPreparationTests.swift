@@ -160,6 +160,9 @@ struct FlutterPreparationTests {
         #expect(try await remediation("ios")?.command == "cd \(f.repo.root.path) && \(cache) \(flutter) precache --ios")
         try FileManager.default.removeItem(at: f.repo.url("android/local.properties"))
         #expect(try await remediation("android")?.command == "cd \(f.repo.root.path) && \(cache) \(flutter) pub get --enforce-lockfile")
+        // `pub get` may keep a file that is there and names another SDK.
+        try f.repo.write("ios/Flutter/Generated.xcconfig", "FLUTTER_ROOT=/other\n")
+        #expect(try await remediation("ios")?.command == nil)
         try FileManager.default.removeItem(at: f.repo.url("ios/Flutter/Generated.xcconfig"))
         let both = try #require(try await remediation("ios"))
         #expect(both.command?.hasSuffix("\(flutter) precache --ios && \(cache) \(flutter) pub get --enforce-lockfile") == true)
@@ -167,6 +170,7 @@ struct FlutterPreparationTests {
         // `pub get` names lib/main.dart, and it is not offered where the locked alignment is not.
         try f.repo.write("lib/other.dart", "void main() {}\n")
         #expect(try await remediation("ios", entrypoint: "lib/other.dart")?.command == nil)
+        #expect(try await remediation("android", entrypoint: "lib/other.dart")?.command == nil)
         try FileManager.default.removeItem(at: f.repo.url("pubspec.lock"))
         #expect(try await remediation("android")?.command == nil)
     }

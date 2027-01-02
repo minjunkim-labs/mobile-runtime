@@ -493,10 +493,10 @@ struct AndroidRuntimeTests {
             let observed = error?.observed ?? ""
             #expect(observed.contains("No bundle request appeared in the Metro log at \(metroLog.path ?? "")"))
             if bundleCase != .appExited {
-                #expect(error?.summary.contains("no bundle request reached Metro on 8081") == true)
+                #expect(error?.summary.contains("no bundle request") == true && error?.summary.contains("Metro on 8081") == true)
                 // #554: the dialog is named only when it was seen; what could not be read leaves the same failure.
-                #expect((error?.summary.hasPrefix("A permission dialog is open over dev.mobile.fixture (pid 8123) on \(serial), ") == true) == (bundleCase == .permissionDialog))
-                #expect((error?.remediation.summary.hasPrefix("Answer the permission dialog on the device") == true) == (bundleCase == .permissionDialog))
+                #expect((error?.summary.hasPrefix("A permission dialog was open on \(serial), and dev.mobile.fixture (pid 8123) ") == true) == (bundleCase == .permissionDialog))
+                #expect((error?.remediation.summary.hasPrefix("Run mobile up again and answer the permission dialog") == true) == (bundleCase == .permissionDialog))
                 #expect(observed.contains("App process pid 8123: still running."))
             } else {
                 #expect(error?.summary.contains("exited before it loaded its bundle") == true)
