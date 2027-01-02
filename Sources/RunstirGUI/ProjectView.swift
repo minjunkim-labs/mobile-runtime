@@ -157,7 +157,7 @@ struct ProjectView: View {
                         if let error, error != Self.portError || !detailsOpen || (foldsSettings && !settingsOpen) { errorLabel(error) }
                         workflowResult
                         if let heldDevice { Text(heldDevice).textSelection(.enabled) }
-                        if let applied, !(foldsSettings && applied.isDone) { preparationResult(applied) }
+                        if let applied, !foldsPreparation { preparationResult(applied) }
                         if allowed, prebuild != nil || prebuildIsOffered {
                             ExpoPrebuildSection(directory: directory, app: app.isEmpty ? nil : app, session: session, busy: busy, offered: prebuildIsOffered, leads: mainAction == .prebuild, titled: headline.source == .prebuild, activity: $activity, voice: voice, isShown: isShown,
                                                 isAllowed: { confirmAllowed() }, result: $prebuild) { checks in
@@ -170,7 +170,7 @@ struct ProjectView: View {
                             DisclosureGroup(isExpanded: $settingsOpen) {
                                 VStack(alignment: .leading, spacing: RunstirMetrics.padding) {
                                     runFacts
-                                    if let applied, applied.isDone { preparationResult(applied) }
+                                    if let applied, foldsPreparation { preparationResult(applied) }
                                     if planIsOptional { changePlan }
                                     settings
                                 }.padding(.top, 6)
@@ -684,6 +684,9 @@ struct ProjectView: View {
     private var foldsSettings: Bool {
         ProjectHeadline.foldsSettings(activity: checking ? .checking : activity, latestRun: runIsLatest ? workflow : nil, readiness: readiness, targets: targets)
     }
+
+    /// The run that followed it says more, but only once that run has a result.
+    private var foldsPreparation: Bool { foldsSettings && activity == nil && applied?.isDone == true }
 
     private var runSummary: RunSummary? {
         RunSummary(runIsLatest ? workflow : nil, device: devices.first { $0.id == workflow?.operation.device }.map { GUIText.deviceTitle($0, among: devices) })

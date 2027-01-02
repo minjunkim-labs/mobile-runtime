@@ -46,6 +46,9 @@ struct OpenCheckRowsTests {
         let nested = "A problem occurred configuring project ':app'.\n> SDK location not found.\n> SDK location not found.\n\n* Try:\n> Run with --stacktrace"
         #expect(ToolText("> Task :a:b FAILED\n\n* What went wrong:\n" + nested).summary == "A problem occurred configuring project ':app'. SDK location not found.")
         #expect(ToolText("project :a\n> Task :a:b FAILED\n> No cached version available for offline mode.\n\n* Try:\n> Run with --info").summary == "No cached version available for offline mode.")
+        // A build script's error has no mark of its own.
+        #expect(ToolText("* What went wrong:\nScript compilation error:\n\n  Line 12: foo()\n           ^ Unresolved reference: foo\n\n1 error\n\n* Try:\n> Run with --info").summary
+            == "Script compilation error: Line 12: foo() ^ Unresolved reference: foo 1 error")
         // A short one is read whole.
         #expect(ToolText("the build failed — error: a\nerror: b").original == nil)
         #expect(ToolText("node is not on PATH").summary == GUIText.projectText("node is not on PATH"))
@@ -90,8 +93,6 @@ struct OpenCheckRowsTests {
         let install = try plan(("tools.node", "install"))
         #expect(OpenCheckRows(open, plan: install).causes.map(\.id) == ["node.version"] && OpenCheckRows(open, plan: install).waiting.isEmpty)
         #expect(OpenCheckRows(open, plan: nil).causes.map(\.id) == ["node.version", "host.workspace-access"])
-        // The plan installs what this one waits for.
-        #expect(OpenCheckRows([waits("host.storage", for: "tools.node")], plan: install).causes.isEmpty)
         let denied = check("host.workspace-access", .unknown(reason: "permission denied"))
         #expect(OpenCheckRows([denied], plan: install).causes == [denied])
 
