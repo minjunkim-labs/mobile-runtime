@@ -80,6 +80,19 @@ struct ToolPreparationTests {
         #expect(!fixture.runner.commands.contains { $0.arguments.contains("install") || $0.arguments.contains("use") })
     }
 
+    @Test("an installed tool still needs mise where the project's commands go through it", arguments: [true, false])
+    func installedToolWithoutManager(_ usesMise: Bool) async throws {
+        let fixture = try await fixture(manager: false)
+        let install = try #require(try await inspect([.java], fixture: fixture).actions["tools.java"])
+        try await install.run(runner: fixture.runner, beforeCommit: { _ in })
+        let request = ToolPreparationRequirement(tool: .java, version: version(.java), source: CheckSource(origin: "fixture"))
+        let plan = try await ToolPreparation.inspect(requirements: [request], directory: fixture.repo.root,
+            environment: ["MISE_DATA_DIR": fixture.repo.url("store").path], runner: fixture.runner, host: host, usesMise: usesMise)
+        #expect(plan.activeTools["java"] != nil)
+        #expect(plan.actions.keys.sorted() == (usesMise ? ["tools.00.mise"] : []))
+        #expect(plan.steps.map(\.id) == (usesMise ? ["tools.00.mise"] : []))
+    }
+
     @Test("the project environment is observed separately and prereleases do not satisfy an exact stable request", arguments: [true, false])
     func projectEnvironmentReuse(_ exact: Bool) async throws {
         let fixture = try await fixture()

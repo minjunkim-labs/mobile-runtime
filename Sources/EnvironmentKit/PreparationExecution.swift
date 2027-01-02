@@ -525,7 +525,7 @@ public enum PreparationExecution {
         let toolRequirements = try await ToolRequirements.resolve(anchor: anchor, platforms: preparationPlatforms, runner: currentEnvironment.runner,
             environment: input.environment, machineRunner: runner)
         let toolPreparation = try await ToolPreparation.inspect(requirements: toolRequirements, directory: anchor.directory,
-            environment: input.environment, runner: runner, currentToolRunner: currentEnvironment.runner)
+            environment: input.environment, runner: runner, currentToolRunner: currentEnvironment.runner, usesMise: currentEnvironment.usesMise)
         steps += toolPreparation.steps
         sdkInstalled.merge(toolPreparation.installed) { _, new in new }
         value.installationActions.merge(toolPreparation.actions) { _, new in new }

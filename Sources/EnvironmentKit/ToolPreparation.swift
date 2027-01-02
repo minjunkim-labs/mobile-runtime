@@ -54,11 +54,12 @@ public struct ToolPreparation: Sendable {
 
     /// Only initial tool observation uses currentToolRunner. Official metadata,
     /// manager/store observation and approved actions use the machine runner.
+    /// `usesMise`: the project's commands go through mise, so an absent one is proposed even where every tool is installed.
     public static func inspect(
         requirements: [ToolPreparationRequirement], directory: URL,
         environment: [String: String], runner: any ProcessRunner,
         currentToolRunner: (any ProcessRunner)? = nil,
-        host: ToolPreparationHost = .current, planInstallations: Bool = true
+        host: ToolPreparationHost = .current, planInstallations: Bool = true, usesMise: Bool = false
     ) async throws -> Self {
         var plan = Self()
         guard host.architecture == "arm64" else {
@@ -67,6 +68,7 @@ public struct ToolPreparation: Sendable {
         }
         let grouped = Dictionary(grouping: requirements, by: { $0.tool.rawValue })
         var bootstrap: ToolReleaseCatalog.Release?
+        var isMiseMissing = false
         for tool in grouped.keys.sorted() {
             try Task.checkCancellation()
             let requests = grouped[tool]!
@@ -149,6 +151,7 @@ public struct ToolPreparation: Sendable {
             if present {
                 if FileManager.default.isExecutableFile(atPath: executable.path), try await matches(request, executable: executable, runner: runner) {
                     recordReuse(request, path: executable, observed: "existing mise installation; project activation only", plan: &plan)
+                    isMiseMissing = isMiseMissing || usesMise && planInstallations && plan.activeTools["mise"] == nil
                 } else {
                     plan.checks.append(manual(request, "The exact destination already exists but cannot be verified. Preserve it and inspect it manually.", target: destination.path))
                 }
@@ -183,7 +186,11 @@ public struct ToolPreparation: Sendable {
                 plan.checks.append(manual(request, "Exact official archive identity or destination access is unavailable. Inspect the official metadata and path before approving.", target: destination.path))
             }
         }
-        if let release = bootstrap, let root = dataRoot(environment), !plan.actions.isEmpty {
+        if isMiseMissing, bootstrap == nil {
+            // Without the metadata the project environment's own check still says that mise is absent.
+            do { bootstrap = try await ToolReleaseCatalog.mise(runner: runner) } catch is CancellationError { throw CancellationError() } catch {}
+        }
+        if let release = bootstrap, let root = dataRoot(environment), isMiseMissing || !plan.actions.isEmpty {
             let destination = root.appendingPathComponent("manager/\(release.version)")
             let metadata = metadata(release, package: "tools.mise", destination: destination, root: root)
             var step = PreparationStep(id: "tools.00.mise", platform: nil, kind: "install", target: destination.path,
