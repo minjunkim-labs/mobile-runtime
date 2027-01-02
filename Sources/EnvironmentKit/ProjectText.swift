@@ -772,6 +772,8 @@ extension GUIText {
         ("Unknown or unavailable device identity: {}. Refresh the candidates.", "모르거나 쓸 수 없는 기기입니다: {}. 다시 확인하세요."),
         ("This start script has no confirmed --port forwarding path. Use the standard react-native start script or the default port; no project file was changed.",
          "이 start 스크립트에 --port를 넘길 방법이 확인되지 않았습니다. react-native start를 쓰거나 기본 포트를 쓰세요. 프로젝트 파일은 바꾸지 않았습니다."),
+        ("This start script has no confirmed --port forwarding path. Use the standard expo start script or the default port; no project file was changed.",
+         "이 start 스크립트에 --port를 넘길 방법이 확인되지 않았습니다. expo start를 쓰거나 기본 포트를 쓰세요. 프로젝트 파일은 바꾸지 않았습니다."),
         ("released the app claim on {}", "앱 사용 기록을 지웠습니다: {}"),
         // DependenciesStage, MetroStage, UpPipeline
         ("already installed", "이미 설치돼 있습니다"),

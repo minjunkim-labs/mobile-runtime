@@ -39,7 +39,7 @@ Flutter build/down은 명시적 port를 거부한다. GUI Flutter build/down은 
 | `SimulatorKit/LaunchStage.swift` | RN launch argument·readiness port와 Flutter launch·service 관측·취소 동작을 함께 유지 |
 | `mobile/WorkflowOptions.swift` | `--port`를 하나만 등록. Flutter entrypoint와 provider별 help·입력 전달 유지 |
 
-RN custom port는 `react-native start` script와 설치된 native port 입력을 확인한다.
+RN custom port는 표준 start script(`react-native start`, Expo 앱은 `expo start`)와 설치된 native port 입력을 확인한다.
 지원 근거가 없는 wrapper/custom 경로는 변경 전에 설명하고 중단한다.
 프로젝트·lockfile·전역 설정·지속 앱 preference를 자동으로 바꾸지 않는다.
 선택 포트의 build·launch·reverse·probe·cleanup 연결은 ADR-0042를 따른다.
