@@ -38,6 +38,23 @@ private struct CancellingDependencyRunner: ProcessRunner {
     }
 }
 
+/// The run is cancelled while the stopped Metro's port is asked for the last time.
+private struct CancellingMetroRunner: ProcessRunner {
+    let base: MetroStatus.StartingRunner
+
+    func run(_ command: ProcessCommand, onLine: (@Sendable (String) -> Void)?) async throws -> ProcessResult {
+        if command.description == MetroStatus.command, base.log.all.contains(where: { $0.executable == "kill" }) {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try Task.checkCancellation()
+        }
+        return try await base.run(command, onLine: onLine)
+    }
+
+    func spawnDetached(_ command: ProcessCommand, logFile: URL) async throws -> Int32 {
+        try await base.spawnDetached(command, logFile: logFile)
+    }
+}
+
 @discardableResult
 private func run(
     _ anchor: ProjectAnchor,
@@ -283,6 +300,20 @@ struct DependenciesStageTests {
         #expect(error?.summary.contains("still on 8081 after SIGTERM") == true)
         #expect(runner.log.first(matching: "npm ci") == nil)
         #expect(!FileManager.default.fileExists(atPath: repo.url("node_modules/.mobile-install.incomplete").path))
+    }
+
+    @Test("a run cancelled while Metro stops ends as cancelled, before node_modules is touched")
+    func cancelledWhileStoppingMetro() async throws {
+        let repo = try app(lockfile: "package-lock.json")
+        try repo.directory("node_modules")
+        let runner = CancellingMetroRunner(base: MetroStatus.StartingRunner(
+            FakeProcessRunner(responses: ["npm ci": .ok("")]), projectRoot: repo.root, earlierPID: 65260))
+        let stage = DependenciesStage(anchor: try anchor(repo), runner: runner, logs: try temporaryLogs(), metroPort: 8081, metroGrace: .zero)
+
+        let report = await Task { await UpPipeline(stages: [stage]).run() }.value
+
+        #expect(report.exitCode == 130)
+        #expect(runner.base.log.first(matching: "npm ci") == nil)
     }
 
     @Test("without a lockfile an existing install keeps the presence fast path")
