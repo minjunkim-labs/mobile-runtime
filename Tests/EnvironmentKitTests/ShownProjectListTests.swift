@@ -4,7 +4,6 @@ import Foundation
 import TestSupport
 import Testing
 
-// The waits are long because the main actor is shared with every other suite of a run, where a turn can take many seconds.
 @Suite("the window lists its projects without waiting for a folder that was not read yet (#546)")
 @MainActor
 struct ShownProjectListTests {
@@ -16,7 +15,7 @@ struct ShownProjectListTests {
         list = ProjectList(directory: home.url("support"), leases: ResourceLeases(directory: home.url("leases")))
     }
 
-    @Test("a folder whose first read is held shows as not read yet, and neither the list nor the other folders wait for it", .timeLimit(.minutes(5)))
+    @Test("a folder whose first read is held shows as not read yet, and neither the list nor the other folders wait for it", .timeLimit(.minutes(1)))
     func heldRead() async throws {
         try list.add(try repo.directory("held"))
         try list.add(try repo.directory("free"))
@@ -24,7 +23,8 @@ struct ShownProjectListTests {
         let answer = DispatchSemaphore(value: 0)
         let shown = ShownProjectList(list) { item in
             // Bounded, so a list that reads on the calling thread fails this test and does not stop it.
-            if item.name == "held" { _ = answer.wait(timeout: .now() + .seconds(240)) }
+            // The answer stays given: a later read of the same folder, on the main thread too, does not wait again.
+            if item.name == "held" { _ = answer.wait(timeout: .now() + .seconds(20)); answer.signal() }
             return ProjectList.read(item)
         }
         let changes = Changes()
@@ -43,7 +43,7 @@ struct ShownProjectListTests {
         #expect(try shown.items().allSatisfy { $0.isFound && $0.isRead })
     }
 
-    @Test("a folder that was found is read again at once, and one that came back is noticed by a read in the background", .timeLimit(.minutes(5)))
+    @Test("a folder that was found is read again at once, and one that came back is noticed by a read in the background", .timeLimit(.minutes(1)))
     func foundAndBack() async throws {
         let app = try repo.directory("app"), moved = repo.url("moved")
         let shown = ShownProjectList(list)
@@ -65,32 +65,36 @@ struct ShownProjectListTests {
         #expect(try shown.items().isEmpty)
     }
 
-    @Test("a read in the background that returns after the person added the folder again changes nothing", .timeLimit(.minutes(5)))
+    @Test("a read in the background that returns after the person added the same folder again changes nothing", .timeLimit(.minutes(1)))
     func lateRead() async throws {
-        let app = try repo.directory("app"), moved = repo.url("moved")
+        let app = try repo.directory("app"), away = repo.url("away")
         try list.add(app)
-        try FileManager.default.moveItem(at: app, to: moved)
-        let started = DispatchSemaphore(value: 0), answer = DispatchSemaphore(value: 0), returned = DispatchSemaphore(value: 0)
+        try FileManager.default.moveItem(at: app, to: away)
+        let first = DispatchSemaphore(value: 0), started = DispatchSemaphore(value: 0)
+        let answer = DispatchSemaphore(value: 0), returned = DispatchSemaphore(value: 0)
+        first.signal()
         let shown = ShownProjectList(list) { item in
-            // Only the read of the old path is held. It finds nothing there.
-            guard item.path.hasSuffix("/app") else { return ProjectList.read(item) }
+            let result = ProjectList.read(item)
+            // Only the first read is held, and it has already found nothing.
+            guard first.wait(timeout: .now()) == .success else { return result }
             started.signal()
-            _ = answer.wait(timeout: .now() + .seconds(240))
-            defer { returned.signal() }
-            return ProjectList.read(item)
+            _ = answer.wait(timeout: .now() + .seconds(20))
+            returned.signal()
+            return result
         }
         let changes = Changes()
         shown.onChange = { changes.signal() }
         #expect(try shown.items().map(\.isRead) == [false])
         let didStart = await waited(for: started)
         #expect(didStart)
-        // The person adds the moved folder while the old path is still being read.
-        let added = try shown.add(moved)
-        #expect(try shown.items() == [added] && added.isFound)
+        // The folder comes back to the same path, and the person adds it while the old answer is still on its way.
+        try FileManager.default.moveItem(at: away, to: app)
+        let added = try shown.add(app)
+        #expect(added.isFound)
         answer.signal()
         let didReturn = await waited(for: returned)
         #expect(didReturn)
-        // The old answer would have come to the main actor by now.
+        // Nothing tells when an answer was dropped, so this gives a wrong one the time to show.
         try await Task.sleep(for: .milliseconds(200))
         #expect(changes.isEmpty)
         #expect(try shown.items() == [added])
@@ -99,7 +103,7 @@ struct ShownProjectListTests {
     /// Off the main actor, so a read that reports back to it is not held up.
     private func waited(for semaphore: DispatchSemaphore) async -> Bool {
         await withCheckedContinuation { continuation in
-            DispatchQueue.global().async { continuation.resume(returning: semaphore.wait(timeout: .now() + .seconds(240)) == .success) }
+            DispatchQueue.global().async { continuation.resume(returning: semaphore.wait(timeout: .now() + .seconds(20)) == .success) }
         }
     }
 
